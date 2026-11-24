@@ -1,0 +1,2098 @@
+{
+  "completed": "2026-11-23",
+  "operation": "Moved owner-authorized unused animal projects into one Desktop folder; no deletion performed",
+  "folder": "C:\\Users\\kille\\Desktop\\WorldGen - unused animal projects - safe to delete",
+  "files": 417,
+  "bytes": 12969253603,
+  "selected_sources_preserved": 177,
+  "runtime_bundles_preserved": 177,
+  "locked_animal_inputs_missing": [],
+  "free_space_note": "Same-drive move does not reclaim space; owner may delete this single folder",
+  "moved": [
+    {
+      "from": "assets-source/animals/generation/aardvark/Animal - Owner Corrected.blend",
+      "to": "generation/aardvark/Animal - Owner Corrected.blend",
+      "bytes": 21688917
+    },
+    {
+      "from": "assets-source/animals/generation/aardvark/Animal - Raw Audition.blend",
+      "to": "generation/aardvark/Animal - Raw Audition.blend",
+      "bytes": 20685449
+    },
+    {
+      "from": "assets-source/animals/generation/african-hunting-dog/Animal - Raw Audition.blend",
+      "to": "generation/african-hunting-dog/Animal - Raw Audition.blend",
+      "bytes": 69485966
+    },
+    {
+      "from": "assets-source/animals/generation/agouti/Animal - Raw Audition.blend",
+      "to": "generation/agouti/Animal - Raw Audition.blend",
+      "bytes": 31986623
+    },
+    {
+      "from": "assets-source/animals/generation/albatross/Animal - Raw Audition.blend",
+      "to": "generation/albatross/Animal - Raw Audition.blend",
+      "bytes": 19593994
+    },
+    {
+      "from": "assets-source/animals/generation/anteater/Animal - Raw Audition.blend",
+      "to": "generation/anteater/Animal - Raw Audition.blend",
+      "bytes": 67606556
+    },
+    {
+      "from": "assets-source/animals/generation/armadillo/Animal - Raw Audition.blend",
+      "to": "generation/armadillo/Animal - Raw Audition.blend",
+      "bytes": 21563172
+    },
+    {
+      "from": "assets-source/animals/generation/baboon/Animal - Raw Audition.blend",
+      "to": "generation/baboon/Animal - Raw Audition.blend",
+      "bytes": 54036541
+    },
+    {
+      "from": "assets-source/animals/generation/badger/Animal - Raw Audition.blend",
+      "to": "generation/badger/Animal - Raw Audition.blend",
+      "bytes": 55143806
+    },
+    {
+      "from": "assets-source/animals/generation/bank-vole/Animal - Raw Audition.blend",
+      "to": "generation/bank-vole/Animal - Raw Audition.blend",
+      "bytes": 36420816
+    },
+    {
+      "from": "assets-source/animals/generation/bear/Animal - Raw Audition.blend",
+      "to": "generation/bear/Animal - Raw Audition.blend",
+      "bytes": 58681023
+    },
+    {
+      "from": "assets-source/animals/generation/beaver/Animal - Raw Audition.blend",
+      "to": "generation/beaver/Animal - Raw Audition.blend",
+      "bytes": 37118711
+    },
+    {
+      "from": "assets-source/animals/generation/bees-guild/Animal - Raw Audition.blend",
+      "to": "generation/bees-guild/Animal - Raw Audition.blend",
+      "bytes": 1968888
+    },
+    {
+      "from": "assets-source/animals/generation/bison/Animal - Raw Audition.blend",
+      "to": "generation/bison/Animal - Raw Audition.blend",
+      "bytes": 71807751
+    },
+    {
+      "from": "assets-source/animals/generation/boa-constrictor/Animal - Raw Audition.blend",
+      "to": "generation/boa-constrictor/Animal - Raw Audition.blend",
+      "bytes": 21547432
+    },
+    {
+      "from": "assets-source/animals/generation/buffalo/Animal - Raw Audition.blend",
+      "to": "generation/buffalo/Animal - Raw Audition.blend",
+      "bytes": 76999318
+    },
+    {
+      "from": "assets-source/animals/generation/butterflies-and-moths-guild/Animal - Raw Audition.blend",
+      "to": "generation/butterflies-and-moths-guild/Animal - Raw Audition.blend",
+      "bytes": 1954481
+    },
+    {
+      "from": "assets-source/animals/generation/camel/Animal - Raw Audition.blend",
+      "to": "generation/camel/Animal - Raw Audition.blend",
+      "bytes": 86919766
+    },
+    {
+      "from": "assets-source/animals/generation/capuchin/Animal - Raw Audition.blend",
+      "to": "generation/capuchin/Animal - Raw Audition.blend",
+      "bytes": 24980062
+    },
+    {
+      "from": "assets-source/animals/generation/capybara/Animal - Raw Audition.blend",
+      "to": "generation/capybara/Animal - Raw Audition.blend",
+      "bytes": 20294116
+    },
+    {
+      "from": "assets-source/animals/generation/cassowary/Animal - Raw Audition.blend",
+      "to": "generation/cassowary/Animal - Raw Audition.blend",
+      "bytes": 12275484
+    },
+    {
+      "from": "assets-source/animals/generation/chimpanzee/Animal - Raw Audition.blend",
+      "to": "generation/chimpanzee/Animal - Raw Audition.blend",
+      "bytes": 23668586
+    },
+    {
+      "from": "assets-source/animals/generation/civet/Animal - Raw Audition.blend",
+      "to": "generation/civet/Animal - Raw Audition.blend",
+      "bytes": 57856207
+    },
+    {
+      "from": "assets-source/animals/generation/coastal-forage-fish-guild/Animal - Raw Audition.blend",
+      "to": "generation/coastal-forage-fish-guild/Animal - Raw Audition.blend",
+      "bytes": 27427800
+    },
+    {
+      "from": "assets-source/animals/generation/coastal-squid-guild/Animal - Raw Audition.blend",
+      "to": "generation/coastal-squid-guild/Animal - Raw Audition.blend",
+      "bytes": 53499531
+    },
+    {
+      "from": "assets-source/animals/generation/cockatoo/Animal - Raw Audition.blend",
+      "to": "generation/cockatoo/Animal - Raw Audition.blend",
+      "bytes": 21657816
+    },
+    {
+      "from": "assets-source/animals/generation/collared-peccary/Animal - Raw Audition.blend",
+      "to": "generation/collared-peccary/Animal - Raw Audition.blend",
+      "bytes": 69368464
+    },
+    {
+      "from": "assets-source/animals/generation/common-brushtail-possum/Animal - Owner Corrected.blend",
+      "to": "generation/common-brushtail-possum/Animal - Owner Corrected.blend",
+      "bytes": 90580722
+    },
+    {
+      "from": "assets-source/animals/generation/common-brushtail-possum/Animal - Raw Audition.blend",
+      "to": "generation/common-brushtail-possum/Animal - Raw Audition.blend",
+      "bytes": 61233578
+    },
+    {
+      "from": "assets-source/animals/generation/cormorant/Animal - Owner Corrected.blend",
+      "to": "generation/cormorant/Animal - Owner Corrected.blend",
+      "bytes": 32792167
+    },
+    {
+      "from": "assets-source/animals/generation/cormorant/Animal - Raw Audition.blend",
+      "to": "generation/cormorant/Animal - Raw Audition.blend",
+      "bytes": 21367194
+    },
+    {
+      "from": "assets-source/animals/generation/cotton-rat/Animal - Raw Audition.blend",
+      "to": "generation/cotton-rat/Animal - Raw Audition.blend",
+      "bytes": 39590439
+    },
+    {
+      "from": "assets-source/animals/generation/crane/Animal - Raw Audition.blend",
+      "to": "generation/crane/Animal - Raw Audition.blend",
+      "bytes": 24987245
+    },
+    {
+      "from": "assets-source/animals/generation/crocodile/Animal - Owner Corrected.blend",
+      "to": "generation/crocodile/Animal - Owner Corrected.blend",
+      "bytes": 34982453
+    },
+    {
+      "from": "assets-source/animals/generation/crocodile/Animal - Raw Audition.blend",
+      "to": "generation/crocodile/Animal - Raw Audition.blend",
+      "bytes": 23262903
+    },
+    {
+      "from": "assets-source/animals/generation/dolphin/Animal - Raw Audition.blend",
+      "to": "generation/dolphin/Animal - Raw Audition.blend",
+      "bytes": 13894839
+    },
+    {
+      "from": "assets-source/animals/generation/dragonflies-guild/Animal - Raw Audition.blend",
+      "to": "generation/dragonflies-guild/Animal - Raw Audition.blend",
+      "bytes": 2841735
+    },
+    {
+      "from": "assets-source/animals/generation/duck/Animal - Raw Audition.blend",
+      "to": "generation/duck/Animal - Raw Audition.blend",
+      "bytes": 21678362
+    },
+    {
+      "from": "assets-source/animals/generation/dugong/Animal - Raw Audition.blend",
+      "to": "generation/dugong/Animal - Raw Audition.blend",
+      "bytes": 17712564
+    },
+    {
+      "from": "assets-source/animals/generation/duiker/Animal - Owner Corrected.blend",
+      "to": "generation/duiker/Animal - Owner Corrected.blend",
+      "bytes": 87440303
+    },
+    {
+      "from": "assets-source/animals/generation/duiker/Animal - Raw Audition.blend",
+      "to": "generation/duiker/Animal - Raw Audition.blend",
+      "bytes": 87433781
+    },
+    {
+      "from": "assets-source/animals/generation/echidna/Animal - Motion Revision.blend",
+      "to": "generation/echidna/Animal - Motion Revision.blend",
+      "bytes": 70107679
+    },
+    {
+      "from": "assets-source/animals/generation/echidna/Animal - Raw Audition.blend",
+      "to": "generation/echidna/Animal - Raw Audition.blend",
+      "bytes": 17019785
+    },
+    {
+      "from": "assets-source/animals/generation/elephant/Animal - Owner Corrected.blend",
+      "to": "generation/elephant/Animal - Owner Corrected.blend",
+      "bytes": 7470410
+    },
+    {
+      "from": "assets-source/animals/generation/elephant/Animal - Raw Audition.blend",
+      "to": "generation/elephant/Animal - Raw Audition.blend",
+      "bytes": 29313943
+    },
+    {
+      "from": "assets-source/animals/generation/emu/Animal - Raw Audition.blend",
+      "to": "generation/emu/Animal - Raw Audition.blend",
+      "bytes": 12477448
+    },
+    {
+      "from": "assets-source/animals/generation/falcon/Animal - Raw Audition.blend",
+      "to": "generation/falcon/Animal - Raw Audition.blend",
+      "bytes": 24517620
+    },
+    {
+      "from": "assets-source/animals/generation/fireflies-derived-lineage/Animal - Raw Audition.blend",
+      "to": "generation/fireflies-derived-lineage/Animal - Raw Audition.blend",
+      "bytes": 2013651
+    },
+    {
+      "from": "assets-source/animals/generation/fish-eagle/Animal - Raw Audition.blend",
+      "to": "generation/fish-eagle/Animal - Raw Audition.blend",
+      "bytes": 23087885
+    },
+    {
+      "from": "assets-source/animals/generation/flamingo/Animal - Raw Audition.blend",
+      "to": "generation/flamingo/Animal - Raw Audition.blend",
+      "bytes": 24853360
+    },
+    {
+      "from": "assets-source/animals/generation/forest-eagle/Animal - Raw Audition.blend",
+      "to": "generation/forest-eagle/Animal - Raw Audition.blend",
+      "bytes": 24676163
+    },
+    {
+      "from": "assets-source/animals/generation/forest-hog/Animal - Raw Audition.blend",
+      "to": "generation/forest-hog/Animal - Raw Audition.blend",
+      "bytes": 88613063
+    },
+    {
+      "from": "assets-source/animals/generation/freshwater-predatory-fish-guild/Animal - Raw Audition.blend",
+      "to": "generation/freshwater-predatory-fish-guild/Animal - Raw Audition.blend",
+      "bytes": 21268248
+    },
+    {
+      "from": "assets-source/animals/generation/freshwater-turtle/Animal - Raw Audition.blend",
+      "to": "generation/freshwater-turtle/Animal - Raw Audition.blend",
+      "bytes": 14320263
+    },
+    {
+      "from": "assets-source/animals/generation/fruit-bat/Animal - Raw Audition.blend",
+      "to": "generation/fruit-bat/Animal - Raw Audition.blend",
+      "bytes": 16092580
+    },
+    {
+      "from": "assets-source/animals/generation/gazelle/Animal - Raw Audition.blend",
+      "to": "generation/gazelle/Animal - Raw Audition.blend",
+      "bytes": 90984383
+    },
+    {
+      "from": "assets-source/animals/generation/giant-panda/Animal - Owner Corrected.blend",
+      "to": "generation/giant-panda/Animal - Owner Corrected.blend",
+      "bytes": 62271552
+    },
+    {
+      "from": "assets-source/animals/generation/giant-panda/Animal - Raw Audition.blend",
+      "to": "generation/giant-panda/Animal - Raw Audition.blend",
+      "bytes": 45192046
+    },
+    {
+      "from": "assets-source/animals/generation/gibbon/Animal - Raw Audition.blend",
+      "to": "generation/gibbon/Animal - Raw Audition.blend",
+      "bytes": 32140949
+    },
+    {
+      "from": "assets-source/animals/generation/giraffe/Animal - Raw Audition.blend",
+      "to": "generation/giraffe/Animal - Raw Audition.blend",
+      "bytes": 97246221
+    },
+    {
+      "from": "assets-source/animals/generation/goose/Animal - Raw Audition.blend",
+      "to": "generation/goose/Animal - Raw Audition.blend",
+      "bytes": 20670873
+    },
+    {
+      "from": "assets-source/animals/generation/gorilla/Animal - Owner Corrected.blend",
+      "to": "generation/gorilla/Animal - Owner Corrected.blend",
+      "bytes": 76166611
+    },
+    {
+      "from": "assets-source/animals/generation/gorilla/Animal - Raw Audition.blend",
+      "to": "generation/gorilla/Animal - Raw Audition.blend",
+      "bytes": 53811736
+    },
+    {
+      "from": "assets-source/animals/generation/grass-rat/Animal - Raw Audition.blend",
+      "to": "generation/grass-rat/Animal - Raw Audition.blend",
+      "bytes": 18730424
+    },
+    {
+      "from": "assets-source/animals/generation/grasshoppers-guild/Animal - Raw Audition.blend",
+      "to": "generation/grasshoppers-guild/Animal - Raw Audition.blend",
+      "bytes": 17800111
+    },
+    {
+      "from": "assets-source/animals/generation/grey-heron/Animal - Raw Audition.blend",
+      "to": "generation/grey-heron/Animal - Raw Audition.blend",
+      "bytes": 23767394
+    },
+    {
+      "from": "assets-source/animals/generation/ground-squirrel/Animal - Raw Audition.blend",
+      "to": "generation/ground-squirrel/Animal - Raw Audition.blend",
+      "bytes": 40995439
+    },
+    {
+      "from": "assets-source/animals/generation/grouse/Animal - Raw Audition.blend",
+      "to": "generation/grouse/Animal - Raw Audition.blend",
+      "bytes": 10181962
+    },
+    {
+      "from": "assets-source/animals/generation/guanaco/Animal - Raw Audition.blend",
+      "to": "generation/guanaco/Animal - Raw Audition.blend",
+      "bytes": 90723063
+    },
+    {
+      "from": "assets-source/animals/generation/guereza/Animal - Owner Corrected.blend",
+      "to": "generation/guereza/Animal - Owner Corrected.blend",
+      "bytes": 90977969
+    },
+    {
+      "from": "assets-source/animals/generation/guereza/Animal - Raw Audition.blend",
+      "to": "generation/guereza/Animal - Raw Audition.blend",
+      "bytes": 66576385
+    },
+    {
+      "from": "assets-source/animals/generation/gull/Animal - Motion Revision.blend",
+      "to": "generation/gull/Animal - Motion Revision.blend",
+      "bytes": 83617003
+    },
+    {
+      "from": "assets-source/animals/generation/gull/Animal - Raw Audition.blend",
+      "to": "generation/gull/Animal - Raw Audition.blend",
+      "bytes": 9839488
+    },
+    {
+      "from": "assets-source/animals/generation/hare/Animal - Raw Audition.blend",
+      "to": "generation/hare/Animal - Raw Audition.blend",
+      "bytes": 52055381
+    },
+    {
+      "from": "assets-source/animals/generation/hawk/Animal - Raw Audition.blend",
+      "to": "generation/hawk/Animal - Raw Audition.blend",
+      "bytes": 22858730
+    },
+    {
+      "from": "assets-source/animals/generation/hedgehog/Animal - Owner Corrected.blend",
+      "to": "generation/hedgehog/Animal - Owner Corrected.blend",
+      "bytes": 42491083
+    },
+    {
+      "from": "assets-source/animals/generation/hedgehog/Animal - Raw Audition.blend",
+      "to": "generation/hedgehog/Animal - Raw Audition.blend",
+      "bytes": 28293326
+    },
+    {
+      "from": "assets-source/animals/generation/hippopotamus/Animal - Raw Audition.blend",
+      "to": "generation/hippopotamus/Animal - Raw Audition.blend",
+      "bytes": 76853977
+    },
+    {
+      "from": "assets-source/animals/generation/hornbill/Animal - Raw Audition.blend",
+      "to": "generation/hornbill/Animal - Raw Audition.blend",
+      "bytes": 12795040
+    },
+    {
+      "from": "assets-source/animals/generation/horse/Animal - Raw Audition.blend",
+      "to": "generation/horse/Animal - Raw Audition.blend",
+      "bytes": 75683480
+    },
+    {
+      "from": "assets-source/animals/generation/howler-monkey/Animal - Owner Corrected.blend",
+      "to": "generation/howler-monkey/Animal - Owner Corrected.blend",
+      "bytes": 86530281
+    },
+    {
+      "from": "assets-source/animals/generation/howler-monkey/Animal - Raw Audition.blend",
+      "to": "generation/howler-monkey/Animal - Raw Audition.blend",
+      "bytes": 65012488
+    },
+    {
+      "from": "assets-source/animals/generation/hummingbird/Animal - Raw Audition.blend",
+      "to": "generation/hummingbird/Animal - Raw Audition.blend",
+      "bytes": 19668923
+    },
+    {
+      "from": "assets-source/animals/generation/ibex/Animal - Raw Audition.blend",
+      "to": "generation/ibex/Animal - Raw Audition.blend",
+      "bytes": 70783678
+    },
+    {
+      "from": "assets-source/animals/generation/iguana/Animal - Owner Corrected.blend",
+      "to": "generation/iguana/Animal - Owner Corrected.blend",
+      "bytes": 6897907
+    },
+    {
+      "from": "assets-source/animals/generation/iguana/Animal - Raw Audition.blend",
+      "to": "generation/iguana/Animal - Raw Audition.blend",
+      "bytes": 26834947
+    },
+    {
+      "from": "assets-source/animals/generation/impala/Animal - Raw Audition.blend",
+      "to": "generation/impala/Animal - Raw Audition.blend",
+      "bytes": 76928749
+    },
+    {
+      "from": "assets-source/animals/generation/insectivorous-bat/Animal - Raw Audition.blend",
+      "to": "generation/insectivorous-bat/Animal - Raw Audition.blend",
+      "bytes": 15199456
+    },
+    {
+      "from": "assets-source/animals/generation/jaguar/Animal - Raw Audition.blend",
+      "to": "generation/jaguar/Animal - Raw Audition.blend",
+      "bytes": 35033239
+    },
+    {
+      "from": "assets-source/animals/generation/jerboa/Animal - Raw Audition.blend",
+      "to": "generation/jerboa/Animal - Raw Audition.blend",
+      "bytes": 15699952
+    },
+    {
+      "from": "assets-source/animals/generation/junglefowl/Animal - Raw Audition.blend",
+      "to": "generation/junglefowl/Animal - Raw Audition.blend",
+      "bytes": 12560033
+    },
+    {
+      "from": "assets-source/animals/generation/kingfisher/Animal - Raw Audition.blend",
+      "to": "generation/kingfisher/Animal - Raw Audition.blend",
+      "bytes": 20936236
+    },
+    {
+      "from": "assets-source/animals/generation/kiwi/Animal - Raw Audition.blend",
+      "to": "generation/kiwi/Animal - Raw Audition.blend",
+      "bytes": 13256355
+    },
+    {
+      "from": "assets-source/animals/generation/koala/Animal - Owner Corrected.blend",
+      "to": "generation/koala/Animal - Owner Corrected.blend",
+      "bytes": 66014248
+    },
+    {
+      "from": "assets-source/animals/generation/koala/Animal - Raw Audition.blend",
+      "to": "generation/koala/Animal - Raw Audition.blend",
+      "bytes": 45271929
+    },
+    {
+      "from": "assets-source/animals/generation/lemming/Animal - Raw Audition.blend",
+      "to": "generation/lemming/Animal - Raw Audition.blend",
+      "bytes": 37332412
+    },
+    {
+      "from": "assets-source/animals/generation/lemur/Animal - Owner Corrected.blend",
+      "to": "generation/lemur/Animal - Owner Corrected.blend",
+      "bytes": 92598090
+    },
+    {
+      "from": "assets-source/animals/generation/lemur/Animal - Raw Audition.blend",
+      "to": "generation/lemur/Animal - Raw Audition.blend",
+      "bytes": 67723985
+    },
+    {
+      "from": "assets-source/animals/generation/leopard/Animal - Raw Audition.blend",
+      "to": "generation/leopard/Animal - Raw Audition.blend",
+      "bytes": 32866236
+    },
+    {
+      "from": "assets-source/animals/generation/lion/Animal - Raw Audition.blend",
+      "to": "generation/lion/Animal - Raw Audition.blend",
+      "bytes": 34757309
+    },
+    {
+      "from": "assets-source/animals/generation/long-nosed-bandicoot/Animal - Owner Corrected.blend",
+      "to": "generation/long-nosed-bandicoot/Animal - Owner Corrected.blend",
+      "bytes": 90895038
+    },
+    {
+      "from": "assets-source/animals/generation/long-nosed-bandicoot/Animal - Raw Audition.blend",
+      "to": "generation/long-nosed-bandicoot/Animal - Raw Audition.blend",
+      "bytes": 55349473
+    },
+    {
+      "from": "assets-source/animals/generation/lynx/Animal - Raw Audition.blend",
+      "to": "generation/lynx/Animal - Raw Audition.blend",
+      "bytes": 31232096
+    },
+    {
+      "from": "assets-source/animals/generation/macaque/Animal - Owner Corrected.blend",
+      "to": "generation/macaque/Animal - Owner Corrected.blend",
+      "bytes": 79783968
+    },
+    {
+      "from": "assets-source/animals/generation/macaque/Animal - Raw Audition.blend",
+      "to": "generation/macaque/Animal - Raw Audition.blend",
+      "bytes": 54884324
+    },
+    {
+      "from": "assets-source/animals/generation/marmot/Animal - Raw Audition.blend",
+      "to": "generation/marmot/Animal - Raw Audition.blend",
+      "bytes": 39094606
+    },
+    {
+      "from": "assets-source/animals/generation/meerkat/Animal - Raw Audition.blend",
+      "to": "generation/meerkat/Animal - Raw Audition.blend",
+      "bytes": 52940023
+    },
+    {
+      "from": "assets-source/animals/generation/mongoose/Animal - Raw Audition.blend",
+      "to": "generation/mongoose/Animal - Raw Audition.blend",
+      "bytes": 47213174
+    },
+    {
+      "from": "assets-source/animals/generation/monitor-lizard/Animal - Owner Corrected.blend",
+      "to": "generation/monitor-lizard/Animal - Owner Corrected.blend",
+      "bytes": 6796506
+    },
+    {
+      "from": "assets-source/animals/generation/monitor-lizard/Animal - Raw Audition.blend",
+      "to": "generation/monitor-lizard/Animal - Raw Audition.blend",
+      "bytes": 17866865
+    },
+    {
+      "from": "assets-source/animals/generation/moose/Animal - Raw Audition.blend",
+      "to": "generation/moose/Animal - Raw Audition.blend",
+      "bytes": 81103872
+    },
+    {
+      "from": "assets-source/animals/generation/mouflon/Animal - Raw Audition.blend",
+      "to": "generation/mouflon/Animal - Raw Audition.blend",
+      "bytes": 77448131
+    },
+    {
+      "from": "assets-source/animals/generation/mouse/Animal - Raw Audition.blend",
+      "to": "generation/mouse/Animal - Raw Audition.blend",
+      "bytes": 42360424
+    },
+    {
+      "from": "assets-source/animals/generation/musk-ox/Animal - Raw Audition.blend",
+      "to": "generation/musk-ox/Animal - Raw Audition.blend",
+      "bytes": 76745576
+    },
+    {
+      "from": "assets-source/animals/generation/native-detritivorous-flies-guild/Animal - Raw Audition.blend",
+      "to": "generation/native-detritivorous-flies-guild/Animal - Raw Audition.blend",
+      "bytes": 2818079
+    },
+    {
+      "from": "assets-source/animals/generation/native-litter-beetles-guild/Animal - Raw Audition.blend",
+      "to": "generation/native-litter-beetles-guild/Animal - Raw Audition.blend",
+      "bytes": 18632107
+    },
+    {
+      "from": "assets-source/animals/generation/native-small-lizards-guild/Animal - Raw Audition.blend",
+      "to": "generation/native-small-lizards-guild/Animal - Raw Audition.blend",
+      "bytes": 15656737
+    },
+    {
+      "from": "assets-source/animals/generation/nutria/Animal - Motion Revision.blend",
+      "to": "generation/nutria/Animal - Motion Revision.blend",
+      "bytes": 77105951
+    },
+    {
+      "from": "assets-source/animals/generation/nutria/Animal - Raw Audition.blend",
+      "to": "generation/nutria/Animal - Raw Audition.blend",
+      "bytes": 18727731
+    },
+    {
+      "from": "assets-source/animals/generation/ocelot/Animal - Raw Audition.blend",
+      "to": "generation/ocelot/Animal - Raw Audition.blend",
+      "bytes": 33823262
+    },
+    {
+      "from": "assets-source/animals/generation/orangutan/Animal - Raw Audition.blend",
+      "to": "generation/orangutan/Animal - Raw Audition.blend",
+      "bytes": 23705083
+    },
+    {
+      "from": "assets-source/animals/generation/orb-weaving-spiders-guild/Animal - Raw Audition.blend",
+      "to": "generation/orb-weaving-spiders-guild/Animal - Raw Audition.blend",
+      "bytes": 57783206
+    },
+    {
+      "from": "assets-source/animals/generation/orca/Animal - Raw Audition.blend",
+      "to": "generation/orca/Animal - Raw Audition.blend",
+      "bytes": 17538788
+    },
+    {
+      "from": "assets-source/animals/generation/oryx/Animal - Raw Audition.blend",
+      "to": "generation/oryx/Animal - Raw Audition.blend",
+      "bytes": 88940631
+    },
+    {
+      "from": "assets-source/animals/generation/ostrich/Animal - Raw Audition.blend",
+      "to": "generation/ostrich/Animal - Raw Audition.blend",
+      "bytes": 15797481
+    },
+    {
+      "from": "assets-source/animals/generation/otter/Animal - Raw Audition.blend",
+      "to": "generation/otter/Animal - Raw Audition.blend",
+      "bytes": 56778274
+    },
+    {
+      "from": "assets-source/animals/generation/owl/Animal - Raw Audition.blend",
+      "to": "generation/owl/Animal - Raw Audition.blend",
+      "bytes": 21754980
+    },
+    {
+      "from": "assets-source/animals/generation/paca/Animal - Raw Audition.blend",
+      "to": "generation/paca/Animal - Raw Audition.blend",
+      "bytes": 20711677
+    },
+    {
+      "from": "assets-source/animals/generation/pangolin/Animal - Owner Corrected.blend",
+      "to": "generation/pangolin/Animal - Owner Corrected.blend",
+      "bytes": 70833896
+    },
+    {
+      "from": "assets-source/animals/generation/pangolin/Animal - Raw Audition.blend",
+      "to": "generation/pangolin/Animal - Raw Audition.blend",
+      "bytes": 35459622
+    },
+    {
+      "from": "assets-source/animals/generation/parrot/Animal - Raw Audition.blend",
+      "to": "generation/parrot/Animal - Raw Audition.blend",
+      "bytes": 25384312
+    },
+    {
+      "from": "assets-source/animals/generation/peafowl/Animal - Raw Audition.blend",
+      "to": "generation/peafowl/Animal - Raw Audition.blend",
+      "bytes": 12042788
+    },
+    {
+      "from": "assets-source/animals/generation/pelican/Animal - Raw Audition.blend",
+      "to": "generation/pelican/Animal - Raw Audition.blend",
+      "bytes": 22948835
+    },
+    {
+      "from": "assets-source/animals/generation/penguin/Animal - Owner Corrected.blend",
+      "to": "generation/penguin/Animal - Owner Corrected.blend",
+      "bytes": 34214578
+    },
+    {
+      "from": "assets-source/animals/generation/penguin/Animal - Raw Audition.blend",
+      "to": "generation/penguin/Animal - Raw Audition.blend",
+      "bytes": 15502680
+    },
+    {
+      "from": "assets-source/animals/generation/pheasant/Animal - Raw Audition.blend",
+      "to": "generation/pheasant/Animal - Raw Audition.blend",
+      "bytes": 13216996
+    },
+    {
+      "from": "assets-source/animals/generation/pigeon/Animal - Raw Audition.blend",
+      "to": "generation/pigeon/Animal - Raw Audition.blend",
+      "bytes": 18854014
+    },
+    {
+      "from": "assets-source/animals/generation/pika/Animal - Raw Audition.blend",
+      "to": "generation/pika/Animal - Raw Audition.blend",
+      "bytes": 19468059
+    },
+    {
+      "from": "assets-source/animals/generation/platypus/Animal - Owner Corrected.blend",
+      "to": "generation/platypus/Animal - Owner Corrected.blend",
+      "bytes": 80007033
+    },
+    {
+      "from": "assets-source/animals/generation/platypus/Animal - Raw Audition.blend",
+      "to": "generation/platypus/Animal - Raw Audition.blend",
+      "bytes": 55295981
+    },
+    {
+      "from": "assets-source/animals/generation/polar-bear/Animal - Owner Corrected.blend",
+      "to": "generation/polar-bear/Animal - Owner Corrected.blend",
+      "bytes": 56293175
+    },
+    {
+      "from": "assets-source/animals/generation/polar-bear/Animal - Raw Audition.blend",
+      "to": "generation/polar-bear/Animal - Raw Audition.blend",
+      "bytes": 41482651
+    },
+    {
+      "from": "assets-source/animals/generation/porcupine/Animal - Motion Revision.blend",
+      "to": "generation/porcupine/Animal - Motion Revision.blend",
+      "bytes": 94846269
+    },
+    {
+      "from": "assets-source/animals/generation/porcupine/Animal - Raw Audition.blend",
+      "to": "generation/porcupine/Animal - Raw Audition.blend",
+      "bytes": 20526437
+    },
+    {
+      "from": "assets-source/animals/generation/pronghorn/Animal - Raw Audition.blend",
+      "to": "generation/pronghorn/Animal - Raw Audition.blend",
+      "bytes": 93978522
+    },
+    {
+      "from": "assets-source/animals/generation/puffin/Animal - Owner Corrected.blend",
+      "to": "generation/puffin/Animal - Owner Corrected.blend",
+      "bytes": 32902368
+    },
+    {
+      "from": "assets-source/animals/generation/puffin/Animal - Raw Audition.blend",
+      "to": "generation/puffin/Animal - Raw Audition.blend",
+      "bytes": 22169630
+    },
+    {
+      "from": "assets-source/animals/generation/puma/Animal - Raw Audition.blend",
+      "to": "generation/puma/Animal - Raw Audition.blend",
+      "bytes": 30439850
+    },
+    {
+      "from": "assets-source/animals/generation/python/Animal - Motion Revision.blend",
+      "to": "generation/python/Animal - Motion Revision.blend",
+      "bytes": 176089070
+    },
+    {
+      "from": "assets-source/animals/generation/python/Animal - Raw Audition.blend",
+      "to": "generation/python/Animal - Raw Audition.blend",
+      "bytes": 22654088
+    },
+    {
+      "from": "assets-source/animals/generation/quail/Animal - Raw Audition.blend",
+      "to": "generation/quail/Animal - Raw Audition.blend",
+      "bytes": 20087766
+    },
+    {
+      "from": "assets-source/animals/generation/rabbit/Animal - Raw Audition.blend",
+      "to": "generation/rabbit/Animal - Raw Audition.blend",
+      "bytes": 44303009
+    },
+    {
+      "from": "assets-source/animals/generation/raccoon/Animal - Raw Audition.blend",
+      "to": "generation/raccoon/Animal - Raw Audition.blend",
+      "bytes": 69610064
+    },
+    {
+      "from": "assets-source/animals/generation/raven/Animal - Raw Audition.blend",
+      "to": "generation/raven/Animal - Raw Audition.blend",
+      "bytes": 22866495
+    },
+    {
+      "from": "assets-source/animals/generation/red-fox/Animal - Raw Audition.blend",
+      "to": "generation/red-fox/Animal - Raw Audition.blend",
+      "bytes": 60991916
+    },
+    {
+      "from": "assets-source/animals/generation/red-kangaroo/Animal - Raw Audition.blend",
+      "to": "generation/red-kangaroo/Animal - Raw Audition.blend",
+      "bytes": 14878979
+    },
+    {
+      "from": "assets-source/animals/generation/reindeer/Animal - Raw Audition.blend",
+      "to": "generation/reindeer/Animal - Raw Audition.blend",
+      "bytes": 81242243
+    },
+    {
+      "from": "assets-source/animals/generation/rhinoceros/Animal - Raw Audition.blend",
+      "to": "generation/rhinoceros/Animal - Raw Audition.blend",
+      "bytes": 88558584
+    },
+    {
+      "from": "assets-source/animals/generation/salamanders-guild/Animal - Raw Audition.blend",
+      "to": "generation/salamanders-guild/Animal - Raw Audition.blend",
+      "bytes": 15265055
+    },
+    {
+      "from": "assets-source/animals/generation/sea-lion/Animal - Raw Audition.blend",
+      "to": "generation/sea-lion/Animal - Raw Audition.blend",
+      "bytes": 13809704
+    },
+    {
+      "from": "assets-source/animals/generation/sea-otter/Animal - Raw Audition.blend",
+      "to": "generation/sea-otter/Animal - Raw Audition.blend",
+      "bytes": 18116189
+    },
+    {
+      "from": "assets-source/animals/generation/sea-turtle/Animal - Raw Audition.blend",
+      "to": "generation/sea-turtle/Animal - Raw Audition.blend",
+      "bytes": 10895696
+    },
+    {
+      "from": "assets-source/animals/generation/seal/Animal - Raw Audition.blend",
+      "to": "generation/seal/Animal - Raw Audition.blend",
+      "bytes": 16845973
+    },
+    {
+      "from": "assets-source/animals/generation/secretary-bird/Animal - Raw Audition.blend",
+      "to": "generation/secretary-bird/Animal - Raw Audition.blend",
+      "bytes": 24405559
+    },
+    {
+      "from": "assets-source/animals/generation/shark/Animal - Raw Audition.blend",
+      "to": "generation/shark/Animal - Raw Audition.blend",
+      "bytes": 25403007
+    },
+    {
+      "from": "assets-source/animals/generation/shorebird/Animal - Owner Corrected.blend",
+      "to": "generation/shorebird/Animal - Owner Corrected.blend",
+      "bytes": 43273745
+    },
+    {
+      "from": "assets-source/animals/generation/shorebird/Animal - Raw Audition.blend",
+      "to": "generation/shorebird/Animal - Raw Audition.blend",
+      "bytes": 23733544
+    },
+    {
+      "from": "assets-source/animals/generation/shrew/Animal - Owner Corrected.blend",
+      "to": "generation/shrew/Animal - Owner Corrected.blend",
+      "bytes": 54805724
+    },
+    {
+      "from": "assets-source/animals/generation/shrew/Animal - Raw Audition.blend",
+      "to": "generation/shrew/Animal - Raw Audition.blend",
+      "bytes": 33315853
+    },
+    {
+      "from": "assets-source/animals/generation/skunk/Animal - Raw Audition.blend",
+      "to": "generation/skunk/Animal - Raw Audition.blend",
+      "bytes": 53397016
+    },
+    {
+      "from": "assets-source/animals/generation/sloth/Animal - Raw Audition.blend",
+      "to": "generation/sloth/Animal - Raw Audition.blend",
+      "bytes": 23918066
+    },
+    {
+      "from": "assets-source/animals/generation/small-native-freshwater-fish-guild/Animal - Raw Audition.blend",
+      "to": "generation/small-native-freshwater-fish-guild/Animal - Raw Audition.blend",
+      "bytes": 21149846
+    },
+    {
+      "from": "assets-source/animals/generation/snowy-owl/Animal - Raw Audition.blend",
+      "to": "generation/snowy-owl/Animal - Raw Audition.blend",
+      "bytes": 24024516
+    },
+    {
+      "from": "assets-source/animals/generation/spider-monkey/Animal - Raw Audition.blend",
+      "to": "generation/spider-monkey/Animal - Raw Audition.blend",
+      "bytes": 24769755
+    },
+    {
+      "from": "assets-source/animals/generation/spotted-hyena/Animal - Raw Audition.blend",
+      "to": "generation/spotted-hyena/Animal - Raw Audition.blend",
+      "bytes": 60552732
+    },
+    {
+      "from": "assets-source/animals/generation/spotted-tailed-quoll/Animal - Raw Audition.blend",
+      "to": "generation/spotted-tailed-quoll/Animal - Raw Audition.blend",
+      "bytes": 21054398
+    },
+    {
+      "from": "assets-source/animals/generation/squirrel/Animal - Raw Audition.blend",
+      "to": "generation/squirrel/Animal - Raw Audition.blend",
+      "bytes": 15397360
+    },
+    {
+      "from": "assets-source/animals/generation/stork/Animal - Raw Audition.blend",
+      "to": "generation/stork/Animal - Raw Audition.blend",
+      "bytes": 17811615
+    },
+    {
+      "from": "assets-source/animals/generation/swan/Animal - Raw Audition.blend",
+      "to": "generation/swan/Animal - Raw Audition.blend",
+      "bytes": 23216149
+    },
+    {
+      "from": "assets-source/animals/generation/tamarin/Animal - Raw Audition.blend",
+      "to": "generation/tamarin/Animal - Raw Audition.blend",
+      "bytes": 27949638
+    },
+    {
+      "from": "assets-source/animals/generation/tapir/Animal - Raw Audition.blend",
+      "to": "generation/tapir/Animal - Raw Audition.blend",
+      "bytes": 72109661
+    },
+    {
+      "from": "assets-source/animals/generation/tern/Animal - Owner Corrected.blend",
+      "to": "generation/tern/Animal - Owner Corrected.blend",
+      "bytes": 36243286
+    },
+    {
+      "from": "assets-source/animals/generation/tern/Animal - Raw Audition.blend",
+      "to": "generation/tern/Animal - Raw Audition.blend",
+      "bytes": 21782213
+    },
+    {
+      "from": "assets-source/animals/generation/tiger/Animal - Raw Audition.blend",
+      "to": "generation/tiger/Animal - Raw Audition.blend",
+      "bytes": 30547900
+    },
+    {
+      "from": "assets-source/animals/generation/tortoise/Animal - Raw Audition.blend",
+      "to": "generation/tortoise/Animal - Raw Audition.blend",
+      "bytes": 13407567
+    },
+    {
+      "from": "assets-source/animals/generation/toucan/Animal - Raw Audition.blend",
+      "to": "generation/toucan/Animal - Raw Audition.blend",
+      "bytes": 23113368
+    },
+    {
+      "from": "assets-source/animals/generation/turaco/Animal - Raw Audition.blend",
+      "to": "generation/turaco/Animal - Raw Audition.blend",
+      "bytes": 23441442
+    },
+    {
+      "from": "assets-source/animals/generation/turkey/Animal - Raw Audition.blend",
+      "to": "generation/turkey/Animal - Raw Audition.blend",
+      "bytes": 24065226
+    },
+    {
+      "from": "assets-source/animals/generation/venomous-snake/Animal - Motion Revision.blend",
+      "to": "generation/venomous-snake/Animal - Motion Revision.blend",
+      "bytes": 176182410
+    },
+    {
+      "from": "assets-source/animals/generation/venomous-snake/Animal - Raw Audition.blend",
+      "to": "generation/venomous-snake/Animal - Raw Audition.blend",
+      "bytes": 22747291
+    },
+    {
+      "from": "assets-source/animals/generation/vulture/Animal - Raw Audition.blend",
+      "to": "generation/vulture/Animal - Raw Audition.blend",
+      "bytes": 22338647
+    },
+    {
+      "from": "assets-source/animals/generation/wallaby/Animal - Raw Audition.blend",
+      "to": "generation/wallaby/Animal - Raw Audition.blend",
+      "bytes": 14180785
+    },
+    {
+      "from": "assets-source/animals/generation/walrus/Animal - Owner Corrected.blend",
+      "to": "generation/walrus/Animal - Owner Corrected.blend",
+      "bytes": 21063761
+    },
+    {
+      "from": "assets-source/animals/generation/walrus/Animal - Raw Audition.blend",
+      "to": "generation/walrus/Animal - Raw Audition.blend",
+      "bytes": 13602152
+    },
+    {
+      "from": "assets-source/animals/generation/warthog/Animal - Raw Audition.blend",
+      "to": "generation/warthog/Animal - Raw Audition.blend",
+      "bytes": 74601641
+    },
+    {
+      "from": "assets-source/animals/generation/weasel/Animal - Raw Audition.blend",
+      "to": "generation/weasel/Animal - Raw Audition.blend",
+      "bytes": 55213183
+    },
+    {
+      "from": "assets-source/animals/generation/whale/Animal - Owner Corrected.blend",
+      "to": "generation/whale/Animal - Owner Corrected.blend",
+      "bytes": 11440709
+    },
+    {
+      "from": "assets-source/animals/generation/whale/Animal - Raw Audition.blend",
+      "to": "generation/whale/Animal - Raw Audition.blend",
+      "bytes": 18066505
+    },
+    {
+      "from": "assets-source/animals/generation/wild-ass/Animal - Raw Audition.blend",
+      "to": "generation/wild-ass/Animal - Raw Audition.blend",
+      "bytes": 94910854
+    },
+    {
+      "from": "assets-source/animals/generation/wild-boar/Animal - Raw Audition.blend",
+      "to": "generation/wild-boar/Animal - Raw Audition.blend",
+      "bytes": 75261043
+    },
+    {
+      "from": "assets-source/animals/generation/wild-cattle/Animal - Raw Audition.blend",
+      "to": "generation/wild-cattle/Animal - Raw Audition.blend",
+      "bytes": 74203733
+    },
+    {
+      "from": "assets-source/animals/generation/wild-goat/Animal - Raw Audition.blend",
+      "to": "generation/wild-goat/Animal - Raw Audition.blend",
+      "bytes": 86043644
+    },
+    {
+      "from": "assets-source/animals/generation/wildebeest/Animal - Raw Audition.blend",
+      "to": "generation/wildebeest/Animal - Raw Audition.blend",
+      "bytes": 89813389
+    },
+    {
+      "from": "assets-source/animals/generation/wolf/Animal - Raw Audition.blend",
+      "to": "generation/wolf/Animal - Raw Audition.blend",
+      "bytes": 57966117
+    },
+    {
+      "from": "assets-source/animals/generation/wolverine/Animal - Raw Audition.blend",
+      "to": "generation/wolverine/Animal - Raw Audition.blend",
+      "bytes": 51138655
+    },
+    {
+      "from": "assets-source/animals/generation/wombat/Animal - Raw Audition.blend",
+      "to": "generation/wombat/Animal - Raw Audition.blend",
+      "bytes": 57728921
+    },
+    {
+      "from": "assets-source/animals/generation/woodpecker/Animal - Raw Audition.blend",
+      "to": "generation/woodpecker/Animal - Raw Audition.blend",
+      "bytes": 22959783
+    },
+    {
+      "from": "assets-source/animals/generation/yak/Animal - Raw Audition.blend",
+      "to": "generation/yak/Animal - Raw Audition.blend",
+      "bytes": 81853254
+    },
+    {
+      "from": "assets-source/animals/generation/zebra/Animal - Raw Audition.blend",
+      "to": "generation/zebra/Animal - Raw Audition.blend",
+      "bytes": 90771985
+    },
+    {
+      "from": "assets-source/animals/revisions/aardvark/Animal - Painted Species Review.blend",
+      "to": "revisions/aardvark/Animal - Painted Species Review.blend",
+      "bytes": 9556450
+    },
+    {
+      "from": "assets-source/animals/revisions/african-hunting-dog/Animal - Painted Species Review.blend",
+      "to": "revisions/african-hunting-dog/Animal - Painted Species Review.blend",
+      "bytes": 22599392
+    },
+    {
+      "from": "assets-source/animals/revisions/agouti/Animal - Painted Species Review.blend",
+      "to": "revisions/agouti/Animal - Painted Species Review.blend",
+      "bytes": 11966802
+    },
+    {
+      "from": "assets-source/animals/revisions/albatross/Animal - Painted Species Review.blend",
+      "to": "revisions/albatross/Animal - Painted Species Review.blend",
+      "bytes": 9215866
+    },
+    {
+      "from": "assets-source/animals/revisions/anteater/Animal - Painted Species Review.blend",
+      "to": "revisions/anteater/Animal - Painted Species Review.blend",
+      "bytes": 18812579
+    },
+    {
+      "from": "assets-source/animals/revisions/armadillo/Animal - Painted Species Review.blend",
+      "to": "revisions/armadillo/Animal - Painted Species Review.blend",
+      "bytes": 8775456
+    },
+    {
+      "from": "assets-source/animals/revisions/baboon/Animal - Painted Species Review.blend",
+      "to": "revisions/baboon/Animal - Painted Species Review.blend",
+      "bytes": 18446748
+    },
+    {
+      "from": "assets-source/animals/revisions/badger/Animal - Painted Species Review.blend",
+      "to": "revisions/badger/Animal - Painted Species Review.blend",
+      "bytes": 16777071
+    },
+    {
+      "from": "assets-source/animals/revisions/bank-vole/Animal - Painted Species Review.blend",
+      "to": "revisions/bank-vole/Animal - Painted Species Review.blend",
+      "bytes": 12941445
+    },
+    {
+      "from": "assets-source/animals/revisions/bear/Animal - Painted Species Review.blend",
+      "to": "revisions/bear/Animal - Painted Species Review.blend",
+      "bytes": 41273425
+    },
+    {
+      "from": "assets-source/animals/revisions/beaver/Animal - Painted Species Review.blend",
+      "to": "revisions/beaver/Animal - Painted Species Review.blend",
+      "bytes": 13835560
+    },
+    {
+      "from": "assets-source/animals/revisions/bison/Animal - Painted Species Review.blend",
+      "to": "revisions/bison/Animal - Painted Species Review.blend",
+      "bytes": 35048343
+    },
+    {
+      "from": "assets-source/animals/revisions/boa-constrictor/Animal - Painted Species Review.blend",
+      "to": "revisions/boa-constrictor/Animal - Painted Species Review.blend",
+      "bytes": 9398061
+    },
+    {
+      "from": "assets-source/animals/revisions/buffalo/Animal - Painted Species Review.blend",
+      "to": "revisions/buffalo/Animal - Painted Species Review.blend",
+      "bytes": 28575374
+    },
+    {
+      "from": "assets-source/animals/revisions/camel/Animal - Painted Species Review.blend",
+      "to": "revisions/camel/Animal - Painted Species Review.blend",
+      "bytes": 30812077
+    },
+    {
+      "from": "assets-source/animals/revisions/capuchin/Animal - Painted Species Review.blend",
+      "to": "revisions/capuchin/Animal - Painted Species Review.blend",
+      "bytes": 11170721
+    },
+    {
+      "from": "assets-source/animals/revisions/capybara/Animal - Painted Species Review.blend",
+      "to": "revisions/capybara/Animal - Painted Species Review.blend",
+      "bytes": 9291087
+    },
+    {
+      "from": "assets-source/animals/revisions/cassowary/Animal - Painted Species Review.blend",
+      "to": "revisions/cassowary/Animal - Painted Species Review.blend",
+      "bytes": 6408533
+    },
+    {
+      "from": "assets-source/animals/revisions/chimpanzee/Animal - Painted Species Review.blend",
+      "to": "revisions/chimpanzee/Animal - Painted Species Review.blend",
+      "bytes": 10523499
+    },
+    {
+      "from": "assets-source/animals/revisions/civet/Animal - Painted Species Review.blend",
+      "to": "revisions/civet/Animal - Painted Species Review.blend",
+      "bytes": 19695855
+    },
+    {
+      "from": "assets-source/animals/revisions/coastal-forage-fish-guild/Animal - Painted Species Review.blend",
+      "to": "revisions/coastal-forage-fish-guild/Animal - Painted Species Review.blend",
+      "bytes": 9943624
+    },
+    {
+      "from": "assets-source/animals/revisions/coastal-squid-guild/Animal - Painted Species Review.blend",
+      "to": "revisions/coastal-squid-guild/Animal - Painted Species Review.blend",
+      "bytes": 13726413
+    },
+    {
+      "from": "assets-source/animals/revisions/cockatoo/Animal - Painted Species Review.blend",
+      "to": "revisions/cockatoo/Animal - Painted Species Review.blend",
+      "bytes": 9421873
+    },
+    {
+      "from": "assets-source/animals/revisions/collared-peccary/Animal - Painted Species Review.blend",
+      "to": "revisions/collared-peccary/Animal - Painted Species Review.blend",
+      "bytes": 22410096
+    },
+    {
+      "from": "assets-source/animals/revisions/common-brushtail-possum/Animal - Painted Species Review.blend",
+      "to": "revisions/common-brushtail-possum/Animal - Painted Species Review.blend",
+      "bytes": 48254167
+    },
+    {
+      "from": "assets-source/animals/revisions/cormorant/Animal - Painted Species Review.blend",
+      "to": "revisions/cormorant/Animal - Painted Species Review.blend",
+      "bytes": 20418914
+    },
+    {
+      "from": "assets-source/animals/revisions/cotton-rat/Animal - Painted Species Review.blend",
+      "to": "revisions/cotton-rat/Animal - Painted Species Review.blend",
+      "bytes": 16743723
+    },
+    {
+      "from": "assets-source/animals/revisions/crane/Animal - Painted Species Review.blend",
+      "to": "revisions/crane/Animal - Painted Species Review.blend",
+      "bytes": 9659391
+    },
+    {
+      "from": "assets-source/animals/revisions/crocodile/Animal - Painted Species Review.blend",
+      "to": "revisions/crocodile/Animal - Painted Species Review.blend",
+      "bytes": 20907363
+    },
+    {
+      "from": "assets-source/animals/revisions/dolphin/Animal - Painted Species Review.blend",
+      "to": "revisions/dolphin/Animal - Painted Species Review.blend",
+      "bytes": 7067205
+    },
+    {
+      "from": "assets-source/animals/revisions/duck/Animal - Painted Species Review.blend",
+      "to": "revisions/duck/Animal - Painted Species Review.blend",
+      "bytes": 24982735
+    },
+    {
+      "from": "assets-source/animals/revisions/dugong/Animal - Painted Species Review.blend",
+      "to": "revisions/dugong/Animal - Painted Species Review.blend",
+      "bytes": 8056677
+    },
+    {
+      "from": "assets-source/animals/revisions/duiker/Animal - Painted Species Review.blend",
+      "to": "revisions/duiker/Animal - Painted Species Review.blend",
+      "bytes": 27361274
+    },
+    {
+      "from": "assets-source/animals/revisions/echidna/Animal - Painted Species Review.blend",
+      "to": "revisions/echidna/Animal - Painted Species Review.blend",
+      "bytes": 18404755
+    },
+    {
+      "from": "assets-source/animals/revisions/elephant/Animal - Painted Species Review.blend",
+      "to": "revisions/elephant/Animal - Painted Species Review.blend",
+      "bytes": 10154545
+    },
+    {
+      "from": "assets-source/animals/revisions/emu/Animal - Painted Species Review.blend",
+      "to": "revisions/emu/Animal - Painted Species Review.blend",
+      "bytes": 6244718
+    },
+    {
+      "from": "assets-source/animals/revisions/falcon/Animal - Painted Species Review.blend",
+      "to": "revisions/falcon/Animal - Painted Species Review.blend",
+      "bytes": 10349998
+    },
+    {
+      "from": "assets-source/animals/revisions/fish-eagle/Animal - Painted Species Review.blend",
+      "to": "revisions/fish-eagle/Animal - Painted Species Review.blend",
+      "bytes": 9640642
+    },
+    {
+      "from": "assets-source/animals/revisions/flamingo/Animal - Painted Species Review.blend",
+      "to": "revisions/flamingo/Animal - Painted Species Review.blend",
+      "bytes": 9320391
+    },
+    {
+      "from": "assets-source/animals/revisions/forest-eagle/Animal - Painted Species Review.blend",
+      "to": "revisions/forest-eagle/Animal - Painted Species Review.blend",
+      "bytes": 8432468
+    },
+    {
+      "from": "assets-source/animals/revisions/forest-hog/Animal - Painted Species Review.blend",
+      "to": "revisions/forest-hog/Animal - Painted Species Review.blend",
+      "bytes": 27094305
+    },
+    {
+      "from": "assets-source/animals/revisions/freshwater-predatory-fish-guild/Animal - Painted Species Review.blend",
+      "to": "revisions/freshwater-predatory-fish-guild/Animal - Painted Species Review.blend",
+      "bytes": 12445427
+    },
+    {
+      "from": "assets-source/animals/revisions/freshwater-turtle/Animal - Painted Species Review.blend",
+      "to": "revisions/freshwater-turtle/Animal - Painted Species Review.blend",
+      "bytes": 6961238
+    },
+    {
+      "from": "assets-source/animals/revisions/fruit-bat/Animal - Painted Species Review.blend",
+      "to": "revisions/fruit-bat/Animal - Painted Species Review.blend",
+      "bytes": 7999890
+    },
+    {
+      "from": "assets-source/animals/revisions/gazelle/Animal - Painted Species Review.blend",
+      "to": "revisions/gazelle/Animal - Painted Species Review.blend",
+      "bytes": 32490042
+    },
+    {
+      "from": "assets-source/animals/revisions/giant-panda/Animal - Painted Species Review.blend",
+      "to": "revisions/giant-panda/Animal - Painted Species Review.blend",
+      "bytes": 32472930
+    },
+    {
+      "from": "assets-source/animals/revisions/gibbon/Animal - Painted Species Review.blend",
+      "to": "revisions/gibbon/Animal - Painted Species Review.blend",
+      "bytes": 15592376
+    },
+    {
+      "from": "assets-source/animals/revisions/giraffe/Animal - Painted Species Review.blend",
+      "to": "revisions/giraffe/Animal - Painted Species Review.blend",
+      "bytes": 28189438
+    },
+    {
+      "from": "assets-source/animals/revisions/goose/Animal - Painted Species Review.blend",
+      "to": "revisions/goose/Animal - Painted Species Review.blend",
+      "bytes": 8544516
+    },
+    {
+      "from": "assets-source/animals/revisions/gorilla/Animal - Painted Species Review.blend",
+      "to": "revisions/gorilla/Animal - Painted Species Review.blend",
+      "bytes": 40769339
+    },
+    {
+      "from": "assets-source/animals/revisions/grass-rat/Animal - Painted Species Review.blend",
+      "to": "revisions/grass-rat/Animal - Painted Species Review.blend",
+      "bytes": 8809471
+    },
+    {
+      "from": "assets-source/animals/revisions/grey-heron/Animal - Painted Species Review.blend",
+      "to": "revisions/grey-heron/Animal - Painted Species Review.blend",
+      "bytes": 10207843
+    },
+    {
+      "from": "assets-source/animals/revisions/ground-squirrel/Animal - Painted Species Review.blend",
+      "to": "revisions/ground-squirrel/Animal - Painted Species Review.blend",
+      "bytes": 14152684
+    },
+    {
+      "from": "assets-source/animals/revisions/grouse/Animal - Painted Species Review.blend",
+      "to": "revisions/grouse/Animal - Painted Species Review.blend",
+      "bytes": 13403435
+    },
+    {
+      "from": "assets-source/animals/revisions/guanaco/Animal - Painted Species Review.blend",
+      "to": "revisions/guanaco/Animal - Painted Species Review.blend",
+      "bytes": 25059321
+    },
+    {
+      "from": "assets-source/animals/revisions/guereza/Animal - Painted Species Review.blend",
+      "to": "revisions/guereza/Animal - Painted Species Review.blend",
+      "bytes": 41824481
+    },
+    {
+      "from": "assets-source/animals/revisions/gull/Animal - Painted Species Review.blend",
+      "to": "revisions/gull/Animal - Painted Species Review.blend",
+      "bytes": 24395962
+    },
+    {
+      "from": "assets-source/animals/revisions/hare/Animal - Painted Species Review.blend",
+      "to": "revisions/hare/Animal - Painted Species Review.blend",
+      "bytes": 30314299
+    },
+    {
+      "from": "assets-source/animals/revisions/hawk/Animal - Painted Species Review.blend",
+      "to": "revisions/hawk/Animal - Painted Species Review.blend",
+      "bytes": 9973333
+    },
+    {
+      "from": "assets-source/animals/revisions/hedgehog/Animal - Painted Species Review.blend",
+      "to": "revisions/hedgehog/Animal - Painted Species Review.blend",
+      "bytes": 23470200
+    },
+    {
+      "from": "assets-source/animals/revisions/hippopotamus/Animal - Painted Species Review.blend",
+      "to": "revisions/hippopotamus/Animal - Painted Species Review.blend",
+      "bytes": 21851933
+    },
+    {
+      "from": "assets-source/animals/revisions/hornbill/Animal - Painted Species Review.blend",
+      "to": "revisions/hornbill/Animal - Painted Species Review.blend",
+      "bytes": 7307723
+    },
+    {
+      "from": "assets-source/animals/revisions/horse/Animal - Painted Species Review.blend",
+      "to": "revisions/horse/Animal - Painted Species Review.blend",
+      "bytes": 26896103
+    },
+    {
+      "from": "assets-source/animals/revisions/howler-monkey/Animal - Painted Species Review.blend",
+      "to": "revisions/howler-monkey/Animal - Painted Species Review.blend",
+      "bytes": 39975069
+    },
+    {
+      "from": "assets-source/animals/revisions/hummingbird/Animal - Painted Species Review.blend",
+      "to": "revisions/hummingbird/Animal - Painted Species Review.blend",
+      "bytes": 9191916
+    },
+    {
+      "from": "assets-source/animals/revisions/ibex/Animal - Painted Species Review.blend",
+      "to": "revisions/ibex/Animal - Painted Species Review.blend",
+      "bytes": 23908970
+    },
+    {
+      "from": "assets-source/animals/revisions/iguana/Animal - Painted Species Review.blend",
+      "to": "revisions/iguana/Animal - Painted Species Review.blend",
+      "bytes": 7859967
+    },
+    {
+      "from": "assets-source/animals/revisions/impala/Animal - Painted Species Review.blend",
+      "to": "revisions/impala/Animal - Painted Species Review.blend",
+      "bytes": 24960439
+    },
+    {
+      "from": "assets-source/animals/revisions/insectivorous-bat/Animal - Painted Species Review.blend",
+      "to": "revisions/insectivorous-bat/Animal - Painted Species Review.blend",
+      "bytes": 7547157
+    },
+    {
+      "from": "assets-source/animals/revisions/jaguar/Animal - Painted Species Review.blend",
+      "to": "revisions/jaguar/Animal - Painted Species Review.blend",
+      "bytes": 14777732
+    },
+    {
+      "from": "assets-source/animals/revisions/jerboa/Animal - Painted Species Review.blend",
+      "to": "revisions/jerboa/Animal - Painted Species Review.blend",
+      "bytes": 8518238
+    },
+    {
+      "from": "assets-source/animals/revisions/junglefowl/Animal - Painted Species Review.blend",
+      "to": "revisions/junglefowl/Animal - Painted Species Review.blend",
+      "bytes": 9102831
+    },
+    {
+      "from": "assets-source/animals/revisions/kingfisher/Animal - Painted Species Review.blend",
+      "to": "revisions/kingfisher/Animal - Painted Species Review.blend",
+      "bytes": 9782111
+    },
+    {
+      "from": "assets-source/animals/revisions/kiwi/Animal - Painted Species Review.blend",
+      "to": "revisions/kiwi/Animal - Painted Species Review.blend",
+      "bytes": 5844054
+    },
+    {
+      "from": "assets-source/animals/revisions/koala/Animal - Painted Species Review.blend",
+      "to": "revisions/koala/Animal - Painted Species Review.blend",
+      "bytes": 39148443
+    },
+    {
+      "from": "assets-source/animals/revisions/lemming/Animal - Painted Species Review.blend",
+      "to": "revisions/lemming/Animal - Painted Species Review.blend",
+      "bytes": 13246163
+    },
+    {
+      "from": "assets-source/animals/revisions/lemur/Animal - Painted Species Review.blend",
+      "to": "revisions/lemur/Animal - Painted Species Review.blend",
+      "bytes": 46919541
+    },
+    {
+      "from": "assets-source/animals/revisions/leopard/Animal - Painted Species Review.blend",
+      "to": "revisions/leopard/Animal - Painted Species Review.blend",
+      "bytes": 13203080
+    },
+    {
+      "from": "assets-source/animals/revisions/lion/Animal - Painted Species Review.blend",
+      "to": "revisions/lion/Animal - Painted Species Review.blend",
+      "bytes": 13506584
+    },
+    {
+      "from": "assets-source/animals/revisions/long-nosed-bandicoot/Animal - Painted Species Review.blend",
+      "to": "revisions/long-nosed-bandicoot/Animal - Painted Species Review.blend",
+      "bytes": 55979877
+    },
+    {
+      "from": "assets-source/animals/revisions/lynx/Animal - Painted Species Review.blend",
+      "to": "revisions/lynx/Animal - Painted Species Review.blend",
+      "bytes": 13287564
+    },
+    {
+      "from": "assets-source/animals/revisions/macaque/Animal - Painted Species Review.blend",
+      "to": "revisions/macaque/Animal - Painted Species Review.blend",
+      "bytes": 45654461
+    },
+    {
+      "from": "assets-source/animals/revisions/marmot/Animal - Painted Species Review.blend",
+      "to": "revisions/marmot/Animal - Painted Species Review.blend",
+      "bytes": 15467123
+    },
+    {
+      "from": "assets-source/animals/revisions/meerkat/Animal - Painted Species Review.blend",
+      "to": "revisions/meerkat/Animal - Painted Species Review.blend",
+      "bytes": 16724382
+    },
+    {
+      "from": "assets-source/animals/revisions/mongoose/Animal - Painted Species Review.blend",
+      "to": "revisions/mongoose/Animal - Painted Species Review.blend",
+      "bytes": 18535672
+    },
+    {
+      "from": "assets-source/animals/revisions/monitor-lizard/Animal - Painted Species Review.blend",
+      "to": "revisions/monitor-lizard/Animal - Painted Species Review.blend",
+      "bytes": 7406781
+    },
+    {
+      "from": "assets-source/animals/revisions/moose/Animal - Painted Species Review.blend",
+      "to": "revisions/moose/Animal - Painted Species Review.blend",
+      "bytes": 28214496
+    },
+    {
+      "from": "assets-source/animals/revisions/mouflon/Animal - Painted Species Review.blend",
+      "to": "revisions/mouflon/Animal - Painted Species Review.blend",
+      "bytes": 35040389
+    },
+    {
+      "from": "assets-source/animals/revisions/mouse/Animal - Painted Species Review.blend",
+      "to": "revisions/mouse/Animal - Painted Species Review.blend",
+      "bytes": 16045825
+    },
+    {
+      "from": "assets-source/animals/revisions/musk-ox/Animal - Painted Species Review.blend",
+      "to": "revisions/musk-ox/Animal - Painted Species Review.blend",
+      "bytes": 20866548
+    },
+    {
+      "from": "assets-source/animals/revisions/native-small-lizards-guild/Animal - Painted Species Review.blend",
+      "to": "revisions/native-small-lizards-guild/Animal - Painted Species Review.blend",
+      "bytes": 8926931
+    },
+    {
+      "from": "assets-source/animals/revisions/nutria/Animal - Painted Species Review.blend",
+      "to": "revisions/nutria/Animal - Painted Species Review.blend",
+      "bytes": 22749686
+    },
+    {
+      "from": "assets-source/animals/revisions/ocelot/Animal - Painted Species Review.blend",
+      "to": "revisions/ocelot/Animal - Painted Species Review.blend",
+      "bytes": 13984868
+    },
+    {
+      "from": "assets-source/animals/revisions/orangutan/Animal - Painted Species Review.blend",
+      "to": "revisions/orangutan/Animal - Painted Species Review.blend",
+      "bytes": 9305120
+    },
+    {
+      "from": "assets-source/animals/revisions/orca/Animal - Painted Species Review.blend",
+      "to": "revisions/orca/Animal - Painted Species Review.blend",
+      "bytes": 6284632
+    },
+    {
+      "from": "assets-source/animals/revisions/oryx/Animal - Painted Species Review.blend",
+      "to": "revisions/oryx/Animal - Painted Species Review.blend",
+      "bytes": 22683488
+    },
+    {
+      "from": "assets-source/animals/revisions/ostrich/Animal - Painted Species Review.blend",
+      "to": "revisions/ostrich/Animal - Painted Species Review.blend",
+      "bytes": 7037114
+    },
+    {
+      "from": "assets-source/animals/revisions/otter/Animal - Painted Species Review.blend",
+      "to": "revisions/otter/Animal - Painted Species Review.blend",
+      "bytes": 19166918
+    },
+    {
+      "from": "assets-source/animals/revisions/owl/Animal - Painted Species Review.blend",
+      "to": "revisions/owl/Animal - Painted Species Review.blend",
+      "bytes": 9467040
+    },
+    {
+      "from": "assets-source/animals/revisions/paca/Animal - Painted Species Review.blend",
+      "to": "revisions/paca/Animal - Painted Species Review.blend",
+      "bytes": 9520379
+    },
+    {
+      "from": "assets-source/animals/revisions/pangolin/Animal - Painted Species Review.blend",
+      "to": "revisions/pangolin/Animal - Painted Species Review.blend",
+      "bytes": 48727044
+    },
+    {
+      "from": "assets-source/animals/revisions/parrot/Animal - Painted Species Review.blend",
+      "to": "revisions/parrot/Animal - Painted Species Review.blend",
+      "bytes": 9918621
+    },
+    {
+      "from": "assets-source/animals/revisions/peafowl/Animal - Painted Species Review.blend",
+      "to": "revisions/peafowl/Animal - Painted Species Review.blend",
+      "bytes": 6934672
+    },
+    {
+      "from": "assets-source/animals/revisions/pelican/Animal - Painted Species Review.blend",
+      "to": "revisions/pelican/Animal - Painted Species Review.blend",
+      "bytes": 10009700
+    },
+    {
+      "from": "assets-source/animals/revisions/penguin/Animal - Painted Species Review.blend",
+      "to": "revisions/penguin/Animal - Painted Species Review.blend",
+      "bytes": 25795731
+    },
+    {
+      "from": "assets-source/animals/revisions/pheasant/Animal - Painted Species Review.blend",
+      "to": "revisions/pheasant/Animal - Painted Species Review.blend",
+      "bytes": 10735521
+    },
+    {
+      "from": "assets-source/animals/revisions/pigeon/Animal - Painted Species Review.blend",
+      "to": "revisions/pigeon/Animal - Painted Species Review.blend",
+      "bytes": 9542145
+    },
+    {
+      "from": "assets-source/animals/revisions/pika/Animal - Painted Species Review.blend",
+      "to": "revisions/pika/Animal - Painted Species Review.blend",
+      "bytes": 9956351
+    },
+    {
+      "from": "assets-source/animals/revisions/platypus/Animal - Painted Species Review.blend",
+      "to": "revisions/platypus/Animal - Painted Species Review.blend",
+      "bytes": 43878138
+    },
+    {
+      "from": "assets-source/animals/revisions/polar-bear/Animal - Painted Species Review.blend",
+      "to": "revisions/polar-bear/Animal - Painted Species Review.blend",
+      "bytes": 30676387
+    },
+    {
+      "from": "assets-source/animals/revisions/porcupine/Animal - Painted Species Review.blend",
+      "to": "revisions/porcupine/Animal - Painted Species Review.blend",
+      "bytes": 20152516
+    },
+    {
+      "from": "assets-source/animals/revisions/pronghorn/Animal - Painted Species Review.blend",
+      "to": "revisions/pronghorn/Animal - Painted Species Review.blend",
+      "bytes": 30858521
+    },
+    {
+      "from": "assets-source/animals/revisions/puffin/Animal - Painted Species Review.blend",
+      "to": "revisions/puffin/Animal - Painted Species Review.blend",
+      "bytes": 21249979
+    },
+    {
+      "from": "assets-source/animals/revisions/puma/Animal - Painted Species Review.blend",
+      "to": "revisions/puma/Animal - Painted Species Review.blend",
+      "bytes": 12916269
+    },
+    {
+      "from": "assets-source/animals/revisions/python/Animal - Painted Species Review.blend",
+      "to": "revisions/python/Animal - Painted Species Review.blend",
+      "bytes": 42879440
+    },
+    {
+      "from": "assets-source/animals/revisions/quail/Animal - Painted Species Review.blend",
+      "to": "revisions/quail/Animal - Painted Species Review.blend",
+      "bytes": 14264974
+    },
+    {
+      "from": "assets-source/animals/revisions/rabbit/Animal - Painted Species Review.blend",
+      "to": "revisions/rabbit/Animal - Painted Species Review.blend",
+      "bytes": 19367528
+    },
+    {
+      "from": "assets-source/animals/revisions/raccoon/Animal - Painted Species Review.blend",
+      "to": "revisions/raccoon/Animal - Painted Species Review.blend",
+      "bytes": 22604394
+    },
+    {
+      "from": "assets-source/animals/revisions/raven/Animal - Painted Species Review.blend",
+      "to": "revisions/raven/Animal - Painted Species Review.blend",
+      "bytes": 8369726
+    },
+    {
+      "from": "assets-source/animals/revisions/red-fox/Animal - Painted Species Review.blend",
+      "to": "revisions/red-fox/Animal - Painted Species Review.blend",
+      "bytes": 36866596
+    },
+    {
+      "from": "assets-source/animals/revisions/red-kangaroo/Animal - Painted Species Review.blend",
+      "to": "revisions/red-kangaroo/Animal - Painted Species Review.blend",
+      "bytes": 8850475
+    },
+    {
+      "from": "assets-source/animals/revisions/reindeer/Animal - Painted Species Review.blend",
+      "to": "revisions/reindeer/Animal - Painted Species Review.blend",
+      "bytes": 25237109
+    },
+    {
+      "from": "assets-source/animals/revisions/rhinoceros/Animal - Painted Species Review.blend",
+      "to": "revisions/rhinoceros/Animal - Painted Species Review.blend",
+      "bytes": 29321169
+    },
+    {
+      "from": "assets-source/animals/revisions/salamanders-guild/Animal - Painted Species Review.blend",
+      "to": "revisions/salamanders-guild/Animal - Painted Species Review.blend",
+      "bytes": 7499405
+    },
+    {
+      "from": "assets-source/animals/revisions/sea-lion/Animal - Painted Species Review.blend",
+      "to": "revisions/sea-lion/Animal - Painted Species Review.blend",
+      "bytes": 8212026
+    },
+    {
+      "from": "assets-source/animals/revisions/sea-otter/Animal - Painted Species Review.blend",
+      "to": "revisions/sea-otter/Animal - Painted Species Review.blend",
+      "bytes": 8264622
+    },
+    {
+      "from": "assets-source/animals/revisions/sea-turtle/Animal - Painted Species Review.blend",
+      "to": "revisions/sea-turtle/Animal - Painted Species Review.blend",
+      "bytes": 7113817
+    },
+    {
+      "from": "assets-source/animals/revisions/seal/Animal - Painted Species Review.blend",
+      "to": "revisions/seal/Animal - Painted Species Review.blend",
+      "bytes": 8516608
+    },
+    {
+      "from": "assets-source/animals/revisions/secretary-bird/Animal - Painted Species Review.blend",
+      "to": "revisions/secretary-bird/Animal - Painted Species Review.blend",
+      "bytes": 9529507
+    },
+    {
+      "from": "assets-source/animals/revisions/shark/Animal - Painted Species Review.blend",
+      "to": "revisions/shark/Animal - Painted Species Review.blend",
+      "bytes": 13114932
+    },
+    {
+      "from": "assets-source/animals/revisions/shorebird/Animal - Painted Species Review.blend",
+      "to": "revisions/shorebird/Animal - Painted Species Review.blend",
+      "bytes": 28446187
+    },
+    {
+      "from": "assets-source/animals/revisions/shrew/Animal - Painted Species Review.blend",
+      "to": "revisions/shrew/Animal - Painted Species Review.blend",
+      "bytes": 33058313
+    },
+    {
+      "from": "assets-source/animals/revisions/skunk/Animal - Painted Species Review.blend",
+      "to": "revisions/skunk/Animal - Painted Species Review.blend",
+      "bytes": 14978347
+    },
+    {
+      "from": "assets-source/animals/revisions/sloth/Animal - Painted Species Review.blend",
+      "to": "revisions/sloth/Animal - Painted Species Review.blend",
+      "bytes": 11120075
+    },
+    {
+      "from": "assets-source/animals/revisions/small-native-freshwater-fish-guild/Animal - Painted Species Review.blend",
+      "to": "revisions/small-native-freshwater-fish-guild/Animal - Painted Species Review.blend",
+      "bytes": 10871600
+    },
+    {
+      "from": "assets-source/animals/revisions/snowy-owl/Animal - Painted Species Review.blend",
+      "to": "revisions/snowy-owl/Animal - Painted Species Review.blend",
+      "bytes": 10681278
+    },
+    {
+      "from": "assets-source/animals/revisions/spider-monkey/Animal - Painted Species Review.blend",
+      "to": "revisions/spider-monkey/Animal - Painted Species Review.blend",
+      "bytes": 9106143
+    },
+    {
+      "from": "assets-source/animals/revisions/spotted-hyena/Animal - Painted Species Review.blend",
+      "to": "revisions/spotted-hyena/Animal - Painted Species Review.blend",
+      "bytes": 19253673
+    },
+    {
+      "from": "assets-source/animals/revisions/spotted-tailed-quoll/Animal - Painted Species Review.blend",
+      "to": "revisions/spotted-tailed-quoll/Animal - Painted Species Review.blend",
+      "bytes": 9582335
+    },
+    {
+      "from": "assets-source/animals/revisions/squirrel/Animal - Painted Species Review.blend",
+      "to": "revisions/squirrel/Animal - Painted Species Review.blend",
+      "bytes": 9213572
+    },
+    {
+      "from": "assets-source/animals/revisions/stork/Animal - Painted Species Review.blend",
+      "to": "revisions/stork/Animal - Painted Species Review.blend",
+      "bytes": 7431885
+    },
+    {
+      "from": "assets-source/animals/revisions/swan/Animal - Painted Species Review.blend",
+      "to": "revisions/swan/Animal - Painted Species Review.blend",
+      "bytes": 8783890
+    },
+    {
+      "from": "assets-source/animals/revisions/tamarin/Animal - Painted Species Review.blend",
+      "to": "revisions/tamarin/Animal - Painted Species Review.blend",
+      "bytes": 9633254
+    },
+    {
+      "from": "assets-source/animals/revisions/tapir/Animal - Painted Species Review.blend",
+      "to": "revisions/tapir/Animal - Painted Species Review.blend",
+      "bytes": 23783495
+    },
+    {
+      "from": "assets-source/animals/revisions/tern/Animal - Painted Species Review.blend",
+      "to": "revisions/tern/Animal - Painted Species Review.blend",
+      "bytes": 24414106
+    },
+    {
+      "from": "assets-source/animals/revisions/tiger/Animal - Painted Species Review.blend",
+      "to": "revisions/tiger/Animal - Painted Species Review.blend",
+      "bytes": 13221481
+    },
+    {
+      "from": "assets-source/animals/revisions/tortoise/Animal - Painted Species Review.blend",
+      "to": "revisions/tortoise/Animal - Painted Species Review.blend",
+      "bytes": 7244221
+    },
+    {
+      "from": "assets-source/animals/revisions/toucan/Animal - Painted Species Review.blend",
+      "to": "revisions/toucan/Animal - Painted Species Review.blend",
+      "bytes": 8758624
+    },
+    {
+      "from": "assets-source/animals/revisions/turaco/Animal - Painted Species Review.blend",
+      "to": "revisions/turaco/Animal - Painted Species Review.blend",
+      "bytes": 9252083
+    },
+    {
+      "from": "assets-source/animals/revisions/turkey/Animal - Painted Species Review.blend",
+      "to": "revisions/turkey/Animal - Painted Species Review.blend",
+      "bytes": 11329105
+    },
+    {
+      "from": "assets-source/animals/revisions/venomous-snake/Animal - Painted Species Review.blend",
+      "to": "revisions/venomous-snake/Animal - Painted Species Review.blend",
+      "bytes": 43192697
+    },
+    {
+      "from": "assets-source/animals/revisions/vulture/Animal - Painted Species Review.blend",
+      "to": "revisions/vulture/Animal - Painted Species Review.blend",
+      "bytes": 8504386
+    },
+    {
+      "from": "assets-source/animals/revisions/wallaby/Animal - Painted Species Review.blend",
+      "to": "revisions/wallaby/Animal - Painted Species Review.blend",
+      "bytes": 7523094
+    },
+    {
+      "from": "assets-source/animals/revisions/walrus/Animal - Painted Species Review.blend",
+      "to": "revisions/walrus/Animal - Painted Species Review.blend",
+      "bytes": 18514171
+    },
+    {
+      "from": "assets-source/animals/revisions/warthog/Animal - Painted Species Review.blend",
+      "to": "revisions/warthog/Animal - Painted Species Review.blend",
+      "bytes": 22866145
+    },
+    {
+      "from": "assets-source/animals/revisions/weasel/Animal - Painted Species Review.blend",
+      "to": "revisions/weasel/Animal - Painted Species Review.blend",
+      "bytes": 19737004
+    },
+    {
+      "from": "assets-source/animals/revisions/whale/Animal - Painted Species Review.blend",
+      "to": "revisions/whale/Animal - Painted Species Review.blend",
+      "bytes": 11531472
+    },
+    {
+      "from": "assets-source/animals/revisions/wild-ass/Animal - Painted Species Review.blend",
+      "to": "revisions/wild-ass/Animal - Painted Species Review.blend",
+      "bytes": 23734753
+    },
+    {
+      "from": "assets-source/animals/revisions/wild-boar/Animal - Painted Species Review.blend",
+      "to": "revisions/wild-boar/Animal - Painted Species Review.blend",
+      "bytes": 35314415
+    },
+    {
+      "from": "assets-source/animals/revisions/wild-cattle/Animal - Painted Species Review.blend",
+      "to": "revisions/wild-cattle/Animal - Painted Species Review.blend",
+      "bytes": 24770542
+    },
+    {
+      "from": "assets-source/animals/revisions/wild-goat/Animal - Painted Species Review.blend",
+      "to": "revisions/wild-goat/Animal - Painted Species Review.blend",
+      "bytes": 35092484
+    },
+    {
+      "from": "assets-source/animals/revisions/wildebeest/Animal - Painted Species Review.blend",
+      "to": "revisions/wildebeest/Animal - Painted Species Review.blend",
+      "bytes": 27812407
+    },
+    {
+      "from": "assets-source/animals/revisions/wolf/Animal - Painted Species Review.blend",
+      "to": "revisions/wolf/Animal - Painted Species Review.blend",
+      "bytes": 34287480
+    },
+    {
+      "from": "assets-source/animals/revisions/wolverine/Animal - Painted Species Review.blend",
+      "to": "revisions/wolverine/Animal - Painted Species Review.blend",
+      "bytes": 15898938
+    },
+    {
+      "from": "assets-source/animals/revisions/wombat/Animal - Painted Species Review.blend",
+      "to": "revisions/wombat/Animal - Painted Species Review.blend",
+      "bytes": 16942007
+    },
+    {
+      "from": "assets-source/animals/revisions/woodpecker/Animal - Painted Species Review.blend",
+      "to": "revisions/woodpecker/Animal - Painted Species Review.blend",
+      "bytes": 9090322
+    },
+    {
+      "from": "assets-source/animals/revisions/yak/Animal - Painted Species Review.blend",
+      "to": "revisions/yak/Animal - Painted Species Review.blend",
+      "bytes": 23090730
+    },
+    {
+      "from": "assets-source/animals/revisions/zebra/Animal - Painted Species Review.blend",
+      "to": "revisions/zebra/Animal - Painted Species Review.blend",
+      "bytes": 26310100
+    },
+    {
+      "from": "assets-source/animals/corrections/buffalo/Animal - Painted Species Review.blend",
+      "to": "corrections/buffalo/Animal - Painted Species Review.blend",
+      "bytes": 36573784
+    },
+    {
+      "from": "assets-source/animals/corrections/hare/Animal - Painted Species Review.blend",
+      "to": "corrections/hare/Animal - Painted Species Review.blend",
+      "bytes": 45979525
+    },
+    {
+      "from": "assets-source/animals/corrections/mouflon/Animal - Painted Species Review.blend",
+      "to": "corrections/mouflon/Animal - Painted Species Review.blend",
+      "bytes": 35040389
+    },
+    {
+      "from": "assets-source/animals/corrections/rabbit/Animal - Painted Species Review.blend",
+      "to": "corrections/rabbit/Animal - Painted Species Review.blend",
+      "bytes": 46950828
+    },
+    {
+      "from": "assets-source/animals/corrections/raccoon/Animal - Painted Species Review.blend",
+      "to": "corrections/raccoon/Animal - Painted Species Review.blend",
+      "bytes": 33024807
+    },
+    {
+      "from": "assets-source/animals/corrections/red-fox/Animal - Painted Species Review.blend",
+      "to": "corrections/red-fox/Animal - Painted Species Review.blend",
+      "bytes": 95944343
+    },
+    {
+      "from": "assets-source/animals/corrections/wild-boar/Animal - Painted Species Review.blend",
+      "to": "corrections/wild-boar/Animal - Painted Species Review.blend",
+      "bytes": 35314415
+    },
+    {
+      "from": "assets-source/animals/corrections/wolf/Animal - Painted Species Review.blend",
+      "to": "corrections/wolf/Animal - Painted Species Review.blend",
+      "bytes": 37798382
+    },
+    {
+      "from": "assets-source/animals/painted/badger/Animal - Painted Species Review.blend",
+      "to": "painted/badger/Animal - Painted Species Review.blend",
+      "bytes": 16699487
+    },
+    {
+      "from": "assets-source/animals/painted/bear/Animal - Painted Species Review.blend",
+      "to": "painted/bear/Animal - Painted Species Review.blend",
+      "bytes": 41168351
+    },
+    {
+      "from": "assets-source/animals/painted/beaver/Animal - Painted Species Review.blend",
+      "to": "painted/beaver/Animal - Painted Species Review.blend",
+      "bytes": 13758921
+    },
+    {
+      "from": "assets-source/animals/painted/bison/Animal - Painted Species Review.blend",
+      "to": "painted/bison/Animal - Painted Species Review.blend",
+      "bytes": 34936969
+    },
+    {
+      "from": "assets-source/animals/painted/buffalo/Animal - Painted Species Review.blend",
+      "to": "painted/buffalo/Animal - Painted Species Review.blend",
+      "bytes": 28480056
+    },
+    {
+      "from": "assets-source/animals/painted/capuchin/Animal - Painted Species Review.blend",
+      "to": "painted/capuchin/Animal - Painted Species Review.blend",
+      "bytes": 11117868
+    },
+    {
+      "from": "assets-source/animals/painted/hare/Animal - Painted Species Review.blend",
+      "to": "painted/hare/Animal - Painted Species Review.blend",
+      "bytes": 19043399
+    },
+    {
+      "from": "assets-source/animals/painted/horse/Animal - Painted Species Review.blend",
+      "to": "painted/horse/Animal - Painted Species Review.blend",
+      "bytes": 26766426
+    },
+    {
+      "from": "assets-source/animals/painted/jaguar/Animal - Painted Species Review.blend",
+      "to": "painted/jaguar/Animal - Painted Species Review.blend",
+      "bytes": 14682041
+    },
+    {
+      "from": "assets-source/animals/painted/leopard/Animal - Painted Species Review.blend",
+      "to": "painted/leopard/Animal - Painted Species Review.blend",
+      "bytes": 13105556
+    },
+    {
+      "from": "assets-source/animals/painted/lion/Animal - Painted Species Review.blend",
+      "to": "painted/lion/Animal - Painted Species Review.blend",
+      "bytes": 13413689
+    },
+    {
+      "from": "assets-source/animals/painted/lynx/Animal - Painted Species Review.blend",
+      "to": "painted/lynx/Animal - Painted Species Review.blend",
+      "bytes": 13193753
+    },
+    {
+      "from": "assets-source/animals/painted/moose/Animal - Painted Species Review.blend",
+      "to": "painted/moose/Animal - Painted Species Review.blend",
+      "bytes": 28105573
+    },
+    {
+      "from": "assets-source/animals/painted/mouflon/Animal - Painted Species Review.blend",
+      "to": "painted/mouflon/Animal - Painted Species Review.blend",
+      "bytes": 34950190
+    },
+    {
+      "from": "assets-source/animals/painted/mouse/Animal - Painted Species Review.blend",
+      "to": "painted/mouse/Animal - Painted Species Review.blend",
+      "bytes": 15953503
+    },
+    {
+      "from": "assets-source/animals/painted/native-detritivorous-flies-guild/Animal - Painted Species Review.blend",
+      "to": "painted/native-detritivorous-flies-guild/Animal - Painted Species Review.blend",
+      "bytes": 3127967
+    },
+    {
+      "from": "assets-source/animals/painted/ocelot/Animal - Painted Species Review.blend",
+      "to": "painted/ocelot/Animal - Painted Species Review.blend",
+      "bytes": 13886541
+    },
+    {
+      "from": "assets-source/animals/painted/otter/Animal - Painted Species Review.blend",
+      "to": "painted/otter/Animal - Painted Species Review.blend",
+      "bytes": 19090256
+    },
+    {
+      "from": "assets-source/animals/painted/puma/Animal - Painted Species Review.blend",
+      "to": "painted/puma/Animal - Painted Species Review.blend",
+      "bytes": 12821909
+    },
+    {
+      "from": "assets-source/animals/painted/rabbit/Animal - Painted Species Review.blend",
+      "to": "painted/rabbit/Animal - Painted Species Review.blend",
+      "bytes": 18016373
+    },
+    {
+      "from": "assets-source/animals/painted/raccoon/Animal - Painted Species Review.blend",
+      "to": "painted/raccoon/Animal - Painted Species Review.blend",
+      "bytes": 22523821
+    },
+    {
+      "from": "assets-source/animals/painted/red-fox/Animal - Painted Species Review.blend",
+      "to": "painted/red-fox/Animal - Painted Species Review.blend",
+      "bytes": 33091538
+    },
+    {
+      "from": "assets-source/animals/painted/reindeer/Animal - Painted Species Review.blend",
+      "to": "painted/reindeer/Animal - Painted Species Review.blend",
+      "bytes": 25124579
+    },
+    {
+      "from": "assets-source/animals/painted/squirrel/Animal - Painted Species Review.blend",
+      "to": "painted/squirrel/Animal - Painted Species Review.blend",
+      "bytes": 9119643
+    },
+    {
+      "from": "assets-source/animals/painted/tiger/Animal - Painted Species Review.blend",
+      "to": "painted/tiger/Animal - Painted Species Review.blend",
+      "bytes": 12934645
+    },
+    {
+      "from": "assets-source/animals/painted/wild-boar/Animal - Painted Species Review.blend",
+      "to": "painted/wild-boar/Animal - Painted Species Review.blend",
+      "bytes": 35261409
+    },
+    {
+      "from": "assets-source/animals/painted/wild-goat/Animal - Painted Species Review.blend",
+      "to": "painted/wild-goat/Animal - Painted Species Review.blend",
+      "bytes": 35007429
+    },
+    {
+      "from": "assets-source/animals/painted/wolf/Animal - Painted Species Review.blend",
+      "to": "painted/wolf/Animal - Painted Species Review.blend",
+      "bytes": 34162286
+    },
+    {
+      "from": "assets-source/animals/repairs/hare/Animal - Run Repaired.blend",
+      "to": "repairs/hare/Animal - Run Repaired.blend",
+      "bytes": 30183639
+    },
+    {
+      "from": "assets-source/animals/repairs/rabbit/Animal - Run Repaired.blend",
+      "to": "repairs/rabbit/Animal - Run Repaired.blend",
+      "bytes": 28169692
+    },
+    {
+      "from": "assets-source/animals/repairs/red-fox/Animal - Motion Repaired.blend",
+      "to": "repairs/red-fox/Animal - Motion Repaired.blend",
+      "bytes": 92111450
+    },
+    {
+      "from": "assets-source/animals/repairs/tiger/Animal - Final Motion.blend",
+      "to": "repairs/tiger/Animal - Final Motion.blend",
+      "bytes": 33137264
+    }
+  ]
+}
