@@ -25,13 +25,33 @@ public sealed partial class LocalTerrainExplorer
         {
             Check(InitialViewReady&&(view.cullingMask&(1<<30))!=0,"The ordinary initial terrain reveal has enabled the exploration camera before "+name);
             bool held=paused,freeze=livingBenchmarkFreeze;paused=false;livingBenchmarkFreeze=true;landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);UpdateCamera();
+            // Unlike the normal ExploreTerrain entry this standalone harness
+            // returns from WorldGenRuntime.Start before camera registration.
+            // Isolate its actual game view from every bootstrap screen camera,
+            // not only whichever camera currently owns the MainCamera tag.
+            var cameras=FindObjectsByType<Camera>(FindObjectsInactive.Include,FindObjectsSortMode.None);
+            File.WriteAllLines(Path.Combine(output,name+"-all-cameras.txt"),cameras.Select(c=>"id="+c.GetInstanceID()+" name="+c.name+" actualView="+(c==view)+" enabled="+c.enabled+" active="+c.gameObject.activeInHierarchy+" tag="+c.tag+" depth="+c.depth+" display="+c.targetDisplay+" rect="+c.rect+" target="+(c.targetTexture==null?"screen":c.targetTexture.name)+" mask="+c.cullingMask+" world="+c.transform.position+" forward="+c.transform.forward));
+            var otherScreenCameras=cameras.Where(c=>c!=view&&c.enabled&&c.targetTexture==null).ToArray();
+            bool viewEnabled=view.enabled;var viewTarget=view.targetTexture;int viewDisplay=view.targetDisplay;var viewRect=view.rect;
+            foreach(var other in otherScreenCameras)other.enabled=false;view.enabled=true;view.targetTexture=null;view.targetDisplay=0;view.rect=new Rect(0,0,1,1);
+            try
+            {
             for(int i=0;i<12;i++)yield return null;
             if(name=="01-natural-village")
             {
                 var planes=GeometryUtility.CalculateFrustumPlanes(view);
                 Check(Objects().Any(c=>c.Blueprint!=null&&PermanentDwellings.Design(c.Blueprint.Design)&&campVisuals.TryGetValue(c.Id,out var visual)&&visual.Root.GetComponentsInChildren<MeshRenderer>().Any(r=>r.enabled&&r.gameObject.activeInHierarchy&&(view.cullingMask&(1<<r.gameObject.layer))!=0&&GeometryUtility.TestPlanesAABB(planes,r.bounds))),"A rendered generated household home lies inside the actual review camera frustum");
+                File.WriteAllLines(Path.Combine(output,name+"-render-scene.txt"),new[]{"owner world="+transform.position+" rotation="+transform.rotation+" scale="+transform.lossyScale+" terrainRootActive="+(terrainRoot?.activeInHierarchy??false)+" fog="+landMaterial.GetFloat("_FogDistance")}.Concat(Objects().Where(c=>campVisuals.ContainsKey(c.Id)).SelectMany(c=>campVisuals[c.Id].Root.GetComponentsInChildren<MeshRenderer>().Select(r=>"object="+c.Id+" renderer="+r.name+" layer="+r.gameObject.layer+" enabled="+r.enabled+" active="+r.gameObject.activeInHierarchy+" bounds="+r.bounds+" materials="+string.Join(",",r.sharedMaterials.Select(m=>m==null?"null":m.name+":"+m.shader.name+":supported="+m.shader.isSupported+":queue="+m.renderQueue))))));
             }
             yield return NpcLifeImage(output,name);File.WriteAllText(Path.Combine(output,name+"-camera.txt"),"camera="+view.transform.localPosition+" target="+focus+" anchor="+group.Anchor+" motion="+motion.X+","+motion.Y+","+motion.Z+" tiles="+TileCount+" camp visuals="+campVisuals.Count+" initialViewReady="+InitialViewReady+" cullingMask="+view.cullingMask);paused=held;livingBenchmarkFreeze=freeze;Debug.Log("NEOLITHIC VILLAGE IMAGE "+name);
+            if(name=="01-natural-village")
+            {
+                var surface=new RenderTexture(Screen.width,Screen.height,24);surface.Create();var active=RenderTexture.active;
+                try{view.targetTexture=surface;DrawScatter();DrawGroundCover();view.Render();RenderTexture.active=surface;var image=new Texture2D(surface.width,surface.height,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,surface.width,surface.height),0,0);image.Apply();File.WriteAllBytes(Path.Combine(output,name+"-actual-view.png"),image.EncodeToPNG());Destroy(image);}
+                finally{view.targetTexture=null;RenderTexture.active=active;surface.Release();Destroy(surface);}
+            }
+            }
+            finally{foreach(var other in otherScreenCameras)if(other!=null)other.enabled=true;view.enabled=viewEnabled;view.targetTexture=viewTarget;view.targetDisplay=viewDisplay;view.rect=viewRect;paused=held;livingBenchmarkFreeze=freeze;}
         }
         try
         {
@@ -111,13 +131,14 @@ public sealed partial class LocalTerrainExplorer
             Check(remaining==null||remaining.MassKg<inputKg-1e-8,"Grain processing debits the original finite input instead of cloning food");
             yield return Shot("04-named-grain-worker",worker.Root.transform.localPosition+new Vector3(3,2,4),worker.Root.transform.localPosition+Vector3.up*.8f);
             var seedField=plots.First(f=>f.NpcHousehold==worker.Resident.Household);
-            double sowDate=LivingClock.CalendarDay;bool sowSeason=false;
+            double sowDate=LivingClock.CalendarDay;bool sowSeason=false;var sowReasons=new HashSet<string>();
             for(int day=0;day<=365;day++)
             {
                 PlayerRules.CalendarOffsetSeconds=(sowDate+day)*SimulationTime.Day-SimulationTime.Seconds(sourceWorld.Prehistory)-PlayerRules.PendingHistorySeconds;
-                if(CropSiteReason(seedField.Crops.Founder,seedField.Position,seedField.Crops.Outline,seedField).Length==0){sowSeason=true;break;}
+                string why=CropSiteReason(seedField.Crops.Founder,seedField.Position,seedField.Crops.Outline,seedField);if(why.Length==0){sowSeason=true;break;}sowReasons.Add(why);
             }
-            Check(sowSeason,"The existing field has a real admissible next sowing season");
+            File.WriteAllLines(Path.Combine(output,"next-sowing-reasons.txt"),sowReasons);
+            Check(sowSeason,"The existing field has a real admissible next sowing season: "+string.Join("; ",sowReasons));
             Note("Explicit next-season calendar skip; one scheduled seed delivery to this existing field, not a completed full-size annual replant or natural harvest-season claim.");
             double ReserveKg()=>Inventory.Items.Where(p=>p.OwnerGroup==band&&p.OwnerHousehold==worker.Resident.Household&&NpcSeedReserve(p)&&!p.Id.StartsWith("npc-sowing-",StringComparison.Ordinal)&&p.CropId==seedField.Crops.Founder.CropId).Sum(p=>p.MassKg);
             double reserveBefore=ReserveKg(),deliveredBefore=NpcFieldSeedPool(seedField).Sum(p=>p.MassKg),travel=0;bool sawParcel=false;

@@ -47,7 +47,10 @@ public sealed partial class LocalTerrainExplorer
         {
             if(field.Kind!=CampKind.CropPatch||field.Crops==null||field.NpcGroup==0||field.ClearedWidthM<=0||field.ClearedDepthM<=0||!field.Id.StartsWith("npc-crop-",StringComparison.Ordinal))continue;
             TerrainHandoff.Coordinates(frame,field.Position,out double cx,out double cz);double a=field.Heading*Math.PI/180,dx=x-cx,dz=z-cz;
-            if(field.Crops.Outline.Contains(dx*Math.Cos(a)-dz*Math.Sin(a),dx*Math.Sin(a)+dz*Math.Cos(a)))return true;
+            var local=new V(dx*Math.Cos(a)-dz*Math.Sin(a),0,dx*Math.Sin(a)+dz*Math.Cos(a));
+            // Planetary direction quantisation moves reconstructed corners by
+            // millimetres; the cleared field includes its closed boundary.
+            if(field.Crops.Outline.Contains(local.X,local.Z)||(field.Crops.Outline.ClosestBoundaryPoint(local)-local).Length<=.02)return true;
         }
         return false;
     }
