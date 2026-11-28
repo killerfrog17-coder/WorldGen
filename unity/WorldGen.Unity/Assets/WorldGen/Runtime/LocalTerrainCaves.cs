@@ -97,7 +97,7 @@ public sealed partial class LocalTerrainExplorer
             var node=new GameObject("Rock passage "+section.Id,typeof(MeshFilter),typeof(MeshRenderer));node.layer=30;node.transform.SetParent(resident.Root.transform,false);
             node.GetComponent<MeshFilter>().sharedMesh=mesh;node.GetComponent<MeshRenderer>().sharedMaterial=CaveMaterial();
             var solid=new GameObject("Passage collision",typeof(MeshCollider));solid.layer=ScatterSolidLayer;solid.transform.SetParent(node.transform,false);solid.GetComponent<MeshCollider>().sharedMesh=mesh;
-            if(++resident.Installed==resident.Source.Sections.Length){resident.Published=true;resident.Root.SetActive(true);caveCutCount=-1;}
+            if(++resident.Installed==resident.Source.Sections.Length){resident.Published=true;resident.Root.SetActive(true);caveCutCount=-1;caveObjectLightAt=0;caveObjectsWereInside=true;}
             break;
         }
         if(caveOriginX!=originX||caveOriginZ!=originZ)

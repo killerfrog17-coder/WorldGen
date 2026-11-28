@@ -99,6 +99,11 @@ public sealed partial class LocalTerrainExplorer
             {yield return Walk(section.Center(.65),"outward passage "+section.Id);yield return Walk(section.Center(.05),"outward joint "+section.Id);}
             var start=cave.Sections[0];var direction=V.Tangent(start.Start,start.End);var outside=(start.Start-direction*(1.5/frame.RadiusM)).Unit;yield return Walk(outside,"the natural exit to the outdoor terrain");
             UpdateCaves();Check(activeCaveId==0,"Walking out returns to surface support without teleporting");
+            if(resuming)
+            {
+                paused=true;var mouth=Point(cave.Entrance,cave.EntranceFloorM);var forward=(Point(cave.Sections[0].End,cave.EntranceFloorM)-mouth).normalized;
+                landscapeReviewCamera=mouth-forward*10+Vector3.up*2.4f;landscapeReviewRotation=Quaternion.LookRotation(mouth+Vector3.up*1.3f-landscapeReviewCamera.Value,Vector3.up);yield return Shot("cave-mouth");landscapeReviewCamera=null;
+            }
             yield return Walk(cave.Sections[0].Center(.18),"back through the mouth from the outdoor terrain");UpdateCaves();Check(activeCaveId==cave.Id,"The natural entrance can also be entered from outside with ordinary collision");
             File.WriteAllLines(Path.Combine(output,"cave-checks.txt"),report);
         }

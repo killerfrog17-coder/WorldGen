@@ -23,7 +23,9 @@ void WorldGenCutCaveMouth(float3 positionWS)
         float roof=base+height*(.55+.45*sqrt(max(0,1-x*x)))+skew*(1-x*x);
         float signedX=lateral/(width*.5),phase=_WorldGenCaveCutRight[n].w;
         roof+=height*(.065*(sin(signedX*7+phase)+.45*sin(signedX*15-phase))*(.2+.8*(1-x*x))+.08*sin(phase+t*13+signedX*5)*wave*(1-x*x));
-        if(p.y>=floor-.025&&p.y<=roof+.025)clip(-1);
+        // Keep a small overlap behind the rock lip. The analytic profile and
+        // finite mesh triangles otherwise leave hairline sky leaks at scallops.
+        if(p.y>=floor+.02&&p.y<=roof-.12)clip(-1);
     }
 }
 #endif

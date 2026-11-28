@@ -40,6 +40,7 @@ public sealed partial class LocalTerrainExplorer
         float playerSky=CaveSky(activeCaveId,Position);if(humanPlayer!=null)ApplyCaveSky(humanPlayer.Root,playerSky);
         foreach(var pair in inventoryVisuals)
         {var p=Inventory.Find(pair.Key);if(p!=null)ApplyCaveSky(pair.Value,Inventory.Carried(p)?playerSky:CaveSky(p.CaveSystemId,p.Position));}
+        foreach(var c in Camp.Objects)if(c.CaveSystemId!=0&&campVisuals.TryGetValue(c.Id,out var visual))ApplyCaveSky(visual.Root,CaveSky(c.CaveSystemId,c.Position));
     }
     // These are object/player queries. Outdoor camp, vegetation and NPC ground
     // queries deliberately continue to use their existing surface support.
