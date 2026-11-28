@@ -36,6 +36,18 @@ public sealed partial class LocalTerrainExplorer
             foreach(var other in otherScreenCameras)other.enabled=false;view.enabled=true;view.targetTexture=null;view.targetDisplay=0;view.rect=new Rect(0,0,1,1);
             try
             {
+            // Streaming reveal follows the physical observer, not the detached
+            // diagnostic camera. Follow this shot in XZ and allow the unchanged
+            // terrain/vegetation fog transition to expose its whole subject.
+            double observerX=camera.x+originX,observerZ=camera.z+originZ;
+            motion.Place(observerX,observerZ,CampFloor(observerX,observerZ));motion.Flying=false;UpdateCamera();
+            double revealNeeded=Vector3.Distance(camera,focus)+64,revealUntil=Time.unscaledTimeAsDouble+180,revealReport=0;
+            while((!CenterReady||!AllReady&&terrainRevealRadius<revealNeeded||StreamingFogDistance<revealNeeded||renderedStreamingFog<revealNeeded||landMaterial.GetFloat("_FogDistance")<revealNeeded)&&Time.unscaledTimeAsDouble<revealUntil)
+            {
+                if(Time.unscaledTimeAsDouble>=revealReport){revealReport=Time.unscaledTimeAsDouble+3;File.WriteAllText(Path.Combine(output,name+"-reveal.txt"),"required="+revealNeeded+" centre="+CenterReady+" terrain="+terrainRevealRadius+" forest="+forestRevealRadius+" streamedFog="+StreamingFogDistance+" renderedFog="+renderedStreamingFog+" materialFog="+landMaterial.GetFloat("_FogDistance")+" observer="+motion.X+","+motion.Z+" camera="+camera);}
+                yield return null;
+            }
+            Check(CenterReady&&(AllReady||terrainRevealRadius>=revealNeeded)&&StreamingFogDistance>=revealNeeded&&renderedStreamingFog>=revealNeeded&&landMaterial.GetFloat("_FogDistance")>=revealNeeded,"The real observer's ordinary terrain and fog reveal cover the subject and surrounding 64m before "+name);
             for(int i=0;i<12;i++)yield return null;
             if(name=="01-natural-village")
             {
@@ -43,13 +55,7 @@ public sealed partial class LocalTerrainExplorer
                 Check(Objects().Any(c=>c.Blueprint!=null&&PermanentDwellings.Design(c.Blueprint.Design)&&campVisuals.TryGetValue(c.Id,out var visual)&&visual.Root.GetComponentsInChildren<MeshRenderer>().Any(r=>r.enabled&&r.gameObject.activeInHierarchy&&(view.cullingMask&(1<<r.gameObject.layer))!=0&&GeometryUtility.TestPlanesAABB(planes,r.bounds))),"A rendered generated household home lies inside the actual review camera frustum");
                 File.WriteAllLines(Path.Combine(output,name+"-render-scene.txt"),new[]{"owner world="+transform.position+" rotation="+transform.rotation+" scale="+transform.lossyScale+" terrainRootActive="+(terrainRoot?.activeInHierarchy??false)+" fog="+landMaterial.GetFloat("_FogDistance")}.Concat(Objects().Where(c=>campVisuals.ContainsKey(c.Id)).SelectMany(c=>campVisuals[c.Id].Root.GetComponentsInChildren<MeshRenderer>().Select(r=>"object="+c.Id+" renderer="+r.name+" layer="+r.gameObject.layer+" enabled="+r.enabled+" active="+r.gameObject.activeInHierarchy+" bounds="+r.bounds+" materials="+string.Join(",",r.sharedMaterials.Select(m=>m==null?"null":m.name+":"+m.shader.name+":supported="+m.shader.isSupported+":queue="+m.renderQueue))))));
             }
-            yield return NpcLifeImage(output,name);File.WriteAllText(Path.Combine(output,name+"-camera.txt"),"camera="+view.transform.localPosition+" target="+focus+" anchor="+group.Anchor+" motion="+motion.X+","+motion.Y+","+motion.Z+" tiles="+TileCount+" camp visuals="+campVisuals.Count+" initialViewReady="+InitialViewReady+" cullingMask="+view.cullingMask);paused=held;livingBenchmarkFreeze=freeze;Debug.Log("NEOLITHIC VILLAGE IMAGE "+name);
-            if(name=="01-natural-village")
-            {
-                var surface=new RenderTexture(Screen.width,Screen.height,24);surface.Create();var active=RenderTexture.active;
-                try{view.targetTexture=surface;DrawScatter();DrawGroundCover();view.Render();RenderTexture.active=surface;var image=new Texture2D(surface.width,surface.height,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,surface.width,surface.height),0,0);image.Apply();File.WriteAllBytes(Path.Combine(output,name+"-actual-view.png"),image.EncodeToPNG());Destroy(image);}
-                finally{view.targetTexture=null;RenderTexture.active=active;surface.Release();Destroy(surface);}
-            }
+            yield return NpcLifeImage(output,name);File.WriteAllText(Path.Combine(output,name+"-camera.txt"),"camera="+view.transform.localPosition+" target="+focus+" anchor="+group.Anchor+" motion="+motion.X+","+motion.Y+","+motion.Z+" tiles="+TileCount+" camp visuals="+campVisuals.Count+" initialViewReady="+InitialViewReady+" cullingMask="+view.cullingMask+" subjectReveal="+revealNeeded+" materialFog="+landMaterial.GetFloat("_FogDistance"));paused=held;livingBenchmarkFreeze=freeze;Debug.Log("NEOLITHIC VILLAGE IMAGE "+name);
             }
             finally{foreach(var other in otherScreenCameras)if(other!=null)other.enabled=true;view.enabled=viewEnabled;view.targetTexture=viewTarget;view.targetDisplay=viewDisplay;view.rect=viewRect;paused=held;livingBenchmarkFreeze=freeze;}
         }
@@ -168,6 +174,11 @@ public sealed partial class LocalTerrainExplorer
             Check(expected.SequenceEqual(restored.Camp.Objects.Where(c=>c.NpcGroup==band&&c.NpcSite==site).Select(c=>c.Id).OrderBy(x=>x)),"Full current session Copy/Store/JSON retains exact village object and field identities");
             Check(restored.Livestock.Herds.Where(h=>h.Settlement==band).Select(h=>h.Id).SequenceEqual(packet.Livestock.Herds.Where(h=>h.Settlement==band).Select(h=>h.Id))&&restored.Livestock.Herds.Where(h=>h.Settlement==band).Sum(h=>h.Head)==herds.Sum(h=>h.Head),"Optional saved livestock retain exact herd identities and finite stock counts");
             Check(restored.Inventory.ToolResources.Single(r=>r.Id==NpcSowingWorkKey(seedField)).Work==retainedWork,"Current-session save retains the interrupted field labor");
+            var diskSave=System.Threading.Tasks.Task.Run(()=>new WorldLibrary(Path.GetFullPath(Path.Combine(output,"..","player-save-library"))).SaveNew("Cultivation village",sourceWorld,play:packet));
+            while(!diskSave.IsCompleted)yield return null;var savedEntry=diskSave.GetAwaiter().GetResult();
+            var diskRead=System.Threading.Tasks.Task.Run(()=>WorldLibrary.ReadPlaySession(savedEntry.SnapshotPath));while(!diskRead.IsCompleted)yield return null;
+            var diskSession=diskRead.GetAwaiter().GetResult();diskSession.Validate();
+            Check(expected.SequenceEqual(diskSession.Camp.Objects.Where(c=>c.NpcGroup==band&&c.NpcSite==site).Select(c=>c.Id).OrderBy(x=>x))&&diskSession.Inventory.ToolResources.Single(r=>r.Id==NpcSowingWorkKey(seedField)).Work==retainedWork&&packet.Inventory.CollectedNatural.SequenceEqual(diskSession.Inventory.CollectedNatural),"Normal binary save-library cold-read preserves actual village fields, interrupted labor and exact saved tree removals");
             File.WriteAllText(Path.Combine(output,"village-session.json"),WorldJson.Write(packet));
             File.WriteAllText(Path.Combine(output,"village-community.json"),WorldJson.Write(group.Residents));
             File.WriteAllText(Path.Combine(output,"village-worker-memory.json"),WorldJson.Write(NpcMemoryFor(worker.ResidentId)));
