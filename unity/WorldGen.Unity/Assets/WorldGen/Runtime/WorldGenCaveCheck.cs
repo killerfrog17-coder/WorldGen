@@ -25,6 +25,7 @@ public sealed partial class LocalTerrainExplorer
         var resident=caveResidents.Values.FirstOrDefault(c=>c.Published&&c.Source.Id==13834853544933457664UL)??caveResidents.Values.FirstOrDefault(c=>c.Published);
         Check(resident!=null,"A naturally admitted limestone cave has an actual published shell");var cave=resident.Source;
         Check(resident.Root.activeSelf&&resident.Root.GetComponentsInChildren<MeshCollider>().Length==cave.Sections.Length&&Shader.GetGlobalInt("_WorldGenCaveCutCount")>0,"Rock, physical shell and the three-dimensional terrain mouth publish together");
+        Check(resident.Root.GetComponentsInChildren<MeshRenderer>().All(r=>(view.cullingMask&(1<<r.gameObject.layer))!=0),"Every physical passage also belongs to the gameplay camera's visible layers");
         var previousKeyboard=Keyboard.current;var previousMouse=Mouse.current;bool mouseWasEnabled=previousMouse?.enabled==true;
         var keyboard=InputSystem.AddDevice<Keyboard>();var mouse=InputSystem.AddDevice<Mouse>();TestKeyboard(keyboard);keyboard.MakeCurrent();mouse.MakeCurrent();
         if(mouseWasEnabled)InputSystem.DisableDevice(previousMouse);
@@ -68,8 +69,25 @@ public sealed partial class LocalTerrainExplorer
                 Check(MovePossession(torch.Id,PossessionPlace.LeftHand),"A finite controlled torch fixture can be held in the cave");
                 Check(PortableFire.Light(torch,true,PlayerRules.SolarDays),"The ordinary portable-fire state lights the held torch");
                 paused=false;yield return Shot("cave-torch");Check(PortableFire.Burning(torch),"The actual torch remains alight underground");
+                Check(MovePossession(torch.Id,PossessionPlace.Ground),"The actual torch can be dropped onto the cave floor");
+                for(int i=0;i<45;i++)yield return null;
+                Check(torch.CaveSystemId==cave.Id&&torch.GroundOffsetM<.4&&MovePossession(torch.Id,PossessionPlace.LeftHand),"A physical dropped torch stays underground and can be picked up again");
+                float passageHeading=heading;CampObject bed=null,hearth=null;
+                foreach(var kind in new[]{CampKind.Bedding,CampKind.Fire})
+                {
+                    var bundle=PortableTechnology.Create(PossessionKind.DryGrass,Position);bundle.Id="cave-review-"+kind;SetCraftWorkArea(bundle);Inventory.Items.Add(bundle);ClaimPlayerItem(bundle);
+                    heading=passageHeading+(kind==CampKind.Bedding?90:-90);pitch=57;UpdateCamera();yield return null;
+                    BeginCampPlacement(bundle,kind);UpdateCampPlacement();Check(campPlaceValid,"Ordinary "+kind+" placement accepts the chamber floor: "+campPlaceReason);ConfirmCampPlacement();
+                    var placed=Camp.Objects.LastOrDefault(c=>c.Materials.Any(p=>p.Id==bundle.Id));
+                    Check(placed!=null&&placed.CaveSystemId==cave.Id&&Inventory.Find(bundle.Id)==null,"Placed "+kind+" consumes its material and retains its underground floor");
+                    if(kind==CampKind.Bedding)bed=placed;else hearth=placed;
+                }
+                var kindling=PortableTechnology.Create(PossessionKind.KindlingBundle,Position);SetCraftWorkArea(kindling);Inventory.Items.Add(kindling);ClaimPlayerItem(kindling);AddCampMaterial(hearth,kindling);
+                Check(PortableFire.Ignite(hearth,torch)&&hearth.Burning,"Finite kindling and carried flame light an actual cave hearth");
+                pitch=35;UpdateCamera();campUpdateAt=0;UpdateCamp();yield return Shot("cave-camp");
                 var saved=new PlaySession();StorePlayer(saved);saved.Settings=PlayerRules.Settings.Copy();var loaded=WorldJson.Read<PlaySession>(WorldJson.Write(saved));loaded.Validate();
                 Check(loaded.CaveSystemId==cave.Id&&Math.Abs(loaded.CaveEyeElevationM-saved.CaveEyeElevationM)<1e-9&&loaded.Inventory.Find(torch.Id)!=null,"Current session round-trip preserves cave identity, absolute eye height and actual held torch");
+                Check(loaded.Camp.Objects.Any(c=>c.Id==bed.Id&&c.CaveSystemId==cave.Id)&&loaded.Camp.Objects.Any(c=>c.Id==hearth.Id&&c.CaveSystemId==cave.Id&&c.Burning),"Current session round-trip preserves underground bedding and the material-backed hearth");
                 File.WriteAllText(Path.Combine(output,"cave-session.json"),WorldJson.Write(loaded));
                 paused=true;Teleport(loaded.PlayerPosition);RestoreCavePlayer(loaded);until=Time.unscaledTimeAsDouble+120;
                 while((caveRestorePending||!InitialViewReady)&&Time.unscaledTimeAsDouble<until)yield return null;

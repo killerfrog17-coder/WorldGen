@@ -94,8 +94,9 @@ public sealed partial class LocalTerrainExplorer
             if(resident.Published)continue;
             var section=resident.Source.Sections[resident.Installed];
             var mesh=LocalCaveMeshes.BuildSection(resident.Source,section.Id,frame);resident.Meshes.Add(mesh);
-            var node=new GameObject("Rock passage "+section.Id,typeof(MeshFilter),typeof(MeshRenderer),typeof(MeshCollider));node.layer=ScatterSolidLayer;node.transform.SetParent(resident.Root.transform,false);
-            node.GetComponent<MeshFilter>().sharedMesh=mesh;node.GetComponent<MeshRenderer>().sharedMaterial=CaveMaterial();node.GetComponent<MeshCollider>().sharedMesh=mesh;
+            var node=new GameObject("Rock passage "+section.Id,typeof(MeshFilter),typeof(MeshRenderer));node.layer=30;node.transform.SetParent(resident.Root.transform,false);
+            node.GetComponent<MeshFilter>().sharedMesh=mesh;node.GetComponent<MeshRenderer>().sharedMaterial=CaveMaterial();
+            var solid=new GameObject("Passage collision",typeof(MeshCollider));solid.layer=ScatterSolidLayer;solid.transform.SetParent(node.transform,false);solid.GetComponent<MeshCollider>().sharedMesh=mesh;
             if(++resident.Installed==resident.Source.Sections.Length){resident.Published=true;resident.Root.SetActive(true);caveCutCount=-1;}
             break;
         }
