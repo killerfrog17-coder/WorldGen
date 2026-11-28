@@ -25,6 +25,7 @@ sealed class NpcModelClient : IDisposable
     [Serializable] sealed class Template {public bool enable_thinking=false;}
     [Serializable] sealed class StreamOptions {public bool include_usage=true;}
     [Serializable] sealed class Request {public NpcChatMessage[] messages;public string model;public int max_tokens;public float temperature=.5f;public bool stream=true;public StreamOptions stream_options=new StreamOptions();public Template chat_template_kwargs=new Template();}
+    [Serializable] sealed class OpenAiRequest {public NpcChatMessage[] messages;public string model,reasoning_effort="none";public int max_completion_tokens;public bool stream=true,store=false;public StreamOptions stream_options=new StreamOptions();}
     [Serializable] sealed class AppliedTemplate {public string prompt;}
     [Serializable] sealed class Tokenized {public int[] tokens;}
     [Serializable] sealed class TokenizeRequest {public string content;public bool add_special=false,parse_special=true;}
@@ -89,7 +90,7 @@ sealed class NpcModelClient : IDisposable
     void ReleaseHost(){job.Dispose();try{if(owned!=null&&!owned.HasExited)owned.Kill();}catch{}owned?.Dispose();owned=null;endpoint=null;key=null;BackendInfo="Not loaded";}
     public async Task<string> Ask(string context,string targets,NpcDialogueTurn[] history=null,NpcDialogueTurn current=null,NpcHeardStatement[] statements=null,string[] socialActions=null,string[] customs=null)
     {
-        if(disposed||!Config.Enabled)throw new InvalidOperationException("NPC model is disabled or missing. Run scripts/setup-npc-ai.py, then /npcai on.");
+        if(disposed||!Config.Enabled)throw new InvalidOperationException("NPC AI is disabled. Enable it in Settings > AI.");
         if(IsBusy)throw new InvalidOperationException("An AI request is already running.");
         IsBusy=true;streamedSpeech="";LastFirstSpeechSeconds=LastSeconds=LastTokensPerSecond=0;LastGeneratedTokens=LastPromptTokens=0;requestCancellation=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);var watch=Stopwatch.StartNew();try{await Start();requestCancellation.Token.ThrowIfCancellationRequested();LastLoadSeconds=watch.Elapsed.TotalSeconds;Status="Thinking";Requests++;
         bool conversation=history!=null||current!=null||statements!=null;
@@ -97,7 +98,7 @@ sealed class NpcModelClient : IDisposable
         int historyLimit=history?.Length??0,statementLimit=8;
         request.messages=conversation?NpcConversationPrompt.Build(context,current,history,statements,Config.BriefReplies,Config.ContextTokens,Config.MaxTokens):new[]{
             new NpcChatMessage{role="system",content=SystemPrompt+(Config.BriefReplies?" Use one or two concise sentences, without padding.":"")},new NpcChatMessage{role="user",content=context}};
-        if(conversation&&string.IsNullOrWhiteSpace(Config.BaseUrl))
+        if(conversation&&!Config.UseOpenAi&&string.IsNullOrWhiteSpace(Config.BaseUrl))
         {
             while(await CountPromptTokens(request)+Config.MaxTokens+32>Config.ContextTokens)
             {
@@ -118,7 +119,20 @@ sealed class NpcModelClient : IDisposable
         if(socialActions?.Contains("support_custom")==true&&customs?.Length>0)
         {string choices="["+string.Join(",",customs.Select(c=>"\""+c+"\""))+"]";policy=","+fields.Replace("ACTIONS","[\"support_custom\"]").Replace("TARGETS","[\"player\"]").Replace("\"seconds\":{","\"proposal\":{\"type\":\"string\",\"enum\":"+choices+"},\"seconds\":{").Replace("\"required\":[","\"required\":[\"proposal\",");}
         string schema="{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"decision\",\"strict\":true,\"schema\":{\"anyOf\":["+moving+","+resting+community+policy+"]}}}";
-        string json=JsonUtility.ToJson(request);json=json.Substring(0,json.Length-1)+",\"response_format\":"+schema+"}";
+        if(Config.UseOpenAi)
+        {
+            // OpenAI strict output requires an object root, rather than the
+            // local server's discriminated anyOf. Runtime action/target checks
+            // still enforce the legal combinations before any action executes.
+            var actions=new[]{"speak","approach","flee","wait","rest","resume"}.Concat(socialActions??Array.Empty<string>()).Where(a=>a!="support_custom"||customs?.Length>0).Distinct();
+            string values="[null"+string.Concat((customs??Array.Empty<string>()).Select(c=>",\""+c+"\""))+"]";
+            string root=fields.Replace("ACTIONS","["+string.Join(",",actions.Select(a=>"\""+a+"\""))+"]").Replace("TARGETS",targets)
+                .Replace("\"seconds\":{","\"proposal\":{\"type\":[\"string\",\"null\"],\"enum\":"+values+"},\"seconds\":{").Replace("\"required\":[","\"required\":[\"proposal\",");
+            schema="{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"decision\",\"strict\":true,\"schema\":"+root+"}}";
+            request.messages[0].content+=" For speak, approach or flee, choose an actual target rather than none. Use proposal only for support_custom, choosing an offered custom; otherwise set proposal to null.";
+        }
+        string json=Config.UseOpenAi?JsonUtility.ToJson(new OpenAiRequest{messages=request.messages,model=Config.OpenAiModel,max_completion_tokens=Config.MaxTokens,reasoning_effort=Config.OpenAiReasoning}):JsonUtility.ToJson(request);
+        json=json.Substring(0,json.Length-1)+",\"response_format\":"+schema+"}";
         using(var message=new HttpRequestMessage(HttpMethod.Post,endpoint+"/v1/chat/completions"))
         {
             if(!string.IsNullOrEmpty(key))message.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
@@ -175,6 +189,12 @@ sealed class NpcModelClient : IDisposable
     {
         if(owned!=null&&owned.HasExited)ReleaseHost();
         if(endpoint!=null)return;
+        if(Config.UseOpenAi)
+        {
+            key=NpcOpenAiCredentials.AvailableKey();
+            if(string.IsNullOrWhiteSpace(key))throw new InvalidOperationException("Add your OpenAI API key in Settings > AI, or set OPENAI_API_KEY.");
+            endpoint="https://api.openai.com";BackendInfo="OpenAI / "+Config.OpenAiModel+" / reasoning "+Config.OpenAiReasoning;return;
+        }
         if(!string.IsNullOrWhiteSpace(Config.BaseUrl))
         {endpoint=Config.BaseUrl.TrimEnd('/');if(endpoint.EndsWith("/v1"))endpoint=endpoint.Substring(0,endpoint.Length-3);key=string.IsNullOrWhiteSpace(Config.ApiKeyEnvironment)?null:Environment.GetEnvironmentVariable(Config.ApiKeyEnvironment);return;}
         string executable=Config.ServerExecutable;

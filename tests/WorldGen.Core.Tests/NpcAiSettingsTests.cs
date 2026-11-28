@@ -30,6 +30,13 @@ static class NpcAiSettingsTests
         settings.Preset(2,16);Check(settings.Polling==0&&settings.Priority==-1&&settings.GpuReserveMiB==1024&&settings.InferenceFps==0,"Ordinary GPU preset reverses maximum-resource settings");
         settings.CudaServerPath="cuda-server";settings.Preset(3,16);Check(settings.ServerExecutable=="cuda-server"&&settings.GpuBackend=="cuda","Maximum preset can select the NVIDIA backend");
         settings.GpuBackend="vulkan";Check(settings.ServerExecutable=="gpu","Manual backend selection uses Vulkan executable");settings.GpuLayers=0;Check(settings.ServerExecutable=="cpu","CPU mode never launches a GPU backend");
+        settings.SelectOpenAi();
+        Check(settings.UseOpenAi&&settings.OpenAiModel=="gpt-5.6-luna"&&settings.OpenAiReasoning=="none"&&settings.InferenceFps==0,"Cloud selection defaults to Luna without local inference throttling");
+        Check(settings.ModelPath=="qwen.gguf"&&settings.ServerPath=="cpu"&&settings.GpuServerPath=="gpu","Cloud selection preserves installed local model and backend paths");
+        settings.MaxTokens=2048;settings.InferenceFps=15;settings.OpenAiReasoning="unsupported";settings.Normalize(16);
+        Check(settings.MaxTokens==2048&&settings.InferenceFps==0&&settings.OpenAiReasoning=="none","Cloud normalization allows reasoning allowance but never caps game FPS for inference");
+        settings.SelectModel(new NpcAiModel{Name="Qwen",Path="qwen.gguf",Family="qwen35",Layers=33});
+        Check(!settings.UseOpenAi&&settings.MaxTokens==384,"Selecting an installed model restores local mode and local output bounds");
         Console.WriteLine("AI settings checks PASS: "+n);
     }
 }
