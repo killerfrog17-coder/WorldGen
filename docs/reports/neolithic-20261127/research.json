@@ -1,0 +1,150 @@
+{
+  "title": "Neolithic content and implementation dependencies",
+  "date": "2026-11-27",
+  "status": "Research and architecture recommendation; no production implementation or build in this task",
+  "scope": "Regional cultivation, animal management, food production and homes using existing local and aggregate systems. No universal historical date, automatic cities, metal industry or global simulation of individual farms.",
+  "decisions": [
+    "Represent cultivation, reproductive herd management and inherited domestication traits separately. Managing wild plants or animals can precede recognizable domestic morphology; neither a planted patch nor a fed captive becomes domestic immediately.",
+    "Use regional adoption and food reliance to describe development. Southwest Asian cereals/caprines, East Asian millet/rice and European farming settlements are not one simultaneous package.",
+    "Pottery, polished axes, grinding stones, fishing, boats and permanent houses already exist in the game and also occur among hunter-gatherers. Reuse their functions rather than awarding duplicate Neolithic versions.",
+    "Retain hunting, gathering and fishing alongside food production. Do not label all permanent villages cities or require Jericho's exceptional tower and enclosure everywhere.",
+    "Keep metallurgy outside the core slice pending owner scope. Occasional native copper objects do not establish ore smelting or a bulk metal economy."
+  ],
+  "observable_first_slice": {
+    "crop_delivery": "Acquire real viable grain from an appropriate local seed-bearing plant, sow actual carried mass in a suitable irregular patch, wait through a finite growing season, harvest finite grain and straw, retain seed or consume it. Clean/thresh and grind grain with existing tools, then cook an actual meal with water and fire. NPC households perform the same material-backed work.",
+    "animal_delivery": "Acquire actual local founder animals and maintain a small managed caprine group. Age, sex, food, water, reproductive eligibility and elapsed gestation constrain births. Slaughter yields existing meat/hide/bone through the existing animal chain. This can follow the crop delivery as a second independently usable checkpoint.",
+    "home_delivery": "Reuse round, oval, sunken and free polygon plans. Add real daub or sun-dried mudbrick wall material, retaining timber and vegetation roofs where appropriate. Do not claim a complete Catalhoyuk house until flat accessible roofs, roof entry and ladders are actually playable.",
+    "acceptance": [
+      "Ordinary player UI acquires and consumes seed; processing seed as food removes its viability. Harvest cannot occur on the planting day and cannot exceed the finite patch stock.",
+      "Season, climate, moisture and safe site admission matter. Harvest must leave enough real seed for the next sowing; storage does not create seed.",
+      "Breeding requires living eligible founders and sufficient time and care; no births from a solitary animal or feeding reward. Capture, slaughter and births survive save/reentry without regenerating stock.",
+      "At least one naturally supported local farming household demonstrates NPC sowing/harvest or herd care from real stock. Regional adoption must become reachable through ordinary events rather than manually prefilled technologies.",
+      "Review one representative native crop, herd and house case at existing art quality before broad content expansion."
+    ]
+  },
+  "existing_reuse_and_dependencies": [
+    {
+      "area": "Annual crops",
+      "reuse": "WildPlantPatches local CampObject ownership, actual propagule consumption, site checks, calendar catch-up, player/NPC work and natural patch rendering.",
+      "missing": "Existing patches are roots and berries with regrowth, not annual cereals. Add genuine seed-bearing products and a finite annual seed-to-standing-crop-to-harvest cycle. Foraging currently gives SpecialistForm.Spike only RawFibre; derive grain availability from a suitable plant identity/ecology instead of making every spike edible or renaming roots as grain.",
+      "files": ["src/WorldGen.Core/WildPlantPatches.cs", "src/WorldGen.Core/Foraging.cs", "src/WorldGen.Core/CampState.cs", "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainWildPlots.cs"]
+    },
+    {
+      "area": "Food and toolkit",
+      "reuse": "PaleolithicProcessing already supplies a reusable grinding surface, meal and plant cakes with preserved nutrition; existing clay vessels, heating, water and stone/composite cutting tools support preparation.",
+      "missing": "Seed/grain identity and viability, grain cleaning/threshing, harvesting efficiency for an inset sickle using the existing microlith/haft/binding chain, and grain-to-meal cooking recipes. Reuse containers and stores; do not add cosmetic duplicates of axes, pots or querns.",
+      "files": ["src/WorldGen.Core/PaleolithicProcessing.cs", "src/WorldGen.Core/MesolithicCrafting.cs", "src/WorldGen.Core/PortableCrafting.cs", "src/WorldGen.Core/PlayerInventory.cs"]
+    },
+    {
+      "area": "Managed animals",
+      "reuse": "Existing local fauna, physical food/material outputs and persistent CompanionDogs lifecycle patterns. Approved motion bank confirms wild-goat, wild-cattle and wild-boar models.",
+      "missing": "Local capture/ownership and herd membership, age/sex and reproductive state, bounded births, care/grazing/water demand and saved deaths/moves. Start with the existing goat art; do not imply modern wool sheep or introduce a separate art bank before a playable loop exists.",
+      "files": ["src/WorldGen.Core/CompanionDogs.cs", "assets/fauna-motion/index.json"]
+    },
+    {
+      "area": "Homes",
+      "reuse": "PermanentDwellings and CampBlueprints already provide shared polygon outlines, timber frames, covers, excavation and optional low stone footings; HumanCampLayout provides households and physical construction work.",
+      "missing": "Wall material distinct from roof cover: daub and sun-dried mudbrick use actual clay, fibre, water and drying/work. Unfired bricks do not require fired pottery. A later bounded roof-profile/entry option is necessary for explicitly roof-linked Catalhoyuk-like housing; current gabled/radial roofs alone do not provide it.",
+      "files": ["src/WorldGen.Core/PermanentDwellings.cs", "src/WorldGen.Core/CampBlueprints.cs", "src/WorldGen.Core/HumanCampLayout.cs", "src/WorldGen.Core/HumanCampArchitecture.cs"]
+    },
+    {
+      "area": "Regional history",
+      "reuse": "Existing ForagerState cohorts/districts, innovation/adoption events and deterministic local realization.",
+      "missing": "A small appended technique set and aggregate managed-food/reliance evidence informed by suitable land, labor, seasonality, seed costs and grazing pressure. Crop farming cannot simply multiply food everywhere. Current 48 techniques use ulong innovation masks: a bounded core addition fits below 64; do not add a new graph framework speculatively.",
+      "files": ["src/WorldGen.Core/ForagerTechnology.cs", "src/WorldGen.Core/ForagerDevelopment.cs", "src/WorldGen.Core/RegionalEvents.cs"]
+    }
+  ],
+  "simulation_boundary": {
+    "global": "Only regional/cohort aggregates: adoption, cultivation/herding reliance, productive suitability and resource pressure, evaluated by existing asynchronous events. No global list of tribes, farms, fields, herd members or buildings.",
+    "local": "Generate nearby household plots, animal groups and buildings deterministically from regional evidence and site ecology. Save meaningful deviations: seed/harvest stocks, planting dates, ownership, capture, births, deaths, moves and construction. Advance local state on demand using elapsed time; never refill harvested or slaughtered stock on reload.",
+    "economy": "Seasonal harvested food less seed reserve, processing losses, care/labor and animal maintenance contributes to local and aggregate subsistence. Food production remains a risk-bearing activity alongside existing wild foods, not an unconditional population unlock."
+  },
+  "priorities": {
+    "essential": [
+      "One real annual cereal cycle and corresponding climate-suitable source; viable seed versus edible/processed grain.",
+      "Harvest, thresh/clean, grind, store and cook using existing tools and physical inputs.",
+      "One managed caprine breeding/care/meat loop with actual founder animals and saved deviations.",
+      "NPC use and naturally reachable regional adoption of the same capabilities.",
+      "Daub/mudbrick wall choice on existing plans, real construction materials, visible fields and modest pens/stores."
+    ],
+    "next_regional_content": [
+      "Pulses and regionally appropriate millet/rice cultivation. Rice water management requires its own correct terrain/water behavior rather than a wheat reskin.",
+      "Dairy when reproduction, lactation and offspring food costs exist; later processing into curds. Do not produce unlimited milk from all adult animals.",
+      "Flax/fibre spinning and weaving integrated with existing cordage/clothes; distinguish early caprine coats from later specialized wool production.",
+      "Additional cattle/pig husbandry after the caprine loop works, with appropriate habitat and feeding costs.",
+      "Denser linked mudbrick homes and real roof access where culturally appropriate; regional timber and stone homes remain valid."
+    ],
+    "optional_or_later_boundary": [
+      "Community towers, large enclosure works, collective ritual buildings, cemeteries and region-specific megaliths are contextual projects, not universal farming prerequisites.",
+      "Native copper objects are optional context; smelting, bulk metal tools, horse riding, chariots and urban districts require separate scope."
+    ]
+  },
+  "sources": [
+    {
+      "id": "jericho",
+      "url": "https://whc.unesco.org/en/list/1687/",
+      "type": "UNESCO World Heritage site description",
+      "supports": "A sizeable permanent Neolithic settlement beside Ain es-Sultan spring by the ninth to eighth millennia BCE, with tower, ditch and enclosure. Later Bronze Age urban development is distinct; these exceptional works should not define every early farming village."
+    },
+    {
+      "id": "catalhoyuk_houses",
+      "url": "https://www.catalhoyuk.com/sites/default/files/Catalhoyuk-Guidebook-ENGLISH.pdf",
+      "type": "Excavation project guidebook",
+      "supports": "Closely packed mudbrick houses, commonly entered through roofs, with internal hearth/oven, storage and platforms. Actual roof entry and a compatible roof form are required before claiming this specific architectural example."
+    },
+    {
+      "id": "asikli_herding",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8795544/",
+      "type": "Primary excavation and zooarchaeological study, PNAS 2022, doi:10.1073/pnas.2110930119",
+      "supports": "At Asikli Hoyuk, approximately 8400–7300 BCE, caprine management developed from capture-and-grow through limited reproduction to herding over about a millennium. Settlement architecture changed from round sunken wattle/daub and oval mudbrick to rectangular aboveground mudbrick. Wild foods continued to matter."
+    },
+    {
+      "id": "domestication_mosaic",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2575338/",
+      "type": "Smithsonian researcher synthesis of primary evidence, PNAS 2008, doi:10.1073/pnas.0801317105",
+      "supports": "Cultivation and herd management can precede morphological domestication by a millennium or more; Southwest Asian domestication and subsequent dispersal were geographically and chronologically varied. Supports separate management, inherited traits and economic reliance."
+    },
+    {
+      "id": "catalhoyuk_processing",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8191975/",
+      "type": "Primary archaeobotanical processing/storage study, PLOS ONE 2021, doi:10.1371/journal.pone.0252312",
+      "supports": "Cereals, pulses and wild fruits/nuts formed a flexible seasonal economy. Some glume wheats were stored as spikelets and processed as needed, while other cereals were cleaned earlier. Storage and processing are real labor steps, not instant raw-grain meals."
+    },
+    {
+      "id": "east_asian_crops",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1764861/",
+      "type": "Primary Yiluo archaeobotanical survey, PNAS 2006",
+      "supports": "Foxtail millet was the principal regional crop from the sixth millennium BCE, with broomcorn millet also present; rice and wheat had different introduction histories. A universal wheat-first world model would erase this variation."
+    },
+    {
+      "id": "farmer_tools",
+      "url": "https://en.natmus.dk/historical-knowledge/denmark/prehistoric-period-until-1050-ad/the-neolithic-period/farmers-hunters-and-warriors/the-tools-of-the-farmers/",
+      "type": "National Museum of Denmark collection interpretation",
+      "supports": "Axes, flint-inset sickles and saddle querns served farming and grain preparation. WorldGen already has axe and grinding functions; cereal harvesting/processing is the missing useful behavior."
+    },
+    {
+      "id": "regional_stone_homes",
+      "url": "https://www.historicenvironment.scot/visit/all/skara-brae/history-and-stories/",
+      "type": "Historic Environment Scotland, excavated monument interpretation",
+      "supports": "Skara Brae demonstrates regional stone slab houses, midden insulation, passages and central hearths. Stone housing is one environmental/cultural solution, not the default Neolithic building everywhere."
+    },
+    {
+      "id": "regional_timber_homes",
+      "url": "https://cms.nationalmuseumsni.org/sites/default/files/2022-09/nmni-ancient-ireland-7-where-did-neolithic-people-live_0.pdf",
+      "type": "National Museums Northern Ireland archaeological education resource",
+      "supports": "Neolithic timber-framed houses could use planks or wattle/daub and thatch, sometimes with internal divisions. Supports material variants on existing polygon plans rather than replacing all timber houses with stone or brick."
+    },
+    {
+      "id": "pottery_before_farming",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6077741/",
+      "type": "Primary hunter-gatherer pottery residue study",
+      "supports": "East Asian hunter-gatherer pottery and aquatic processing predate local farming. Pottery is neither a sufficient nor universal diagnostic of a Neolithic food economy."
+    },
+    {
+      "id": "metal_boundary",
+      "url": "https://discovery.ucl.ac.uk/id/eprint/1571679/1/Rehren_REVISION%20w%20figs%20EP%20ThR%20RPS.pdf",
+      "type": "Primary archaeometallurgical reassessment, Journal of Archaeological Science 2017",
+      "supports": "Reassessment of supposed Catalhoyuk smelting evidence finds accidental reduction of copper minerals rather than secure extractive metallurgy. Native copper working must be distinguished from smelting and later metal economies."
+    }
+  ]
+}
