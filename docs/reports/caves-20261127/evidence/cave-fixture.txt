@@ -1,0 +1,3 @@
+seed=11610541 scale=0.1 modelScale=0.1 radius=637100 lat=-24.2355899560971 lon=-94.6940535825102
+Caves 1 resident / 1 nearby · underground survey=
+ids=13834853544933457664

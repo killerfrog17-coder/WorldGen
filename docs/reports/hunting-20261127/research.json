@@ -3,7 +3,12 @@
   "kind": "Read-only code integration audit and proposed acceptance; no gameplay implementation or runtime verification",
   "observed_head": "2f65f0bc",
   "owner_decisions": {
-    "next_priority": ["Finish Mesolithic checkpoint", "Caves", "Hunting", "Neolithic/Copper"],
+    "next_priority": [
+      "Finish Mesolithic checkpoint",
+      "Caves",
+      "Hunting",
+      "Neolithic/Copper"
+    ],
     "vision": "Ordinary toggle enhances all hunting clues and visible animals only. No revelation through terrain, walls, foliage or other cover.",
     "skills": "No skill gates for this update. A general perception/investigation skill tree is future work; do not implement the tree or a gating framework now.",
     "scope": "Local evidence and regional/group aggregates, never global per-animal history. No new LLM or advanced NPC hunting."
@@ -102,7 +107,34 @@
     "Inspect one actual daylight and one dark/forest visual case early. Then run focused provenance/determinism/weather/save/occlusion checks once; measure representative travel/turning only after fixture readiness and focus are verified."
   ],
   "verification": {
-    "performed": ["Read repository code and shader sources", "Wrote this requested JSON recommendation", "Parsed the JSON artifact"],
-    "not_performed": ["Production source edits", "Builds", "GPU work", "Native gameplay/visual tests", "Performance measurements"]
-  }
+    "performed": [
+      "Read repository code and shader sources",
+      "Wrote this requested JSON recommendation",
+      "Parsed the JSON artifact"
+    ],
+    "not_performed": [
+      "Production source edits",
+      "Builds",
+      "GPU work",
+      "Native gameplay/visual tests",
+      "Performance measurements"
+    ]
+  },
+  "field_references": [
+    {
+      "title": "Maryland DNR: Tracks",
+      "url": "https://news.maryland.gov/dnr/2017/09/01/habichat-tracks/",
+      "application": "Soft soil, mud and sand preserve clearer prints. Gait/pad patterns vary by animal; footprints are not generic circles."
+    },
+    {
+      "title": "US Forest Service: Snow Tracking",
+      "url": "https://www.fs.usda.gov/psw/publications/documents/psw_gtr157/psw_gtr157_chapter5.pdf",
+      "application": "Snowfall and wind obscure tracks; melt alters/destroys prints. A fixed universal lifetime is insufficient."
+    },
+    {
+      "title": "New Mexico State University: Identifying and Preserving Wildlife Tracks",
+      "url": "https://pubs.nmsu.edu/_circulars/CR561/",
+      "application": "The same animal produces different-looking marks in dust, snow and mud; substrate influences legibility."
+    }
+  ]
 }

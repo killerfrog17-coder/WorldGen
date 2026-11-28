@@ -1,0 +1,19 @@
+PASS Initial terrain and the requested underground restore are ready
+PASS A naturally admitted limestone cave has an actual published shell
+PASS Rock, physical shell and the three-dimensional terrain mouth publish together
+PASS Every physical passage also belongs to the gameplay camera's visible layers
+PASS A fresh scene restores the saved underground eye height without raising the player to the roof
+PASS A fresh scene preserves the actual torch, hearth and saved clock without an artificial time jump
+PASS Ordinary W movement traverses outward passage 3
+PASS Ordinary W movement traverses outward joint 3
+PASS Ordinary W movement traverses outward passage 2
+PASS Ordinary W movement traverses outward joint 2
+PASS Ordinary W movement traverses outward passage 1
+PASS Ordinary W movement traverses outward joint 1
+PASS Ordinary W movement traverses outward passage 0
+PASS Ordinary W movement traverses outward joint 0
+PASS Ordinary W movement traverses the natural exit to the outdoor terrain
+PASS Walking out returns to surface support without teleporting
+PASS Ordinary W movement traverses back through the mouth from the outdoor terrain
+PASS The natural entrance can also be entered from outside with ordinary collision
+PASS no runtime errors or exceptions

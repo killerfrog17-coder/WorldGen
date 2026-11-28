@@ -1,0 +1,47 @@
+PASS Initial terrain and the requested underground restore are ready
+PASS A naturally admitted limestone cave has an actual published shell
+PASS Rock, physical shell and the three-dimensional terrain mouth publish together
+PASS Every physical passage also belongs to the gameplay camera's visible layers
+PASS The survival player enters the natural mouth using physical collision
+PASS Ordinary W movement traverses passage 0 at 0.2
+PASS Ordinary W movement traverses passage 0 at 0.45
+PASS Ordinary W movement traverses passage 0 at 0.7
+PASS Ordinary W movement traverses passage 0 at 0.95
+PASS Ordinary W movement traverses passage 1 at 0.2
+PASS Ordinary W movement traverses passage 1 at 0.45
+PASS Ordinary W movement traverses passage 1 at 0.7
+PASS Ordinary W movement traverses passage 1 at 0.95
+PASS Ordinary W movement traverses passage 2 at 0.2
+PASS Ordinary W movement traverses passage 2 at 0.45
+PASS Ordinary W movement traverses passage 2 at 0.7
+PASS Ordinary W movement traverses passage 2 at 0.95
+PASS Ordinary W movement traverses passage 3 at 0.2
+PASS Ordinary W movement traverses passage 3 at 0.5
+PASS The player remains underground beneath the actual surface
+PASS Physical movement agrees with the shared cave floor
+PASS A finite controlled torch fixture can be held in the cave
+PASS The ordinary portable-fire state lights the held torch
+PASS The actual torch remains alight underground
+PASS Held equipment loses outdoor daylight deep inside the cave
+PASS The actual torch can be dropped onto the cave floor
+PASS A physical dropped torch stays underground and can be picked up again
+PASS Ordinary Bedding placement accepts the chamber floor: Aim at reachable ground.
+PASS Placed Bedding consumes its material and retains its underground floor
+PASS Ordinary Fire placement accepts the chamber floor: Aim at reachable ground.
+PASS Placed Fire consumes its material and retains its underground floor
+PASS Finite kindling and carried flame light an actual cave hearth
+PASS Current session round-trip preserves cave identity, absolute eye height and actual held torch
+PASS Current session round-trip preserves underground bedding and the material-backed hearth
+PASS Rebuilding the local frame and cave restores the same underground position
+PASS Ordinary W movement traverses outward passage 3
+PASS Ordinary W movement traverses outward joint 3
+PASS Ordinary W movement traverses outward passage 2
+PASS Ordinary W movement traverses outward joint 2
+PASS Ordinary W movement traverses outward passage 1
+PASS Ordinary W movement traverses outward joint 1
+PASS Ordinary W movement traverses outward passage 0
+PASS Ordinary W movement traverses outward joint 0
+PASS Ordinary W movement traverses the natural exit to the outdoor terrain
+PASS Walking out returns to surface support without teleporting
+PASS Ordinary W movement traverses back through the mouth from the outdoor terrain
+PASS The natural entrance can also be entered from outside with ordinary collision

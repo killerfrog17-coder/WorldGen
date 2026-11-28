@@ -1,0 +1,42 @@
+{
+  "feature": "Sparse natural limestone caves",
+  "entry_source": "e4d2db65",
+  "final_source": "e4d2db65",
+  "core": {
+    "result": "PASS",
+    "checks": 66,
+    "command": "dotnet run --project tests/WorldGen.Core.Tests -c Release -- --caves-only"
+  },
+  "native_entry": {
+    "case": "entry-v6",
+    "result": "PASS",
+    "checks": 48,
+    "exit_code": 0,
+    "movement": "Actual survival W collision through all passages, exit and re-entry",
+    "materials": "Controlled finite torch, grass bedding and kindling; ordinary placement consumes materials",
+    "save": "Complete live-session copy with its real solar clock, inventory and cave camp, JSON round-trip and local frame/cave rebuild restore.",
+    "visuals": "Native mouth/unlit/torch/camp inspected; irregular rock profile and sealed entrance overlap. Actual forward movement enters/exits the natural opening."
+  },
+  "fresh_process_restore": {
+    "case": "resume-v2",
+    "result": "PASS",
+    "checks": 19,
+    "exit_code": 0,
+    "verified": [
+      "Saved underground height and cave identity",
+      "Held torch and finite-fuel hearth remain burning with the original saved clock",
+      "Physical outward traversal and ordinary re-entry"
+    ],
+    "visuals": "Native resumed camp image inspected; underground hearth/equipment lighting retained."
+  },
+  "performance": {
+    "status": "UNMEASURED",
+    "reason": "Owner has not given the promised PC-idle signal; native checks capped60 and not FPS evidence."
+  },
+  "limits": [
+    "Dry limestone only; no lava/sea/flooded/branched networks yet.",
+    "Natural systems are modest; no enormous fantasy halls are generated. Section-based representation provides a foundation, not finished large-city cave streaming.",
+    "Underground camp placement currently allows hearths and bedding. Surface NPC/animal cave navigation is not implemented."
+  ],
+  "selected_build": "slot-a / FULL6d9d0447 + ScriptsOnlye4d2db65"
+}
