@@ -134,7 +134,8 @@ public sealed partial class LocalTerrainExplorer
         }
         Check(deer.Blood!=null&&deer.Blood.Capture().Any(v=>v>0),"The wound paints local blood onto the original animal skin");
         deer.Bleeding=new BleedingState();BleedingRules.Wound(deer.Bleeding,.25,.9,1,.2,true);deer.Bleeding.LastUpdatedDays=PlayerRules.SolarDays;
-        DropBloodSign(deer.Spawn.Id,deer.Bleeding,deer.Planet,0,Time.unscaledTimeAsDouble+10);UpdateBloodSigns();
+        DropBloodSign(deer.Spawn.Id,deer.Bleeding,deer.Planet,0,Time.unscaledTimeAsDouble+10,deer.Spawn.Profile.slug,deer.Heading);UpdateBloodSigns();
+        for(int bloodFrame=0;bloodFrame<120&&(bloodTraceMesh==null||bloodBuildCursor>=0||bloodTraceMesh.vertexCount==0);bloodFrame++){yield return null;UpdateBloodSigns();}
         Check(Wildlife.BloodSigns.Count>0&&bloodTraceMesh!=null&&bloodTraceMesh.vertexCount>0,"A bleeding animal leaves saved terrain-fitted tracking signs");
         CaptureWildlife();var saved=WorldJson.Read<PlaySession>(WorldJson.Write(PlayerRules));saved.Validate();
         Check(saved.Wildlife.BloodSigns.Count>0&&saved.Wildlife.Individuals.Single(p=>p.Id==deer.Spawn.Id).Bleeding.Rate>0,"Full player save retains actual bleeding and the blood trail");
