@@ -65,7 +65,7 @@ public sealed partial class WorldGenRuntime
         terrainExplorer.OpenSharedWorldMap();yield return new WaitForEndOfFrame();
         Check(geographicSlots.Count>=resident&&geographicUploads<=uploads+4,"Reopening retains GPU geography without re-uploading the complete view");
         Check(Math.Abs(PlayCalendar.Seconds(play,SimulationTime.Seconds(world.Prehistory))-clock)<60,"Opening/reopening does not advance broad history or fast-forward time");
-        layer=preferredLayer=Layer.Climate;Refresh();humanOverlayOpacity=0;ApplyCachedDisplay();yield return Shot("05-climate-cells");
+        layer=preferredLayer=Layer.Climate;Refresh();humanOverlayOpacity=0;ApplyCachedDisplay();Check(surfaceMaterial.GetFloat("_MapDetailStyle")==0,"Changing to climate immediately removes terrain shading and uses its cell palette");yield return Shot("05-climate-cells");
         historyOverlay=HistoryOverlay.Technology;humanOverlayOpacity=.8f;UpdateHumanPalette();ApplyCachedDisplay();
         deadline=Time.realtimeSinceStartupAsDouble+30;while((humanPaletteJob!=null||humanPaletteReady!=null||humanPalettePending)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         Check(surfaceMaterial.GetFloat("_Simulation")>.5&&surfaceMaterial.GetFloat("_OverlayOpacity")>.5,"The gameplay map binds the same history overlay as the simulation map");

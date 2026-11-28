@@ -99,13 +99,9 @@ public sealed partial class WorldGenRuntime
             var k=tile.Key;geographicRects[count]=new Vector4((float)k.West,(float)k.North,(float)k.Width,(float)k.Height);
             geographicInfo[count]=new Vector4(slot,(float)tile.SpacingM,0,0);count++;
         }
-        geographicVisible=count;
+        geographicVisible=count;UpdateSharedMapStyle();
         if(!geographicWanted.All(available.ContainsKey))geographicTiles.Request(geographicWanted);
         geographicStatus=geographicTiles.Failed>0?"Map detail: "+geographicTiles.LastError:count>0?"Geographic detail cached":"Resident world map · preparing geographic detail";
-        float style=layer==Layer.Satellite?1:layer==Layer.Terrain||layer==Layer.FinalElevation?2:layer==Layer.Heightmap?3:layer==Layer.Relief?4:layer==Layer.Bathymetry?5:layer==Layer.TreeDensity?6:0;
-        // Numeric ocean/weather layers retain their real scalar values. The
-        // geographic water outline is still available through the river layer.
-        bool water=style>0||layer==Layer.Climate||layer==Layer.Ecoregions||layer==Layer.Biomes||layer==Layer.Soils||humanOverlayOpacity>0;
         if(geographicRiverRoot!=null)geographicRiverRoot.SetActive(showRivers);
         var displayed=new HashSet<GeographicMapKey>(display.Select(t=>t.Key));
         foreach(var pair in geographicRiverObjects)pair.Value.SetActive(displayed.Contains(pair.Key));
@@ -116,8 +112,17 @@ public sealed partial class WorldGenRuntime
             if(material==null)continue;material.SetTexture("_MapFields",geographicFields);material.SetTexture("_MapColors",geographicColors);
             material.SetTexture("_MapElevationLut",geographicElevationLut);
             material.SetVectorArray("_MapRects",geographicRects);material.SetVectorArray("_MapInfo",geographicInfo);
-            material.SetFloat("_MapDetailCount",count);material.SetFloat("_MapLongitude",centerLongitude);material.SetFloat("_MapDetailStyle",style);material.SetFloat("_MapDetailWater",water?1:0);
+            material.SetFloat("_MapDetailCount",count);material.SetFloat("_MapLongitude",centerLongitude);
         }
+    }
+    void UpdateSharedMapStyle()
+    {
+        float style=layer==Layer.Satellite?1:layer==Layer.Terrain||layer==Layer.FinalElevation?2:layer==Layer.Heightmap?3:layer==Layer.Relief?4:layer==Layer.Bathymetry?5:layer==Layer.TreeDensity?6:0;
+        // Numeric ocean/weather layers retain their real scalar values. The
+        // geographic water outline is still available through the river layer.
+        bool water=style>0||layer==Layer.Climate||layer==Layer.Ecoregions||layer==Layer.Biomes||layer==Layer.Soils||humanOverlayOpacity>0;
+        foreach(var material in new[]{surfaceMaterial,naturalMaterial,smallFeatureMaterial,riverMaterial,borderMaterial,geographicRiverMaterial})
+        {if(material!=null){material.SetFloat("_MapDetailStyle",style);material.SetFloat("_MapDetailWater",water?1:0);}}
     }
     void RemoveGeographicRivers(GeographicMapKey key)
     {

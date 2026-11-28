@@ -76,7 +76,7 @@ public sealed partial class WorldGenRuntime
                 kind=="plates"&&layer==Layer.Microplates || kind=="ecology"&&layer==Layer.Ecoregions || kind=="grid"+gridSpacing || kind=="history"&&(screen=="Simulation"||SharedWorldMapActive) || kind=="geography-rivers"&&showRivers&&VisibleProjection==Projection.Map);
             foreach(Transform copy in child)copy.gameObject.SetActive(copy.name=="copy0" || VisibleProjection==Projection.Map);
         }
-        ApplyHistoryBorders();RequestHistoryBorders();
+        ApplyHistoryBorders();RequestHistoryBorders();UpdateSharedMapStyle();geographicPollAt=0;
         committedOptions.Layer=layer;committedOptions.Wireframe=wireframe;committedOptions.ShowRivers=showRivers;committedOptions.GridSpacing=gridSpacing;
         return true;
     }
