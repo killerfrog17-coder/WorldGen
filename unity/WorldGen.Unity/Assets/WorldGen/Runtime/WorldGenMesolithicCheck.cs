@@ -24,6 +24,10 @@ public sealed partial class LocalTerrainExplorer
         InitializeInventory();PlayerRules.Mode=GameMode.Creative;ApplyPlayerMode();SetInventoryOpen(false);
         npcModel??=new NpcModelClient();npcModel.Config.Enabled=false; // This fixture only; never save model preferences.
         WeatherControl.Set("clear");PlayerRules.SetLocalSolarHour(11,Math.Atan2(Position.Y,Position.X)*180/Math.PI);SetDaylight(LocalSolarHour,skyYear);humanReviewBodyMask=0;
+        var args=Environment.GetCommandLineArgs();
+        if(args.Contains("--worldgen-mesolithic-dogs-review")){humanReviewBodyMask=-1;yield return CheckMesolithicDogsFlow(output,report);yield break;}
+        if(args.Contains("--worldgen-mesolithic-plants-review")){humanReviewBodyMask=-1;yield return CheckMesolithicPlantsFlow(output,report);yield break;}
+        if(args.Contains("--worldgen-mesolithic-water-review")&&!args.Contains("--worldgen-mesolithic-review")){humanReviewBodyMask=-1;yield return CheckMesolithicWaterFlow(output,report);yield break;}
         var created=new List<CampObject>();
         try
         {
@@ -58,5 +62,9 @@ public sealed partial class LocalTerrainExplorer
             File.WriteAllLines(Path.Combine(output,"house-sites.txt"),created.Select(c=>c.Blueprint.Design+" "+c.Position+" "+c.Blueprint.WidthM+" x "+c.Blueprint.DepthM));
         }
         finally{humanReviewBodyMask=-1;landscapeReviewCamera=null;CancelBlueprintWork();UpdateCamera();}
+        File.WriteAllLines(Path.Combine(output,"house-checks.txt"),report);
+        yield return CheckMesolithicPlantsFlow(output,report);
+        yield return CheckMesolithicDogsFlow(output,report);
+        if(args.Contains("--worldgen-mesolithic-water-review"))yield return CheckMesolithicWaterFlow(output,report);
     }
 }

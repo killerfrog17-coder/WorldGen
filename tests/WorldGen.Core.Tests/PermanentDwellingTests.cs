@@ -18,6 +18,12 @@ public static class PermanentDwellingTests
   HumanCampLayout.FitShelter(new CampObject{Kind=CampKind.Blueprint,Blueprint=concave},new double[9]);Check(CampBlueprints.Protection(concave,2,2,0,1).Rain==0,"Empty L notch is outside");Check(CampBlueprints.Protection(concave,-2,2,0,1).Rain>.8,"L wing is sheltered");
   double area=0;var floor=CampBlueprints.Components(concave).First(c=>c.Kind==CampPartKind.Floor);for(int i=0;i<floor.Points.Length;i+=4){var a=floor.Points[i];var b=floor.Points[i+1];var c=floor.Points[i+2];area+=V.Cross(b-a,c-a).Length*.5;var center=(a+b+c)/3;Check(concave.Footprint.Contains(center.X,center.Z),"Floor must not bridge notch");}Check(Math.Abs(area-concave.Footprint.Area)<.00001,"Floor area equals polygon area");
   foreach(var component in CampBlueprints.Components(concave).Where(c=>c.Kind==CampPartKind.Cover))for(int i=0;i<component.Points.Length;i+=4){var center=(component.Points[i]+component.Points[i+1]+component.Points[i+2])/3;Check(concave.Footprint.Contains(center.X,center.Z),"Roof preserves concavity");}
+  var timberPlan=CampBlueprints.Create(CampDesign.TimberRoundhouse,5,5);var post=CampBlueprints.Components(timberPlan).First(c=>c.Kind==CampPartKind.Post);
+  var sapling=new ScatterInstance{Id=731,Kind=ScatterKind.GeneratedTree,Variant=0,Position=new V(1,0,0),HeightM=6,WidthM=6};var pole=PermanentDwellings.SaplingPole(sapling,post);
+  Check(pole!=null&&CampBlueprints.Suitable(timberPlan,post,pole),"An actual substantial sapling can supply a structural post that thin fallen sticks cannot");
+  Check(pole.NaturalId==sapling.Id&&pole.HeightM< sapling.HeightM&&pole.MassKg>1&&pole.MassKg<24,"Structural timber preserves its finite physical tree source and carryable material dimensions");
+  sapling.WidthM=.1;Check(PermanentDwellings.SaplingPole(sapling,post)==null,"A slender shoot cannot produce a thicker post");
+  sapling.WidthM=6;sapling.HeightM=30;Check(PermanentDwellings.SaplingPole(sapling,post)==null,"This local sapling task does not instantly harvest a mature forest giant");
   Console.WriteLine("PASS "+checks+" permanent dwelling, material work and concave floor/roof checks");
  }
 }

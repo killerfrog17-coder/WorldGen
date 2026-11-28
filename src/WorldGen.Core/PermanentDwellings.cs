@@ -48,7 +48,7 @@ namespace WorldGen.Core
         }
         public static double Roof(CampBlueprint p,V at)
         {
-            if(p.Design==CampDesign.FreeformHouse)return Floor(p)+1.85+Math.Min(1.25,(p.Footprint.ClosestBoundaryPoint(at)-at).Length*.9);
+            if(p.Design==CampDesign.FreeformHouse)return Floor(p)+1.85+1.25*Math.Max(0,1-Math.Abs(at.X)/(p.WidthM*.5));
             double length=Math.Sqrt(at.X*at.X+at.Z*at.Z);if(length<1e-8)return Floor(p)+3.1;
             double dx=at.X/length,dz=at.Z/length,boundary=double.PositiveInfinity;var vertices=p.Footprint.Vertices;
             for(int i=0;i<vertices.Length;i++)
@@ -61,6 +61,16 @@ namespace WorldGen.Core
         }
         public static bool GroundPrepared(CampBlueprint p)
         {double required=Math.Max(600,p.Footprint.Area*(Excavation(p)>0?1500:300));foreach(var part in p.Parts)if(part.Key=="house-earth"&&part.WorkSeconds+1e-6>=required)return true;return false;}
+        public static Possession SaplingPole(ScatterInstance tree,CampComponent part)
+        {
+            if(tree.Kind!=ScatterKind.GeneratedTree||part.Kg>0||part.WidthM<=0||tree.HeightM<part.LengthM+.2||tree.HeightM>9)return null;
+            var wood=new TreeMorphology(tree.Variant);if(wood.Form!=TreeGrowthForm.BroadCrown&&wood.Form!=TreeGrowthForm.NeedleCrown)return null;
+            double diameter=part.WidthM*1.1,length=part.LengthM+.02;
+            if(tree.WidthM*wood.TrunkRadius*2<diameter)return null;
+            return new Possession{Id="sapling-pole-"+tree.Id.ToString("x16"),NaturalId=tree.Id,Kind=PossessionKind.TrimmedPole,Position=tree.Position,Place=PossessionPlace.Ground,
+                WidthM=diameter,DepthM=diameter,HeightM=length,MassKg=Math.PI*diameter*diameter*.25*length*wood.WoodDensityKgM3,
+                WoodSoundness=.9,WoodStraightness=.85,Variant=tree.Variant,Tint=wood.Heartwood,CellsWide=Math.Max(1,(int)Math.Ceiling(diameter/.1)),CellsHigh=Math.Max(1,(int)Math.Ceiling(length/.1))};
+        }
         public static List<CampComponent> Components(CampBlueprint p)
         {
             p.Footprint??=MakeFootprint(p);p.Footprint.Validate();var vertices=p.Footprint.Vertices;var triangles=p.Footprint.Triangulate();var result=new List<CampComponent>();int sequence=0;double floor=Floor(p),eaves=floor+1.85;
@@ -80,7 +90,9 @@ namespace WorldGen.Core
             void Wall(V a,V b,double low,double high)
             {
                 if((b-a).Length<.02||high-low<.02)return;
-                double area=(b-a).Length*(high-low);result.Add(new CampComponent{Key="house-wall-"+sequence++,Name="Woven wall panel",Kind=CampPartKind.Wall,Stage=2,Points=new[]{At(a,low),At(b,low),At(b,high),At(a,high)},Kg=Math.Max(.2,area*CampBlueprints.CoverKg(p.Cover)*1.1),Seconds=180+area*90});
+                if(p.Design==CampDesign.FreeformHouse&&a.X*b.X<-.000001){var ridge=a+(b-a)*(-a.X/(b.X-a.X));Wall(a,ridge,low,high);Wall(ridge,b,low,high);return;}
+                double topA=p.Design==CampDesign.FreeformHouse?Roof(p,a):high,topB=p.Design==CampDesign.FreeformHouse?Roof(p,b):high;
+                double area=(b-a).Length*((topA+topB)*.5-low);result.Add(new CampComponent{Key="house-wall-"+sequence++,Name="Woven wall panel",Kind=CampPartKind.Wall,Stage=2,Points=new[]{At(a,low),At(b,low),At(b,topB),At(a,topA)},Kg=Math.Max(.2,area*CampBlueprints.CoverKg(p.Cover)*1.1),Seconds=180+area*90});
             }
             var floors=new List<V>();for(int i=0;i<triangles.Length;i+=3){V a=vertices[triangles[i]],b=vertices[triangles[i+1]],c=vertices[triangles[i+2]];floors.AddRange(new[]{At(a,floor),At(b,floor),At(c,floor),At(c,floor)});}
             int door=EntranceEdge(p);
@@ -106,13 +118,14 @@ namespace WorldGen.Core
                 {
                     V x=a+(b-a)*(j/(double)bays),z=a+(b-a)*((j+1d)/bays);
                     double opening=Math.Min(1.05,length*.8),lo=.5-opening/(2*length),hi=.5+opening/(2*length),left=j/(double)bays,right=(j+1d)/bays;
-                    if(i!=door||left<lo||left>hi){Wood(At(x,GroundAt(p,x.X,x.Z)-.32),At(x,eaves+.08),.075,CampPartKind.Post);Bind(At(x,eaves));}Wood(At(x,eaves),At(z,eaves),.065);
+                    double top=p.Design==CampDesign.FreeformHouse?Roof(p,x):eaves;
+                    if(i!=door||left<lo||left>hi){Wood(At(x,GroundAt(p,x.X,x.Z)-.32),At(x,top+.08),.075,CampPartKind.Post);Bind(At(x,top));}Wood(At(x,eaves),At(z,eaves),.065);
                     if(i!=door){Wall(x,z,floor,eaves);continue;}
                     if(left<lo)Wall(x,a+(b-a)*Math.Min(right,lo),floor,eaves);
                     if(right>hi)Wall(a+(b-a)*Math.Max(left,hi),z,floor,eaves);
                     double start=Math.Max(left,lo),end=Math.Min(right,hi);if(end>start)Wall(a+(b-a)*start,a+(b-a)*end,floor+1.68,eaves);
                 }
-                if(i==door)foreach(double t in new[]{.5-Math.Min(1.05,length*.8)/(2*length),.5+Math.Min(1.05,length*.8)/(2*length)}){var jamb=a+(b-a)*t;Wood(At(jamb,GroundAt(p,jamb.X,jamb.Z)-.32),At(jamb,eaves+.08),.075,CampPartKind.Post);Bind(At(jamb,eaves));}
+                if(i==door)foreach(double t in new[]{.5-Math.Min(1.05,length*.8)/(2*length),.5+Math.Min(1.05,length*.8)/(2*length)}){var jamb=a+(b-a)*t;double top=p.Design==CampDesign.FreeformHouse?Roof(p,jamb):eaves;Wood(At(jamb,GroundAt(p,jamb.X,jamb.Z)-.32),At(jamb,top+.08),.075,CampPartKind.Post);Bind(At(jamb,top));}
             }
             // Generated round/oval houses have one coherent crown and radial
             // rafters. Concave drawn plans retain their genuinely empty notches.
@@ -126,9 +139,22 @@ namespace WorldGen.Core
                     if(depth>0){var xy=(x+y)*.5;var yz=(y+z)*.5;var zx=(z+x)*.5;Face(x,xy,zx,depth-1);Face(xy,y,yz,depth-1);Face(zx,yz,z,depth-1);Face(xy,yz,zx,depth-1);return;}
                     var xx=At(x,Roof(p,x));var yy=At(y,Roof(p,y));var zz=At(z,Roof(p,z));area+=V.Cross(yy-xx,zz-xx).Length*.5;points.AddRange(new[]{xx,yy,zz,zz});
                 }
-                Face(a,b,c,radial?0:3);result.Add(new CampComponent{Key="house-roof-"+i,Name=CampBlueprints.CoverName(p.Cover),Kind=CampPartKind.Cover,Stage=3,Points=points.ToArray(),Kg=Math.Max(.25,area*CampBlueprints.CoverKg(p.Cover)*1.2),Seconds=Math.Max(120,area*120)});
-                var center=radial?c:(a+b+c)/3;var ridge=At(center,Roof(p,center)-.04);Wood(At(a,eaves),ridge,.045,CampPartKind.Rib);
-                if(!radial){Wood(At(b,eaves),ridge,.045,CampPartKind.Rib);Wood(At(c,eaves),ridge,.045,CampPartKind.Rib);Wood(At(center,GroundAt(p,center.X,center.Z)-.25),ridge,.075,CampPartKind.Post);Bind(ridge);}
+                if(radial)Face(a,b,c,0);
+                else foreach(int side in new[]{-1,1})
+                {
+                    // Clip each original polygon triangle at the ridge. Every
+                    // resulting roof face lies in exactly one plane.
+                    var clipped=new List<V>();var original=new[]{a,b,c};
+                    for(int edge=0;edge<3;edge++)
+                    {
+                        var from=original[edge];var to=original[(edge+1)%3];bool inside=from.X*side>=0,next=to.X*side>=0;
+                        if(inside)clipped.Add(from);if(inside!=next)clipped.Add(from+(to-from)*(-from.X/(to.X-from.X)));
+                    }
+                    for(int face=1;face+1<clipped.Count;face++)Face(clipped[0],clipped[face],clipped[face+1],0);
+                    for(int edge=0;edge<clipped.Count;edge++){var from=clipped[edge];var to=clipped[(edge+1)%clipped.Count];if((to-from).Length>.02)Wood(At(from,Roof(p,from)-.045),At(to,Roof(p,to)-.045),.045,CampPartKind.Rib);}
+                }
+                result.Add(new CampComponent{Key="house-roof-"+i,Name=CampBlueprints.CoverName(p.Cover),Kind=CampPartKind.Cover,Stage=3,Points=points.ToArray(),Kg=Math.Max(.25,area*CampBlueprints.CoverKg(p.Cover)*1.2),Seconds=Math.Max(120,area*120)});
+                if(radial)Wood(At(a,eaves),At(c,Roof(p,c)-.04),.045,CampPartKind.Rib);
             }
             if(radial)Bind(new V(0,Floor(p)+3.05,0));
             result.Add(new CampComponent{Key="house-floor",Name="Floor mats and bedding",Kind=CampPartKind.Floor,Stage=3,Points=floors.Select(v=>new V(v.X,v.Y+.018,v.Z)).ToArray(),Kg=Math.Max(.5,p.Footprint.Area*.35),Seconds=Math.Max(180,p.Footprint.Area*45)});

@@ -71,11 +71,13 @@ public sealed partial class LocalTerrainExplorer
     {double ground=CampFloor(x,z);if(blueprintPlacement==null||!PrimitiveWatercraft.Design(blueprintPlacement.Design))return ground;var water=SampleMotionWater(x,z);return double.IsFinite(water.Surface)?Math.Max(ground,water.Surface):ground;}
     bool WatercraftSite(CampBlueprint p,Vector3 center,float yaw,out string reason)
     {
-        reason="";p.FloorHeights=new double[9];var rotation=Quaternion.Euler(0,yaw,0);double datum=double.NaN;
+        reason="";p.FloorHeights=new double[9];var rotation=Quaternion.Euler(0,yaw,0);double datum=double.NaN,low=double.PositiveInfinity,high=double.NegativeInfinity;bool allDry=true,allWet=true;
         foreach(float x in new[]{-.5f,0,.5f})foreach(float z in new[]{-.5f,0,.5f})
         {var at=center+rotation*new Vector3(x*(float)p.WidthM,0,z*(float)p.DepthM);var water=SampleMotionWater(at.x+originX,at.z+originZ);double depth=water.Surface-CampFloor(at.x+originX,at.z+originZ);
-         if(!double.IsFinite(water.Surface)||depth<.08||depth>1.5){reason="Lay out the watercraft in shallow water, 8 cm to 1.5 m deep.";return false;}
-         if(double.IsNaN(datum))datum=water.Surface;else if(Math.Abs(water.Surface-datum)>.2){reason="Choose a calm, level stretch of water.";return false;}}
+         double ground=CampFloor(at.x+originX,at.z+originZ);low=Math.Min(low,ground);high=Math.Max(high,ground);allDry&=!double.IsFinite(water.Surface)||depth<=.02;
+         allWet&=double.IsFinite(water.Surface)&&depth>=.08&&depth<=1.5;
+         if(double.IsFinite(water.Surface)&&depth>.02){if(double.IsNaN(datum))datum=water.Surface;else if(Math.Abs(water.Surface-datum)>.2)allWet=false;}}
+        if(!allWet&&!(p.Design==CampDesign.DugoutCanoe&&allDry&&high-low<=.25)){reason=p.Design==CampDesign.DugoutCanoe?"Carve the canoe on a dry, gentle bank, or in calm water 8 cm to 1.5 m deep.":"Lay out the watercraft in shallow water, 8 cm to 1.5 m deep.";return false;}
         var blockers=Physics.OverlapBox(transform.TransformPoint(center+Vector3.up*.3f),new Vector3((float)p.WidthM*.5f,.25f,(float)p.DepthM*.5f),transform.rotation*rotation,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore);
         if(blockers.Length>0){reason="Leave room around rocks, trees and other craft.";return false;}return true;
     }

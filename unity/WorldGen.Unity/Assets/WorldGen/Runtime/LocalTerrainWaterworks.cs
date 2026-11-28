@@ -26,6 +26,7 @@ public sealed partial class LocalTerrainExplorer
         =>camp?.Blueprint?.Design==CampDesign.FishWeir&&CampBlueprints.Complete(camp.Blueprint)&&HumanLocalLife.Angle(camp.Position,Position)*frame.RadiusM<180;
     void UpdateWaterworks()
     {
+        UpdateDugoutLaunch();
         if(!Ready||paused||mapOpen||ecologyOpen||chatOpen||Time.unscaledTimeAsDouble<waterworksAt)return;
         waterworksAt=Time.unscaledTimeAsDouble+.75;releasedWeirs.Clear();
         foreach(var held in weirFish)

@@ -1,0 +1,7 @@
+{
+  "tool": "built-in image_gen",
+  "generated_image": "exec-fcc89e09-0013-47a2-8f7a-8491a0f70c17.png",
+  "sha256": "8910f4c31f0c524d90775e7881c035e9b6926aedbcabf9c4bf9878198b0e2aac",
+  "prompt": "Single seamless tileable square albedo of dense dry reed thatched roof, perpendicular view; tightly overlapping small sheaves of fine weathered straw and reeds, predominantly vertical stems, irregular cut ends, muted beige/gold variation. Fine photographic detail and neutral diffuse lighting. No ropes, boards, woven basket, moss, perspective, broad shadows, borders or text. Opaque material covering the entire square.",
+  "runtime": "unity/WorldGen.Unity/Assets/WorldGen/Resources/CampThatchV1.png"
+}

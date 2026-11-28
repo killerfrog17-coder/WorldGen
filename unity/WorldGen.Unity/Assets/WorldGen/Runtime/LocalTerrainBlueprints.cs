@@ -152,16 +152,22 @@ public sealed partial class LocalTerrainExplorer
     }
     void DestroyBlueprintGhost(){if(blueprintGhost==null)return;foreach(var f in blueprintGhost.GetComponentsInChildren<MeshFilter>())Destroy(f.sharedMesh);Destroy(blueprintGhost);blueprintGhost=null;}
     void CancelBlueprintPlacement(){blueprintPlacement=null;blueprintAnchored=false;drawnHousePoints.Clear();if(drawnHouseOutline!=null){Destroy(drawnHouseOutline.gameObject);drawnHouseOutline=null;}DestroyBlueprintGhost();blueprintGhostKey="";}
+    bool GroundedDugout(CampObject c)
+    {
+        if(c.Blueprint?.Design!=CampDesign.DugoutCanoe)return false;
+        TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);var water=SampleMotionWater(x,z);
+        return !double.IsFinite(water.Surface)||water.Surface-CampFloor(x,z)<WatercraftDraft(c,WatercraftLoad)+.02;
+    }
     string BlueprintPrompt(CampObject c)
     {
         var p=c.Blueprint;if(blueprintJob?.Camp==c)return "Working on "+CampBlueprints.Name(p.Design)+"  [E cancel]";
-        if(CampBlueprints.Complete(p)&&PrimitiveWatercraft.Boat(c))return CampBlueprints.Name(p.Design)+"  [E board]  [Shift+E inspect]";
+        if(CampBlueprints.Complete(p)&&PrimitiveWatercraft.Boat(c))return GroundedDugout(c)?"Beached dugout canoe  [E inspect / launch]":CampBlueprints.Name(p.Design)+"  [E board]  [Shift+E inspect]";
         if(CampBlueprints.Complete(p))return CampBlueprints.Name(p.Design)+(p.Design==CampDesign.MaterialStore?" · store / take materials":p.Design==CampDesign.DryingRack?" · hang / take food":" · inspect")+"  [E]";
         var next=CampBlueprints.Components(p).First(cmp=>!CampBlueprints.Done(p,cmp));return CampBlueprints.Name(p.Design)+" · "+CampBlueprints.Requirement(next)+"  [E]  [Shift+E inspect]";
     }
     bool BlueprintInteract(CampObject c)
     {
-        if(PrimitiveWatercraft.Boat(c)&&CampBlueprints.Complete(c.Blueprint)&&ActiveKeyboard?.shiftKey.isPressed!=true){BoardWatercraft(c);return true;}
+        if(PrimitiveWatercraft.Boat(c)&&CampBlueprints.Complete(c.Blueprint)&&ActiveKeyboard?.shiftKey.isPressed!=true&&!GroundedDugout(c)){BoardWatercraft(c);return true;}
         if(ActiveKeyboard?.shiftKey.isPressed==true||CampBlueprints.Complete(c.Blueprint)){campMenu=c;CaptureMouse();return true;}
         if(blueprintJob!=null){CancelBlueprintWork();return true;}
         BuildBlueprintPart(c);return true;
@@ -311,6 +317,11 @@ public sealed partial class LocalTerrainExplorer
         }
         if(p.Design==CampDesign.FishWeir&&CampBlueprints.Complete(p))
         {GUILayout.Label(WeirCatchStatus(c));if(GUILayout.Button("Retrieve held fish",GUILayout.Height(34))){LandWeirFish(c);campMenu=null;CaptureMouse();}}
+        if(p.Design==CampDesign.DugoutCanoe&&CampBlueprints.Complete(p)&&GroundedDugout(c))
+        {
+            string why=DugoutLaunchReason(c);if(why.Length>0)GUILayout.Label(why);bool enabled=GUI.enabled;GUI.enabled=enabled&&why.Length==0;
+            if(GUILayout.Button("Slide the canoe down to water",GUILayout.Height(34)))BeginDugoutLaunch(c);GUI.enabled=enabled;
+        }
         if(CampBlueprints.HasCover(p.Design))
         {
             foreach(var item in CraftAccessible().Where(i=>CampBlueprints.CoverMaterial(p,i)).GroupBy(i=>i.Kind).Select(g=>g.First()))
