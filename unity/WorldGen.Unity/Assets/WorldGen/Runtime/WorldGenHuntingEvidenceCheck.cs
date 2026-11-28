@@ -16,6 +16,7 @@ public sealed partial class LocalTerrainExplorer
     {
         void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("HUNTING EVIDENCE "+why);report.Add("PASS "+why);Debug.Log("HUNTING EVIDENCE PASS "+why);}
         Directory.CreateDirectory(output);Application.targetFrameRate=60;
+        npcModel??=new NpcModelClient();npcModel.Config.Enabled=false;
         double until=Time.unscaledTimeAsDouble+120;
         while(!InitialViewReady&&Time.unscaledTimeAsDouble<until)yield return null;
         Check(InitialViewReady&&Ready&&CenterReady,"The actual initial terrain gate has cleared");
@@ -73,33 +74,60 @@ public sealed partial class LocalTerrainExplorer
             WeatherControl.Set("clear");PlayerRules.SetLocalSolarHour(11,longitude);SetDaylight(LocalSolarHour,skyYear);
             // Survey a bounded real local corridor; no supplied water planes,
             // substrate overrides, invented marks or relocated natural props.
-            double sx=0,sz=0,dx=0,dz=1;bool found=false;int probes=0;
+            double sx=0,sz=0,dx=0,dz=1;bool found=false;int probes=0,rejectWet=0,rejectSlope=0,rejectSubstrate=0,rejectSolid=0;string firstSample="";
+            string CorridorReason(double x,double z,double ux,double uz)
+            {
+                double previous=SurfaceGround(x,z);
+                for(int step=0;step<=18;step++)
+                {
+                    double px=x+ux*step,pz=z+uz*step;var at=frame.Position(px,pz);var sample=walkingPatch.Sample(at);double floor=SurfaceGround(px,pz);
+                    var substrate=HuntingSubstrate(at,px,pz,out double strength);
+                    if(firstSample.Length==0)
+                    {
+                        double gx=SurfaceGround(px+.2,pz)-SurfaceGround(px-.2,pz),gz=SurfaceGround(px,pz+.2)-SurfaceGround(px,pz-.2);
+                        var ground=LocalGeology.Surface(sample.Ground,at,sourceWorld.Recipe.Seed,sample.ElevationM,1/Math.Sqrt(1+(gx*gx+gz*gz)/.16),sample.OceanInfluence,0,frame.RadiusM);
+                        firstSample="firstSample material="+ground.Material+" depthM="+sample.Ground.DepthM+" substrate="+substrate+" strength="+strength;
+                    }
+                    if(sample.Underwater||double.IsFinite(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM-.04)return "wet";
+                    if(Math.Abs(floor-previous)>.3)return "slope";
+                    if(strength<.18)return "substrate";
+                    previous=floor;
+                }
+                var start=transform.TransformPoint(new Vector3((float)(x-originX),(float)SurfaceGround(x,z)+.7f,(float)(z-originZ)));
+                var forward=transform.TransformDirection(new Vector3((float)ux,0,(float)uz));
+                return TraceCombatObstacle(new Ray(start,forward),18,null,false)!=null?"solid":"";
+            }
             for(int candidate=0;candidate<49&&!found;candidate++)
             {
-                double a=candidate*2.399963229728653,r=Math.Sqrt(candidate)*5;
+                double a=candidate*2.399963229728653,r=Math.Sqrt(candidate)*25;
                 double x=motion.X+Math.Cos(a)*r,z=motion.Z+Math.Sin(a)*r;
                 for(int direction=0;direction<4&&!found;direction++)
                 {
-                    probes++;double angle=direction*Math.PI/4,ux=Math.Sin(angle),uz=Math.Cos(angle);bool valid=true;
-                    double previous=SurfaceGround(x,z);
-                    for(int step=0;step<=18;step++)
-                    {
-                        double px=x+ux*step,pz=z+uz*step;var at=frame.Position(px,pz);var sample=walkingPatch.Sample(at);double floor=SurfaceGround(px,pz);
-                        HuntingSubstrate(at,px,pz,out double strength);
-                        if(sample.Underwater||double.IsFinite(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM-.04||Math.Abs(floor-previous)>.3||strength<.18){valid=false;break;}
-                        previous=floor;
-                    }
-                    if(!valid)continue;
-                    var start=transform.TransformPoint(new Vector3((float)(x-originX),(float)SurfaceGround(x,z)+.7f,(float)(z-originZ)));
-                    var forward=transform.TransformDirection(new Vector3((float)ux,0,(float)uz));
-                    if(TraceCombatObstacle(new Ray(start,forward),18,null,false)!=null)continue;
+                    probes++;double angle=direction*Math.PI/4,ux=Math.Sin(angle),uz=Math.Cos(angle);string reason=CorridorReason(x,z,ux,uz);
+                    if(reason=="wet")rejectWet++;else if(reason=="slope")rejectSlope++;else if(reason=="substrate")rejectSubstrate++;else if(reason=="solid")rejectSolid++;
+                    if(reason.Length>0)continue;
                     sx=x;sz=z;dx=ux;dz=uz;found=true;
                 }
                 if(candidate%8==7)yield return null;
             }
-            File.AppendAllText(Path.Combine(output,"hunting-fixture.txt"),"corridorProbes="+probes+" found="+found+" x="+sx+" z="+sz+" heading="+Math.Atan2(dx,dz)*180/Math.PI+"\n");
+            File.AppendAllText(Path.Combine(output,"hunting-fixture.txt"),"corridorProbes="+probes+" found="+found+" x="+sx+" z="+sz+" heading="+Math.Atan2(dx,dz)*180/Math.PI+"\nreject wet="+rejectWet+" slope="+rejectSlope+" substrate="+rejectSubstrate+" solid="+rejectSolid+" (first rejection per probe)\n"+firstSample+"\n");
             Check(found,"A real dry gentle non-rock18m local corridor admits the controlled terrestrial fixture");
-            paused=false;var oldIds=new HashSet<ulong>(animals.Keys);
+            // Keep this real surveyed site inside the normal nearby-evidence
+            // budget even when admission found it farther from initial entry.
+            paused=false;motion.Place(sx,sz,SurfaceGround(sx,sz));UpdateCamera();
+            double settleBy=Time.unscaledTimeAsDouble+20,settleAfter=Time.unscaledTimeAsDouble+1.5;
+            double settledStart=SurfaceGround(sx,sz),settledEnd=SurfaceGround(sx+dx*18,sz+dz*18);int stableFrames=0;
+            while(Time.unscaledTimeAsDouble<settleBy&&(Time.unscaledTimeAsDouble<settleAfter||stableFrames<18))
+            {
+                yield return null;double startFloor=SurfaceGround(sx,sz),endFloor=SurfaceGround(sx+dx*18,sz+dz*18);
+                stableFrames=CenterReady&&Math.Abs(startFloor-settledStart)<.01&&Math.Abs(endFloor-settledEnd)<.01?stableFrames+1:0;
+                settledStart=startFloor;settledEnd=endFloor;
+            }
+            Check(CenterReady&&stableFrames>=18,"The surveyed player's local ground settles through bounded normal frames");
+            string settledReason=CorridorReason(sx,sz,dx,dz);
+            File.AppendAllText(Path.Combine(output,"hunting-fixture.txt"),"settledCorridor="+(settledReason.Length==0?"admitted":settledReason)+" stableFrames="+stableFrames+"\n");
+            Check(settledReason.Length==0,"The18m dry gentle non-rock corridor remains valid after near-ground settling");
+            motion.Place(sx,sz,SurfaceGround(sx,sz));UpdateCamera();var oldIds=new HashSet<ulong>(animals.Keys);
             Check(ExecuteAnimalSpawnCommand("/spawn deer").Success,"The original deer is requested through ordinary manual admission");
             until=Time.unscaledTimeAsDouble+90;
             while(!animals.Values.Any(a=>a.Manual&&!a.Dead&&a.Spawn.Profile.slug=="deer"&&!oldIds.Contains(a.Spawn.Id))&&Time.unscaledTimeAsDouble<until)yield return null;
