@@ -23,7 +23,7 @@ public sealed partial class LocalTerrainExplorer
         WeatherControl.Set("clear");PlayerRules.SetLocalSolarHour(11,Math.Atan2(Position.Y,Position.X)*180/Math.PI);SetDaylight(LocalSolarHour,skyYear);
         var seed=NeolithicAgriculture.CreateSeed(1,Position,.5,species:"Review cool-season grain",cropId:"review-finite-cereal");seed.Id="review-crop-seed";Inventory.Items.Add(seed);
         var digger=HumanEquipment.Item(PossessionKind.DiggingStick,981,"grain-review",Position);Inventory.Items.Add(digger);SetCraftWorkArea(digger);MovePossession(digger.Id,PossessionPlace.RightHand);SetCraftWorkArea(seed);
-        Note("Finite 0.5 kg seed, digging stick, quern, hammer and filled vessel are controlled fixtures. Actual terrain admission, timed planting, harvest, processing and cooking are exercised. Calendar advances to sowing and maturity are explicit test time skips. Capped60 functional review, not FPS evidence.");
+        Note("Finite 0.5 kg seed, digging stick, quern, hammer, hand drill and filled vessel are controlled fixtures. Actual terrain admission, timed planting, harvest, processing and cooking are exercised. Calendar advances to sowing and maturity are explicit test time skips. Capped60 functional review, not FPS evidence.");
         IEnumerator Shot(string name)
         {bool held=paused;paused=false;UpdateCamera();for(int i=0;i<16;i++)yield return null;yield return new WaitForEndOfFrame();var image=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),image.EncodeToPNG());Destroy(image);paused=held;}
         void Aim(Vector3 target)
@@ -76,7 +76,10 @@ public sealed partial class LocalTerrainExplorer
             double beforeWater=water.WaterLitres;yield return FinishRecipe("plant-cake",heads);Check(heads.Kind==PossessionKind.PlantCake&&Math.Abs(water.WaterLitres-beforeWater+.08)<1e-7,"Cake mixing consumes exactly 80 ml from the existing vessel");
             SetCraftWorkArea(heads);var fire=new CampObject{Kind=CampKind.Fire,Position=frame.Position(x-1.1,z-1.5),LastSimulatedSeconds=Camp.SimulatedSeconds};Camp.Objects.Add(fire);
             foreach(var kind in new[]{PossessionKind.TinderBundle,PossessionKind.KindlingBundle}){var fuel=PortableTechnology.Create(kind,fire.Position);Inventory.Items.Add(fuel);AddCampMaterial(fire,fuel);}
-            var branch=WoodCrafting.Branch(new ScatterInstance{Id=712,Kind=ScatterKind.Branch,Position=fire.Position,WidthM=2,HeightM=.06});branch.NaturalId=0;Inventory.Items.Add(branch);AddCampMaterial(fire,branch);LightCamp(fire);Check(fire.Burning,"An actual fueled hearth is ignited");
+            var branch=WoodCrafting.Branch(new ScatterInstance{Id=712,Kind=ScatterKind.Branch,Position=fire.Position,WidthM=2,HeightM=.06});branch.NaturalId=0;Inventory.Items.Add(branch);AddCampMaterial(fire,branch);
+            var drill=PortableTechnology.Create(PossessionKind.HandDrillSet,Position);Inventory.Items.Add(drill);SetCraftWorkArea(drill);LightCamp(fire);
+            paused=false;deadline=Time.unscaledTimeAsDouble+25;while(worldToolWork!=null&&Time.unscaledTimeAsDouble<deadline)yield return null;paused=true;
+            Check(fire.Burning,"An actual fueled hearth is ignited through timed hand-drill work: "+inventoryNotice);
             RefreshCampChoices(fire,true);campChoiceIndex=campChoices.FindIndex(c=>c.Item==heads&&c.Action==0);Check(campChoiceIndex>=0,"The grain cake is offered by ordinary fire cooking controls");RememberCampChoice();QuickFireAction(fire);
             for(int i=0;i<100&&!heads.Cooked;i++)CampRules.Advance(fire,60,0,.4,0,.2);
             Check(heads.Cooked&&!heads.Burnt&&fire.CookingItems.Contains(heads),"The finite physical grain cake cooks in the fueled hearth");
