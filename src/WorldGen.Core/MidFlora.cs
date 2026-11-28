@@ -200,7 +200,7 @@ namespace WorldGen.Core
             var p=new MidCoverProfile();double sum=0,area=0;
             foreach(var s in species)
             {
-                double w=EstablishmentWeight(s,h,ground,biome,h==null?18:h.Value.WarmTenthsC*.1);sum+=w;
+                double w=EstablishmentWeight(s,h,ground,biome,h==null?18:h.Value.WarmTenthsC*.1);if(w==0)continue;sum+=w;
                 p.Color+=s.LeafColor*w;p.HeightM+=s.HeightM*w;p.WidthM+=s.WidthM*w;
                 area+=s.WidthM*s.WidthM*.60*ColonyMembers(s.Form)*w;
             }

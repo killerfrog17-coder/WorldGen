@@ -65,7 +65,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         CaptureMouse();
     }
     double InitialEntryRadius=>Math.Min(16,TerrainLod.BaseSizeM*HorizontalScale*.5);
-    public string EntryReadinessState=>"sampler="+Ready+" center="+CenterReady+" playable="+InitialViewReady+" radius="+InitialEntryRadius+" terrain="+terrainRevealRadius+" forest="+forestRevealRadius+"; "+CheckStreamingState+"; "+PerformanceForestState;
+    public string EntryReadinessState=>"sampler="+Ready+" center="+CenterReady+" playable="+InitialViewReady+" radius="+InitialEntryRadius+" terrain="+terrainRevealRadius+" forest="+forestRevealRadius+"; "+terrain?.PreparationDiagnostics+"; "+CheckStreamingState+"; "+PerformanceForestState;
     public bool HasInitialViewCoverage()
     {
         if(!Ready||!CenterReady||wanted.Count==0)return false;
@@ -417,15 +417,15 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
             if(forestRevealRadius<Math.Min(terrainRevealRadius,Math.Max(600,detailOptions.FullRadius(HorizontalScale))))
                 ScheduleForestWork();
             bool foregroundPending=ForegroundTerrainPending();
-            if(!foregroundPending)
+            if(InitialViewReady&&!foregroundPending)
             {
                 ScheduleBackdrop();
                 ScheduleCurrentTerrain(missingOnly:true);
                 ScheduleCurrentTerrain();
             }
             // Chart handoffs can still use spare capacity during fast travel.
-            SchedulePreparedWork(false);
-            if(!foregroundPending)
+            if(InitialViewReady)SchedulePreparedWork(false);
+            if(InitialViewReady&&!foregroundPending)
             {
                 if(coveredFlight)ScheduleFlightBackground();
                 ScheduleForestWork();

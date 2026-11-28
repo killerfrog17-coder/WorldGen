@@ -128,7 +128,7 @@ public sealed partial class LocalTerrainExplorer
             }
             detailPlan=null;detailCancellation?.Dispose();detailCancellation=null;
         }
-        if(detailPlan!=null||!detailDirty)return;
+        if(detailPlan!=null||!detailDirty||!InitialViewReady)return;
         ScheduleTerrainDetailPlan();
     }
     // Captured job inputs belong to scheduling, not every idle polling frame.

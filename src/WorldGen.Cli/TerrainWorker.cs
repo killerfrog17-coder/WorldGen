@@ -15,17 +15,18 @@ static class TerrainWorker
         using var bootstrap=new TcpClient{NoDelay=true};await bootstrap.ConnectAsync(IPAddress.Loopback,bootstrapPort);
         using var boot=bootstrap.GetStream();using var reader=new BinaryReader(boot);using var writer=new BinaryWriter(boot);
         writer.Write(token);writer.Flush();
-        string expected=reader.ReadString(),sourcePath=reader.ReadString();double scale=reader.ReadDouble();World world;
+        string expected=reader.ReadString(),sourcePath=reader.ReadString();double scale=reader.ReadDouble();World world;var preparation=Stopwatch.StartNew();
         if(sourcePath=="@recipe")world=new WorldPipeline().Generate(WorldJson.ReadRecipe(reader.ReadString()));
         else if(sourcePath!="")world=WorldFile.ReadPlanetaryFile(sourcePath);
         else{int size=reader.ReadInt32();if(size<0||size>WorldFile.MaximumFileBytes)throw new InvalidDataException("Invalid terrain source size.");var bytes=reader.ReadBytes(size);if(bytes.Length!=size)throw new EndOfStreamException();world=WorldFile.ReadPlanetary(bytes);}
         if(world.Stages.Last().Hash!=expected)throw new InvalidDataException("Terrain worker received a different source world.");
+        double sourceMs=preparation.Elapsed.TotalMilliseconds;
         var terrain=LocalTerrainDerivationCache.Create(world,horizontalScale:scale);
         var samples=new TerrainSampleCache();
         var scatter=new LocalScatter(terrain,scale);
         string profilePath=Environment.GetEnvironmentVariable("WORLDGEN_TERRAIN_PROFILE");var profileGate=new object();
         var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();
-        writer.Write(TerrainMeshWire.Version);writer.Write(typeof(LocalTerrain).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion??"");writer.Write(LocalTerrain.Version);writer.Write(((IPEndPoint)listener.LocalEndpoint).Port);writer.Flush();
+        writer.Write(TerrainMeshWire.Version);writer.Write(typeof(LocalTerrain).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion??"");writer.Write(LocalTerrain.Version);writer.Write(((IPEndPoint)listener.LocalEndpoint).Port);writer.Write("source="+sourceMs.ToString("F0")+"ms "+terrain.PreparationDiagnostics);writer.Flush();
         // The player reserves capacity according to its loading-effort setting.
         // Maximum scales to the host while retaining a bounded queue and
         // leaving two logical processors for rendering and other applications.

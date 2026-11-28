@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 
 namespace WorldGen.Core
@@ -20,6 +21,7 @@ namespace WorldGen.Core
         public readonly LocalHydrology Hydrology;
         public readonly GeographicScaffold Scaffold;
         public readonly HyperAmplification Amplification;
+        public string PreparationDiagnostics {get;private set;}
         internal World SourceWorld=>world;
         public int SourceSeed=>seed;
         public GroundFloraRegion FloraRegion(int cell)
@@ -27,6 +29,7 @@ namespace WorldGen.Core
 
         public LocalTerrain(World world, CancellationToken token = default,double horizontalScale=1,double[] cachedRiverDatums=null)
         {
+            var preparation=Stopwatch.StartNew();
             if(double.IsNaN(horizontalScale)||horizontalScale<.01||horizontalScale>2)throw new ArgumentOutOfRangeException(nameof(horizontalScale));
             HorizontalScale=horizontalScale;
             if (world == null || world.Surface.Cells.Length == 0 || world.ElevationM.Length != world.Surface.Cells.Length)
@@ -34,6 +37,7 @@ namespace WorldGen.Core
             this.world = world; RadiusM = world.Recipe.RadiusKm * 1000; seed = world.Recipe.Seed;
             var groundEnvironment=GroundEnvironment.For(world);
             var flora=GroundFlora.For(world);
+            uint spacingStream=Rng.StreamHash("local-terrain-spacing-2"),phaseStream=Rng.StreamHash("local-terrain-phase-2");
             profiles = new LocalTerrainProfile[world.Surface.Cells.Length];
             var axes = new V[profiles.Length]; var ages = new int[profiles.Length];
             var fabricOrigins=new V[profiles.Length];var fabricKeys=new int[profiles.Length];
@@ -85,18 +89,19 @@ namespace WorldGen.Core
                 profiles[i] = new LocalTerrainProfile
                 {
                     Cell = i, Ground=groundEnvironment.TerrainCell(i), ElevationM = world.ElevationM[i], CoarseReliefM = relief, HillHeightM = hill, MountainHeightM = ridge,
-                    RidgeSpacingM = 4000 + 9000 * Rng.Value(seed, "local-terrain-spacing-2", sharedFabric?fabricKeys[i]:i),
+                    RidgeSpacingM = 4000 + 9000 * Rng.ValueFromStreamHash(seed, spacingStream, sharedFabric?fabricKeys[i]:i),
                     Sharpness = 1.05 + .9 * (1 - D.Clamp(ages[i] / 300.0)), Plateau = plateau, Sediment = sediment,
                     Glacial = world.Glaciated.Length > i && world.Glaciated[i] ? 1 : 0,
                     Biome = habitat?.Biome ?? Biome.Grassland, SupportM = support,
                     Center = center, FabricOrigin=fabricOrigin, Axis = axis, Across = across,
                     Gradient = new V(gx, gy, gz) * (2.0 / Math.Max(1, cell.Neighbors.Length)),
-                    Phase = Rng.Value(seed, "local-terrain-phase-2", sharedFabric?fabricKeys[i]:i) * 2 * D.Pi
+                    Phase = Rng.ValueFromStreamHash(seed, phaseStream, sharedFabric?fabricKeys[i]:i) * 2 * D.Pi
                 };
-                profiles[i].Cover=flora.Cell(i,profiles[i].Ground);
-                profiles[i].MidCover=MidFlora.Describe(habitat,profiles[i].Ground,FloraRegion(i).MidPlants,profiles[i].Biome);
+                var regionFlora=flora.Region(world.Ecology!=null&&i<world.Ecology.Region.Length?world.Ecology.Region[i]:0);
+                profiles[i].Cover=GroundFlora.Describe(habitat,profiles[i].Ground,regionFlora);
+                profiles[i].MidCover=MidFlora.Describe(habitat,profiles[i].Ground,regionFlora.MidPlants,profiles[i].Biome);
                 var treeSetting=LandscapeProvince.WetlandTreeSetting(habitat,profiles[i].Ground,center*(RadiusM*horizontalScale),seed);
-                profiles[i].Forest=TreeFlora.Describe(habitat,profiles[i].Ground,FloraRegion(i).Trees,treeSetting);
+                profiles[i].Forest=TreeFlora.Describe(habitat,profiles[i].Ground,regionFlora.Trees,treeSetting);
                 profiles[i].Forest.ReferenceElevationM=profiles[i].ElevationM;
                 profiles[i].Landscape=LandscapeProvince.Describe(profiles[i].Ground,profiles[i].Biome,
                     habitat==null?.7:habitat.Value.AridityMilli/1000d,profiles[i].Forest.Coverage,relief,
@@ -114,6 +119,7 @@ namespace WorldGen.Core
                 foreach(int neighbour in world.Surface.Cells[i].Neighbors)relief=Math.Max(relief,profiles[neighbour].CoarseReliefM*.85);
                 profiles[i].Landscape.DuneWindDeflection=(float)DuneForms.Deflection(relief);
             }
+            double profilesMs=preparation.Elapsed.TotalMilliseconds;
             token.ThrowIfCancellationRequested(); locator = new CellLocator(world.Surface.Cells); token.ThrowIfCancellationRequested();
             faceOffsets = new int[profiles.Length + 1]; foreach(int id in world.Surface.Triangles) faceOffsets[id + 1]++;
             for(int i=1;i<faceOffsets.Length;i++) faceOffsets[i]+=faceOffsets[i-1];
@@ -123,11 +129,14 @@ namespace WorldGen.Core
             // Completed worlds get one shared geographic control mesh. Partial
             // preview/test fixtures with no complete drainage retain the small
             // interpolation-only fallback; no fine map is serialized into World.
+            double indicesMs=preparation.Elapsed.TotalMilliseconds-profilesMs;
             if(world.Hydrology.Receiver.Length==profiles.Length&&world.Hydrology.VisitOrder.Length==profiles.Length&&world.Surface.Edges.Length>0)
                 Amplification=new HyperAmplification(world,profiles,horizontalScale,token,locator,cachedRiverDatums);
             // Kept as coarse diagnostic/source reach metadata. Amplified terrain
             // and water are generated together; do not fit legacy strips over it.
+            double amplificationMs=preparation.Elapsed.TotalMilliseconds-profilesMs-indicesMs;
             Hydrology=new LocalHydrology(world,horizontalScale,token);
+            PreparationDiagnostics="profiles="+profilesMs.ToString("F0")+"ms indices="+indicesMs.ToString("F0")+"ms amplification="+amplificationMs.ToString("F0")+"ms hydro="+(preparation.Elapsed.TotalMilliseconds-profilesMs-indicesMs-amplificationMs).ToString("F0")+"ms";
         }
 
         static int At(int[] values, int i) => i < values.Length ? values[i] : 0;

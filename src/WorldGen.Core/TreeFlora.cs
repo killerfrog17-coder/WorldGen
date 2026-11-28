@@ -293,7 +293,7 @@ namespace WorldGen.Core
         public static ForestCoverProfile Describe(HabitatCell? h,GroundProfile soil,TreeSpecies[] species,Biome biome)
         {
             var p=new ForestCoverProfile{WarmC=h==null?18:h.Value.WarmTenthsC*.1};double sum=0,best=0;
-            foreach(var s in species){double w=Suitability(s,h,soil,biome);sum+=w;p.Color+=s.Morphology.Leaf*w;p.HeightM+=s.HeightM*w;p.WidthM+=s.WidthM*w;p.Openness+=s.Morphology.Openness*w;if(w>best){best=w;p.MorphologyCode=s.MorphologyCode;}}
+            foreach(var s in species){double w=Suitability(s,h,soil,biome);if(w==0)continue;sum+=w;p.Color+=s.Morphology.Leaf*w;p.HeightM+=s.HeightM*w;p.WidthM+=s.WidthM*w;p.Openness+=s.Morphology.Openness*w;if(w>best){best=w;p.MorphologyCode=s.MorphologyCode;}}
             if(sum>1e-6){p.Color/=sum;p.HeightM/=sum;p.WidthM/=sum;p.Openness/=sum;}
             double potential=biome==Biome.Desert?.006:Potential(biome);
             if(biome==Biome.Savanna&&h!=null)

@@ -79,7 +79,7 @@ public sealed class TerrainMeshProcess : IDisposable
                     if(string.IsNullOrEmpty(sourcePath))w.Write(WorldJson.Write(world.Recipe));
                     w.Flush();int version=r.ReadInt32();string assembly=r.ReadString(),surface=r.ReadString();int endpoint=r.ReadInt32();
                     if(version!=TerrainMeshWire.Version||surface!=LocalTerrain.Version||expectedAssembly!=""&&assembly!=expectedAssembly)throw new InvalidDataException("Terrain worker and player assemblies differ; rebuild the packaged worker.");
-                    Diagnostics="CoreCLR terrain worker ready in "+watch.Elapsed.TotalSeconds.ToString("F2")+"s; "+assembly;
+                    Diagnostics="CoreCLR terrain worker ready in "+watch.Elapsed.TotalSeconds.ToString("F2")+"s; "+r.ReadString()+"; "+assembly;
                     return new Connection{Port=endpoint,Token=secret};
                 }
             }

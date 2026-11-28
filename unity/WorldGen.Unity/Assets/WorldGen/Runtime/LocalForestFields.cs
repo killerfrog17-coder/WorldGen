@@ -123,7 +123,7 @@ public sealed partial class LocalTerrainExplorer
     // this band it represents the forest without per-tree GPU roots.
     double ForestBillboardEnd=>Math.Min(viewDistance,6000);
     double ForestBillboardStart=>Math.Min(5000,ForestBillboardEnd*5/6);
-    double ForestPlanningRange=>Math.Min(viewDistance,ForestBillboardEnd+512);
+    double ForestPlanningRange=>Math.Min(viewDistance,InitialViewReady?ForestBillboardEnd+512:InitialEntryRadius+128);
     double ForestGapDistance(ForestPageKey key)
     {
         if(!forestRevealBounds.TryGetValue(key,out var bounds))

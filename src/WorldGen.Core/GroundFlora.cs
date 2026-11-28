@@ -40,6 +40,7 @@ namespace WorldGen.Core
         static readonly V[] colors={new V(.28,.39,.12),new V(.40,.45,.17),new V(.53,.48,.25),new V(.25,.38,.16),new V(.24,.39,.14),new V(.18,.34,.14),new V(.23,.32,.13),new V(.48,.49,.35),new V(.34,.43,.25)};
         public GroundFloraRegion Region(int id)
         {
+            if(regions.TryGetValue(id,out var cached))return cached;
             return regions.GetOrAdd(id,key=>
             {
                 int province=world.Ecology!=null&&key>=0&&key<world.Ecology.Regions.Length?world.Ecology.Regions[key].ProvinceId:key;

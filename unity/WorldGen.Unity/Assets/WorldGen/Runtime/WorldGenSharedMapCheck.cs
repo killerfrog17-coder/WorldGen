@@ -56,6 +56,7 @@ public sealed partial class WorldGenRuntime
             yield return new WaitForEndOfFrame();double entrySeconds=Time.realtimeSinceStartupAsDouble-entryStarted;
             File.WriteAllText(Path.Combine(output,"entry-time.txt"),entrySeconds.ToString("F3")+" seconds from actual RequestTerrain to the first playable rendered frame\n"+terrainExplorer?.EntryReadinessState);
             if(terrainExplorer!=null&&terrainExplorer.InitialViewReady)yield return Shot("00-first-playable");
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated"))File.Copy(terrainSnapshotPath,Path.Combine(output,"generated.world"),true);
             Check(entrySeconds<1,"Enter World reaches an actually rendered playable scene in under one second");
         }
         Check(terrainExplorer!=null&&terrainExplorer.Ready&&terrainExplorer.InitialViewReady&&terrainExplorer.Error=="","Actual explorer opens in spectator mode without adopting an NPC");
