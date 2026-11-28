@@ -1,0 +1,45 @@
+using WorldGen.Core;
+using WorldGen.Presentation;
+using WorldGen.Serialization;
+using System.Diagnostics;
+using System.Text.Json;
+
+static class GeographicMapTileTests
+{
+    public static void Run(string input,string output)
+    {
+        Directory.CreateDirectory(output);var checks=new List<string>();void Check(bool ok,string text){if(!ok)throw new Exception(text);checks.Add("PASS "+text);}
+        var a=GeographicMapTiles.Plan(-45,45,-20,20,1024);var pan=GeographicMapTiles.Plan(-44,46,-20,20,1024);var zoom=GeographicMapTiles.Plan(-44.5,44.5,-20,20,1024);
+        Check(a.Intersect(pan).Count()>=a.Length*.75,"A small pan reuses fixed geographic addresses");
+        Check(a.Intersect(zoom).Count()>=a.Length*.75,"A small zoom reuses the same discrete detail level");
+        var seam=GeographicMapTiles.Plan(170,190,-10,10,1024);Check(seam.All(k=>k.X>=0&&k.X<2*k.Rows&&k.Y>=0&&k.Y<k.Rows),"Dateline requests wrap valid tile addresses");
+        var w=WorldFile.ReadPlanetaryFile(input);w.Prehistory=null;var terrain=LocalTerrainDerivationCache.Create(w,horizontalScale:.1);
+        int coast=Enumerable.Range(0,w.Surface.Cells.Length).First(i=>w.ElevationM[i]>0&&w.Surface.Cells[i].Neighbors.Any(j=>w.ElevationM[j]<0));
+        var p=w.Surface.Cells[coast].Position;TerrainMapViewport.Degrees(p,out double lat,out double lon);int level=6,rows=1<<level;
+        var key=new GeographicMapKey(level,(int)((lon+180)/360*(2*rows)),Math.Min(rows-1,(int)((90-lat)/180*rows)));
+        var wanted=new[]{key,new GeographicMapKey(level,(key.X+1)%(2*rows),key.Y)};string directory=Path.Combine(output,"cache");
+        GeographicMapTile[] Finish(GeographicMapTiles cache)
+        {
+            var clock=Stopwatch.StartNew();cache.Request(wanted);
+            while(clock.Elapsed.TotalSeconds<120){var result=cache.Ready();if(result.Length==wanted.Length)return result.OrderBy(t=>t.Key.X).ToArray();if(cache.Failed>0)throw new Exception(cache.LastError);Thread.Sleep(10);}
+            throw new Exception("Geographic tile request timed out");
+        }
+        using var first=new GeographicMapTiles(w,terrain,directory);var cold=Finish(first);
+        Check(cold.All(t=>t.Fields.All(float.IsFinite)&&t.Colors.Length==GeographicMapTile.Side*GeographicMapTile.Side*4),"Canonical geographic tiles produce finite height/water and colour grids");
+        Check(cold.All(t=>t.Fields.Where((_,i)=>i%4==3).All(v=>v==1)),"Regional tiles use actual local height/water sampling rather than macro source previews");
+        int n=GeographicMapTile.Intervals,side=GeographicMapTile.Side;
+        Check(Enumerable.Range(1,n+1).All(y=>Math.Abs(cold[0].Fields[(y*side+n+1)*4]-cold[1].Fields[(y*side+1)*4])<1e-6),"Neighbouring tiles agree at their shared geographic edge");
+        using var second=new GeographicMapTiles(w,terrain,directory);var warm=Finish(second);
+        Check(second.Built==0&&second.DiskHits==wanted.Length,"A new map session reuses persistent tiles without terrain evaluation");
+        Check(cold.Zip(warm,(x,y)=>x.Fields.SequenceEqual(y.Fields)&&x.Colors.SequenceEqual(y.Colors)&&x.Rivers.SequenceEqual(y.Rivers)).All(x=>x),"Disk cache reproduces identical geography, colour and canonical river data");
+        var channel=terrain.Hydrology.Channels.OrderByDescending(c=>c.WidthM).First();TerrainMapViewport.Degrees(terrain.Amplification.RiverPoint(channel.From,.5),out double rlat,out double rlon);
+        var riverKey=new GeographicMapKey(level,(int)((rlon+180)/360*(2*rows)),Math.Min(rows-1,(int)((90-rlat)/180*rows)));
+        var rivers=GeographicMapRivers.Build(w,terrain,riverKey,cold[0].SpacingM,CancellationToken.None);
+        Check(rivers.Length>0&&rivers.Length<=5120&&rivers.Length%5==0&&rivers.All(float.IsFinite),"Indexed canonical river sampling produces bounded, finite visible geometry");
+        Check(Enumerable.Range(0,rivers.Length/5).All(i=>rivers[i*5]>=riverKey.West-1e-6&&rivers[i*5]<=riverKey.West+riverKey.Width+1e-6&&rivers[i*5+1]>=riverKey.North-1e-6&&rivers[i*5+1]<=riverKey.North+riverKey.Height+1e-6&&rivers[i*5+4]>0),"Canonical river geometry clips to its geographic tile and retains positive physical widths");
+        Check(new DirectoryInfo(directory).EnumerateFiles("*.maptile",SearchOption.AllDirectories).Sum(f=>f.Length)<GeographicMapTiles.DiskBudgetBytes,"Persistent cache remains within its bounded disk budget");
+        File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);
+        File.WriteAllText(Path.Combine(output,"timings.json"),JsonSerializer.Serialize(new{samples=side*side,coldSeconds=cold.Select(t=>t.Seconds).ToArray(),diskHits=second.DiskHits,bytes=new DirectoryInfo(directory).EnumerateFiles("*.maptile",SearchOption.AllDirectories).Sum(f=>f.Length)},new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine($"Geographic map tile PASS: {checks.Count}; cold {string.Join(", ",cold.Select(t=>t.Seconds.ToString("0.000")))}s/tile; {second.DiskHits} persistent hits");
+    }
+}

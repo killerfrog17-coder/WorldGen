@@ -14,6 +14,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void UpdateProgressiveMap()
     {
+        if(sharedMapVisibility!=null)return;
         if(!mapOpen){if(mapRefining){mapStream?.Cancel();mapRefining=false;}return;}
         if(terrain==null)return;
         // The geometry worker owns only the immutable planet. Dated forager

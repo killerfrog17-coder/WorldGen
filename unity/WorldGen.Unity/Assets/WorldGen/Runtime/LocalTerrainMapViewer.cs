@@ -9,6 +9,18 @@ using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
+    Action<bool> sharedMapVisibility;
+    public void ConfigureSharedWorldMap(Action<bool> onVisibility){sharedMapVisibility=onVisibility;}
+    void SetWorldMap(bool visible)
+    {
+        mapOpen=visible;
+        if(sharedMapVisibility!=null){view.enabled=!visible;sharedMapVisibility(visible);}
+        else if(visible){InitializeMapSelection();InvalidateMap();}
+        CaptureMouse();
+    }
+    public void CloseSharedWorldMap()=>SetWorldMap(false);
+    public void OpenSharedWorldMap()=>SetWorldMap(true);
+    public void TeleportFromSharedMap(V point)=>Teleport(point);
     V mapSelection;bool mapHasSelection,mapInspectDirty;int mapInspectRevision,mapInspectJobRevision;
     Layer mapInspectLayer=(Layer)(-1);string mapInspection="Click a location to inspect it.";
     Task<string> mapInspectJob;CancellationTokenSource mapInspectCancellation;Vector2 mapInfoScroll;
@@ -48,6 +60,7 @@ public sealed partial class LocalTerrainExplorer
     void DisposeMapInspection(){mapInspectCancellation?.Cancel();mapInspectCancellation?.Dispose();}
     void DrawWorldMap()
     {
+        if(sharedMapVisibility!=null)return;
         if(!mapOpen||terrain==null)return;
         float width=Math.Max(240,Math.Min(Screen.width-64,Math.Min(1150,(Screen.height-300)*2)));mapRect=new Rect((Screen.width-width)/2,64,width,width*.5f);
         GUI.Box(new Rect(mapRect.x-12,mapRect.y-46,mapRect.width+24,mapRect.height+222),"");GUI.Label(new Rect(mapRect.x,mapRect.y-36,145,30),"WORLD MAP");

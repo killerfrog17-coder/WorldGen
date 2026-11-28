@@ -49,7 +49,7 @@ public sealed partial class WorldGenRuntime
     }
     bool ApplyCachedDisplay()
     {
-        if(presentationCamera!=null)presentationCamera.renderPostProcessing=screen=="Simulation"?false:originalPostProcessing;
+        if(presentationCamera!=null)presentationCamera.renderPostProcessing=screen=="Simulation"||SharedWorldMapActive?false:originalPostProcessing;
         if(globe==null || (displayedWorld!=world && job==null) || committedOptions==null || (committedOptions.Projection!=projection && job==null))return false;
         if(!palettes.TryGetValue(layer,out var texture))
         {
@@ -62,7 +62,7 @@ public sealed partial class WorldGenRuntime
         foreach(var material in new[]{surfaceMaterial,naturalMaterial,smallFeatureMaterial})
         {
             material.SetFloat("_Regional",Prehistory.Foraging(world.Prehistory)&&regionalMapWorld==world?1:0);
-            material.SetFloat("_Simulation",screen=="Simulation"||layer==Layer.Simulation?1:0);material.SetFloat("_SatelliteOpacity",satelliteOpacity);material.SetFloat("_OverlayOpacity",humanOverlayOpacity);material.SetFloat("_Linear",QualitySettings.activeColorSpace==ColorSpace.Linear?1:0);
+            material.SetFloat("_Simulation",screen=="Simulation"||SharedWorldMapActive||layer==Layer.Simulation?1:0);material.SetFloat("_SatelliteOpacity",satelliteOpacity);material.SetFloat("_OverlayOpacity",humanOverlayOpacity);material.SetFloat("_Linear",QualitySettings.activeColorSpace==ColorSpace.Linear?1:0);
             if(palettes.TryGetValue(Layer.Simulation,out var mask))material.SetTexture("_HumanMask",mask);
         }
         surfaceMaterial.SetFloat("_MapMode",VisibleProjection==Projection.Map?1:0);lineMaterial.SetFloat("_MapMode",VisibleProjection==Projection.Map?1:0);
@@ -73,7 +73,7 @@ public sealed partial class WorldGenRuntime
         foreach(Transform child in globe.transform)
         {
             string kind=child.name;child.gameObject.SetActive(kind=="surface" || kind=="rivers"&&showRivers || kind=="wire"&&wireframe ||
-                kind=="plates"&&layer==Layer.Microplates || kind=="ecology"&&layer==Layer.Ecoregions || kind=="grid"+gridSpacing || kind=="history"&&screen=="Simulation");
+                kind=="plates"&&layer==Layer.Microplates || kind=="ecology"&&layer==Layer.Ecoregions || kind=="grid"+gridSpacing || kind=="history"&&(screen=="Simulation"||SharedWorldMapActive) || kind=="geography-rivers"&&showRivers&&VisibleProjection==Projection.Map);
             foreach(Transform copy in child)copy.gameObject.SetActive(copy.name=="copy0" || VisibleProjection==Projection.Map);
         }
         ApplyHistoryBorders();RequestHistoryBorders();

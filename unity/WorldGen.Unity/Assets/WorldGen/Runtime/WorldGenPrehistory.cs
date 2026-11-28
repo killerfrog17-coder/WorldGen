@@ -32,7 +32,7 @@ public sealed partial class WorldGenRuntime
     void ToggleSimulationPause(){playPauseTab="";if(!simulationPaused){resumeHumanPlayback=humanPlaying;humanPlaying=false;simulationPaused=true;}else{simulationPaused=false;humanPlaying=resumeHumanPlayback;}}
     void PollHumans()
     {
-        if(terrainExplorer==null)PollHumanPalette();
+        if(terrainExplorer==null||SharedWorldMapActive)PollHumanPalette();
         if(!worldReady||world==null||world.Ecology==null)return;
         if(humanWorld!=world)
         {
@@ -62,8 +62,8 @@ public sealed partial class WorldGenRuntime
         }
         if(humans==null)return;
         if(humanHistoryReady?.IsFaulted==true){error="History worker: "+humanHistoryReady.Exception.GetBaseException().Message;humanPlaying=false;humanHistoryReady=null;}
-        if(terrainExplorer==null&&displayedWorld==world)RequestHistoryBorders();
-        if(terrainExplorer==null&&(screen=="Simulation"||layer==Layer.Simulation)&&lastHumanSelection!=selectedCell)UpdateHumanPalette();
+        if((terrainExplorer==null||SharedWorldMapActive)&&displayedWorld==world)RequestHistoryBorders();
+        if((terrainExplorer==null||SharedWorldMapActive)&&(screen=="Simulation"||layer==Layer.Simulation)&&lastHumanSelection!=selectedCell)UpdateHumanPalette();
         double clockNow=Time.realtimeSinceStartupAsDouble,elapsed=humanClockSample==0?0:clockNow-humanClockSample;humanClockSample=clockNow;
         humanPlayback.World(world.Prehistory,CurrentMusicEra());
         bool run=screen=="Simulation"&&!atlasOpen&&selectedEvent==null&&!simulationPaused&&humanPlaying&&!Busy&&!saveDialog&&exportJob==null;

@@ -71,13 +71,14 @@ public sealed partial class LocalTerrainExplorer
         bool ecologyChord=k.f3Key.isPressed&&k.eKey.wasPressedThisFrame||k.eKey.isPressed&&k.f3Key.wasPressedThisFrame;
         if(ecologyChord&&!paused){ToggleEcologyDebug();return;}
         if(k.f3Key.wasPressedThisFrame){radarF3Pending=true;radarPreviousDebug=debugOpen;radarPreviousFull=debugFull;if(k.shiftKey.isPressed){debugFull=!debugFull;debugOpen=true;}else debugOpen=!debugOpen;if(debugOpen)debugRefreshAt=debugFastAt=0;}
-        if(k.mKey.wasPressedThisFrame&&!paused&&!ecologyOpen){mapOpen=!mapOpen;if(mapOpen){InitializeMapSelection();InvalidateMap();}CaptureMouse();}
-        if(mapOpen&&!paused)HandleMapSelectionKeys(k);
-        if(k.escapeKey.wasPressedThisFrame){if(ecologyOpen)ecologyOpen=false;else if(mapOpen){mapOpen=false;mapLayerMenu=false;}else paused=!paused;CaptureMouse();}
+        if(k.mKey.wasPressedThisFrame&&!paused&&!ecologyOpen)SetWorldMap(!mapOpen);
+        if(mapOpen&&!paused&&sharedMapVisibility==null)HandleMapSelectionKeys(k);
+        if(k.escapeKey.wasPressedThisFrame){if(ecologyOpen)ecologyOpen=false;else if(mapOpen){SetWorldMap(false);mapLayerMenu=false;}else paused=!paused;CaptureMouse();}
     }
     void InvalidateMap(){mapRevision++;mapDirty=true;mapDue=Time.realtimeSinceStartupAsDouble+.025;mapStream?.Cancel();InvalidateCloudMap();InvalidateRiverMap();}
     void UpdateMapWork()
     {
+        if(sharedMapVisibility!=null){UpdateEcologyDebug();return;}
         UpdateCloudMapWork();UpdateRiverMapWork();UpdateMapInspection();UpdateEcologyDebug();
         UpdateProgressiveMap();
     }
@@ -100,6 +101,7 @@ public sealed partial class LocalTerrainExplorer
             if(GUILayout.Button("Back"))Close();GUILayout.EndArea();return;
         }
         if(DeathVisible){DrawPlayerDeath();return;}
+        if(mapOpen&&sharedMapVisibility!=null)return;
         if(inventoryOpen){DrawInventory();return;}
         DrawChat();
         DrawTerrainDiagnosticOverlay();
@@ -111,7 +113,7 @@ public sealed partial class LocalTerrainExplorer
         }
         finally{WorldGenPerformance.TraceEnd(49,wholeGui);}
     }
-    public void Pause(){paused=true;mapOpen=false;CaptureMouse();}
+    public void Pause(){paused=true;if(mapOpen)SetWorldMap(false);CaptureMouse();}
     public string TestDebugText()=>FastDebugText()+"\n"+DebugText();
     string FastDebugText()
     {

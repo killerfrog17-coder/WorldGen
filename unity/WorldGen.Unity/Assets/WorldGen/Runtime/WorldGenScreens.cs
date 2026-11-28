@@ -73,7 +73,7 @@ public sealed partial class WorldGenRuntime
     }
     void OnGUI()
     {
-        if(terrainExplorer!=null){DrawQuickSaveNotice();if(saveDialog){GUI.skin=Theme();DrawSaveDialog();}return;}
+        if(terrainExplorer!=null){if(SharedWorldMapActive)DrawSharedGameplayMap();DrawQuickSaveNotice();if(saveDialog){GUI.skin=Theme();DrawSaveDialog();}return;}
         if(cameraView==null)return;
         GUI.skin=Theme();GUI.skin.label.wordWrap=true;GUI.color=GUI.contentColor=GUI.backgroundColor=Color.white;
         GUI.skin.button.fontSize=14;GUI.skin.label.fontSize=14;

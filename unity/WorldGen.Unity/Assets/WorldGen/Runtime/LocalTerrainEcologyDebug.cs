@@ -14,7 +14,7 @@ public sealed partial class LocalTerrainExplorer
     Vector2 ecologyFoodScroll;int ecologyFoodFocus=-1;
     static readonly string[] EcologyCategories={"Overview","Fauna","Recorded flora","Basal resources","Ground cover","Flowers & herbs","Fungi","Mid-height plants","Trees","Food web"};
     public bool EcologyVisible=>ecologyOpen;
-    void ToggleEcologyDebug(){ecologyOpen=!ecologyOpen;if(ecologyOpen){mapOpen=false;BeginEcologyDebug();}CaptureMouse();}
+    void ToggleEcologyDebug(){ecologyOpen=!ecologyOpen;if(ecologyOpen){if(mapOpen)SetWorldMap(false);BeginEcologyDebug();}CaptureMouse();}
     void BeginEcologyDebug()
     {
         if(ecologyJob!=null&&!ecologyJob.IsCompleted){ecologyRefreshQueued=true;ecologyCancellation?.Cancel();ecologyMessage="Refreshing current region…";return;}

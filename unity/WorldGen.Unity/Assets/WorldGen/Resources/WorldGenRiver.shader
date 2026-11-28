@@ -10,18 +10,20 @@ Shader "WorldGen/RiverStroke"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma target 3.5
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             float _MapMode,_Linear,_WorldRadiusM;
+            #include "WorldGenMapGeography.hlsl"
             struct Attributes { float4 positionOS:POSITION;float3 mapPosition:TEXCOORD1;float4 stroke:TEXCOORD4; };
-            struct Varyings { float4 positionCS:SV_POSITION;float3 sphere:TEXCOORD0;float4 stroke:TEXCOORD1;float mapX:TEXCOORD2; };
+            struct Varyings { float4 positionCS:SV_POSITION;float3 sphere:TEXCOORD0;float4 stroke:TEXCOORD1;float mapX:TEXCOORD2;float mapY:TEXCOORD3; };
             Varyings vert(Attributes i)
             {
                 Varyings o;float3 p=_MapMode>.5?i.mapPosition:i.positionOS.xyz;
-                o.positionCS=TransformObjectToHClip(p);o.mapX=TransformObjectToWorld(p).x;o.sphere=normalize(i.positionOS.xyz);o.stroke=i.stroke;return o;
+                o.positionCS=TransformObjectToHClip(p);o.mapX=TransformObjectToWorld(p).x;o.mapY=TransformObjectToWorld(p).y;o.sphere=normalize(i.positionOS.xyz);o.stroke=i.stroke;return o;
             }
             half4 frag(Varyings i):SV_Target
             {
-                if(_MapMode>.5)clip(2-abs(i.mapX));
+                if(_MapMode>.5){clip(2-abs(i.mapX));float4 geo;if(mapGeography(float2(i.mapX,i.mapY),geo))discard;}
                 float3 p=normalize(i.sphere);float pixelM=max(1,max(length(ddx(p)),length(ddy(p)))*_WorldRadiusM);
                 float width=max(0,i.stroke.z),order=max(1,i.stroke.w),envelope=25000+8*width;
                 float limit=1500*pow(3,min(11,order-1));float visibility=1-smoothstep(limit*.7,limit*1.3,pixelM);

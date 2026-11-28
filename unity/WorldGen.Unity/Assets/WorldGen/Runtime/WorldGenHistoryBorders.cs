@@ -42,7 +42,7 @@ public sealed partial class WorldGenRuntime
         if(Prehistory.Foraging(world?.Prehistory)){if(borderRoot!=null)borderRoot.SetActive(false);return;}
         if(borderRoot==null)return;
         bool political=historyOverlay==HistoryOverlay.States||historyOverlay==HistoryOverlay.Civilizations||historyOverlay==HistoryOverlay.Territories||historyOverlay==HistoryOverlay.Provinces;
-        borderRoot.SetActive(screen=="Simulation"&&humanOverlayOpacity>0&&political&&borderWorld==displayedWorld);
+        borderRoot.SetActive((screen=="Simulation"||SharedWorldMapActive)&&humanOverlayOpacity>0&&political&&borderWorld==displayedWorld);
         borderMaterial.SetFloat("_Opacity",humanOverlayOpacity);borderMaterial.SetFloat("_MapMode",VisibleProjection==Projection.Map?1:0);
         foreach(Transform copy in borderRoot.transform)copy.gameObject.SetActive(copy.name=="copy0"||VisibleProjection==Projection.Map);
     }

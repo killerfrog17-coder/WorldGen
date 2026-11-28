@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using WorldGen.Core;
+
+namespace WorldGen.Presentation
+{
+    public readonly struct GeographicMapKey : IEquatable<GeographicMapKey>
+    {
+        public readonly int Level,X,Y;
+        public GeographicMapKey(int level,int x,int y){Level=level;X=x;Y=y;}
+        public int Rows=>1<<Level;
+        public double West=>X/(2d*Rows);
+        public double North=>Y/(double)Rows;
+        public double Width=>1/(2d*Rows);
+        public double Height=>1d/Rows;
+        public GeographicMapKey Parent=>Level==0?this:new GeographicMapKey(Level-1,X/2,Y/2);
+        public bool Equals(GeographicMapKey k)=>Level==k.Level&&X==k.X&&Y==k.Y;
+        public override bool Equals(object o)=>o is GeographicMapKey k&&Equals(k);
+        public override int GetHashCode()=>unchecked(Level*73856093^X*19349663^Y*83492791);
+        public override string ToString()=>Level+"-"+X+"-"+Y;
+    }
+    public sealed class GeographicMapTile
+    {
+        public const int Intervals=64,Side=Intervals+3;
+        public GeographicMapKey Key;public float[] Fields=Array.Empty<float>();public byte[] Colors=Array.Empty<byte>();
+        public float[] Rivers=Array.Empty<float>();
+        public double Seconds,SpacingM;public bool FromDisk;
+    }
+    // Geographic samples survive camera moves, zooms, map layers and entry into
+    // gameplay. Only missing fixed world addresses are evaluated. Two bounded
+    // jobs; no work queue continuing across the planet after the map is closed.
+    public sealed class GeographicMapTiles : IDisposable
+    {
+        const int Version=2,Magic=0x57474d54,MemoryLimit=160;
+        public const long DiskBudgetBytes=32L*1024*1024;
+        readonly World world;readonly LocalTerrain terrain;readonly string directory,root;
+        readonly CancellationTokenSource lifetime=new CancellationTokenSource();readonly object gate=new object();
+        readonly Dictionary<GeographicMapKey,GeographicMapTile> ready=new Dictionary<GeographicMapKey,GeographicMapTile>();
+        readonly LinkedList<GeographicMapKey> lru=new LinkedList<GeographicMapKey>();readonly HashSet<GeographicMapKey> pending=new HashSet<GeographicMapKey>();
+        readonly LocalTerrain.MapHeightCursor[] cursors;readonly bool[] busy;
+        public int Built {get;private set;}public int DiskHits {get;private set;}public int Failed {get;private set;}
+        public string LastError {get;private set;}="";
+        public GeographicMapTiles(World world,LocalTerrain terrain,string? cacheRoot=null)
+        {
+            this.world=world;this.terrain=terrain;
+            root=cacheRoot??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"WorldGen","MapCache");
+            string identity=Path.GetFileNameWithoutExtension(LocalTerrainDerivationCache.FileFor(world,terrain.HorizontalScale,root));
+            directory=Path.Combine(root,"v"+Version+"-"+identity);
+            int lanes=Math.Max(1,Math.Min(2,Environment.ProcessorCount-2));cursors=new LocalTerrain.MapHeightCursor[lanes];busy=new bool[lanes];
+            for(int i=0;i<lanes;i++)cursors[i]=terrain.CreateMapHeightCursor();
+        }
+        public static GeographicMapKey[] Plan(double west,double east,double south,double north,int pixels)
+        {
+            double span=Math.Max(1e-9,Math.Min(360,east-west));
+            int level=Math.Max(0,Math.Min(18,(int)Math.Ceiling(Math.Log(180*pixels/(span*256),2))));
+            var result=new List<GeographicMapKey>();var used=new HashSet<GeographicMapKey>();
+            // Always retain parents; a camera move cannot erase completed detail.
+            for(int z=level;z>=0;z--)
+            {
+                int rows=1<<z,columns=2*rows;
+                int x0=(int)Math.Floor((west+180)/360*columns),x1=(int)Math.Floor((east+180)/360*columns);
+                int y0=Math.Max(0,(int)Math.Floor((90-Math.Min(90,north))/180*rows)),y1=Math.Min(rows-1,(int)Math.Floor((90-Math.Max(-90,south))/180*rows));
+                var batch=new List<GeographicMapKey>();
+                for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){var k=new GeographicMapKey(z,(x%columns+columns)%columns,y);if(used.Add(k))batch.Add(k);}
+                double cx=(west+east)*.5,cy=(south+north)*.5;
+                result.AddRange(batch.OrderBy(k=>Math.Pow(TerrainMapViewport.Wrap(k.West*360-180+k.Width*180-cx),2)+Math.Pow(90-(k.North+k.Height*.5)*180-cy,2)));
+            }
+            return result.ToArray();
+        }
+        public GeographicMapTile[] Ready()
+        {lock(gate)return ready.Values.ToArray();}
+        public void Request(IReadOnlyList<GeographicMapKey> keys)
+        {
+            lock(gate)
+            {
+                for(int lane=0;lane<busy.Length;lane++)
+                {
+                    if(busy[lane]||lifetime.IsCancellationRequested)continue;
+                    GeographicMapKey selected=default;bool found=false;
+                    foreach(var key in keys)
+                    {
+                        if(ready.ContainsKey(key)){lru.Remove(key);lru.AddLast(key);continue;}
+                        if(pending.Contains(key))continue;selected=key;found=true;break;
+                    }
+                    if(!found)break;int worker=lane;busy[lane]=true;pending.Add(selected);
+                    _=Task.Run(()=>Produce(selected,worker));
+                }
+            }
+        }
+        void Produce(GeographicMapKey key,int lane)
+        {
+            try
+            {
+                var tile=Read(key)??Build(key,cursors[lane],lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();
+                if(!tile.FromDisk)Write(tile);
+                lock(gate)
+                {
+                    if(tile.FromDisk)DiskHits++;else Built++;
+                    while(ready.Count>=MemoryLimit&&lru.Count>0){ready.Remove(lru.First.Value);lru.RemoveFirst();}
+                    ready[key]=tile;lru.AddLast(key);
+                }
+            }
+            catch(OperationCanceledException){}
+            catch(Exception ex){lock(gate){Failed++;LastError=ex.Message;}}
+            finally{lock(gate){pending.Remove(key);busy[lane]=false;}}
+        }
+        GeographicMapTile Build(GeographicMapKey key,LocalTerrain.MapHeightCursor cursor,CancellationToken token)
+        {
+            var watch=System.Diagnostics.Stopwatch.StartNew();int side=GeographicMapTile.Side,n=GeographicMapTile.Intervals;
+            double radius=terrain.RadiusM*terrain.HorizontalScale,spacing=key.Height*Math.PI*radius/n;
+            var tile=new GeographicMapTile{Key=key,Fields=new float[side*side*4],Colors=new byte[side*side*4],SpacingM=spacing};
+            // Farther than source-cell precision, sample the existing source
+            // field. Never construct full soil/vegetation patches for map pixels.
+            bool macro=spacing>Math.Sqrt(4*Math.PI/world.Surface.Cells.Length)*radius*.65;
+            for(int y=0;y<side;y++)for(int x=0;x<side;x++)
+            {
+                token.ThrowIfCancellationRequested();double u=key.West+(x-1d)/n*key.Width,v=key.North+(y-1d)/n*key.Height;
+                double latitude=Math.Max(-89.999999,Math.Min(89.999999,90-v*180));var p=TerrainMapViewport.FromDegrees(latitude,u*360-180);
+                LocalTerrainSample s;
+                if(macro)
+                {
+                    int cell=terrain.NearestCell(p);double h=terrain.SourceField(p,world.ElevationM);
+                    s=new LocalTerrainSample{Cell=cell,ElevationM=h,WaterKind=h<0?LocalWaterKind.Ocean:LocalWaterKind.None,WaterMaskM=h<0?1:-1,WaterSurfaceM=0};
+                }
+                else s=cursor.Sample(p,spacing*.45);
+                int at=(y*side+x)*4;double depth=s.WaterKind==LocalWaterKind.None?-Math.Max(1,Math.Abs(s.ElevationM)):Math.Min(s.WaterMaskM,s.WaterSurfaceM-s.ElevationM);
+                tile.Fields[at]=(float)(s.ElevationM/16384);tile.Fields[at+1]=(float)(depth/16384);tile.Fields[at+2]=s.WaterKind==LocalWaterKind.Ocean?1:0;tile.Fields[at+3]=macro?0:1;
+                var profile=terrain.Profile(s.Cell);double cover=D.Clamp(profile.Cover.Coverage/.45),forest=D.Clamp(profile.Forest.Coverage*TreeFlora.Stand(profile.Forest,p,terrain.SourceSeed,radius)*.8);
+                var color=profile.Ground.SoilColor*(1-cover)+profile.Cover.Color*(cover*.9);color=color*(1-forest)+profile.Forest.Color*forest;
+                tile.Colors[at]=(byte)(255*D.Clamp(color.X));tile.Colors[at+1]=(byte)(255*D.Clamp(color.Y));tile.Colors[at+2]=(byte)(255*D.Clamp(color.Z));tile.Colors[at+3]=255;
+            }
+            if(!macro)tile.Rivers=GeographicMapRivers.Build(world,terrain,key,spacing,token);
+            tile.Seconds=watch.Elapsed.TotalSeconds;return tile;
+        }
+        string FileFor(GeographicMapKey key)=>Path.Combine(directory,key+".maptile");
+        GeographicMapTile? Read(GeographicMapKey key)
+        {
+            try
+            {
+                using var file=File.OpenRead(FileFor(key));using var zip=new GZipStream(file,CompressionMode.Decompress);using var r=new BinaryReader(zip);
+                if(r.ReadInt32()!=Magic||r.ReadInt32()!=Version||r.ReadInt32()!=key.Level||r.ReadInt32()!=key.X||r.ReadInt32()!=key.Y)return null;
+                int length=GeographicMapTile.Side*GeographicMapTile.Side*4;var t=new GeographicMapTile{Key=key,SpacingM=r.ReadDouble(),Fields=new float[length],Colors=new byte[length],FromDisk=true};
+                for(int i=0;i<length;i++)t.Fields[i]=r.ReadSingle();t.Colors=r.ReadBytes(length);if(t.Colors.Length!=length)return null;int riverLength=r.ReadInt32();if(riverLength<0||riverLength>5120||riverLength%5!=0)return null;t.Rivers=new float[riverLength];for(int i=0;i<riverLength;i++)t.Rivers[i]=r.ReadSingle();return t;
+            }
+            catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}
+        }
+        void Write(GeographicMapTile tile)
+        {
+            string temporary="";
+            try
+            {
+                Directory.CreateDirectory(directory);string target=FileFor(tile.Key);if(File.Exists(target))return;
+                temporary=target+"."+Guid.NewGuid().ToString("N")+".tmp";
+                using(var file=File.Create(temporary))using(var zip=new GZipStream(file,CompressionLevel.Fastest))using(var w=new BinaryWriter(zip))
+                {w.Write(Magic);w.Write(Version);w.Write(tile.Key.Level);w.Write(tile.Key.X);w.Write(tile.Key.Y);w.Write(tile.SpacingM);foreach(float f in tile.Fields)w.Write(f);w.Write(tile.Colors);w.Write(tile.Rivers.Length);foreach(float f in tile.Rivers)w.Write(f);}
+                File.Move(temporary,target);temporary="";
+                var files=new DirectoryInfo(root).EnumerateFiles("*.maptile",SearchOption.AllDirectories).OrderBy(f=>f.LastWriteTimeUtc).ToArray();long bytes=files.Sum(f=>f.Length);
+                foreach(var old in files){if(bytes<=DiskBudgetBytes)break;long size=old.Length;try{old.Delete();bytes-=size;}catch(IOException){}}
+            }
+            catch(IOException){}catch(UnauthorizedAccessException){}
+            finally{if(temporary.Length>0)try{File.Delete(temporary);}catch(IOException){}}
+        }
+        public void Dispose(){lifetime.Cancel();}
+    }
+}

@@ -7,6 +7,7 @@ if(args.Contains("--livestock-only")){int n=0;ManagedLivestockTests.Run((ok,why)
 if(args.Contains("--neolithic-crops-only")){NeolithicAgricultureTests.Run();return;}
 if(args.Contains("--neolithic-regional-only")){int n=0;NeolithicRegionalTests.Run((ok,why)=>{if(!ok)throw new Exception(why);n++;});Console.WriteLine("PASS "+n+" regional food-production and Copper Age checks");return;}
 if(args.Contains("--settlement-projection")){SettlementProjectionTests.Run(args[1],args[2]);return;}
+if(args.Contains("--geographic-map-tiles")){GeographicMapTileTests.Run(args[1],args[2]);return;}
 if(args.Contains("--neolithic-world")){NeolithicRegionalTests.CreateFixture(args[1],args[2],args.Length>3?int.Parse(args[3]):0);return;}
 if(args.Contains("--hunting-only")){int huntingChecks=0;HuntingEvidenceTests.Run((ok,message)=>{if(!ok)throw new Exception(message);huntingChecks++;});Console.WriteLine("PASS "+huntingChecks+" local hunting evidence checks");return;}
 if(args.Contains("--caves-only")){int caveChecks=0;CaveSystemTests.Run((ok,message)=>{if(!ok)throw new Exception(message);caveChecks++;});Console.WriteLine("PASS "+caveChecks+" cave geology, shape and identity checks");return;}

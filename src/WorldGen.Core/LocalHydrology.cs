@@ -264,6 +264,17 @@ namespace WorldGen.Core
             }
             return list.ToArray();
         }
+        /// <summary>Nearby source reaches for map overlays. Extent is in source-globe
+        /// metres, as for Region; no local terrain patch or river tessellation is built.</summary>
+        public Channel[] MapChannels(V center, double extent)
+        {
+            if (channelIndex == null) return Array.Empty<Channel>();
+            double reach = Math.Min(2, maxChannelRadius + Math.Max(0, extent) * 1.5 / radius + 20 / radius);
+            int[] ids = channelIndex.Within(center, reach * reach);
+            var result = new Channel[ids.Length];
+            for (int i = 0; i < ids.Length; i++) result[i] = Channels[ids[i]];
+            return result;
+        }
         public Patch Region(V center, double extent)
         {
             double cr = Math.Min(2, maxChannelRadius + extent * 1.5 / radius + 20 / radius);
