@@ -21,8 +21,8 @@ public sealed partial class WorldGenRuntime
     public string SharedMapDiagnostics=>geographicStatus+"; visible="+geographicVisible+"; uploads="+geographicUploads+"; built="+(geographicTiles?.Built??0)+"; disk="+(geographicTiles?.DiskHits??0);
     void EnsureGeographicMapService()
     {
-        if(geographicWorld==world&&geographicScale==localTerrainTask.Result.HorizontalScale)return;
-            DisposeSharedMapTiles();geographicWorld=world;geographicScale=localTerrainTask.Result.HorizontalScale;geographicTiles=new GeographicMapTiles(world,localTerrainTask.Result,string.IsNullOrWhiteSpace(Argument("--worldgen-map-cache",""))?null:Argument("--worldgen-map-cache",""));
+        if(geographicWorld==world&&geographicScale==localTerrainScale)return;
+            DisposeSharedMapTiles();geographicWorld=world;geographicScale=localTerrainScale;geographicTiles=new GeographicMapTiles(world,localTerrainTask,localTerrainScale,string.IsNullOrWhiteSpace(Argument("--worldgen-map-cache",""))?null:Argument("--worldgen-map-cache",""));
             int side=GeographicMapTile.Side;
             geographicFields=new Texture2DArray(side,side,MapGpuSlots,TextureFormat.RGBAHalf,false,true){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
             geographicColors=new Texture2DArray(side,side,MapGpuSlots,TextureFormat.RGBA32,false,true){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
@@ -43,7 +43,6 @@ public sealed partial class WorldGenRuntime
             if(layer==Layer.Satellite||layer==Layer.Terrain||mapZoom<.1f||SharedWorldMapActive)PrepareLocalTerrain();
             return;
         }
-        if(!localTerrainTask.IsCompletedSuccessfully)return;
         EnsureGeographicMapService();
         double now=Time.realtimeSinceStartupAsDouble;
         bool moved=geographicLastLongitude!=centerLongitude||geographicLastPan!=mapPan.y||geographicLastZoom!=mapZoom||geographicLastWidth!=cameraView.pixelWidth;

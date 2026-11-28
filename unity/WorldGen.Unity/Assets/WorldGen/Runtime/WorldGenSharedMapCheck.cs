@@ -20,7 +20,7 @@ public sealed partial class WorldGenRuntime
         IEnumerator Shot(string name){yield return new WaitForEndOfFrame();var image=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),image.EncodeToPNG());Destroy(image);}
         IEnumerator Detail()
         {
-            double started=Time.realtimeSinceStartupAsDouble,end=started+45;yield return null;
+            double started=Time.realtimeSinceStartupAsDouble,end=started+(Environment.GetCommandLineArgs().Contains("--worldgen-cached-map-check")?5:45);yield return null;
             while(Time.realtimeSinceStartupAsDouble<end)
             {
                 if(geographicWanted.Length>0&&geographicWanted.Where(k=>k.Level==geographicWanted[0].Level).All(geographicSlots.ContainsKey))break;
@@ -37,6 +37,12 @@ public sealed partial class WorldGenRuntime
         SetProjection(Projection.Map);gridSpacing=0;layer=preferredLayer=entryCheck?Layer.Climate:Layer.Satellite;satelliteOpacity=1;humanOverlayOpacity=0;showRivers=true;mapZoom=.8f;ApplyCachedDisplay();
         if(!entryCheck)yield return Shot("01-simulation-map");
         play.Mode=GameMode.Spectator;if(!entryCheck)play.Settings.HorizontalScale=.1;
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-cached-map-check"))
+        {
+            yield return Detail();
+            Check(geographicTiles.DiskHits>0&&geographicTiles.Built==0,"Cached geographic detail reaches the actual map renderer within five seconds without regenerating terrain");
+            yield return Shot("cached-map-complete");File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts);Application.logMessageReceived-=record;Application.Quit(0);yield break;
+        }
         if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated"))Check(ReferenceEquals(terrainSnapshotWorld,world)&&File.Exists(terrainSnapshotPath),"Fresh generation retains the same completed planet for terrain/history workers instead of regenerating its recipe");
         selectedCell=Enumerable.Range(0,world.Surface.Cells.Length).Where(i=>world.ElevationM[i]>10&&world.ElevationM[i]<900&&Math.Abs(world.Surface.Cells[i].Position.Z)<.85&&world.Surface.Cells[i].Neighbors.Any(j=>world.ElevationM[j]<0)).First();
         var coastPoint=world.Surface.Cells[selectedCell].Position;selectedCell=45257<world.Surface.Cells.Length&&world.ElevationM[45257]>0?45257:selectedCell;

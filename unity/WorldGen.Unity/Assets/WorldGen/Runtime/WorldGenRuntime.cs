@@ -118,7 +118,7 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
         {
             screen="Setup";
             if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-time-check"))pendingPlay=new PlaySession{Mode=GameMode.Spectator};
-            if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated")){play=pendingPlay??new PlaySession();pendingPlay=null;StartGeneration();}
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated")){play=pendingPlay??new PlaySession();pendingPlay=null;if(int.TryParse(Argument("--worldgen-seed",""),out int entryWorldSeed))recipe.Seed=entryWorldSeed;StartGeneration();}
             else BeginWork(false,Argument("--worldgen-shared-map-check",""));
             StartCoroutine(CheckSharedWorldMap());
         }

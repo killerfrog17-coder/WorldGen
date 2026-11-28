@@ -33,6 +33,19 @@ static class GeographicMapTileTests
         using var second=new GeographicMapTiles(w,terrain,directory);var warm=Finish(second);
         Check(second.Built==0&&second.DiskHits==wanted.Length,"A new map session reuses persistent tiles without terrain evaluation");
         Check(cold.Zip(warm,(x,y)=>x.Fields.SequenceEqual(y.Fields)&&x.Colors.SequenceEqual(y.Colors)&&x.Rivers.SequenceEqual(y.Rivers)).All(x=>x),"Disk cache reproduces identical geography, colour and canonical river data");
+        var unresolved=new TaskCompletionSource<LocalTerrain>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var withoutSampler=new GeographicMapTiles(w,unresolved.Task,.1,directory);
+        var withMisses=new[]{new GeographicMapKey(18,0,0),new GeographicMapKey(18,1,0)}.Concat(wanted).ToArray();
+        var cachedClock=Stopwatch.StartNew();GeographicMapTile[] cachedOnly;
+        do
+        {
+            withoutSampler.Request(withMisses);cachedOnly=withoutSampler.Ready();
+            if(cachedOnly.Length==wanted.Length)break;
+            if(withoutSampler.Failed>0)throw new Exception(withoutSampler.LastError);
+            Thread.Sleep(10);
+        }while(cachedClock.Elapsed.TotalSeconds<5);
+        Check(!unresolved.Task.IsCompleted&&cachedOnly.Length==wanted.Length&&withoutSampler.Built==0&&withoutSampler.DiskHits==wanted.Length,"Cached tiles publish within five seconds while the terrain sampler remains unresolved, skipping leading disk misses");
+        Check(cold.All(x=>cachedOnly.Any(y=>x.Key.Equals(y.Key)&&x.SpacingM==y.SpacingM&&x.Fields.SequenceEqual(y.Fields)&&x.Colors.SequenceEqual(y.Colors)&&x.Rivers.SequenceEqual(y.Rivers))),"Unresolved-sampler cache reads retain the exact geographic, colour and river payload");
         var channel=terrain.Hydrology.Channels.OrderByDescending(c=>c.WidthM).First();TerrainMapViewport.Degrees(terrain.Amplification.RiverPoint(channel.From,.5),out double rlat,out double rlon);
         var riverKey=new GeographicMapKey(level,(int)((rlon+180)/360*(2*rows)),Math.Min(rows-1,(int)((90-rlat)/180*rows)));
         var rivers=GeographicMapRivers.Build(w,terrain,riverKey,cold[0].SpacingM,CancellationToken.None);

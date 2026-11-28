@@ -38,7 +38,7 @@ namespace WorldGen.Presentation
     {
         const int Version=3,Magic=0x57474d54,MemoryLimit=160;
         public const long DiskBudgetBytes=32L*1024*1024;
-        readonly World world;readonly LocalTerrain terrain;readonly string directory,root;
+        readonly World world;readonly Task<LocalTerrain> terrainTask;readonly string directory,root;
         readonly CancellationTokenSource lifetime=new CancellationTokenSource();readonly object gate=new object();
         readonly Dictionary<GeographicMapKey,GeographicMapTile> ready=new Dictionary<GeographicMapKey,GeographicMapTile>();
         readonly LinkedList<GeographicMapKey> lru=new LinkedList<GeographicMapKey>();readonly HashSet<GeographicMapKey> pending=new HashSet<GeographicMapKey>();
@@ -46,13 +46,14 @@ namespace WorldGen.Presentation
         public int Built {get;private set;}public int DiskHits {get;private set;}public int Failed {get;private set;}
         public string LastError {get;private set;}="";
         public GeographicMapTiles(World world,LocalTerrain terrain,string? cacheRoot=null)
+            :this(world,Task.FromResult(terrain),terrain.HorizontalScale,cacheRoot){}
+        public GeographicMapTiles(World world,Task<LocalTerrain> terrainTask,double horizontalScale,string? cacheRoot=null)
         {
-            this.world=world;this.terrain=terrain;
+            this.world=world;this.terrainTask=terrainTask??throw new ArgumentNullException(nameof(terrainTask));
             root=cacheRoot??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"WorldGen","MapCache");
-            string identity=Path.GetFileNameWithoutExtension(LocalTerrainDerivationCache.FileFor(world,terrain.HorizontalScale,root));
+            string identity=Path.GetFileNameWithoutExtension(LocalTerrainDerivationCache.FileFor(world,horizontalScale,root));
             directory=Path.Combine(root,"v"+Version+"-"+identity);
             int lanes=Math.Max(1,Math.Min(2,Environment.ProcessorCount-2));cursors=new LocalTerrain.MapHeightCursor[lanes];busy=new bool[lanes];
-            for(int i=0;i<lanes;i++)cursors[i]=terrain.CreateMapHeightCursor();
         }
         public static GeographicMapKey[] Plan(double west,double east,double south,double north,int pixels)
         {
@@ -82,6 +83,7 @@ namespace WorldGen.Presentation
         {
             lock(gate)
             {
+                bool canBuild=terrainTask.Status==TaskStatus.RanToCompletion;
                 for(int lane=0;lane<busy.Length;lane++)
                 {
                     if(busy[lane]||lifetime.IsCancellationRequested)continue;
@@ -89,7 +91,11 @@ namespace WorldGen.Presentation
                     foreach(var key in keys)
                     {
                         if(ready.ContainsKey(key)){lru.Remove(key);lru.AddLast(key);continue;}
-                        if(pending.Contains(key))continue;selected=key;found=true;break;
+                        if(pending.Contains(key))continue;
+                        // A missing tile must not occupy a lane waiting for the
+                        // sampler while completed disk tiles remain behind it.
+                        if(!canBuild&&!File.Exists(FileFor(key)))continue;
+                        selected=key;found=true;break;
                     }
                     if(!found)break;int worker=lane;busy[lane]=true;pending.Add(selected);
                     _=Task.Run(()=>Produce(selected,worker));
@@ -100,7 +106,17 @@ namespace WorldGen.Presentation
         {
             try
             {
-                var tile=Read(key)??Build(key,cursors[lane],lifetime.Token);lifetime.Token.ThrowIfCancellationRequested();
+                lifetime.Token.ThrowIfCancellationRequested();var tile=Read(key);
+                if(tile==null)
+                {
+                    // The file may have been evicted or invalid. Retry later;
+                    // never block either lane on unfinished terrain preparation.
+                    if(terrainTask.Status!=TaskStatus.RanToCompletion)return;
+                    var terrain=terrainTask.GetAwaiter().GetResult();
+                    var cursor=cursors[lane]??(cursors[lane]=terrain.CreateMapHeightCursor());
+                    tile=Build(key,terrain,cursor,lifetime.Token);
+                }
+                lifetime.Token.ThrowIfCancellationRequested();
                 if(!tile.FromDisk)Write(tile);
                 lock(gate)
                 {
@@ -113,7 +129,7 @@ namespace WorldGen.Presentation
             catch(Exception ex){lock(gate){Failed++;LastError=ex.Message;}}
             finally{lock(gate){pending.Remove(key);busy[lane]=false;}}
         }
-        GeographicMapTile Build(GeographicMapKey key,LocalTerrain.MapHeightCursor cursor,CancellationToken token)
+        GeographicMapTile Build(GeographicMapKey key,LocalTerrain terrain,LocalTerrain.MapHeightCursor cursor,CancellationToken token)
         {
             var watch=System.Diagnostics.Stopwatch.StartNew();int side=GeographicMapTile.Side,n=GeographicMapTile.Intervals;
             double radius=terrain.RadiusM*terrain.HorizontalScale,spacing=key.Height*Math.PI*radius/n;

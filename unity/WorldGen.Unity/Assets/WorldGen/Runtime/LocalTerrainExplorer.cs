@@ -52,6 +52,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     float heading=20,pitch=0; bool closed; int generation;
     double lastBuildMs,largestBuildMs; string error="";
     bool forestScheduledFirst;
+    string entryInitialization="";
     public bool Ready=>terrain!=null;
     bool initialCoverageRequired,initialViewReady,initialPriorPaused;
     int initialViewMask=1<<30;double initialCoverageCheckAt;
@@ -65,7 +66,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         CaptureMouse();
     }
     double InitialEntryRadius=>Math.Min(16,TerrainLod.BaseSizeM*HorizontalScale*.5);
-    public string EntryReadinessState=>"sampler="+Ready+" center="+CenterReady+" playable="+InitialViewReady+" radius="+InitialEntryRadius+" terrain="+terrainRevealRadius+" forest="+forestRevealRadius+"; "+terrain?.PreparationDiagnostics+"; "+CheckStreamingState+"; "+PerformanceForestState;
+    public string EntryReadinessState=>"sampler="+Ready+" center="+CenterReady+" playable="+InitialViewReady+" radius="+InitialEntryRadius+" terrain="+terrainRevealRadius+" forest="+forestRevealRadius+"; "+terrain?.PreparationDiagnostics+"; init "+entryInitialization+"; "+CheckStreamingState+"; "+PerformanceForestState;
     public bool HasInitialViewCoverage()
     {
         if(!Ready||!CenterReady||wanted.Count==0)return false;
@@ -227,9 +228,15 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
             if(!building.IsCompleted)return;
             if(building.IsFaulted||building.IsCanceled){error=building.Exception?.GetBaseException().Message??"Cancelled";debugOpen=true;CaptureMouse();return;}
             terrain=building.Result;if(meshProcess?.PreparationFailed==true)meshProcess=null;
-            viewDistance=Math.Min(viewDistance,MaximumViewDistance);InitializeScatter();Teleport(startingPoint);InitializeAnimalFauna();InitializeHumans();InitializeInventory();
+            var initialization=System.Diagnostics.Stopwatch.StartNew();
+            viewDistance=Math.Min(viewDistance,MaximumViewDistance);InitializeScatter();double scatterMs=initialization.Elapsed.TotalMilliseconds;
+            Teleport(startingPoint);double groundMs=initialization.Elapsed.TotalMilliseconds;
+            InitializeAnimalFauna();double faunaMs=initialization.Elapsed.TotalMilliseconds;
+            InitializeHumans();double humansMs=initialization.Elapsed.TotalMilliseconds;
+            InitializeInventory();double inventoryMs=initialization.Elapsed.TotalMilliseconds;
             if(playState!=null&&playState.HasPlayer){heading=(float)playState.Heading;pitch=(float)playState.Pitch;motion.Flying=playState.Flying;motion.Y=Ground(0,0)+(Spectating?playState.HeightAboveGround:Math.Max(TerrainMotion.EyeHeightM,playState.HeightAboveGround));UpdateCamera();}
             RestoreCavePlayer(playState);ApplyPlayerMode();
+            entryInitialization="scatter="+scatterMs.ToString("F0")+" ground="+(groundMs-scatterMs).ToString("F0")+" fauna="+(faunaMs-groundMs).ToString("F0")+" humans="+(humansMs-faunaMs).ToString("F0")+" inventory="+(inventoryMs-humansMs).ToString("F0")+" rest="+(initialization.Elapsed.TotalMilliseconds-inventoryMs).ToString("F0")+"ms";
         }
         UpdateCaves();UpdateLandmarkSearch();ApplyTerrainDiagnostics();ApplyFoliageShadowOptions();installationsThisFrame=0;frameUploadMs=0;reserveScatterFrame=false;double movementStartX=motion.X,movementStartZ=motion.Z;
         long inventoryTrace=WorldGenPerformance.TraceBegin();UpdateInventory();WorldGenPerformance.TraceEnd(33,inventoryTrace);
