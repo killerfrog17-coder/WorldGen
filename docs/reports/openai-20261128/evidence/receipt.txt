@@ -1,0 +1,11 @@
+Model: gpt-5.6-luna
+Backend: OpenAI / gpt-5.6-luna / reasoning none
+Menu: Short test: 2.17 s. Reply: Hello. I am gathering fallen branches for the campfire.
+Conversation: Your mate is Tava.
+First speech seconds: 0.9222126
+Total seconds: 1.2105041
+Input tokens: 789
+Output tokens: 42
+Owned local process: 0
+Functional integration only; not an FPS benchmark.
+Review completed all functional checks and reached Unity engine teardown, then remained alive without CPU activity for over two minutes. Coordinator terminated only this review PID. Normal graceful process exit is not claimed.

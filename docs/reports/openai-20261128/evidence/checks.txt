@@ -1,0 +1,9 @@
+PASS Windows credential is available independently of environment variables
+PASS AI settings round-trip selects Luna without reasoning
+PASS API request completed
+PASS Cloud reply launches no local host and imposes no local inference FPS cap
+PASS Menu receives streamed speech, token usage and a validated game decision
+PASS API request completed
+PASS Production conversation prompt retains supplied personal facts and legal actions
+PASS Speech becomes available before the response completes
+PASS Isolated review preserves the owner's AI preferences

@@ -1,0 +1,41 @@
+﻿{
+    "Target":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-b\\WorldGen.exe",
+    "WorkingDirectory":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-b",
+    "Arguments":  "",
+    "Icon":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-b\\WorldGen.exe,0",
+    "SourceCommit":  "7d652699893ba2670b1ea34865eda284b63798f6",
+    "Build":  {
+                  "BuiltUtc":  "2026-11-28T19:04:13.8414247Z",
+                  "SourceCommit":  "7d652699893ba2670b1ea34865eda284b63798f6",
+                  "SourceChanges":  [
+
+                                    ],
+                  "Backend":  "Mono",
+                  "Development":  false,
+                  "ScriptsOnly":  true,
+                  "Inputs":  [
+                                 {
+                                     "Assembly":  "WorldGen.Core",
+                                     "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Core.dll",
+                                     "Sha256":  "dba95d239188fea59bc7b4c4784a63899bf417f68de0bacb16bfb3f305f93b9a"
+                                 },
+                                 {
+                                     "Assembly":  "WorldGen.Serialization",
+                                     "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Serialization.dll",
+                                     "Sha256":  "faadf9b238266697db33e8e814464f8de76b7891740f12ae7295f41f885a80de"
+                                 },
+                                 {
+                                     "Assembly":  "WorldGen.Presentation",
+                                     "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Presentation.dll",
+                                     "Sha256":  "0f443307756aa2e74309642d6bc0854838fe040a34db06ca2deb97ccf540a49b"
+                                 },
+                                 {
+                                     "Assembly":  "DelaunatorSharp",
+                                     "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\DelaunatorSharp.dll",
+                                     "Sha256":  "7ec621c554d7dc696dd7638b5eed835ea973548f18e478961d3692563689389e"
+                                 }
+                             ],
+                  "TerrainWorkerSha256":  "47a9a46bba845f68affcc4b98abbe43cb461ec3d9a5ab34979fec34c9a8f9fb3",
+                  "PackedAssetsBaseline":  "slot-a FULL7de6303d + ScriptsOnly11804031; unchanged non-managed game assets restored after scripts build removed its invalidated cache outputs"
+              }
+}
