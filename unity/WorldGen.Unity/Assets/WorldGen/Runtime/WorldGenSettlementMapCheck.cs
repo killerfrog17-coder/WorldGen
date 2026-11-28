@@ -35,7 +35,8 @@ public sealed partial class WorldGenRuntime
         Check((terrainPickedPosition-site.Position).Length<1e-12&&terrainPickedCell==site.Cell,"Village selection retains its actual home as the play-entry location");
         var card=CurrentSelectionCard();Check(card.Title==mark.Name&&card.Facts.Any(f=>f.Label=="Village population"&&f.Value==mark.Population.ToString("N0")),"Map selection panel displays this specific village and population");
         yield return Shot("02-village-details");
-        Check(SocietyPosition(point,out var detailPixel)&&Math.Abs(detailPixel.x-Screen.width*.5f)<2&&Math.Abs(detailPixel.y-Screen.height*.5f)<2,"Detailed capture centers the selected village, after the overview's polar pan clamp");
+        var viewportCenter=cameraView.pixelRect.center;viewportCenter.y=Screen.height-viewportCenter.y;
+        Check(SocietyPosition(point,out var detailPixel)&&Vector2.Distance(detailPixel,viewportCenter)<2,"Detailed capture centers the selected village inside the actual camera viewport");
         simulationPaused=true;yield return Shot("03-paused-settlements");
         Check(cachedSettlementMarkers[2].Length>0,"Pausing retains the settlement display and data");
         File.WriteAllText(Path.Combine(output,"receipt.txt"),"Era: "+WorldEraView.Label(world.Prehistory)+"\nYear: "+world.Prehistory.Years+"\nSettlements: "+cachedSettlementMarkers[2].Length+"\nOverview markers: "+cachedSettlementMarkers[1].Length+"\nVillage: "+mark.Name+"\nPopulation: "+mark.Population+"\nCohort/ordinal: "+site.Cohort+"/"+site.Ordinal+"\nBand: "+site.Band+"\nFunctional map/UI review capped60; not an isolated FPS measurement.\n");
