@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using WorldGen.Core;
+using WorldGen.Serialization;
 public static class PermanentDwellingTests
 {
  public static void Run()
@@ -24,6 +25,30 @@ public static class PermanentDwellingTests
   Check(pole.NaturalId==sapling.Id&&pole.HeightM< sapling.HeightM&&pole.MassKg>1&&pole.MassKg<24,"Structural timber preserves its finite physical tree source and carryable material dimensions");
   sapling.WidthM=.1;Check(PermanentDwellings.SaplingPole(sapling,post)==null,"A slender shoot cannot produce a thicker post");
   sapling.WidthM=6;sapling.HeightM=30;Check(PermanentDwellings.SaplingPole(sapling,post)==null,"This local sapling task does not instantly harvest a mature forest giant");
+  foreach(var design in new[]{CampDesign.TimberRoundhouse,CampDesign.TimberOvalHouse,CampDesign.SunkenHouse,CampDesign.FreeformHouse})
+  {
+   var plan=CampBlueprints.Create(design,5,6,CampCover.Hide,layoutSeed:39);Check(!plan.StoneFootings,"Stone supports are an optional variation");
+   var home=new CampObject{Kind=CampKind.Blueprint,Position=new V(1,0,0),Blueprint=plan};HumanCampLayout.FitShelter(home,new double[9]);
+   var original=CampBlueprints.Components(plan).ToArray();var materialIds=plan.Parts.SelectMany(p=>p.Materials).Select(p=>p.Id).ToArray();
+   Check(CampBlueprints.Complete(plan),"Completed dwelling seeds the normal geometry query cache");plan.StoneFootings=true;plan.Revision++;
+   Check(!CampBlueprints.Complete(plan)&&CampBlueprints.Stage(plan)==0,"Adding unsupplied footings invalidates cached completion and stage");
+   var updated=CampBlueprints.Components(plan);var footings=updated.Where(p=>p.Kind==CampPartKind.Stonework).ToArray();
+   Check(footings.Length>4&&footings.All(p=>p.Key.StartsWith("house-stone-footing-")&&p.LengthM>0&&p.LengthM<=.5&&p.Kg>0&&p.Seconds>0),"Low supports require actual rubble and laying work around the outline");
+   Check(original.All(p=>updated.Any(c=>c.Key==p.Key&&c.Kind==p.Kind&&c.Stage==p.Stage&&c.Kg==p.Kg&&c.Seconds==p.Seconds&&c.Points.SequenceEqual(p.Points))),"A later support variation preserves every existing component key and material/geometry contract");
+   int doorway=PermanentDwellings.EntranceEdge(plan);var vertices=plan.Footprint.Vertices;var door=PermanentDwellings.Entrance(plan);double opening=Math.Min(1.05,(vertices[(doorway+1)%vertices.Length]-vertices[doorway]).Length*.8);
+   foreach(var footing in footings)
+   {
+    var a=footing.Points[0];var b=footing.Points[1];var along=b-a;double fraction=Math.Max(0,Math.Min(1,((door.X-a.X)*along.X+(door.Z-a.Z)*along.Z)/(along.X*along.X+along.Z*along.Z)));var nearest=a+along*fraction;
+    Check(Math.Sqrt(Math.Pow(nearest.X-door.X,2)+Math.Pow(nearest.Z-door.Z,2))+1e-8>=opening*.5,"Rubble perimeter leaves the same usable entrance gap");
+    var inventory=new PlayerInventory();var rock=new Possession{Id="footing-rock-"+Guid.NewGuid().ToString("N"),Kind=PossessionKind.LargeRock,Position=home.Position,MassKg=footing.Kg+.2,WidthM=.4,HeightM=.3,DepthM=.3};inventory.Items.Add(rock);
+    double before=inventory.Items.Sum(p=>p.MassKg);Check(CampBlueprints.Supply(plan,footing.Key,inventory,rock.Id,false,out _,out _),"Actual loose stones supply a low-wall segment");
+    Check(Math.Abs(before-inventory.Items.Sum(p=>p.MassKg)-CampBlueprints.Supplied(plan,footing))<1e-8,"Stonework transfers mass from the actual inventory");
+    Check(CampBlueprints.Work(plan,footing.Key,footing.Seconds)>0,"Supplied stones still require laying work");
+   }
+   Check(CampBlueprints.Complete(plan)&&materialIds.All(id=>plan.Parts.SelectMany(p=>p.Materials).Any(p=>p.Id==id)),"Completed stone retrofit retains all original hide, wood and binding identities");
+   Check(plan.Copy().StoneFootings,"Copied dwelling keeps its optional supports");var saved=WorldJson.Read<CampState>(WorldJson.Write(new CampState{Objects={home}}));saved.Validate();
+   Check(saved.Objects[0].Blueprint.StoneFootings&&CampBlueprints.Complete(saved.Objects[0].Blueprint),"Current save/load retains supplied rubble supports and finished dwelling");
+  }
   Console.WriteLine("PASS "+checks+" permanent dwelling, material work and concave floor/roof checks");
  }
 }

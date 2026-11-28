@@ -20,6 +20,9 @@ public sealed partial class LocalTerrainExplorer
             if(!MesolithicWaterworks.WeirWater(sample.WaterKind,depth)){reason="Set the weir at a river or lake margin in water 12–75 cm deep.";return false;}
             plan.FloorHeights[slot++]=ground-datum;
         }
+        var centreWorld=transform.TransformPoint(centre+Vector3.up*.45f);
+        if(Physics.OverlapBoxNonAlloc(centreWorld,new Vector3((float)plan.WidthM*.5f,.45f,(float)plan.DepthM*.5f),watercraftContacts,transform.rotation*rotation,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore)>0)
+        {reason="Leave room for the weir around rocks, trees and structures.";return false;}
         return true;
     }
     bool ActiveWeir(CampObject camp)
@@ -63,13 +66,17 @@ public sealed partial class LocalTerrainExplorer
     {
         if(trap==null||!weirFish.TryGetValue(trap.Id,out var fish)||fish.Root==null||fish.Dead){InventoryFeedback("The weir has no live catch.");return;}
         if(HumanLocalLife.Angle(trap.Position,Position)*frame.RadiusM>4){InventoryFeedback("Move within four metres of the weir to retrieve its catch.");return;}
-        fish.FishingTethered=false;weirFish.Remove(trap.Id);
         // Retrieve this exact animal through the existing whole-corpse flow.
         // Search and processing determine its real harvestable yield afterward.
-        fish.X=motion.X-Math.Sin(heading*Math.PI/180)*.65;fish.Z=motion.Z-Math.Cos(heading*Math.PI/180)*.65;
-        fish.Planet=frame.Position(fish.X,fish.Z);fish.GroundY=Ground(fish.X,fish.Z);fish.CorpseHeightOffset=.15;
-        fish.Root.transform.localPosition=new Vector3((float)(fish.X-originX),(float)fish.GroundY+.15f,(float)(fish.Z-originZ));
-        fish.Health=0;BeginAnimalCorpse(fish,Vector3.zero);RememberAnimal(fish,true);inventoryNearbyAt=0;
+        TakeWeirFish(trap,frame.Position(motion.X-Math.Sin(heading*Math.PI/180)*.65,motion.Z-Math.Cos(heading*Math.PI/180)*.65),out _);inventoryNearbyAt=0;
         InventoryFeedback("Fish retrieved. Search the catch to collect it.");
+    }
+    bool TakeWeirFish(CampObject trap,V landing,out Animal fish)
+    {
+        fish=null;if(trap==null||!weirFish.TryGetValue(trap.Id,out var held)||held.Root==null||held.Dead)return false;
+        fish=held;fish.FishingTethered=false;weirFish.Remove(trap.Id);
+        TerrainHandoff.Coordinates(frame,landing,out fish.X,out fish.Z);fish.Planet=landing;fish.GroundY=Ground(fish.X,fish.Z);fish.CorpseHeightOffset=.15;
+        fish.Root.transform.localPosition=new Vector3((float)(fish.X-originX),(float)fish.GroundY+.15f,(float)(fish.Z-originZ));
+        fish.Health=0;BeginAnimalCorpse(fish,Vector3.zero);RememberAnimal(fish,true);return true;
     }
 }

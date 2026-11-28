@@ -19,7 +19,7 @@ namespace WorldGen.Core
         public long Id;public int Index,Cell;public V Position;public double ShelterWidth,ShelterDepth,WaterAccess,FoodOpportunity;
         // Derived local layout size, filled once when real households arrive.
         public double HouseholdRadiusM;
-        public CampDesign Design;public CampCover Cover;public string Purpose="";public bool LongStay,PermanentBase,ShelterAvailable,CarryPoles;
+        public CampDesign Design;public CampCover Cover;public string Purpose="";public bool LongStay,PermanentBase,ShelterAvailable,CarryPoles,StoneFootings;
     }
     public sealed class HumanGroupSituation
     {
@@ -134,7 +134,7 @@ namespace WorldGen.Core
                 bool durable=HumanCampLayout.DurableHome(architecture.Design);
                 double width=durable?4+1.8*Unit(band.Id,world.Recipe.Seed,"camp-width",i):2.1+.5*communal+.3*Unit(band.Id,world.Recipe.Seed,"camp-width",i);
                 double depth=durable?5+2*Unit(band.Id,world.Recipe.Seed,"camp-depth",i):2.4+.5*Unit(band.Id,world.Recipe.Seed,"camp-depth",i);
-                sites[i]=new HumanCampSite{Id=SiteId(band.Id,i),Index=i,Cell=cell,Position=position,Design=architecture.Design,Cover=architecture.Cover,LongStay=longStay,PermanentBase=permanent,ShelterAvailable=architecture.Available,CarryPoles=architecture.CarryPoles,
+                sites[i]=new HumanCampSite{Id=SiteId(band.Id,i),Index=i,Cell=cell,Position=position,Design=architecture.Design,Cover=architecture.Cover,LongStay=longStay,PermanentBase=permanent,ShelterAvailable=architecture.Available,CarryPoles=architecture.CarryPoles,StoneFootings=architecture.StoneFootings,
                     ShelterWidth=width,ShelterDepth=depth,
                     WaterAccess=local?.WaterAccess??source.WaterAccess,FoodOpportunity=source.FoodOpportunity,Purpose=permanent?"Permanent forager base with collecting parties":source.Purpose};
                 weights[i]=.65+.7*Unit(band.Id,world.Recipe.Seed,"camp-stay",i);

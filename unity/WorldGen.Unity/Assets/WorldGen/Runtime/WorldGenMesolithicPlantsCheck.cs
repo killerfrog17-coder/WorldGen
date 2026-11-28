@@ -25,8 +25,10 @@ public sealed partial class LocalTerrainExplorer
         {double limit=Time.unscaledTimeAsDouble+20;paused=false;while(worldToolWork!=null&&Time.unscaledTimeAsDouble<limit)yield return null;paused=true;Check(worldToolWork==null,"Ordinary timed player work finishes: "+action);}
         bool wasPaused=paused;var previousMode=PlayerRules.Mode;double previousMultiplier=PlayerRules.Settings.ItemCraftingTimeMultiplier;
         InitializeInventory();Directory.CreateDirectory(output);SetInventoryOpen(false);humanCamera.Restore(0,false);landscapeReviewCamera=null;paused=false;
-        double until=Time.unscaledTimeAsDouble+35;
-        while((!CenterReady||!scatterChunks.Values.Any(c=>c.Roots!=null&&c.Source.Instances.Any(p=>p.Kind==ScatterKind.Herb||p.Kind==ScatterKind.MidPlant)))&&Time.unscaledTimeAsDouble<until)yield return null;
+        var plantingRegion=TerrainMapViewport.FromDegrees(-32.84032546206008,-7.858271039651513);
+        if(HumanDistance(Position,plantingRegion)>100)Teleport(plantingRegion);
+        double until=Time.unscaledTimeAsDouble+90;
+        while((!CenterReady||!scatterChunks.Values.Any(c=>c.Roots!=null&&c.Source.Instances.Any(p=>(p.Kind==ScatterKind.Herb||p.Kind==ScatterKind.MidPlant)&&HumanDistance(p.Position,plantingRegion)<100)))&&Time.unscaledTimeAsDouble<until)yield return null;
         Check(CenterReady,"The current native terrain and interactive vegetation are loaded");paused=true;
         PlayerRules.Mode=GameMode.Survival;ApplyPlayerMode();Vitals.Restore();PlayerRules.Settings.ItemCraftingTimeMultiplier=.1;motion.Flying=false;
         WeatherControl.Set("clear");PlayerRules.SetLocalSolarHour(11,Math.Atan2(Position.Y,Position.X)*180/Math.PI);SetDaylight(LocalSolarHour,skyYear);

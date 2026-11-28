@@ -31,7 +31,7 @@ public sealed partial class LocalTerrainExplorer
         var axe=PortableTechnology.Create(PossessionKind.StoneAxe,Position);Inventory.Items.Add(axe);SetCraftWorkArea(axe);
         var blade=PortableTechnology.Create(PossessionKind.StoneBlade,Position);Inventory.Items.Add(blade);SetCraftWorkArea(blade);
         var trees=scatterChunks.Values.Where(c=>c.Roots!=null).SelectMany(c=>c.Source.Instances).Where(t=>t.Kind==ScatterKind.GeneratedTree&&!CollectedRock(t)&&HumanLocalLife.Angle(t.Position,bank)*frame.RadiusM<300)
-            .Where(t=>{var m=new TreeMorphology(t.Variant);return (m.Form==TreeGrowthForm.BroadCrown||m.Form==TreeGrowthForm.NeedleCrown)&&t.WidthM*m.TrunkRadius*2>=.65&&t.HeightM*m.CrownBase*.85>=3;}).OrderBy(t=>HumanLocalLife.Angle(t.Position,bank)).Take(100).ToArray();
+            .Where(t=>{var m=new TreeMorphology(t.Variant);return (m.Form==TreeGrowthForm.BroadCrown||m.Form==TreeGrowthForm.NeedleCrown)&&t.WidthM*m.TrunkRadius*2>=.65&&t.HeightM*m.CrownBase*.85>=3;}).OrderBy(t=>t.Id==1178676919019865UL?0:1).ThenBy(t=>HumanLocalLife.Angle(t.Position,bank)).Take(100).ToArray();
         bool found=false;ScatterInstance timber=default;double canoeHeading=0;
         var smallest=CampBlueprints.Create(CampDesign.DugoutCanoe,.65,3);
         foreach(var tree in trees)
@@ -39,14 +39,14 @@ public sealed partial class LocalTerrainExplorer
             TerrainHandoff.Coordinates(frame,tree.Position,out double tx,out double tz);
             for(int side=0;side<8&&!found;side++)
             {
-                double a=side*Math.PI/4,bx=tx+Math.Sin(a)*2.4,bz=tz+Math.Cos(a)*2.4;var sourceWater=SampleMotionWater(bx,bz);
+                double a=((side+4)%8)*Math.PI/4,bx=tx+Math.Sin(a)*2.4,bz=tz+Math.Cos(a)*2.4;var sourceWater=SampleMotionWater(bx,bz);
                 if(double.IsFinite(sourceWater.Surface)&&sourceWater.Surface>CampFloor(bx,bz)+.02)continue;
                 // Preview only the natural bank: no inventory item or boat is
                 // moved here to manufacture a usable timber-to-water route.
                 double px=bx-Math.Sin(a)*.8,pz=bz-Math.Cos(a)*.8;
                 for(int direction=0;direction<16&&!found;direction++)for(int ring=2;ring<=4&&!found;ring++)
                 {
-                    double yaw=direction*22.5,r=yaw*Math.PI/180,wx=px+Math.Sin(r)*ring*1.5,wz=pz+Math.Cos(r)*ring*1.5;var water=SampleMotionWater(wx,wz);
+                    double yaw=((direction+6)%16)*22.5,r=yaw*Math.PI/180,wx=px+Math.Sin(r)*ring*1.5,wz=pz+Math.Cos(r)*ring*1.5;var water=SampleMotionWater(wx,wz);
                     if(!double.IsFinite(water.Surface)||water.Surface-CampFloor(wx,wz)<.3||water.Surface-CampFloor(wx,wz)>1.2)continue;
                     if(!WatercraftSite(smallest,new Vector3((float)(wx-originX),(float)water.Surface,(float)(wz-originZ)),(float)yaw,out _))continue;
                     bool dry=true;double low=double.PositiveInfinity,high=double.NegativeInfinity;
@@ -54,6 +54,15 @@ public sealed partial class LocalTerrainExplorer
                     {double candidateX=px+Math.Cos(r)*x*.65+Math.Sin(r)*z*3,candidateZ=pz-Math.Sin(r)*x*.65+Math.Cos(r)*z*3,g=CampFloor(candidateX,candidateZ);var w=SampleMotionWater(candidateX,candidateZ);dry&=!double.IsFinite(w.Surface)||w.Surface-g<=.02;low=Math.Min(low,g);high=Math.Max(high,g);}
                     if(!dry||high-low>.25)continue;
                     motion.Place(bx,bz,CampFloor(bx,bz));PreparePlayerSolids();Aim(new Vector3((float)(tx-originX),(float)CampFloor(tx,tz)+1,(float)(tz-originZ)));
+                    var preview=new CampObject{Kind=CampKind.Blueprint,Position=frame.Position(px,pz),Heading=yaw,Blueprint=smallest};
+                    if(!DugoutPathSite(preview,wx,wz,true,out _))continue;
+                    bool corridor=true;int steps=(int)Math.Ceiling(ring*1.5/.3);
+                    for(int step=1;step<=steps;step++)
+                    {
+                        double t=step/(double)steps,x=px+(wx-px)*t,z=pz+(wz-pz)*t,delta=CampFloor(x,z)-CampFloor(px,pz);
+                        if(delta>.15||Math.Abs(delta)>.65||!DugoutPathSite(preview,x,z,false,out _)){corridor=false;break;}
+                    }
+                    if(!corridor)continue;
                     if(DugoutLogReason(axe).Length!=0)continue;timber=tree;canoeHeading=yaw;found=true;
                 }
             }

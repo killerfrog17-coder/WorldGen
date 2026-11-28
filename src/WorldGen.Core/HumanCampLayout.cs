@@ -26,7 +26,7 @@ namespace WorldGen.Core
                 if(CampBlueprints.SleepingPlaces(plan)<places&&plan.Design!=CampDesign.ConicalTent)
                     plan=CampBlueprints.Create(DurableHome(plan.Design)?CampDesign.TimberOvalHouse:CampDesign.LongHut,Math.Max(3,plan.WidthM),Math.Min(DurableHome(plan.Design)?9:8,places*1.7/.75/Math.Max(3,plan.WidthM)),plan.Cover,layoutSeed:layoutSeed);
             }
-            return plan;
+            plan.StoneFootings=site.StoneFootings&&DurableHome(plan.Design);return plan;
         }
         static double HouseRadius(ForagerBandSample people,HumanCampSite site,int seed)
         {
@@ -66,7 +66,7 @@ namespace WorldGen.Core
             {
                 if(budget+1e-7<part.Seconds)break;budget-=part.Seconds;
                 if(part.Kind==CampPartKind.Earthwork){plan.Parts.Add(new CampPartState{Key=part.Key,WorkSeconds=part.Seconds,Materials=new List<Possession>()});continue;}
-                var kind=part.Kind==CampPartKind.Stonework?PossessionKind.LargeRock:part.Kind==CampPartKind.Bonework?PossessionKind.Bone:part.Kind==CampPartKind.Binding?PossessionKind.Cordage:part.Kind==CampPartKind.Floor?PossessionKind.WovenMat:part.Kind==CampPartKind.Wall?plan.Cover==CampCover.Hide?PossessionKind.WorkedHide:plan.Cover==CampCover.Bark?PossessionKind.BarkSheet:PossessionKind.ReedBundle:part.Kind==CampPartKind.Cover?plan.Cover==CampCover.Hide?PossessionKind.WorkedHide:plan.Cover==CampCover.Bark?PossessionKind.BarkSheet:plan.Cover==CampCover.Reed?PossessionKind.ReedBundle:PossessionKind.DryGrass:PossessionKind.Branch;
+                var kind=part.Kind==CampPartKind.Stonework?PossessionKind.LargeRock:part.Kind==CampPartKind.Bonework?PossessionKind.Bone:part.Kind==CampPartKind.Binding?PossessionKind.Cordage:part.Kind==CampPartKind.Floor?PossessionKind.WovenMat:part.Kind==CampPartKind.Reedwork?PossessionKind.ReedBundle:part.Kind==CampPartKind.Wall?plan.Cover==CampCover.Hide?PossessionKind.WorkedHide:plan.Cover==CampCover.Bark?PossessionKind.BarkSheet:PossessionKind.ReedBundle:part.Kind==CampPartKind.Cover?plan.Cover==CampCover.Hide?PossessionKind.WorkedHide:plan.Cover==CampCover.Bark?PossessionKind.BarkSheet:plan.Cover==CampCover.Reed?PossessionKind.ReedBundle:PossessionKind.DryGrass:PossessionKind.Branch;
                 var material=PortableTechnology.Item(kind)!=null?PortableTechnology.Create(kind,shelter.Position):new Possession{Kind=kind,Position=shelter.Position,WoodSoundness=.9,WoodStraightness=.8};
                 material.Id=shelter.Id+"-material-"+part.Key;
                 material.OwnerGroup=shelter.NpcGroup;material.OwnerHousehold=shelter.NpcHousehold;

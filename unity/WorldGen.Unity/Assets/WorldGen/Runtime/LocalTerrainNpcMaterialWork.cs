@@ -10,6 +10,7 @@ public sealed partial class LocalTerrainExplorer
     {
         public string Purpose="";public ScatterInstance Plant;public ForageProduct Product;public Possession Loose;
         public CampObject WildPatch;public Possession PlantPropagule;public bool TendWildPatch;
+        public CampObject FishingWeir;public bool BindingCraft;
         public V Point;public bool Natural,Grass,Delivering;public double Work,SearchAt,Needed=30,ClaimUntil;
         public CampBlueprint Construction;public string ConstructionKey="";public CampObject WorkFire;public V WorkPoint;public double WorkPointUntil;public int Deliveries;public string[] LastDelivered=Array.Empty<string>();
     }
@@ -47,7 +48,7 @@ public sealed partial class LocalTerrainExplorer
         foreach(var other in livingPeople.Values)
         {
             var task=other.MaterialTask;if(other==actor||other.Health<=0||task==null||task.ClaimUntil<now)continue;
-            if(loose!=null?task.Loose?.Id==loose||task.WildPatch?.Id==loose:task.Natural&&task.Plant.Id==natural)return true;
+            if(loose!=null?task.Loose?.Id==loose||task.WildPatch?.Id==loose||task.FishingWeir?.Id==loose:task.Natural&&task.Plant.Id==natural)return true;
         }
         return false;
     }
@@ -55,13 +56,14 @@ public sealed partial class LocalTerrainExplorer
     {
         if(actor.SimulationAge<task.SearchAt||!npcMaterialAdmission.Try(actor.ResidentId,Time.frameCount,Time.unscaledTimeAsDouble))return false;
         npcMaterialSearches++;task.SearchAt=actor.SimulationAge+3+HumanHash(actor.ResidentId)%20*.1;
-        task.Purpose=purpose;task.Natural=false;task.Grass=false;task.Loose=null;task.Product=null;task.WildPatch=null;task.PlantPropagule=null;task.Work=0;
+        task.Purpose=purpose;task.Natural=false;task.Grass=false;task.Loose=null;task.Product=null;task.WildPatch=null;task.PlantPropagule=null;task.FishingWeir=null;task.BindingCraft=false;task.Work=0;
         var construction=purpose=="shelter"?task.Construction:null;var component=construction==null?null:CampBlueprints.Components(construction).FirstOrDefault(c=>c.Key==task.ConstructionKey);
+        if(component?.Kind==CampPartKind.Binding&&StartNpcBindingCraft(actor,task))return true;
         // Gathering follows the same cutting prerequisite as actual supply.
         // Without a cutter, do not repeatedly collect overlong poles that the
         // worker cannot use and then abandon them while searching again.
         bool canCut=component!=null&&actor.Belongings.Items.Any(p=>actor.Belongings.Carried(p)&&(WoodCrafting.Cutter(p)||(PortableTechnology.Capabilities(p)&CraftCapability.Chop)!=0)&&ItemUseRules.Condition(p)>0);
-        bool Match(Possession p)=>component!=null?CampBlueprints.Suitable(construction,component,p)&&(component.Kg>0||p.HeightM<=component.LengthM+.1||canCut):p.CampMaterial==0&&(purpose=="bedding"?p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle:purpose=="food"?Foraging.Food(p):purpose=="tinder"?CampRules.Tinder(p):purpose=="kit"?p.Kind==PossessionKind.HandDrillSet:purpose=="cutter"?WoodCrafting.Cutter(p):NpcMaterialUse.Fuel(p)&&!CampRules.Tinder(p));
+        bool Match(Possession p)=>component!=null?(CampBlueprints.Suitable(construction,component,p)&&(component.Kg>0||p.HeightM<=component.LengthM+.1||canCut)||component.Kind==CampPartKind.Binding&&(p.Kind==PossessionKind.RawFibre||p.Kind==PossessionKind.PreparedFibre)):p.CampMaterial==0&&(purpose=="bedding"?p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle:purpose=="food"?Foraging.Food(p):purpose=="tinder"?CampRules.Tinder(p):purpose=="kit"?p.Kind==PossessionKind.HandDrillSet:purpose=="cutter"?WoodCrafting.Cutter(p):NpcMaterialUse.Fuel(p)&&!CampRules.Tinder(p));
         var community=livingGroups[actor.GroupId];bool wild=actor.CurrentActivity==HumanActivity.GatherFuel||actor.CurrentActivity==HumanActivity.GatherPlants;
         if(community.MaterialStockRadius<=0||community.MaterialStockSite!=community.Situation.Camp.Id)
         {community.MaterialStockSite=community.Situation.Camp.Id;community.MaterialStockRadius=HumanCampLayout.Radius(community.Residents,community.Situation.Camp,sourceWorld.Recipe.Seed)+5;}
@@ -91,6 +93,12 @@ public sealed partial class LocalTerrainExplorer
                 foreach(int i in group.Indices)
                 {
                     var plant=chunk.Source.Instances[i];double distance=(chunk.Roots[i]-here).sqrMagnitude;if(distance>=best||CollectedRock(plant)||CampClearedPlant(plant))continue;
+                    if(component?.Kind==CampPartKind.Stonework&&(plant.Kind==ScatterKind.Stone||plant.Kind==ScatterKind.Boulder)&&!NpcMaterialClaimed(actor,plant.Id))
+                    {
+                        var stone=RockPossession(plant);
+                        if(stone.MassKg<=24&&Match(stone)){task.Plant=plant;task.Product=null;task.Point=plant.Position;task.Natural=true;task.Needed=8;best=distance;}
+                        continue;
+                    }
                     if(purpose=="fuel"||component!=null&&component.Kg==0)
                     {
                         if(component!=null&&PermanentDwellings.Design(construction.Design)&&plant.Kind==ScatterKind.GeneratedTree&&canCut&&!NpcMaterialClaimed(actor,plant.Id))
@@ -104,7 +112,7 @@ public sealed partial class LocalTerrainExplorer
                     }
                     if(plant.Kind!=ScatterKind.GeneratedTree&&plant.Kind!=ScatterKind.MidPlant&&!IsSpecialist(plant.Kind))continue;
                     if(++considered>128)break;
-                    bool ProductKind(ForageProduct p)=>component!=null?component.Kind==CampPartKind.Floor?(p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.ReedBundle):component.Kind==CampPartKind.Reedwork?p.Kind==PossessionKind.ReedBundle:(component.Kind==CampPartKind.Cover||component.Kind==CampPartKind.Wall)&&(construction.Cover==CampCover.Bark?p.Kind==PossessionKind.BarkSheet:construction.Cover==CampCover.Reed?p.Kind==PossessionKind.ReedBundle:construction.Cover==CampCover.Brush&&(p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle)):purpose=="bedding"?(p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle):purpose=="food"?p.KcalPerKg>0:NpcMaterialUse.Tinder(p.Kind);
+                    bool ProductKind(ForageProduct p)=>component!=null?component.Kind==CampPartKind.Binding?p.Kind==PossessionKind.RawFibre:component.Kind==CampPartKind.Floor?(p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.ReedBundle):component.Kind==CampPartKind.Reedwork?p.Kind==PossessionKind.ReedBundle:(component.Kind==CampPartKind.Cover||component.Kind==CampPartKind.Wall)&&(construction.Cover==CampCover.Bark?p.Kind==PossessionKind.BarkSheet:construction.Cover==CampCover.Reed?p.Kind==PossessionKind.ReedBundle:construction.Cover==CampCover.Brush&&(p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle)):purpose=="bedding"?(p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle):purpose=="food"?p.KcalPerKg>0:NpcMaterialUse.Tinder(p.Kind);
                     var product=NpcPlantProducts(plant).FirstOrDefault(p=>ProductKind(p)&&NpcProductReady(actor,plant,p));
                     if(product==null)continue;
                     task.Plant=plant;task.Product=product;task.Point=NpcPlantWorkPoint(actor,plant);task.Natural=true;task.Needed=product.Kind==PossessionKind.EdibleRoot?120:35;best=distance;
@@ -125,7 +133,7 @@ public sealed partial class LocalTerrainExplorer
         }
         return false;
     }
-    bool NpcHasMaterialTarget(NpcMaterialTask task)=>task.Loose!=null||task.Natural||task.Grass||task.WildPatch!=null||task.PlantPropagule!=null;
+    bool NpcHasMaterialTarget(NpcMaterialTask task)=>task.Loose!=null||task.Natural||task.Grass||task.WildPatch!=null||task.PlantPropagule!=null||task.BindingCraft;
     bool NpcCarryProduced(HumanActor actor,Possession item,NpcDeedKind deed=NpcDeedKind.Gathered)
     {
         var stock=actor.Belongings;stock.Items.Add(item);
@@ -139,6 +147,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void NpcGatherMaterial(HumanActor actor,NpcMaterialTask task,float dt,ref V target)
     {
+        if(task.BindingCraft){AdvanceNpcBindingCraft(actor,task,dt,ref target);return;}
         // An interrupted worker releases its claim after three real seconds.
         // A live worker refreshes it while walking/working, and abandons a
         // single item immediately if another actor has already collected it.
@@ -240,7 +249,8 @@ public sealed partial class LocalTerrainExplorer
                 return true;
             }
         }
-        if(task.Purpose!=purpose){task.Purpose=purpose;task.Loose=null;task.Natural=task.Grass=false;task.WildPatch=null;task.PlantPropagule=null;task.SearchAt=0;task.Work=0;}
+        if(routine.Activity==HumanActivity.GatherPlants&&TryNpcWeirCatch(actor,group,dt,ref target))return true;
+        if(task.Purpose!=purpose){task.Purpose=purpose;task.Loose=null;task.Natural=task.Grass=false;task.WildPatch=null;task.PlantPropagule=null;task.FishingWeir=null;task.BindingCraft=false;task.SearchAt=0;task.Work=0;}
         if(!NpcHasMaterialTarget(task)&&!NpcFindMaterial(actor,task,purpose)){actor.TaskWaiting=true;actor.TaskDetail="looking for reachable "+purpose+"; none gathered yet";return true;}
         if(NpcHasMaterialTarget(task))NpcGatherMaterial(actor,task,dt,ref target);return true;
     }

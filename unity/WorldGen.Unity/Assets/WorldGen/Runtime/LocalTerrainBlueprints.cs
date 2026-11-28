@@ -302,6 +302,8 @@ public sealed partial class LocalTerrainExplorer
     {
         var p=c.Blueprint;var components=CampBlueprints.Components(p);GUILayout.Label(CampBlueprints.Name(p.Design)+" · "+p.WidthM.ToString("0.00")+" × "+p.DepthM.ToString("0.00")+" m");
         GUILayout.Label(components.Count(d=>CampBlueprints.Done(p,d))+" / "+components.Count+" components fitted");
+        if(PermanentDwellings.Design(p.Design)&&!p.StoneFootings&&(UnlimitedResources||c.NpcGroup==0||c.NpcGroup==PlayerRules.Identity?.Group&&c.NpcHousehold==PlayerRules.Identity?.Person?.Household)&&GUILayout.Button("Add low stone footings",GUILayout.Height(32)))
+        {p.StoneFootings=true;p.Revision++;InvalidateCampVisual(c);campMenu=null;CaptureMouse();return;}
         if(!CampBlueprints.Complete(p))
         {
             int stage=CampBlueprints.Stage(p);foreach(var group in components.Where(d=>d.Stage==stage&&!CampBlueprints.Done(p,d)).GroupBy(d=>CampBlueprints.Requirement(d)))GUILayout.Label(group.Count()+" × "+group.Key);

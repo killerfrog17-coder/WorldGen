@@ -51,7 +51,9 @@ public sealed partial class LocalTerrainExplorer
             {
                 double dx=minX+x+.5-cx,dz=minZ+z+.5-cz,lx=dx*c-dz*s,lz=dx*s+dz*c;
                 double ox=Math.Max(0,Math.Abs(lx)-w*.5),oz=Math.Max(0,Math.Abs(lz)-d*.5);
-                double distance=polygon==null?Math.Sqrt(ox*ox+oz*oz):polygon.Contains(lx,lz)?0:(polygon.ClosestBoundaryPoint(new V(lx,0,lz))-new V(lx,0,lz)).Length;
+                // The rectangular path already includes a 40 cm working strip.
+                // Give drawn/round outlines the same strip without filling concave notches.
+                double distance=polygon==null?Math.Sqrt(ox*ox+oz*oz):polygon.Contains(lx,lz)?0:Math.Max(0,(polygon.ClosestBoundaryPoint(new V(lx,0,lz))-new V(lx,0,lz)).Length-.4);
                 byte value=(byte)(255*strength*Math.Max(0,1-distance/.9));int index=z*CampMaskSide+x;
                 if(value>campClearingPixels[index])campClearingPixels[index]=value;
             }

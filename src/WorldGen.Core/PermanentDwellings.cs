@@ -158,6 +158,29 @@ namespace WorldGen.Core
             }
             if(radial)Bind(new V(0,Floor(p)+3.05,0));
             result.Add(new CampComponent{Key="house-floor",Name="Floor mats and bedding",Kind=CampPartKind.Floor,Stage=3,Points=floors.Select(v=>new V(v.X,v.Y+.018,v.Z)).ToArray(),Kg=Math.Max(.5,p.Footprint.Area*.35),Seconds=Math.Max(180,p.Footprint.Area*45)});
+            if(p.StoneFootings)
+            {
+                // Additive support: retrofitting cannot rename, resize or
+                // invalidate any already supplied timber, wall or roof part.
+                const double height=.4,width=.22;
+                void Stones(V a,V b,int edge,int section)
+                {
+                    double length=(b-a).Length;if(length<.02)return;int pieces=Math.Max(1,(int)Math.Ceiling(length/.9));
+                    for(int k=0;k<pieces;k++)
+                    {
+                        V start=a+(b-a)*(k/(double)pieces),end=a+(b-a)*((k+1d)/pieces);double mass=(end-start).Length*height*width*1500;
+                        result.Add(new CampComponent{Key="house-stone-footing-"+edge+"-"+section+"-"+k,Name="Low rubble-stone footing",Kind=CampPartKind.Stonework,Stage=0,
+                            Points=new[]{At(start,floor),At(end,floor)},LengthM=height,WidthM=width,Kg=mass,Seconds=180+mass*3});
+                    }
+                }
+                for(int i=0;i<vertices.Length;i++)
+                {
+                    var a=vertices[i];var b=vertices[(i+1)%vertices.Length];
+                    if(i!=door){Stones(a,b,i,0);continue;}
+                    double half=Math.Min(1.05,(b-a).Length*.8)/(2*(b-a).Length);
+                    Stones(a,a+(b-a)*(.5-half),i,0);Stones(a+(b-a)*(.5+half),b,i,1);
+                }
+            }
             return result.OrderBy(c=>c.Stage).ToList();
         }
     }

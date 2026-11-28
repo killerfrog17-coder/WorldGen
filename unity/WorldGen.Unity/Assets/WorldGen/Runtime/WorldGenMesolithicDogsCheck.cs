@@ -76,7 +76,7 @@ public sealed partial class LocalTerrainExplorer
             while(!animals.TryGetValue(id,out dog)&&Time.unscaledTimeAsDouble<until)yield return null;paused=true;
             Check(dog!=null&&dog.Dog.OwnerPerson==record.OwnerPerson&&dog.Dog.Order==record.Order&&dog.Coat==record.Coat&&dog.Dog.AppearanceSeed==record.AppearanceSeed&&dog.Dog.Mood==record.Mood&&Math.Abs(dog.Dog.Trust-record.Trust)<1e-6&&HumanDistance(dog.Planet,record.Position)<.3,"Reloaded saved state re-admits the same actual companion actor, mood and position");
             landscapeReviewCamera=dog.Root.transform.localPosition+new Vector3(3,1.5f,3);landscapeReviewRotation=Quaternion.LookRotation(transform.InverseTransformPoint(dog.Renderer.bounds.center)-landscapeReviewCamera.Value,Vector3.up);UpdateCamera();
-            paused=false;UpdateCamera();for(int i=0;i<12;i++)yield return null;yield return new WaitForEndOfFrame();var image=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,"dog-companion.png"),image.EncodeToPNG());Destroy(image);
+            paused=false;UpdateCamera();until=Time.unscaledTimeAsDouble+5;while(dog.Fade<.999f&&Time.unscaledTimeAsDouble<until)yield return null;for(int i=0;i<12;i++)yield return null;yield return new WaitForEndOfFrame();var image=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,"dog-companion.png"),image.EncodeToPNG());Destroy(image);
         }
         finally{paused=wasPaused;landscapeReviewCamera=null;UpdateCamera();}
     }

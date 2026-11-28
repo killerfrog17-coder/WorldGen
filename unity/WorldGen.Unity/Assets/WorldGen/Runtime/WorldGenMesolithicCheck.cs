@@ -43,7 +43,14 @@ public sealed partial class LocalTerrainExplorer
                     point=new Vector3((float)(x-originX),(float)CampFloor(x,z),(float)(z-originZ));found=BlueprintSite(plan,point,0,out _);
                 }
                 Check(found,"Dry, unobstructed surveyed site for "+design);
-                var house=new CampObject{Kind=CampKind.Blueprint,Position=frame.Position(point.x+originX,point.z+originZ),Blueprint=plan,LastSimulatedSeconds=Camp.SimulatedSeconds};Camp.Objects.Add(house);created.Add(house);
+                CampObject house;
+                if(design==CampDesign.FreeformHouse)
+                {
+                    var prior=new HashSet<string>(Camp.Objects.Select(c=>c.Id));blueprintPlacement=plan;drawnHousePoints.Clear();drawnHousePoints.AddRange(plan.Footprint.Vertices.Select(v=>point+new Vector3((float)v.X,0,(float)v.Z)));FinishDrawnHouse();
+                    house=Camp.Objects.SingleOrDefault(c=>!prior.Contains(c.Id));Check(house?.Blueprint?.Footprint?.Vertices.Length==6,"The ordinary drawn-house finishing action places the concave player outline");plan=house.Blueprint;
+                }
+                else{house=new CampObject{Kind=CampKind.Blueprint,Position=frame.Position(point.x+originX,point.z+originZ),Blueprint=plan,LastSimulatedSeconds=Camp.SimulatedSeconds};Camp.Objects.Add(house);}
+                created.Add(house);
                 int budget=CampBlueprints.Components(plan).Count*3;while(!CampBlueprints.Complete(plan)&&budget-->0)BuildBlueprintPart(house);
                 Check(CampBlueprints.Complete(plan),"Ordinary creative construction completes "+design);campUpdateAt=0;UpdateCamp();
                 Check(campVisuals.ContainsKey(house.Id),"Actual fitted geometry resident for "+design);
@@ -65,6 +72,11 @@ public sealed partial class LocalTerrainExplorer
             var coat=new MaterialPropertyBlock();if(donors.Length>0)donors[0].Key.GetComponent<Renderer>().GetPropertyBlock(coat);
             Check(donors.Length==1&&coat.GetTexture("_SourceCoats")==animalModels["deer"].Asset.Coats&&coat.GetFloat("_Coat")==1,"Walls and roof preserve the supplied hide coat in one batched donor draw");
             var hideOrigin=BlueprintOrigin(hideHouse);yield return Shot("donor-hide-house",hideOrigin+new Vector3(7,3,8),hideOrigin+Vector3.up*1.1f);
+            var oldMaterials=new HashSet<string>(hideHouse.OwnedMaterials().Select(p=>p.Id));hideHouse.Blueprint.StoneFootings=true;hideHouse.Blueprint.Revision++;
+            Check(!CampBlueprints.Complete(hideHouse.Blueprint),"Adding stone footings exposes real unfinished work without discarding the existing house");
+            int footingBudget=CampBlueprints.Components(hideHouse.Blueprint).Count*3;while(!CampBlueprints.Complete(hideHouse.Blueprint)&&footingBudget-->0)BuildBlueprintPart(hideHouse);
+            Check(CampBlueprints.Complete(hideHouse.Blueprint)&&oldMaterials.IsSubsetOf(hideHouse.OwnedMaterials().Select(p=>p.Id)),"Low stone footings complete with all original supplied wall and roof materials intact");
+            campUpdateAt=0;UpdateCamp();yield return Shot("stone-footing-house",hideOrigin+new Vector3(6,2.3f,6),hideOrigin+Vector3.up*.8f);
             var session=new PlaySession();StorePlayer(session);WorldJson.Read<PlaySession>(WorldJson.Write(session)).Validate();Check(true,"Full current-version session capture/load accepts fitted polygon houses");
             var centres=created.Select(BlueprintOrigin).ToArray();Vector3 middle=centres.Aggregate(Vector3.zero,(a,b)=>a+b)/centres.Length;
             yield return Shot("houses-overview",middle+new Vector3(20,24,25),middle);

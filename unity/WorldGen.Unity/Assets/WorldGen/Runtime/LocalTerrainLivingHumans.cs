@@ -20,6 +20,7 @@ public sealed partial class LocalTerrainExplorer
         public NpcSiteSurvey SiteSurvey;public double SiteSurveyRadius=200,PlannedSolarDay;public bool NeedsCampWork;
         public readonly HashSet<long> CampWorkers=new HashSet<long>();public double CampWorkersAt;
         public long MaterialStockSite;public double MaterialStockRadius;
+        public CampObject FishWeir;public long WeirSite;public bool MayPlanWeir,InheritedWeir;public int WeirProbe;public double WeirSurveyAt;
     }
     sealed class LivingPacket
     {
@@ -94,6 +95,7 @@ public sealed partial class LocalTerrainExplorer
         UpdateCampClearing();
         UpdateLivingSites();
         UpdateLivingResources();
+        UpdateNpcWaterworks();
         if(Time.unscaledTimeAsDouble>=livingCampLifeAt)
         {livingCampLifeAt=Time.unscaledTimeAsDouble+.5;foreach(var group in livingGroups.Values)AdvanceLivingCampLife(group);foreach(var trace in livingTraces.Values)if(trace.CampLoaded)AdvanceLivingTrace(trace);}
         if(livingWork==null&&Time.unscaledTimeAsDouble>=livingQueryAt)ScheduleLivingQuery();
@@ -279,7 +281,7 @@ public sealed partial class LocalTerrainExplorer
             if(newStock&&existing.Length==0&&memory==null&&group.Situation.Phase==HumanCampPhase.SettingUp&&obj.Blueprint!=null)obj.NpcNeedsInitialStock=true;
             if(obj.NpcNeedsInitialStock)npcInitialSupplyQueue.Enqueue(obj);
         }
-        group.CampLoaded=true;
+        group.CampLoaded=true;ConfigureNpcWaterworks(group,memory==null,newStock);
     }
     void UpdateLivingCampConstruction(LivingGroup group)
     {
@@ -401,7 +403,7 @@ public sealed partial class LocalTerrainExplorer
         bool materialTask=campTask||!mind&&!dailyTask&&PrepareNpcMaterialTask(actor,group,routine,dt,ref target);
         if(!stopped&&!mind&&!materialTask&&!dailyTask)PrepareNpcTaskGear(actor,group,routine,ref target);
         if(!mind&&!materialTask&&!dailyTask)AdvanceNpcMaterialUse(actor,group,routine,dt,target);
-        target=LivingDryGoal(actor,target);
+        if(!NpcWeirWadeAllowed(actor,target))target=LivingDryGoal(actor,target);
         string carryRole=NpcCarryRole(actor,group);
         TerrainHandoff.Coordinates(frame,target,out double tx,out double tz);
         var house=LivingHouse(actor);
@@ -451,7 +453,7 @@ public sealed partial class LocalTerrainExplorer
                 CacheLivingSolids(actor);SteerLivingScatter(actor,tx,tz);
                 var next=walkingPatch.Sample(frame.Position(px,pz));double floor=ExcavatedGround(actor.Motor.X,actor.Motor.Z,VisibleGround(actor.Motor.X,actor.Motor.Z,actor.Motor.Y-TerrainMotion.EyeHeightM));
                 double nextFloor=ExcavatedGround(px,pz,VisibleGround(px,pz,double.NaN));
-                if(double.IsNaN(nextFloor)||next.Underwater||Math.Abs(nextFloor-floor)>.65){actor.Speed=0;actor.AvoidYaw=actor.Yaw+65;actor.AvoidUntil=actor.SimulationAge+1.2;}
+                if(double.IsNaN(nextFloor)||next.Underwater&&!NpcWeirWadeAllowed(actor,frame.Position(px,pz))||Math.Abs(nextFloor-floor)>.65){actor.Speed=0;actor.AvoidYaw=actor.Yaw+65;actor.AvoidUntil=actor.SimulationAge+1.2;}
                 var origin=transform.TransformPoint(new Vector3((float)(actor.Motor.X-originX),(float)floor+(actor.NpcCrawling?.3f:.8f),(float)(actor.Motor.Z-originZ)));
                 if(Physics.SphereCast(origin,actor.NpcCrawling?.12f:.23f,transform.TransformDirection(new Vector3((float)Math.Sin(a),0,(float)Math.Cos(a))),out var hit,1.3f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))
                 {actor.Speed=Math.Min(actor.Speed,.25f);AvoidNpcSolid(actor,hit.collider,hit.normal);}

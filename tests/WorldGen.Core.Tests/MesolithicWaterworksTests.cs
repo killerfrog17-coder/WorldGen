@@ -38,6 +38,8 @@ static class MesolithicWaterworksTests
             Check(CampBlueprints.Supply(weirPlan,part.Key,materials,item.Id,true,out _,out reason),"Existing material supply supports "+part.Name+": "+reason);CampBlueprints.Work(weirPlan,part.Key,part.Seconds);
         }
         Check(CampBlueprints.Complete(weirPlan)&&materials.Items.Count==0&&weir.MassKg>5,"A finished weir retains its real construction contributions");
+        var existingWeir=weir.Copy();HumanCampLayout.FitShelter(existingWeir,new double[9]);
+        Check(CampBlueprints.Components(existingWeir.Blueprint).All(p=>CampBlueprints.State(existingWeir.Blueprint,p).Materials.All(m=>CampBlueprints.Suitable(existingWeir.Blueprint,p,m))),"Retrospectively generated weirs use the same suitable stakes, reedwork and bindings as player construction");
         Check(MesolithicWaterworks.WeirWater(LocalWaterKind.River,.4)&&MesolithicWaterworks.WeirWater(LocalWaterKind.Lake,.4),"Shallow river and lake margins admit the weir");
         Check(!MesolithicWaterworks.WeirWater(LocalWaterKind.Ocean,.4)&&!MesolithicWaterworks.WeirWater(LocalWaterKind.None,.4)&&!MesolithicWaterworks.WeirWater(LocalWaterKind.River,2),"Land, sea and deep water are outside this local weir's placement scope");
         var pocket=MesolithicWaterworks.CatchOffset(weirPlan);

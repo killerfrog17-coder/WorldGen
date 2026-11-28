@@ -13,10 +13,10 @@ namespace WorldGen.Core
         sealed class QueryGeometry
         {
             public int Version;public CampDesign Design;public CampCover Cover;public CampStore Store;
-            public double Width,Depth,Height;public double[] Floor;public List<CampComponent> Parts;public BuildingFootprint Footprint;public int DoorEdge;
+            public double Width,Depth,Height;public double[] Floor;public List<CampComponent> Parts;public BuildingFootprint Footprint;public int DoorEdge;public bool StoneFootings;
             public bool Matches(CampBlueprint p)
             {
-                if(Parts==null||Version!=p.Version||Design!=p.Design||Cover!=p.Cover||Store!=p.Store||!Width.Equals(p.WidthM)||!Depth.Equals(p.DepthM)||!Height.Equals(p.ScreenHeightM))return false;
+                if(Parts==null||Version!=p.Version||Design!=p.Design||Cover!=p.Cover||Store!=p.Store||StoneFootings!=p.StoneFootings||!Width.Equals(p.WidthM)||!Depth.Equals(p.DepthM)||!Height.Equals(p.ScreenHeightM))return false;
                 if(DoorEdge!=p.DoorEdge||(Footprint==null)!=(p.Footprint==null))return false;
                 if(Footprint!=null){if(Footprint.Vertices.Length!=p.Footprint.Vertices.Length)return false;for(int i=0;i<Footprint.Vertices.Length;i++)if(!Footprint.Vertices[i].Equals(p.Footprint.Vertices[i]))return false;}
                 if(Floor==null||p.FloorHeights==null)return Floor==p.FloorHeights;
@@ -37,6 +37,7 @@ namespace WorldGen.Core
                     cached.Parts=Components(p);cached.Version=p.Version;cached.Design=p.Design;cached.Cover=p.Cover;cached.Store=p.Store;
                     cached.Width=p.WidthM;cached.Depth=p.DepthM;cached.Height=p.ScreenHeightM;cached.Floor=p.FloorHeights==null?null:(double[])p.FloorHeights.Clone();
                     cached.Footprint=p.Footprint?.Copy();cached.DoorEdge=p.DoorEdge;
+                    cached.StoneFootings=p.StoneFootings;
                 }
                 return cached.Parts;
             }

@@ -4,8 +4,8 @@ namespace WorldGen.Core
 {
     public readonly struct HumanCampStyle
     {
-        public readonly CampDesign Design;public readonly CampCover Cover;public readonly bool Available,CarryPoles;
-        public HumanCampStyle(CampDesign design,CampCover cover,bool available,bool carryPoles){Design=design;Cover=cover;Available=available;CarryPoles=carryPoles;}
+        public readonly CampDesign Design;public readonly CampCover Cover;public readonly bool Available,CarryPoles,StoneFootings;
+        public HumanCampStyle(CampDesign design,CampCover cover,bool available,bool carryPoles,bool stoneFootings=false){Design=design;Cover=cover;Available=available;CarryPoles=carryPoles;StoneFootings=stoneFootings;}
     }
     public static class HumanCampArchitecture
     {
@@ -25,11 +25,14 @@ namespace WorldGen.Core
                 return new HumanCampStyle(stone?CampDesign.StoneWindbreak:CampDesign.Windbreak,cover,stone,false);
             }
             CampDesign design;
-            if(longStay&&Has(ForagerDevelopment.DurableDwellings)&&district.Wood>.3&&district.Canopy>.15)
+            bool dryGround=habitat.FloodFractionPermille<50&&district.River<.65&&district.Aridity<1.4;
+            bool stoneFootings=longStay&&Has(ForagerDevelopment.DurableDwellings)&&dryGround&&warm>12&&district.Stone>.65&&district.Wood>.18&&district.Fiber>.15&&district.Water>.25&&
+                district.Canopy<.45&&district.Aridity>.25&&district.Aridity<1.2&&district.AnnualRainMm>200&&district.AnnualRainMm<1000&&district.GrowingDays>100&&habitat.Biome!=Biome.Desert&&style<.7;
+            if(stoneFootings)design=style<.28?CampDesign.SunkenHouse:style<.5?CampDesign.TimberRoundhouse:CampDesign.TimberOvalHouse;
+            else if(longStay&&Has(ForagerDevelopment.DurableDwellings)&&district.Wood>.3&&district.Canopy>.15)
             {
                 // Timber and ground moisture decide which durable tradition is
                 // practical. A pit dwelling is unsuitable on wet flood ground.
-                bool dryGround=habitat.FloodFractionPermille<50&&district.River<.65&&district.Aridity<1.4;
                 design=cold<3&&dryGround&&style<.38?CampDesign.SunkenHouse:style>.88?CampDesign.FreeformHouse:style>.65?CampDesign.TimberOvalHouse:CampDesign.TimberRoundhouse;
             }
             else if(chilly&&cover==CampCover.Hide)design=district.Wood>.25&&style>.58?CampDesign.BrushHut:CampDesign.ConicalTent;
@@ -37,8 +40,8 @@ namespace WorldGen.Core
             else if(temperature>27&&district.AnnualRainMm<900&&style>.65)design=CampDesign.OpenCanopy;
             else if(district.AnnualRainMm>1200)design=style>.55?CampDesign.BrushHut:CampDesign.RidgeTent;
             else design=style>.75&&district.Canopy>.25?CampDesign.BrushHut:CampDesign.LeanTo;
-            bool carry=district.Wood<.2||district.Canopy<.15;
-            return new HumanCampStyle(design,cover,true,carry);
+            bool carry=!stoneFootings&&(district.Wood<.2||district.Canopy<.15);
+            return new HumanCampStyle(design,cover,true,carry,stoneFootings);
         }
     }
 }
