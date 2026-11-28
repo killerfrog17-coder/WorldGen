@@ -19,7 +19,6 @@ public sealed partial class WorldGenRuntime
     double geographicPollAt;float geographicLastLongitude=float.NaN,geographicLastPan=float.NaN,geographicLastZoom;int geographicLastWidth;
     int geographicVisible,geographicUploads;string geographicStatus="Resident world map";
     public string SharedMapDiagnostics=>geographicStatus+"; visible="+geographicVisible+"; uploads="+geographicUploads+"; built="+(geographicTiles?.Built??0)+"; disk="+(geographicTiles?.DiskHits??0);
-    GeographicMapKey[] geographicWarmWanted=Array.Empty<GeographicMapKey>();
     void EnsureGeographicMapService()
     {
         if(geographicWorld==world&&geographicScale==localTerrainTask.Result.HorizontalScale)return;
@@ -36,23 +35,9 @@ public sealed partial class WorldGenRuntime
             geographicRiverMaterial=new Material(Resources.Load<Shader>("WorldGenMapRiver"));
             geographicRiverRoot=new GameObject("geography-rivers"){layer=SharedMapLayer};geographicRiverRoot.transform.SetParent(globe.transform,false);
     }
-    void WarmStartingWorldMap()
-    {
-        if(terrainExplorer==null||!terrainExplorer.Ready||terrainExplorer.InitialViewReady||localTerrainTask==null||!localTerrainTask.IsCompletedSuccessfully||globe==null)return;
-        EnsureGeographicMapService();
-        if(geographicWarmWanted.Length==0)
-        {
-            TerrainMapViewport.Degrees(terrainExplorer.Position,out double lat,out double lon);
-            double aspect=Screen.width/(double)Math.Max(1,Screen.height-52-DockHeight),size=Math.Max(1,2/aspect)*.15;
-            lat=Math.Max(-90+size*90,Math.Min(90-size*90,lat));
-            var keys=GeographicMapTiles.Plan(lon-size*aspect*90,lon+size*aspect*90,lat-size*90,lat+size*90,Screen.width);
-            geographicWarmWanted=keys.Where(k=>k.Level==keys[0].Level).ToArray();
-        }
-        geographicTiles.Request(geographicWarmWanted);
-    }
     void UpdateSharedMapTiles()
     {
-        if(world==null||!worldReady||VisibleProjection!=Projection.Map||(!SharedWorldMapActive&&screen!="Simulation"))return;
+        if(enteringTerrain||world==null||!worldReady||VisibleProjection!=Projection.Map||(!SharedWorldMapActive&&screen!="Simulation"))return;
         if(localTerrainTask==null||!ReferenceEquals(localTerrainWorld,world)||localTerrainScale!=play.Settings.HorizontalScale)
         {
             if(layer==Layer.Satellite||layer==Layer.Terrain||mapZoom<.1f||SharedWorldMapActive)PrepareLocalTerrain();
@@ -160,7 +145,7 @@ public sealed partial class WorldGenRuntime
         geographicVisible=0;
         foreach(var material in new[]{surfaceMaterial,naturalMaterial,smallFeatureMaterial,riverMaterial,borderMaterial})if(material!=null)material.SetFloat("_MapDetailCount",0);
         foreach(var key in geographicRiverObjects.Keys.ToArray())RemoveGeographicRivers(key);if(geographicRiverRoot!=null)Destroy(geographicRiverRoot);if(geographicRiverMaterial!=null)Destroy(geographicRiverMaterial);
-        geographicTiles?.Dispose();geographicTiles=null;geographicWorld=null;geographicSlots.Clear();geographicUsed.Clear();geographicWanted=Array.Empty<GeographicMapKey>();geographicWarmWanted=Array.Empty<GeographicMapKey>();geographicLastLongitude=float.NaN;
+        geographicTiles?.Dispose();geographicTiles=null;geographicWorld=null;geographicSlots.Clear();geographicUsed.Clear();geographicWanted=Array.Empty<GeographicMapKey>();geographicLastLongitude=float.NaN;
         foreach(var t in new Texture[]{geographicFields,geographicColors,geographicFieldUpload,geographicColorUpload,geographicElevationLut})if(t!=null)Destroy(t);
         geographicFields=geographicColors=null;geographicFieldUpload=geographicColorUpload=null;
     }

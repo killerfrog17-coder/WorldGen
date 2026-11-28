@@ -155,6 +155,9 @@ public sealed partial class LocalTerrainExplorer
                 // Conservative gnomonic projection of the spherical page bound.
                 double extent=radius/(dot*dot)+1;
                 if(x+extent<left||x-extent>right||z+extent<bottom||z-extent>top)continue;
+                // A coarse tile may span the entire six-kilometre forest band.
+                // Entry admission only exposes the already supported start disk.
+                if(!InitialViewReady&&fallback&&ForestGapDistance(page)>InitialEntryRadius)continue;
                 overlaps.Add(page);
             }
             pages=overlaps.ToArray();terrainForestPages.Add(dependency,pages);

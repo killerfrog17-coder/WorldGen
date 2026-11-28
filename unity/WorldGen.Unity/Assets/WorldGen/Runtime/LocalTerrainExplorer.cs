@@ -64,6 +64,8 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         if(view!=null){if(view.cullingMask!=0)initialViewMask=view.cullingMask;view.cullingMask=0;}
         CaptureMouse();
     }
+    double InitialEntryRadius=>Math.Min(16,TerrainLod.BaseSizeM*HorizontalScale*.5);
+    public string EntryReadinessState=>"sampler="+Ready+" center="+CenterReady+" playable="+InitialViewReady+" radius="+InitialEntryRadius+" terrain="+terrainRevealRadius+" forest="+forestRevealRadius+"; "+CheckStreamingState+"; "+PerformanceForestState;
     public bool HasInitialViewCoverage()
     {
         if(!Ready||!CenterReady||wanted.Count==0)return false;
@@ -71,14 +73,11 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         foreach(var pair in tiles)
             if(pair.Value.Root!=null&&pair.Value.Root.activeInHierarchy&&pair.Value.Heights!=null&&pair.Value.ResidentEdges?.Mesh!=null)
                 initialCoverageResidents.Add(pair.Key,pair.Value.Segments);
-        // Vegetation follows resident ground. Revealing a coarse preview here
-        // would move the same trees again as its planned surface arrived.
-        double finalGroundRange=ForestNeededForReveal?ForestPlanningRange:0;
-        if(DetailPlanning||!TerrainHandoff.Ready(wanted,initialCoverageResidents,motion.X,motion.Z,finalGroundRange,coverageMasksReady:true,coverageRadius:viewDistance))return false;
-        // The first playable neighbourhood includes prepared exact trees.
-        // Beyond the vegetation band, a complete coarse horizon is sufficient.
-        double localForest=Math.Min(600,viewDistance);
-        return !ForestNeededForReveal||TreeRevealDistance(localForest)>=localForest*.99;
+        // Entry needs the actual starting ground and forest, not the final
+        // six-kilometre vegetation band or the entire distant horizon.
+        double radius=Math.Min(viewDistance,InitialEntryRadius);
+        if(!TerrainHandoff.Ready(wanted,initialCoverageResidents,motion.X,motion.Z,radius,coverageMasksReady:true,coverageRadius:radius))return false;
+        return !TreesNeededForReveal||TreeRevealDistance(radius)>=radius*.99;
     }
     void UpdateInitialCoverage()
     {
@@ -88,9 +87,9 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         if(now<initialCoverageCheckAt||error.Length>0)return;initialCoverageCheckAt=now+.1;
         if(!HasInitialViewCoverage())return;
         initialViewReady=true;paused=initialPriorPaused;
-        // Nothing was visible during entry. Start the first visible frame at
-        // the complete coarse horizon rather than animating out of dense fog.
-        renderedStreamingFog=streamedFog=viewDistance*.98;SetFog();
+        // Reveal only the neighbourhood whose ground and forest were admitted.
+        // The normal coverage-driven fog expands as surrounding chunks arrive.
+        renderedStreamingFog=streamedFog=Math.Min(viewDistance*.98,InitialEntryRadius);SetFog();
         if(view!=null)view.cullingMask=initialViewMask;
         initialCoverageResidents.Clear();CaptureMouse();
     }
@@ -413,7 +412,8 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
             // A coarse fallback beneath the player is not finished foreground
             // detail. Finish the visible neighbourhood before missing distant
             // tiles can consume all lanes with large far-terrain requests.
-            ScheduleCurrentTerrain(foregroundOnly:true);
+            if(!InitialViewReady){ScheduleBackdrop();ScheduleForestWork();}
+            else ScheduleCurrentTerrain(foregroundOnly:true);
             if(forestRevealRadius<Math.Min(terrainRevealRadius,Math.Max(600,detailOptions.FullRadius(HorizontalScale))))
                 ScheduleForestWork();
             bool foregroundPending=ForegroundTerrainPending();

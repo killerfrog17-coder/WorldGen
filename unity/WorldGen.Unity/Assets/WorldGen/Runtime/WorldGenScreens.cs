@@ -42,7 +42,7 @@ public sealed partial class WorldGenRuntime
                 Action<GenerationStageTiming> measure=Environment.GetCommandLineArgs().Contains("--worldgen-generation-profile")?(Action<GenerationStageTiming>)(sample=>{lock(generationMeasurements)generationMeasurements.Add(sample);}):null;
                 string executable=Path.GetFullPath(Path.Combine(Application.dataPath,"../TerrainWorker/WorldGen.Cli.exe"));
                 var result=File.Exists(executable)&&!Environment.GetCommandLineArgs().Contains("--worldgen-generation-inprocess")?
-                    WorldGenerationProcess.Generate(executable,resolved,report,snapshot=>Interlocked.Exchange(ref nextPreview,snapshot),measure,token):
+                    WorldGenerationProcess.Generate(executable,resolved,report,snapshot=>Interlocked.Exchange(ref nextPreview,snapshot),measure,token,(generated,path)=>{terrainSnapshotWorld=generated;terrainSnapshotPath=path;}):
                     new WorldPipeline().Generate(resolved,report,token,(stage,w)=>{if(stage!="biogeography")Interlocked.Exchange(ref nextPreview,GenerationPreview.Capture(stage,w));},measure);
                 WorldMeridian.For(result,token);return result;
             },token);

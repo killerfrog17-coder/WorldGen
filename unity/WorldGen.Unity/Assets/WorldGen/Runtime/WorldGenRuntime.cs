@@ -114,7 +114,14 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
         if(Environment.GetCommandLineArgs().Contains("--worldgen-forager-view")){screen="Setup";BeginWork(false,Argument("--worldgen-forager-view",""));StartCoroutine(CheckForagerView());}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-map-marks-check")){screen="Setup";BeginWork(false,Argument("--worldgen-map-marks-check",""));StartCoroutine(CheckMapMarks());}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-settlement-map-check")){screen="Setup";BeginWork(false,Argument("--worldgen-settlement-map-check",""));StartCoroutine(CheckRegionalSettlementMap());}
-        if(Environment.GetCommandLineArgs().Contains("--worldgen-shared-map-check")){screen="Setup";BeginWork(false,Argument("--worldgen-shared-map-check",""));StartCoroutine(CheckSharedWorldMap());}
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-shared-map-check"))
+        {
+            screen="Setup";
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-time-check"))pendingPlay=new PlaySession{Mode=GameMode.Spectator};
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated")){play=pendingPlay??new PlaySession();pendingPlay=null;StartGeneration();}
+            else BeginWork(false,Argument("--worldgen-shared-map-check",""));
+            StartCoroutine(CheckSharedWorldMap());
+        }
         if(Environment.GetCommandLineArgs().Contains("--worldgen-religion-check")){screen="Setup";BeginWork(false,Argument("--worldgen-religion-check",""));StartCoroutine(CheckReligiousView());}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-era-review")){screen="Setup";BeginWork(false,Argument("--worldgen-era-review",""));StartCoroutine(CheckHistoricalEras());}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-overnight-review")){screen="Setup";BeginWork(false,Argument("--worldgen-overnight-review",""));StartCoroutine(CheckOvernightHistory());}
@@ -359,7 +366,7 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
         if(Keyboard.current!=null&&Keyboard.current.f11Key.wasPressedThisFrame)SetFullscreen(!Screen.fullScreen);
         PollWorldEntry();
         UpdateMusic();HandleQuickSave(Keyboard.current,Application.isFocused);
-        if(terrainExplorer!=null){PollHumans();if(SharedWorldMapActive)UpdateSharedMapView();else WarmStartingWorldMap();return;}if(terrainReturnFrame==Time.frameCount)return;
+        if(terrainExplorer!=null){PollHumans();if(SharedWorldMapActive)UpdateSharedMapView();return;}if(terrainReturnFrame==Time.frameCount)return;
         if(continueLoadedGame&&humans!=null&&!Busy&&humanStep==null){continueLoadedGame=false;RequestTerrain();}
         if((screen=="Setup"||screen=="Simulation")&&!saveDialog&&!worldEntryOpen&&!atlasOpen&&!simulationPaused&&GUIUtility.keyboardControl==0&&Keyboard.current!=null&&!Keyboard.current.ctrlKey.isPressed&&!Keyboard.current.altKey.isPressed)
         {
@@ -594,5 +601,5 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
         RenderTexture.active = prior; cameraView.targetTexture = null; Destroy(texture); target.Release(); Destroy(target); yield return null; Application.Quit(error.Length == 0 ? 0 : 1);
     }
     static string Argument(string flag, string fallback) { var args = Environment.GetCommandLineArgs(); int i = Array.IndexOf(args, flag); return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback; }
-        void OnDestroy() {DisposeSharedMapTiles();DisposeAiPreview(); climateMapInputs?.Dispose();climateMapColors?.Dispose();if(climateMapOutput!=null){climateMapOutput.Release();Destroy(climateMapOutput);}if(iceCycleIcon!=null)Destroy(iceCycleIcon);DisposeGameTheme();terrainMeshProcess?.Dispose();localTerrainCancellation?.Cancel(); if(riverMaterial!=null)Destroy(riverMaterial);if(settlementDot!=null)Destroy(settlementDot);DisposeMusic(); DisposeHabitatPortraits(); generationCancel?.Cancel(); cancel?.Cancel(); humanCancellation?.Cancel(); if (surfaceMaterial != null) Destroy(surfaceMaterial); if (lineMaterial != null) Destroy(lineMaterial);if(naturalMaterial!=null)Destroy(naturalMaterial);if(smallFeatureMaterial!=null)Destroy(smallFeatureMaterial);if(borderMaterial!=null)Destroy(borderMaterial);if(borderMesh!=null)Destroy(borderMesh); }
+        void OnDestroy() {DisposeSharedMapTiles();DisposeAiPreview(); climateMapInputs?.Dispose();climateMapColors?.Dispose();if(climateMapOutput!=null){climateMapOutput.Release();Destroy(climateMapOutput);}if(iceCycleIcon!=null)Destroy(iceCycleIcon);DisposeGameTheme();terrainMeshProcess?.Dispose();localTerrainCancellation?.Cancel(); if(riverMaterial!=null)Destroy(riverMaterial);if(settlementDot!=null)Destroy(settlementDot);DisposeMusic(); DisposeHabitatPortraits(); generationCancel?.Cancel(); cancel?.Cancel(); humanCancellation?.Cancel(); if (surfaceMaterial != null) Destroy(surfaceMaterial); if (lineMaterial != null) Destroy(lineMaterial);if(naturalMaterial!=null)Destroy(naturalMaterial);if(smallFeatureMaterial!=null)Destroy(smallFeatureMaterial);if(borderMaterial!=null)Destroy(borderMaterial);if(borderMesh!=null)Destroy(borderMesh);humanHistoryProcess?.Dispose();WorldGenerationProcess.CleanupGeneratedSnapshots(); }
 }

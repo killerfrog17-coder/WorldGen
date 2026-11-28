@@ -27,7 +27,7 @@ public sealed partial class LocalTerrainExplorer
     double backdropHorizonLead;int backdropHorizonLevel;
     public double StreamingFogDistance=>streamedFog;
     public bool DetailPlanning=>detailPlan!=null||detailDirty;
-    bool ImmediateTerrain(TerrainTileKey key)=>detailBaseline?TerrainLod.Immediate(key,motion.X,motion.Z):TerrainLod.DistanceSquared(key,motion.X,motion.Z)<=Math.Pow(detailOptions.FullRadius(HorizontalScale),2);
+    bool ImmediateTerrain(TerrainTileKey key)=>detailBaseline?TerrainLod.Immediate(key,motion.X,motion.Z):TerrainLod.DistanceSquared(key,motion.X,motion.Z)<=Math.Pow(InitialViewReady?detailOptions.FullRadius(HorizontalScale):InitialEntryRadius,2);
     int WorkerLimit=>Math.Max(1,Math.Min(InitialViewReady?detailOptions.Workers:Math.Max(detailOptions.Workers,4),Math.Max(1,SystemInfo.processorCount-2)));
     // The entry screen is hidden until the complete forest/terrain view is
     // ready. Do not stretch that work across gameplay-sized frame slices.
@@ -195,7 +195,7 @@ public sealed partial class LocalTerrainExplorer
         // Coarse background charts do not satisfy the requested-quality reveal
         // gate. Fill the first visible neighbourhood before spending the same
         // limited lanes on distant fallback charts.
-        if(!coveredFlight&&!legacyLoader&&terrainRevealRadius<Math.Min(600,viewDistance*.75))return;
+        if(InitialViewReady&&!coveredFlight&&!legacyLoader&&terrainRevealRadius<Math.Min(600,viewDistance*.75))return;
         if(sortedBackdropRevision!=backdropRevision)
         {
             backdropOrder.Clear();int order=0;foreach(var p in backdrops)backdropOrder.Add(new BackdropEntry{Key=p.Key,Value=p.Value,Order=order++});
@@ -228,6 +228,7 @@ public sealed partial class LocalTerrainExplorer
             foreach(var p in backdropOrder)
             {
                 if((flightPriority&&pass==0?RunningWorkerCount:ActiveWorkerCount)>=WorkerLimit)return;
+                if(!InitialViewReady&&TerrainLod.DistanceSquared(p.Key,motion.X,motion.Z)>InitialEntryRadius*InitialEntryRadius)continue;
                 if(flightPriority&&((p.Key.SizeM>coarseBoundary)!=(pass==0)))continue;
                 if(tiles.ContainsKey(p.Key)||HasChartTerrainJob(p.Key)||!BackdropNeeded(p.Key,flightPriority&&pass==0))continue;
                 RequestTerrain(p.Key,(int)Math.Round(p.Key.SizeM/p.Value[0]),p.Value,backdrop:true);
