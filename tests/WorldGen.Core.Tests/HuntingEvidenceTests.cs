@@ -7,6 +7,12 @@ static class HuntingEvidenceTests
     {
         const double radius=637100;
         V start=new V(1,0,0),end=new V(1,20/radius,0).Unit;
+        var oblique=new V(.81,.22,.54).Unit;var east=V.Cross(new V(0,0,1),oblique).Unit;
+        foreach(double planet in new[]{637100d,6371000d})foreach(double metres in new[]{.02,.1})
+        {
+            var step=(oblique+east*(metres/planet)).Unit;
+            check(HuntingEvidence.Tangent(step,HuntingEvidence.TravelDirection(step,oblique,step,planet)),"Centimetre-scale accepted movement keeps a valid tangent at planet radius "+planet+".");
+        }
         var group=new WildlifeGroup{Id=51,Species="red-deer",Home=start,Position=end,Goal=start,Members=4};
         check(HuntingEvidence.RecordPassage(group,start,end,1,2,-400,-395,radius),"An accepted ground move retains its actual endpoints and separate clocks.");
         var segment=group.Passages[0];
@@ -31,6 +37,8 @@ static class HuntingEvidenceTests
         check(HuntingEvidence.InitialStrength(TrackSubstrate.Mud,.65)>HuntingEvidence.InitialStrength(TrackSubstrate.Gravel,.65)&&HuntingEvidence.InitialStrength(TrackSubstrate.Rock,.5)==0,"Soft ground admits clearer footprints and bare rock no imprint.");
         check(HuntingEvidence.InitialStrength(TrackSubstrate.Sand,.5,swimming:true)==0&&HuntingEvidence.InitialStrength(TrackSubstrate.Snow,.5,flying:true)==0,"Swimming and airborne actors leave no dry-ground prints.");
         check(HuntingEvidence.SubstrateAt(new GroundSurface{Rock=1},2,.2)==TrackSubstrate.Snow&&HuntingEvidence.SubstrateAt(new GroundSurface{Soil=1},0,.8)==TrackSubstrate.Mud,"Snow overlay and wet soil use the shared substrate rather than bedrock alone.");
+        check(HuntingEvidence.SubstrateAt(new GroundSurface{Salt=1},0,.2)==TrackSubstrate.SaltCrust&&HuntingEvidence.InitialStrength(TrackSubstrate.SaltCrust,.2)>0,"Fragile dry salt crust can retain disturbed footprints rather than behaving as bare rock.");
+        check(HuntingEvidence.SubstrateAt(new GroundSurface{Salt=1},0,.7)==TrackSubstrate.Mud,"Wet saline surfaces expose a stronger mud imprint.");
         double fresh=HuntingEvidence.Visibility(track,track.CreatedDays,0,0);
         check(fresh>HuntingEvidence.Visibility(track,track.CreatedDays+2,0,0)&&HuntingEvidence.Visibility(track,track.CreatedDays+7,0,0)==0,"Solar age fades tracks to a bounded lifetime.");
         check(HuntingEvidence.Visibility(track,track.CreatedDays-.01,0,0)==0,"A clue is absent before its creation time.");

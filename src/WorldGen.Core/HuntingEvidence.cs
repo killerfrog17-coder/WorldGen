@@ -5,7 +5,7 @@ using System.Runtime.Serialization;
 namespace WorldGen.Core
 {
     public enum TrackFootShape { None,Paw,SplitHoof,SolidHoof,Bird,HoppingFoot,RoundPad }
-    public enum TrackSubstrate { Mud,Soil,Sand,Snow,Organic,Gravel,Rock }
+    public enum TrackSubstrate { Mud,Soil,Sand,Snow,Organic,Gravel,Rock,SaltCrust }
 
     [Serializable] public sealed class TrackSign
     {
@@ -51,6 +51,9 @@ namespace WorldGen.Core
         public const double MaximumTrackAgeDays=7,MaximumBloodAgeDays=3,MaximumPassageM=256;
         public static bool Unit(V p)=>ItemUseRules.Finite(p.Length)&&Math.Abs(p.Length-1)<1e-5;
         public static bool Tangent(V position,V direction)=>Unit(direction)&&Math.Abs(V.Dot(position,direction))<1e-4;
+        // V's deterministic scalar rounding is intended for metre-scale math.
+        // Normalize physical displacements, not centimetres divided by a planet.
+        public static V TravelDirection(V at,V from,V to,double radiusM)=>V.Tangent(at,(to-from)*radiusM);
         public static bool SpeciesValid(string species)
         {
             if(string.IsNullOrEmpty(species)||species.Length>80)return false;
@@ -78,7 +81,8 @@ namespace WorldGen.Core
             {
                 case GroundMaterial.Sand:return TrackSubstrate.Sand;
                 case GroundMaterial.Gravel:return TrackSubstrate.Gravel;
-                case GroundMaterial.Rock:case GroundMaterial.Salt:case GroundMaterial.Ice:return TrackSubstrate.Rock;
+                case GroundMaterial.Salt:return soilWetness>=.55?TrackSubstrate.Mud:TrackSubstrate.SaltCrust;
+                case GroundMaterial.Rock:case GroundMaterial.Ice:return TrackSubstrate.Rock;
                 case GroundMaterial.Organic:return TrackSubstrate.Organic;
                 default:return soilWetness>=.55?TrackSubstrate.Mud:TrackSubstrate.Soil;
             }
@@ -94,6 +98,7 @@ namespace WorldGen.Core
                 case TrackSubstrate.Soil:return .35+.3*D.Clamp(wetness);
                 case TrackSubstrate.Organic:return .25;
                 case TrackSubstrate.Gravel:return .06;
+                case TrackSubstrate.SaltCrust:return .28+.35*D.Clamp(wetness);
                 default:return 0;
             }
         }
@@ -131,7 +136,7 @@ namespace WorldGen.Core
             TrackFootShape shape=footShape??ClassifyFoot(group.Species);
             if(length>MaximumPassageM||distance>=length||shape==TrackFootShape.None)return false;
             double t=distance/length;V at=(segment.Start*(1-t)+segment.End*t).Unit;
-            sign=new TrackSign{Id=SampleId(group.Id,segment.Sequence,ordinal),GroupId=group.Id,Species=group.Species,Position=at,Direction=V.Tangent(at,segment.End-segment.Start),
+            sign=new TrackSign{Id=SampleId(group.Id,segment.Sequence,ordinal),GroupId=group.Id,Species=group.Species,Position=at,Direction=TravelDirection(at,segment.Start,segment.End,radiusM),
                 SizeM=sizeM,Strength=strength,FootShape=shape,Substrate=substrate,CreatedDays=segment.StartDays+(segment.EndDays-segment.StartDays)*t,
                 WeatherDays=segment.StartWeatherDays+(segment.EndWeatherDays-segment.StartWeatherDays)*t};
             sign.Validate();return true;

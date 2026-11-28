@@ -68,7 +68,7 @@ public sealed partial class LocalTerrainExplorer
             TerrainHandoff.Coordinates(frame,at,out double x,out double z);
             var substrate=HuntingSubstrate(at,x,z,out double strength);if(strength<=.015)continue;
             var sign=new TrackSign{Id=HuntingEvidence.NextTrackId(Wildlife,animal.Spawn.Id),SourceId=animal.Spawn.Id,GroupId=animal.Spawn.GroupId,Species=profile.slug,
-                Position=at,Direction=V.Tangent(at,next-previous),SizeM=Math.Max(.04,Math.Min(foot==TrackFootShape.RoundPad?.4:.24,profile.lengthM*.07)),
+                Position=at,Direction=HuntingEvidence.TravelDirection(at,previous,next,frame.RadiusM),SizeM=Math.Max(.04,Math.Min(foot==TrackFootShape.RoundPad?.4:.24,profile.lengthM*.07)),
                 FootShape=foot,Substrate=substrate,Strength=strength,CreatedDays=PlayerRules.SolarDays,WeatherDays=weatherDays};
             HuntingEvidence.AddTrack(Wildlife,sign);huntingTracksDirty=true;
         }
