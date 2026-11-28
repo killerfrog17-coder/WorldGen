@@ -70,7 +70,7 @@ public sealed partial class LocalTerrainExplorer
     {
         if(Ready&&!campAudioStarted){campAudioStarted=true;campAudioLoading=StartCoroutine(LoadCampRecordings());}
         if(Ready&&!paused&&!mapOpen&&!CommandChatStopped&&!ecologyOpen&&!DeathVisible)Camp.SimulatedSeconds+=LocalSceneDelta*86400/(PlayerRules.Settings.RealMinutesPerDay*60);
-        UpdateDeadfalls();UpdateCampPlacement();UpdateBlueprintPlacement();UpdateBlueprintWork();UpdateCampSleep();if(!Ready||Time.unscaledTimeAsDouble<campUpdateAt)return;campUpdateAt=Time.unscaledTimeAsDouble+.2;
+        UpdateCopperWorkshops();UpdateDeadfalls();UpdateCampPlacement();UpdateBlueprintPlacement();UpdateBlueprintWork();UpdateCampSleep();if(!Ready||Time.unscaledTimeAsDouble<campUpdateAt)return;campUpdateAt=Time.unscaledTimeAsDouble+.2;
         RefreshFrameStructure();
         long npcVisualStart=System.Diagnostics.Stopwatch.GetTimestamp();int npcVisualsAdded=0;
         foreach(var c in Camp.Objects)
@@ -83,6 +83,7 @@ public sealed partial class LocalTerrainExplorer
             if(c.Kind==CampKind.WildPlantPatch)WildPlantPatches.Advance(c,LivingClock.CalendarDay);
             if(c.Kind==CampKind.CropPatch)NeolithicAgriculture.Advance(c,LivingClock.CalendarDay);
             if(!paused){var shelter=CampObjectProtection(c);CampRules.Advance(c,elapsed,CurrentWeather.RainMmPerHour*(1-shelter.Rain),CurrentWeather.Humidity,Math.Sqrt(CurrentWeather.WindEastMps*CurrentWeather.WindEastMps+CurrentWeather.WindNorthMps*CurrentWeather.WindNorthMps)*(1-shelter.Wind),SkyFrame?.Daylight??0);if(IsBlueprint(c))UpdateBlueprintContents(c,elapsed);}
+            foreach(var heatedItem in c.CookingItems)if(heatedItem.Copper!=null){heatedItem.ProcessSolarDays=PlayerRules.SolarDays;heatedItem.ProcessClockSet=true;}
             int foodState=IsBlueprint(c)?BlueprintContentsState(c):CampFoodState(c);
             if(campVisuals.TryGetValue(c.Id,out var old)&&(Math.Abs(old.Mass-c.MassKg)>.08||old.Burning!=c.Burning||old.Glowing!=(c.EmberSeconds>0)||old.Embed!=c.EmbedM||old.FoodState!=foodState)){InvalidateCampVisual(c);}
             if(!campVisuals.TryGetValue(c.Id,out var v))

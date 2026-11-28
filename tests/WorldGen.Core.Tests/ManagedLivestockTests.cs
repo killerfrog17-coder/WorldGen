@@ -61,6 +61,14 @@ static class ManagedLivestockTests
         check(loss.Lost==2&&loss.Born==0&&loss.MaterializedDeaths.Count==2&&hungry.Herds[0].Head==0&&hungry.BirthSequence==0,"Long absence exhausts finite care, returns actual near-animal deaths and produces no unfunded offspring.");
         Near(hungry.Herds[0].FeedDryKg,hungrySplit.Herds[0].FeedDryKg,"Resource-exhaustion and death events are independent of intermediate queries.");Near(hungry.Herds[0].WaterLitres,hungrySplit.Herds[0].WaterLitres,"Water-exhaustion events are independent of intermediate queries.");
         check(ManagedLivestock.Advance(hungry,hungry.Herds[0],100000).Lost==0,"Dead stock cannot die or yield another carcass on repeat catch-up.");
+        var aged=Pair();var agedHerd=aged.Herds[0];agedHerd.FeedDryKg=1e8;agedHerd.WaterLitres=1e8;
+        double ageBoundary=agedHerd.Stock[0].BornCalendarDay+ManagedLivestock.Profile(agedHerd.Species).MaximumAgeDays;
+        var ageSplit=aged.Copy();ManagedLivestock.Advance(ageSplit,ageSplit.Herds[0],ageBoundary-1);
+        var oldAge=ManagedLivestock.Advance(aged,agedHerd,ageBoundary+100);
+        ManagedLivestock.Advance(ageSplit,ageSplit.Herds[0],ageBoundary+100);
+        check(oldAge.Lost==2&&oldAge.MaterializedDeaths.Count==2&&agedHerd.Head==0,"Funded stock still ages and returns each actual visible animal's corpse once.");
+        Near(agedHerd.FeedDryKg,ageSplit.Herds[0].FeedDryKg,"Age retirement is independent of catch-up query partitioning.");
+        check(ManagedLivestock.Advance(aged,agedHerd,ageBoundary+200).Lost==0,"Aging cannot retire the same animal twice.");
         var pigs=Pair("wild-boar");var pigHerd=pigs.Herds[0];pigHerd.FeedDryKg=10000;pigHerd.WaterLitres=30000;
         var grassForPigs=new Possession{Kind=PossessionKind.DryGrass,MassKg=1};check(!ManagedLivestock.SupplyFeed(pigHerd,grassForPigs,1,out _,out _)&&grassForPigs.MassKg==1,"Boar cannot subsist on relabelled dry grass.");
         ManagedLivestock.BeginBreeding(pigHerd,out _,out _);ManagedLivestock.Advance(pigs,pigHerd,615);

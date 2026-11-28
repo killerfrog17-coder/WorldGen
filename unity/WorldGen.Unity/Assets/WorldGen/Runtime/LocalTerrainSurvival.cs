@@ -94,7 +94,7 @@ public sealed partial class LocalTerrainExplorer
         {
             double distance=(Position-fire.Position).Length*frame.RadiusM;if(distance>.55||fire.Kind!=CampKind.Fire||!PlayerCampSpace(fire))continue;
             TerrainHandoff.Coordinates(frame,fire.Position,out double fx,out double fz);double feetHeight=motion.Y-TerrainMotion.EyeHeightM-CampObjectFloor(fire,fx,fz);
-            double burn=CampRules.ContactDamagePerSecond(fire,distance,feetHeight);if(burn>0)PlayerDamageRules.Apply(Vitals,Mode,burn*dt,PlayerDeathCause.Fire);
+            double burn=CampRules.ContactDamagePerSecond(fire,distance,feetHeight)+(feetHeight<1.1&&feetHeight>-.25?CopperContactDamagePerSecond(fire,distance):0);if(burn>0)PlayerDamageRules.Apply(Vitals,Mode,burn*dt,PlayerDeathCause.Fire);
         }
         if(Vitals.FoodExposures!=null)foreach(var exposure in Vitals.FoodExposures)
             if(!exposure.SymptomsNotified&&exposure.DelaySeconds<=0&&exposure.RemainingSeconds<10800){exposure.SymptomsNotified=true;InventoryFeedback("Your stomach is cramping and you feel nauseated.");}

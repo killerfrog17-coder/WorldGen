@@ -19,6 +19,11 @@ namespace WorldGen.Core
     {
         public ulong Id;public long OwnerPerson,Settlement;public string Species="",PenId="";public V Home;
         public double LastCalendarDay,FeedDryKg,WaterLitres,FeedDeficitDays,WaterDeficitDays;
+        // Surveyed local pasture/labour/water budget for unobserved NPC care.
+        // Nearby care still transfers actual possessions and vessel contents.
+        public bool NpcCareBudgetValid;public V NpcWaterSource;public int NpcCareAdults;
+        public double NpcPastureAreaM2,NpcPastureDryKgPerYear,NpcCareWaterLitresPerYear,
+            NpcWinterSupportFraction,NpcCareFeedKgTotal,NpcCareWaterLitresTotal;
         // The runtime must verify a real enclosure/restraint before setting this.
         // Feeding or ownership alone never supplies containment or domestication.
         public bool Contained;public List<ManagedLivestockLot> Stock=new List<ManagedLivestockLot>();
@@ -50,10 +55,10 @@ namespace WorldGen.Core
     }
     public sealed class ManagedLivestockProfile
     {
-        public readonly string Species;public readonly double AdultMassKg,BirthMassKg,MaturityDays,GestationDays,GrowthKgPerDay,FeedPerKg,WaterPerKg,GrowthFeedKg;
+        public readonly string Species;public readonly double AdultMassKg,BirthMassKg,MaturityDays,GestationDays,GrowthKgPerDay,FeedPerKg,WaterPerKg,GrowthFeedKg,MaximumAgeDays;
         public readonly int Litter;
-        internal ManagedLivestockProfile(string species,double adult,double birth,double maturity,double gestation,int litter,double growth,double feed,double water,double conversion)
-        {Species=species;AdultMassKg=adult;BirthMassKg=birth;MaturityDays=maturity;GestationDays=gestation;Litter=litter;GrowthKgPerDay=growth;FeedPerKg=feed;WaterPerKg=water;GrowthFeedKg=conversion;}
+        internal ManagedLivestockProfile(string species,double adult,double birth,double maturity,double gestation,int litter,double growth,double feed,double water,double conversion,double maximumYears)
+        {Species=species;AdultMassKg=adult;BirthMassKg=birth;MaturityDays=maturity;GestationDays=gestation;Litter=litter;GrowthKgPerDay=growth;FeedPerKg=feed;WaterPerKg=water;GrowthFeedKg=conversion;MaximumAgeDays=maximumYears*365;}
     }
     public sealed class ManagedLivestockLoss
     {public WildlifeIndividual Animal;public double CarcassMassKg;}
@@ -71,9 +76,9 @@ namespace WorldGen.Core
         public const int MaximumHerds=64,MaximumHead=64,MaximumMaterialized=24;
         public const ulong IdentityPrefix=0xc100000000000000UL,SequenceMask=0x00ffffffffffffffUL;
         const double Epsilon=1e-8,FeedDeathDays=14,WaterDeathDays=3;
-        static readonly ManagedLivestockProfile Goat=new ManagedLivestockProfile("wild-goat",45,2.5,365,150,1,.14,.025,.08,6);
-        static readonly ManagedLivestockProfile Cattle=new ManagedLivestockProfile("wild-cattle",400,25,730,280,1,.6,.025,.075,8);
-        static readonly ManagedLivestockProfile Boar=new ManagedLivestockProfile("wild-boar",80,1.2,300,115,4,.25,.03,.08,5);
+        static readonly ManagedLivestockProfile Goat=new ManagedLivestockProfile("wild-goat",45,2.5,365,150,1,.14,.025,.08,6,15);
+        static readonly ManagedLivestockProfile Cattle=new ManagedLivestockProfile("wild-cattle",400,25,730,280,1,.6,.025,.075,8,20);
+        static readonly ManagedLivestockProfile Boar=new ManagedLivestockProfile("wild-boar",80,1.2,300,115,4,.25,.03,.08,5,12);
         public static ManagedLivestockProfile Profile(string species)=>species==Goat.Species?Goat:species==Cattle.Species?Cattle:species==Boar.Species?Boar:null;
         public static bool BornIdentity(ulong id)=>(id&~SequenceMask)==IdentityPrefix;
         static bool Range(double n,double lo,double hi)=>double.IsFinite(n)&&n>=lo&&n<=hi;
@@ -83,6 +88,7 @@ namespace WorldGen.Core
         {
             var p=h==null?null:Profile(h.Species);
             if(h==null||h.PenId==null||h.PenId.Length>200||h.Id==0||h.OwnerPerson<0||h.Settlement<0||p==null||!HuntingEvidence.Unit(h.Home)||!Range(h.LastCalendarDay,0,1e12)||!Range(h.FeedDryKg,0,1e9)||!Range(h.WaterLitres,0,1e9)||!Range(h.FeedDeficitDays,0,FeedDeathDays)||!Range(h.WaterDeficitDays,0,WaterDeathDays)||h.Stock==null||h.Stock.Count>MaximumHead)throw new ArgumentException("Invalid managed herd.");
+            if(h.NpcCareAdults<0||h.NpcCareAdults>10000||new[]{h.NpcPastureAreaM2,h.NpcPastureDryKgPerYear,h.NpcCareWaterLitresPerYear,h.NpcCareFeedKgTotal,h.NpcCareWaterLitresTotal}.Any(n=>!Range(n,0,1e15))||!Range(h.NpcWinterSupportFraction,0,1)||h.NpcCareBudgetValid&&!HuntingEvidence.Unit(h.NpcWaterSource))throw new ArgumentException("Invalid surveyed NPC livestock care budget.");
             var ids=new HashSet<ulong>();int head=0,visible=0;
             foreach(var s in h.Stock)
             {
@@ -130,7 +136,7 @@ namespace WorldGen.Core
             if(herd==null||vessel==null||!PaleolithicWater.Vessel(vessel)||vessel.WaterLitres<=0||vessel.WaterSalinityPpt>1||vessel.WaterContamination>.2||!Range(requestedLitres,Epsilon,1e9)){reason="Bring fresh usable water in a real vessel.";return false;}
             consumedLitres=PaleolithicWater.Drain(vessel,Math.Min(requestedLitres,1e9-herd.WaterLitres));herd.WaterLitres+=consumedLitres;if(consumedLitres<=0)reason="The water store is full.";return consumedLitres>0;
         }
-        static bool Mature(ManagedLivestockLot lot,ManagedHerd herd,ManagedLivestockProfile p)=>herd.LastCalendarDay-lot.BornCalendarDay>=p.MaturityDays&&lot.BodyMassKg>=lot.MatureMassKg*.75&&(lot.Snapshot==null||lot.Snapshot.Health>=lot.Snapshot.MaximumHealth*.75);
+        static bool Mature(ManagedLivestockLot lot,ManagedHerd herd,ManagedLivestockProfile p)=>herd.LastCalendarDay-lot.BornCalendarDay<p.MaximumAgeDays&&herd.LastCalendarDay-lot.BornCalendarDay>=p.MaturityDays&&lot.BodyMassKg>=lot.MatureMassKg*.75&&(lot.Snapshot==null||lot.Snapshot.Health>=lot.Snapshot.MaximumHealth*.75);
         public static bool BeginBreeding(ManagedHerd herd,out int females,out string reason)
         {
             females=0;reason="";var p=herd==null?null:Profile(herd.Species);
@@ -214,12 +220,19 @@ namespace WorldGen.Core
             var result=new ManagedLivestockAdvance();var p=Profile(herd.Species);if(p==null)throw new ArgumentException("Unsupported managed species.");double day=herd.LastCalendarDay;int events=0;
             while(day<calendarDay&&herd.Stock.Count>0)
             {
+                foreach(var old in herd.Stock.Where(s=>day-s.BornCalendarDay>=p.MaximumAgeDays-Epsilon).ToArray())
+                {
+                    if(old.Materialized){var corpse=Snapshot(herd,old);corpse.Health=0;result.MaterializedDeaths.Add(new ManagedLivestockLoss{Animal=corpse,CarcassMassKg=old.BodyMassKg+PregnancyMass(old,p)});}
+                    result.Lost+=old.Count;herd.Stock.Remove(old);
+                }
+                if(herd.Stock.Count==0){EmptyCare(herd);break;}
                 if(++events>512)throw new InvalidOperationException("Managed livestock event bound exceeded.");
                 bool fed=herd.FeedDryKg>Epsilon,watered=herd.WaterLitres>Epsilon,growing=fed&&watered&&herd.FeedDeficitDays<=Epsilon&&herd.WaterDeficitDays<=Epsilon;
                 double mass=0,growth=0,pregnancy=0,dt=calendarDay-day;
                 foreach(var s in herd.Stock)
                 {
                     if(s.MatureMassKg-s.BodyMassKg<Epsilon)s.BodyMassKg=s.MatureMassKg;
+                    dt=Math.Min(dt,Math.Max(0,s.BornCalendarDay+p.MaximumAgeDays-day));
                     mass+=s.Count*(s.BodyMassKg+PregnancyMass(s,p));
                     if(!growing)continue;
                     if(s.BodyMassKg<s.MatureMassKg){growth+=s.Count*p.GrowthKgPerDay;dt=Math.Min(dt,(s.MatureMassKg-s.BodyMassKg)/p.GrowthKgPerDay);}
@@ -247,7 +260,13 @@ namespace WorldGen.Core
                     foreach(var s in herd.Stock)if(s.Materialized){var corpse=Snapshot(herd,s);corpse.Health=0;result.MaterializedDeaths.Add(new ManagedLivestockLoss{Animal=corpse,CarcassMassKg=s.BodyMassKg+PregnancyMass(s,p)});}
                     result.Lost+=herd.Head;herd.Stock.Clear();herd.FeedDeficitDays=herd.WaterDeficitDays=0;break;
                 }
-                Births(state,herd,p,day,result);
+                // Retire age-expired mothers before birth at the same boundary.
+                foreach(var old in herd.Stock.Where(s=>day-s.BornCalendarDay>=p.MaximumAgeDays-Epsilon).ToArray())
+                {
+                    if(old.Materialized){var corpse=Snapshot(herd,old);corpse.Health=0;result.MaterializedDeaths.Add(new ManagedLivestockLoss{Animal=corpse,CarcassMassKg=old.BodyMassKg+PregnancyMass(old,p)});}
+                    result.Lost+=old.Count;herd.Stock.Remove(old);
+                }
+                EmptyCare(herd);Births(state,herd,p,day,result);
             }
             herd.LastCalendarDay=calendarDay;return result;
         }

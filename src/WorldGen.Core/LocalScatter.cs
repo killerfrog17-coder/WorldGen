@@ -152,7 +152,7 @@ namespace WorldGen.Core
                         if(!stone&&(biome==Biome.Tundra||biome==Biome.Alpine))color=new V(.68,.67,.48);
                         double spread=kind==ScatterKind.Conifer?.32:kind==ScatterKind.Broadleaf?.6:kind==ScatterKind.SavannaTree?1.05:kind==ScatterKind.Shrub?1.5:kind==ScatterKind.Grass?.85:kind==ScatterKind.Outcrop?2+.8*geology.Roundness:1.1+.8*geology.Roundness;
                         int modelVariant=(stone?(int)sample.Ground.Bedrock*3:0)+(int)(random.Unit()*3);
-                        if(kind==ScatterKind.Stone){modelVariant=ToolStone.Encode(ToolStone.Source(sample.Ground,p,seed,terrain.RadiusM*scale),modelVariant%3);color=ToolStone.Color(modelVariant,color);}
+                        if(kind==ScatterKind.Stone){modelVariant=ToolStone.Encode(ToolStone.Source(sample.Ground,p,seed,terrain.RadiusM*scale),modelVariant%3);modelVariant=CopperOccurrences.MarkVariant(modelVariant,sample.Ground,p,seed,id,terrain.RadiusM*scale);color=ToolStone.Color(modelVariant,color);}
                         result.Add(new ScatterInstance{Id=id,Kind=kind,Variant=modelVariant,Position=p,Normal=(p-east*sx-north*sz).Unit,
                             GroundM=sample.ElevationM,HeightM=D.Q(height,1000),WidthM=D.Q(height*spread*(.8+.4*width),1000),YawDegrees=D.Q(random.Unit()*360,1000),Color=color});
                     }

@@ -9,6 +9,7 @@ namespace WorldGen.Core
         // their broad family, without inferring minerals from a random shape.
         public static ToolStoneMaterial Material(int variant)
         {
+            variant=CopperOccurrences.HostVariant(variant);
             if(variant>=100&&variant<133)return (ToolStoneMaterial)((variant-100)/3);
             switch((RockFamily)(variant/3))
             {case RockFamily.Basalt:return ToolStoneMaterial.FineBasalt;case RockFamily.Sandstone:return ToolStoneMaterial.Sandstone;case RockFamily.Limestone:return ToolStoneMaterial.Limestone;case RockFamily.Mudstone:return ToolStoneMaterial.Mudstone;case RockFamily.Metamorphic:return ToolStoneMaterial.Metamorphic;default:return ToolStoneMaterial.Granite;}

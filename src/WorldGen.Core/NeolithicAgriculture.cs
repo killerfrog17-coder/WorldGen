@@ -17,7 +17,7 @@ namespace WorldGen.Core
     /// seed plants, not a universal wheat species or a flooded rice simulation.</summary>
     public static class NeolithicAgriculture
     {
-        public const double MaximumAreaM2=200;
+        public const double MaximumAreaM2=10000;
         public static string FamilyName(int family)=>family==1?"cool-season grain":family==2?"warm-season small grain":family==3?"moist-margin grain":"unknown grain";
         public static BuildingFootprint DefaultOutline()=>BuildingFootprint.RoundedRectangle(3,4,.65);
         public static ForageProduct Source(GroundSpecialist plant)
@@ -72,7 +72,7 @@ namespace WorldGen.Core
             if(!Viable(seed))return "Use whole, uncooked clean grain from an actual edible seed plant; thresh grain heads first.";
             if(!double.IsFinite(calendarDay)||calendarDay<0)return "The planting calendar is unavailable.";
             outline=outline??DefaultOutline();try{outline.Validate();}catch(ArgumentException){return "Mark a simple cultivated outline.";}
-            if(outline.Area<1||outline.Area>MaximumAreaM2)return "A local cultivated patch must cover 1–200 square metres.";
+            if(outline.Area<1||outline.Area>MaximumAreaM2)return "A local cultivated plot must cover 1–10,000 square metres.";
             if(seed.MassKg+1e-9<SeedMass(seed,outline))return "Keep enough actual grain to sow this whole patch.";
             if(site.Terrain.Underwater||double.IsFinite(site.Terrain.WaterSurfaceM)&&site.Terrain.WaterSurfaceM>site.Terrain.ElevationM+.02||site.Terrain.Ground.Salinity>.12)return "Choose unsalted soil above standing water; these crops are not flooded paddy rice.";
             if(!double.IsFinite(site.Quality)||site.Quality<.2||site.Terrain.Ground.RootSupport<.2||site.Terrain.Ground.DepthM<.2||site.Terrain.Ground.WaterCapacityMm<35||site.Terrain.Ground.Gravel>.55||site.Terrain.Forest.Coverage>.45)return "Crops need deeper rooting soil and open light, not bare rock or dense shade.";

@@ -77,8 +77,16 @@ namespace WorldGen.Core
             double roof=PermanentDwellings.Floor(p)+2.2;var bounds=hatch.Bounds;
             if(inside)
             {
-                double x=(bounds.minX+bounds.maxX)*.5,z=bounds.minZ+.3;
-                return new[]{new V(x,PermanentDwellings.Floor(p),z),new V(x,roof+.06,z),new V(x,roof+.06,bounds.minZ-.48)};
+                var center=new V((bounds.minX+bounds.maxX)*.5,0,(bounds.minZ+bounds.maxZ)*.5);
+                foreach(var direction in new[]{new V(0,0,-1),new V(0,0,1),new V(-1,0,0),new V(1,0,0)})
+                {
+                    double half=direction.X==0?(bounds.maxZ-bounds.minZ)*.5:(bounds.maxX-bounds.minX)*.5;
+                    var insideFoot=center+direction*(half-.3);var insideLanding=center+direction*(half+.48);bool supported=true;
+                    foreach(double dx in new[]{-.24,0,.24})foreach(double dz in new[]{-.24,0,.24})
+                        if(!p.Footprint.Contains(insideLanding.X+dx,insideLanding.Z+dz))supported=false;
+                    if(supported)return new[]{new V(insideFoot.X,PermanentDwellings.Floor(p),insideFoot.Z),new V(insideFoot.X,roof+.06,insideFoot.Z),new V(insideLanding.X,roof+.06,insideLanding.Z)};
+                }
+                return Array.Empty<V>();
             }
             var e=PermanentDwellings.Entrance(p);var outwards=PermanentDwellings.EntranceOutward(p);var side=new V(outwards.Z,0,-outwards.X);
             var foot=e+side*1.2+outwards*1.15;var top=e+side*1.2+outwards*.36;var landing=e+side*1.2-outwards*.48;
@@ -184,7 +192,7 @@ namespace WorldGen.Core
                 if(p.RoofEntry&&TryHatch(p,out var frame))for(int e=0;e<4;e++){var a=frame.Vertices[e];var b=frame.Vertices[(e+1)%4];Timber(new V(a.X,roof-.1,a.Z),new V(b.X,roof-.1,b.Z),"Hatch frame",.12,false);}
                 if(p.RoofEntry)foreach(bool inside in new[]{false,true})
                 {
-                    var path=LadderRoute(p,inside);if(path.Length==0)continue;var a=path[0];var b=path[1];var along=b-a;var side=inside?new V(1,0,0):V.Cross(along,new V(0,1,0)).Unit;
+                    var path=LadderRoute(p,inside);if(path.Length==0)continue;var a=path[0];var b=path[1];var along=b-a;var stepOff=path[2]-path[1];var side=inside?new V(stepOff.Z,0,-stepOff.X).Unit:V.Cross(along,new V(0,1,0)).Unit;
                     if(side.Length<.1)side=new V(1,0,0);
                     foreach(int s in new[]{-1,1})Timber(a+side*(s*.29),b+side*(s*.29)+new V(0,.65,0),"Ladder rail",.055,false);
                     int rungs=(int)Math.Ceiling(along.Length/.28);for(int r=1;r<=rungs;r++){var at=a+along*(r/(double)rungs);Timber(at-side*.33,at+side*.33,"Ladder rung",.035,false);}

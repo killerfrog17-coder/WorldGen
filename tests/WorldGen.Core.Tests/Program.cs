@@ -1,6 +1,7 @@
 using WorldGen.Core;
 using WorldGen.Serialization;
 using WorldGen.Presentation;
+if(args.Contains("--copper-only")){int n=0;CopperWorkingTests.Run((ok,why)=>{if(!ok)throw new Exception(why);n++;});Console.WriteLine("PASS "+n+" finite copper, charcoal and casting checks");return;}
 if(args.Contains("--neolithic-housing-only")){NeolithicConstructionTests.Run();int n=0;LivestockPenTests.Run((ok,why)=>{if(!ok)throw new Exception(why);n++;});Console.WriteLine("PASS "+n+" material-backed pen checks");return;}
 if(args.Contains("--livestock-only")){int n=0;ManagedLivestockTests.Run((ok,why)=>{if(!ok)throw new Exception(why);n++;});Console.WriteLine("PASS "+n+" managed livestock care, reproduction and identity checks");return;}
 if(args.Contains("--neolithic-crops-only")){NeolithicAgricultureTests.Run();return;}

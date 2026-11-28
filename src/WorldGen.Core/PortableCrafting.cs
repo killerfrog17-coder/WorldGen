@@ -93,7 +93,7 @@ namespace WorldGen.Core
             R("hide-belt","Cut and lace a hide belt",PossessionKind.HideBelt,P(PossessionKind.WorkedHide),360,new[]{Binding(1)},T(CraftCapability.Cut,CraftCapability.Pierce),yield:.3),
             R("needle-case","Carve and close a bone needle case",PossessionKind.NeedleCase,P(PossessionKind.Bone),420,new[]{Binding(1)},T(CraftCapability.Cut,CraftCapability.Pierce),yield:.3),
             R("knife-sheath","Cut and lace a knife sheath",PossessionKind.KnifeSheath,P(PossessionKind.WorkedHide),480,new[]{Binding(1)},T(CraftCapability.Cut,CraftCapability.Pierce),yield:.25)
-        }.Concat(PaleolithicClothing.Recipes).Concat(PaleolithicWater.Recipes).Concat(PaleolithicProcessing.Recipes).Concat(PaleolithicClay.Recipes).Concat(PaleolithicCampcraft.Recipes).Concat(PaleolithicBinders.Recipes).Concat(PortableFire.Recipes).Concat(Deadfalls.Recipes).Concat(PrimitiveWatercraft.Recipes).Concat(MesolithicCrafting.Recipes).Concat(NeolithicCrafting.Recipes).Concat(NeolithicConstruction.Recipes).Concat(AdvancedStonework.Recipes()).Concat(ItemMaintenance.Recipes()).ToArray();
+        }.Concat(PaleolithicClothing.Recipes).Concat(PaleolithicWater.Recipes).Concat(PaleolithicProcessing.Recipes).Concat(PaleolithicClay.Recipes).Concat(PaleolithicCampcraft.Recipes).Concat(PaleolithicBinders.Recipes).Concat(PortableFire.Recipes).Concat(Deadfalls.Recipes).Concat(PrimitiveWatercraft.Recipes).Concat(MesolithicCrafting.Recipes).Concat(NeolithicCrafting.Recipes).Concat(NeolithicConstruction.Recipes).Concat(CopperCrafting.Recipes).Concat(AdvancedStonework.Recipes()).Concat(ItemMaintenance.Recipes()).ToArray();
         public static PortableRecipe Recipe(string id)=>Recipes.FirstOrDefault(r=>r.Id==id);
         public static bool IsJob(ItemCraftJob job)=>job!=null&&!string.IsNullOrEmpty(job.RecipeId);
         public static bool Affects(ItemCraftJob job,string id)=>job.WorkpieceId==id||job.ToolId==id||(job.IngredientIds?.Contains(id)??false)||(job.ToolIds?.Contains(id)??false);
@@ -142,6 +142,7 @@ namespace WorldGen.Core
                 if(!selected.Tools.Contains(vessel.Id))selected.Tools.Add(vessel.Id);
             }
             if(selected.Ingredients.Any(id=>s.Items.Any(p=>p.ContainerId==id))){reason="Empty the container before using it as a crafting material.";return false;}
+            reason=CopperCrafting.RecipeReason(primary,selected.Ingredients.Select(id=>all.First(p=>p.Id==id)),r.Id);if(reason.Length>0)return false;
             plan=selected;reason="";return true;
         }
         public static bool ResumePlan(PlayerInventory s,IEnumerable<Possession> available,ItemCraftJob job,out PortableCraftPlan plan,out string reason)
@@ -159,6 +160,7 @@ namespace WorldGen.Core
                 foreach(var cap in r.Tools){var id=job.ToolIds.FirstOrDefault(t=>!assigned.Contains(t)&&(PortableTechnology.Capabilities(all[t])&cap)!=0);if(id==null){reason="Needs separate tools for the grinding surface and pounding.";return false;}assigned.Add(id);}
             }
             if(r.WaterLitres>0&&!job.ToolIds.Any(id=>PaleolithicWater.Vessel(all[id])&&all[id].WaterLitres+1e-9>=r.WaterLitres)){reason="The reserved vessel needs "+r.WaterLitres.ToString("0.##")+" L of water.";return false;}
+            reason=CopperCrafting.RecipeReason(all[job.WorkpieceId],job.IngredientIds.Select(id=>all[id]),r.Id);if(reason.Length>0)return false;
             plan=new PortableCraftPlan{Recipe=r,PrimaryId=job.WorkpieceId,Ingredients=new List<string>(job.IngredientIds),Tools=new List<string>(job.ToolIds)};return true;
         }
         public static ItemCraftJob Start(PlayerInventory s,PortableCraftPlan plan)
@@ -179,7 +181,7 @@ namespace WorldGen.Core
                 if(plan.Recipe.RefuelFire)PortableFire.Refuel(maintained,supplied);else if(plan.Recipe.PrepareCore)AdvancedStonework.Prepare(maintained);else if(plan.Recipe.PressureFinish)AdvancedStonework.PressureFinish(maintained);else ItemMaintenance.Complete(maintained,plan.Recipe.RestoreEdge);s.Crafts.Remove(job);return maintained;
             }
             var ingredients=plan.Ingredients.Select(s.Find).ToArray();var p=s.Find(plan.PrimaryId);var r=plan.Recipe;var template=PortableTechnology.Create(r.Output,p.Position);double length=p.HeightM;
-            var cropSource=new NeolithicCrafting.CropSource(p);
+            var cropSource=new NeolithicCrafting.CropSource(p);var copperStock=CopperCrafting.Capture(ingredients);
             var origins=ingredients.SelectMany(i=>i.MaterialOrigins??(string.IsNullOrEmpty(i.AppearanceSpecies)?new List<MaterialOrigin>():new List<MaterialOrigin>{new MaterialOrigin{Species=i.AppearanceSpecies,Coat=i.AppearanceCoat,Seed=i.AppearanceSeed,AnimalId=i.SourceAnimalId}})).Select(o=>o.Copy()).ToList();
             var stone=ingredients.FirstOrDefault(i=>i.Kind==PossessionKind.Microlith||i.Kind==PossessionKind.CompositePoint)??ingredients.FirstOrDefault(i=>StoneCrafting.Rock(i)||i.Kind==PossessionKind.StoneFlake||PortableTechnology.Item(i.Kind)?.Form==PortableForm.Blade||PortableTechnology.Item(i.Kind)?.Form==PortableForm.Point);
             double mass=ingredients.Sum(i=>i.MassKg)*r.Yield+r.WaterLitres;
@@ -207,7 +209,7 @@ namespace WorldGen.Core
             if(p.Kind==PossessionKind.AdhesiveMixture)p.AdhesiveGumBased=primaryKind==PossessionKind.PlantGum;
             if(water!=null)PaleolithicWater.Drain(water,r.WaterLitres);
             if(r.PreserveNutrition){p.MassKg=template.MassKg;Foraging.Resize(p,mass);PaleolithicProcessing.ApplyNutrition(p,food);}
-            NeolithicCrafting.Finish(p,cropSource,r.Id);
+            NeolithicCrafting.Finish(p,cropSource,r.Id);CopperCrafting.Finish(p,copperStock,r.Id);
             if(r.WholeStone){p.WidthM=stoneWidth*.98;p.HeightM=stoneHeight*.9;p.DepthM=stoneDepth*.98;p.CellsWide=Math.Max(1,(int)Math.Ceiling(p.WidthM/.1));p.CellsHigh=Math.Max(1,(int)Math.Ceiling(p.HeightM/.1));}
             if(p.Kind==PossessionKind.NotchedShaft||p.Kind==PossessionKind.LooseStoneSpear||p.Kind==PossessionKind.StoneTippedSpear||p.Kind==PossessionKind.BoneTippedSpear||p.Kind==PossessionKind.Harpoon||p.Kind==PossessionKind.Bow){p.HeightM=length;p.CellsHigh=Math.Max(1,(int)Math.Ceiling(length/.1));}
             if(origins.Count>0){p.AppearanceSpecies=origins[0].Species;p.AppearanceCoat=origins[0].Coat;p.AppearanceSeed=origins[0].Seed;p.SourceAnimalId=origins[0].AnimalId;}

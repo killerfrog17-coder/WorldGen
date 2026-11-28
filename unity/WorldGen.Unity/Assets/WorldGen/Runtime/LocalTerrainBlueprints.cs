@@ -209,7 +209,7 @@ public sealed partial class LocalTerrainExplorer
         Possession item;
         if(part.Kg>0)
         {
-            var kind=part.Kind==CampPartKind.Floor?PossessionKind.WovenMat:part.Kind==CampPartKind.Reedwork?PossessionKind.ReedBundle:part.Kind==CampPartKind.Seal?PossessionKind.CompoundAdhesive:part.Kind==CampPartKind.Stonework?PossessionKind.LargeRock:part.Kind==CampPartKind.Bonework?PossessionKind.Bone:part.Kind==CampPartKind.Deck?PossessionKind.Branch:part.Kind==CampPartKind.Binding?PossessionKind.Cordage:p.Cover==CampCover.Hide?PossessionKind.WorkedHide:p.Cover==CampCover.Bark?PossessionKind.BarkSheet:p.Cover==CampCover.Reed?PossessionKind.ReedBundle:PossessionKind.DryGrass;
+            var kind=part.Kind==CampPartKind.RoofEarth?PossessionKind.Daub:part.Kind==CampPartKind.Wall&&p.Wall!=CampWall.Wattle?NeolithicConstruction.WallItem(p.Wall):part.Kind==CampPartKind.Floor?PossessionKind.WovenMat:part.Kind==CampPartKind.Reedwork?PossessionKind.ReedBundle:part.Kind==CampPartKind.Seal?PossessionKind.CompoundAdhesive:part.Kind==CampPartKind.Stonework?PossessionKind.LargeRock:part.Kind==CampPartKind.Bonework?PossessionKind.Bone:part.Kind==CampPartKind.Deck?PossessionKind.Branch:part.Kind==CampPartKind.Binding?PossessionKind.Cordage:p.Cover==CampCover.Hide?PossessionKind.WorkedHide:p.Cover==CampCover.Bark?PossessionKind.BarkSheet:p.Cover==CampCover.Reed?PossessionKind.ReedBundle:PossessionKind.DryGrass;
             item=PortableTechnology.Item(kind)!=null?PortableTechnology.Create(kind,Position):new Possession{Id="creative-material-"+Guid.NewGuid().ToString("N"),Kind=kind,Position=Position};item.MassKg=part.Kg;
             if(kind==PossessionKind.Branch){item.HeightM=1;item.WidthM=.025;item.WoodSoundness=.9;}
         }

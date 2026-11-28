@@ -10,7 +10,12 @@ public sealed partial class LocalTerrainExplorer
     {
         if(Time.unscaledTimeAsDouble<clayUpdateAt)return;clayUpdateAt=Time.unscaledTimeAsDouble+1;
         foreach(var p in Inventory.Items)
-            if(PaleolithicClay.Green(p))PaleolithicClay.CatchUp(p,PlayerRules.SolarDays,p.Place==PossessionPlace.Ground?CurrentWeather.RainMmPerHour:0,CurrentWeather.Humidity);
+        {
+            double rain=p.Place==PossessionPlace.Ground?CurrentWeather.RainMmPerHour:0;
+            if(PaleolithicClay.Green(p))PaleolithicClay.CatchUp(p,PlayerRules.SolarDays,rain,CurrentWeather.Humidity);
+            CopperCrafting.CatchUpGear(p,PlayerRules.SolarDays,rain,CurrentWeather.Humidity);
+            CopperCrafting.Cool(p,PlayerRules.SolarDays,CurrentWeather.TemperatureC);
+        }
     }
     string DigClayReason()
     {

@@ -5,7 +5,7 @@ using System.Linq;
 namespace WorldGen.Core
 {
     public enum PossessionPlace { Ground,RightHand,LeftHand,Container,Back,Shoulder,Waist,SlungBack,Corpse,CampStorage,Torso,Legs,Feet,Head,Neck }
-    public enum PossessionKind { SmallRock,LargeRock,TestBag,StoneFlake,Branch,TrimmedPole,DiggingStick,WoodenSpear,RawFibre,PreparedFibre,Cordage,Thread,BarkStrips,ReedBundle,RawHide,ScrapedHide,WorkedHide,RawhideStrips,Sinew,SinewCord,Feather,Bone,Antler,StoneBlade,StoneScraper,StoneChopper,Handaxe,StonePoint,Arrowhead,StoneBorer,BoneAwl,BoneNeedle,BonePoint,BarbedPoint,FishingGorge,Fishhook,AntlerRetoucher,WoodHandle,NotchedShaft,LooseStoneSpear,StoneTippedSpear,BoneTippedSpear,Harpoon,HaftedKnife,StoneAxe,StoneAdze,ArrowShaft,UnfletchedArrow,Arrow,BowStave,Bow,SpearThrower,DartShaft,SpearDart,Sling,FishingLine,HandLine,FibreNet,HidePouch,BarkContainer,WovenBasket,HideSatchel,HidePack,CarryFrame,Quiver,FibreBelt,HideBelt,NeedleCase,KnifeSheath,BarkSheet,WeavingStrips,Berries,Fruit,Nuts,Mushroom,EdibleRoot,RawMeat,RawFish,AnimalFat,DryGrass,LeafLitter,TinderBundle,KindlingBundle,HandDrillSet,CampBundle,HideWrap,HideTunic,FurCoat,HideLeggings,HideFootwear,HideHood,Waterskin,BarkWaterVessel,Grindstone,PlantMeal,PlantCake,RawClay,UnfiredClayPot,FiredClayPot,WovenMat,BonePendant,PlantGum,PlantResin,RawOchre,OchrePowder,Charcoal,AdhesiveMixture,CompoundAdhesive,Torch,EmberCarrier,DeadfallTrigger,Paddle,Microlith,CompositePoint,GrainHeads,CleanGrain,Straw,Daub,UnfiredMudBrick,DriedMudBrick }
+    public enum PossessionKind { SmallRock,LargeRock,TestBag,StoneFlake,Branch,TrimmedPole,DiggingStick,WoodenSpear,RawFibre,PreparedFibre,Cordage,Thread,BarkStrips,ReedBundle,RawHide,ScrapedHide,WorkedHide,RawhideStrips,Sinew,SinewCord,Feather,Bone,Antler,StoneBlade,StoneScraper,StoneChopper,Handaxe,StonePoint,Arrowhead,StoneBorer,BoneAwl,BoneNeedle,BonePoint,BarbedPoint,FishingGorge,Fishhook,AntlerRetoucher,WoodHandle,NotchedShaft,LooseStoneSpear,StoneTippedSpear,BoneTippedSpear,Harpoon,HaftedKnife,StoneAxe,StoneAdze,ArrowShaft,UnfletchedArrow,Arrow,BowStave,Bow,SpearThrower,DartShaft,SpearDart,Sling,FishingLine,HandLine,FibreNet,HidePouch,BarkContainer,WovenBasket,HideSatchel,HidePack,CarryFrame,Quiver,FibreBelt,HideBelt,NeedleCase,KnifeSheath,BarkSheet,WeavingStrips,Berries,Fruit,Nuts,Mushroom,EdibleRoot,RawMeat,RawFish,AnimalFat,DryGrass,LeafLitter,TinderBundle,KindlingBundle,HandDrillSet,CampBundle,HideWrap,HideTunic,FurCoat,HideLeggings,HideFootwear,HideHood,Waterskin,BarkWaterVessel,Grindstone,PlantMeal,PlantCake,RawClay,UnfiredClayPot,FiredClayPot,WovenMat,BonePendant,PlantGum,PlantResin,RawOchre,OchrePowder,Charcoal,AdhesiveMixture,CompoundAdhesive,Torch,EmberCarrier,DeadfallTrigger,Paddle,Microlith,CompositePoint,GrainHeads,CleanGrain,Straw,Daub,UnfiredMudBrick,DriedMudBrick,CopperOre,CrushedCopperOre,CopperMetal,CopperAwl,CopperAxeHead,CopperAxe,StoneTemper,UnfiredCrucible,FiredCrucible,UnfiredTuyere,FiredTuyere,StoneCastingMold }
     [Serializable] public sealed class NaturalToolRecord
     {
         public string Id="";public double Work;public int Bark,Branches,Digging;
@@ -22,6 +22,7 @@ namespace WorldGen.Core
         [System.Runtime.Serialization.OptionalField] public List<Possession> BundledMaterials;
         [System.Runtime.Serialization.OptionalField] public string OwnerName;
         [System.Runtime.Serialization.OptionalField] public string BoundContainerId;
+        public CopperPiece Copper;
         public PossessionKind Kind;
         public PossessionPlace Place;
         public int X,Y,CellsWide=1,CellsHigh=1,Variant;
@@ -80,7 +81,7 @@ namespace WorldGen.Core
         public int PackedHeight=>Rotated?CellsWide:CellsHigh;
         public int ContainerWidth=>Kind==PossessionKind.TestBag?6:PortableTechnology.Item(Kind)?.StorageWidth??0;
         public int ContainerHeight=>Kind==PossessionKind.TestBag?7:PortableTechnology.Item(Kind)?.StorageHeight??0;
-        public Possession Copy(){var p=(Possession)MemberwiseClone();p.MaterialOrigins=MaterialOrigins?.Select(x=>x.Copy()).ToList();p.BundledMaterials=BundledMaterials?.Select(x=>x.Copy()).ToList();return p;}
+        public Possession Copy(){var p=(Possession)MemberwiseClone();p.Copper=Copper?.Copy();p.MaterialOrigins=MaterialOrigins?.Select(x=>x.Copy()).ToList();p.BundledMaterials=BundledMaterials?.Select(x=>x.Copy()).ToList();return p;}
     }
     /// <summary>Physical ownership, independently of UI/terrain LOD or historical world state.</summary>
     [Serializable]
@@ -194,7 +195,7 @@ namespace WorldGen.Core
                 if(item.AppearanceSpecies!=null&&(item.AppearanceSpecies.Length>80||item.AppearanceSpecies.Any(c=>!char.IsLetterOrDigit(c)&&c!='-'&&c!='_'))||item.AppearanceCoat<0||item.AppearanceCoat>4095||item.MaterialOrigins!=null&&item.MaterialOrigins.Any(o=>o==null||o.Species==null||o.Species.Length>80||o.Coat<0||o.Coat>4095))throw new ArgumentException("Invalid material provenance.");
                 if(!Finite(item.UseDamage)||item.UseDamage<0||item.UseDamage>1)throw new ArgumentException("Invalid item wear.");
                 if(item.OwnerPerson<0||item.OwnerGroup<0||item.OwnerHousehold<0||item.OwnerName!=null&&item.OwnerName.Length>80)throw new ArgumentException("Invalid item ownership.");
-                NeolithicConstruction.ValidateItem(item);PortableFire.Validate(item);Foraging.ValidateFood(item);PaleolithicWater.Validate(item);NpcCampWork.ValidateBundle(item);
+                CopperCrafting.ValidateItem(item);NeolithicConstruction.ValidateItem(item);PortableFire.Validate(item);Foraging.ValidateFood(item);PaleolithicWater.Validate(item);NpcCampWork.ValidateBundle(item);
                 foreach(var part in item.BundledMaterials??Enumerable.Empty<Possession>())
                 {if(!ids.Add(part.Id)||part.NaturalId!=0&&(!natural.Add(part.NaturalId)||!CollectedNatural.Contains(part.NaturalId)))throw new ArgumentException("Duplicate or unrecorded bundled material.");}
                 if(!Finite(item.PigmentColour.Length)||item.PigmentColour.X<0||item.PigmentColour.Y<0||item.PigmentColour.Z<0||item.PigmentColour.X>1||item.PigmentColour.Y>1||item.PigmentColour.Z>1||!Finite(item.ProcessSolarDays)||item.ProcessSolarDays<0||!Finite(item.DryingSeconds)||item.DryingSeconds<0||item.CampOwner!=null&&item.CampOwner.Length>80)throw new ArgumentException("Invalid stored food or camp ownership.");

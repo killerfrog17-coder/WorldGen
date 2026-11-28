@@ -111,6 +111,7 @@ public sealed partial class LocalTerrainExplorer
             else GUILayout.Label(c.MassKg.ToString("0.00")+" kg   ·   Wetness "+(c.Wetness*100).ToString("0")+"%"+(c.Kind==CampKind.Bedding?"   ·   Depth "+(c.BeddingDepthM*100).ToString("0")+" cm":""));
             if(c.Kind==CampKind.Fire)
             {
+                DrawCopperCampActions(c);
                 if(!c.Burning&&GUILayout.Button("Work tinder / light fire",GUILayout.Height(36)))LightCamp(c);
                 if((c.Burning||c.EmberSeconds>0)&&GUILayout.Button("Smother with earth",GUILayout.Height(36))){c.Burning=false;c.EmberSeconds=0;InvalidateCampVisual(c);}
             }

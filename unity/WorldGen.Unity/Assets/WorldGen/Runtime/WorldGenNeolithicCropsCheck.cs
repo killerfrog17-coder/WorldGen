@@ -17,13 +17,13 @@ public sealed partial class LocalTerrainExplorer
         Directory.CreateDirectory(output);Application.targetFrameRate=60;npcModel??=new NpcModelClient();npcModel.Config.Enabled=false;
         double deadline=Time.unscaledTimeAsDouble+120;while(!InitialViewReady&&Time.unscaledTimeAsDouble<deadline)yield return null;
         Check(InitialViewReady&&CenterReady,"The real terrain and local interaction gate are ready");
-        bool previousPaused=paused;var mode=Mode;double multiplier=PlayerRules.Settings.ItemCraftingTimeMultiplier;
+        bool previousPaused=paused;var mode=Mode;double multiplier=PlayerRules.Settings.ItemCraftingTimeMultiplier;var previousWeather=TestWeatherOverride;
         InitializeInventory();SetInventoryOpen(false);humanCamera.Restore(0,false);landscapeReviewCamera=null;paused=true;
         PlayerRules.Mode=GameMode.Survival;ApplyPlayerMode();Vitals.Restore();motion.Flying=false;PlayerRules.Settings.ItemCraftingTimeMultiplier=.1;
-        WeatherControl.Set("clear");PlayerRules.SetLocalSolarHour(11,Math.Atan2(Position.Y,Position.X)*180/Math.PI);SetDaylight(LocalSolarHour,skyYear);
+        WeatherControl.Set("clear");TestWeatherOverride=new WeatherFrame(22,.5,0,0,.1,0,1500,500,8000,1,1,2,0);PlayerRules.SetLocalSolarHour(11,Math.Atan2(Position.Y,Position.X)*180/Math.PI);nextWeatherAt=0;SetDaylight(LocalSolarHour,skyYear);
         var seed=NeolithicAgriculture.CreateSeed(1,Position,.5,species:"Review cool-season grain",cropId:"review-finite-cereal");seed.Id="review-crop-seed";Inventory.Items.Add(seed);
         var digger=HumanEquipment.Item(PossessionKind.DiggingStick,981,"grain-review",Position);Inventory.Items.Add(digger);SetCraftWorkArea(digger);MovePossession(digger.Id,PossessionPlace.RightHand);SetCraftWorkArea(seed);
-        Note("Finite 0.5 kg seed, digging stick, quern, hammer, hand drill and filled vessel are controlled fixtures. Actual terrain admission, timed planting, harvest, processing and cooking are exercised. Calendar advances to sowing and maturity are explicit test time skips. Capped60 functional review, not FPS evidence.");
+        Note("Finite 0.5 kg seed, digging stick, quern, hammer, hand drill, filled vessel and steady22C dry weather are controlled fixtures. Actual terrain admission, timed planting, harvest, processing and cooking are exercised. Calendar advances to sowing and maturity are explicit test time skips; this does not verify natural weather over a season. Capped60 functional review, not FPS evidence.");
         IEnumerator Shot(string name)
         {bool held=paused;paused=false;UpdateCamera();for(int i=0;i<16;i++)yield return null;yield return new WaitForEndOfFrame();var image=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),image.EncodeToPNG());Destroy(image);paused=held;}
         void Aim(Vector3 target)
@@ -90,6 +90,6 @@ public sealed partial class LocalTerrainExplorer
             Check(loaded.Camp.Objects.Single(c=>c.Id==crop.Id).Crops.TotalHarvestedHeadsKg==crop.Crops.TotalHarvestedHeadsKg&&loaded.Inventory.Find(heads.Id)?.Cooked==true,"Full current-version session round-trip retains the actual crop depletion, provenance and cooked food");
             File.WriteAllText(Path.Combine(output,"grain-session.json"),WorldJson.Write(saved));
         }
-        finally{CancelWorldToolWork();inventoryContext=null;campMenu=null;SetInventoryOpen(false);PlayerRules.Settings.ItemCraftingTimeMultiplier=multiplier;PlayerRules.Mode=mode;ApplyPlayerMode();landscapeReviewCamera=null;paused=previousPaused;UpdateCamera();}
+        finally{CancelWorldToolWork();inventoryContext=null;campMenu=null;SetInventoryOpen(false);PlayerRules.Settings.ItemCraftingTimeMultiplier=multiplier;PlayerRules.Mode=mode;TestWeatherOverride=previousWeather;ApplyPlayerMode();landscapeReviewCamera=null;paused=previousPaused;UpdateCamera();}
     }
 }

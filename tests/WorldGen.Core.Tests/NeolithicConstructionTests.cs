@@ -35,6 +35,12 @@ static class NeolithicConstructionTests
         }
         Near(area,house.Footprint.Area-hatch.Area,"Rendered/collision triangles remove exactly the hatch area");
         foreach(bool inside in new[]{false,true}){var route=NeolithicConstruction.LadderRoute(house,inside);Check(route.Length==3&&route[1].Y>route[0].Y+1.5&&house.Footprint.Contains(route[2].X,route[2].Z),"Both actual ladders reach supported roof landings");}
+        for(int door=0;door<4;door++)
+        {
+            var rotated=CampBlueprints.Create(CampDesign.FreeformHouse,5,5);rotated.Footprint=BuildingFootprint.Rectangle(5,5);rotated.FlatRoof=rotated.RoofEntry=true;rotated.DoorEdge=door;
+            var route=NeolithicConstruction.LadderRoute(rotated,true);
+            Check(route.Length==3&&new[]{-.24,0,.24}.All(dx=>new[]{-.24,0,.24}.All(dz=>rotated.Footprint.Contains(route[2].X+dx,route[2].Z+dz))),"Interior hatch ladder has a supported body-width landing for every doorway orientation");
+        }
         Check(parts.Where(c=>c.Kind==CampPartKind.Post||c.Kind==CampPartKind.Beam||c.Kind==CampPartKind.Rib).All(c=>c.LengthM<=4.5),"All structural members fit actual portable timber limits");
         Check(parts.Where(c=>c.Name=="Primary earth-roof beam").All(c=>c.WidthM>=.14&&c.LengthM<=3)&&parts.Any(c=>c.Name=="Closely spaced roof joist"),"Heavy packed-earth roof uses substantial short primary beams and close secondary joists");
         void Complete(CampBlueprint p)

@@ -29,7 +29,7 @@ namespace WorldGen.Core
                 case PossessionKind.StoneFlake:case PossessionKind.StoneBlade:case PossessionKind.StoneScraper:return P(ItemPrimaryUse.Edge,ItemSecondaryUse.Block,.72,13,.72,.5,2.5,.22);
                 case PossessionKind.HaftedKnife:return P(ItemPrimaryUse.Edge,ItemSecondaryUse.Block,.85,20,.85,.52,3,.35);
                 case PossessionKind.StoneChopper:case PossessionKind.Handaxe:return P(ItemPrimaryUse.Edge,ItemSecondaryUse.Block,.82,40,.45,.8,5,.48);
-                case PossessionKind.StoneAxe:case PossessionKind.StoneAdze:return P(ItemPrimaryUse.Edge,ItemSecondaryUse.Block,1.1,65,.55,.95,6,.55);
+                case PossessionKind.CopperAxe:case PossessionKind.StoneAxe:case PossessionKind.StoneAdze:return P(ItemPrimaryUse.Edge,ItemSecondaryUse.Block,1.1,65,.55,.95,6,.55);
                 // The grip is 35% from the butt: 65% projects forward, plus
                 // approximately forty centimetres of supported arm extension.
                 case PossessionKind.WoodenSpear:return P(ItemPrimaryUse.Thrust,ItemSecondaryUse.Throw,Math.Max(1.1,item.HeightM*.65+.4),55,.6,.85,5,.55);
@@ -38,7 +38,7 @@ namespace WorldGen.Core
                 case PossessionKind.Branch:case PossessionKind.TrimmedPole:case PossessionKind.NotchedShaft:case PossessionKind.DartShaft:return P(ItemPrimaryUse.Blunt,ItemSecondaryUse.Block,Math.Max(.8,Math.Min(1.7,item.HeightM*.75)),25,0,.85,4,.45);
                 case PossessionKind.DiggingStick:return P(ItemPrimaryUse.Thrust,ItemSecondaryUse.Dig,Math.Max(.8,item.HeightM*.8),25,.25,.8,4,.4);
                 case PossessionKind.Bone:case PossessionKind.Antler:case PossessionKind.AntlerRetoucher:case PossessionKind.WoodHandle:case PossessionKind.BowStave:return P(ItemPrimaryUse.Blunt,ItemSecondaryUse.Block,.75,16,0,.7,3,.3);
-                case PossessionKind.StonePoint:case PossessionKind.BonePoint:case PossessionKind.BarbedPoint:case PossessionKind.StoneBorer:case PossessionKind.BoneAwl:return P(ItemPrimaryUse.Thrust,ItemSecondaryUse.Block,.72,10,.6,.6,2,.16);
+                case PossessionKind.StonePoint:case PossessionKind.BonePoint:case PossessionKind.BarbedPoint:case PossessionKind.StoneBorer:case PossessionKind.BoneAwl:case PossessionKind.CopperAwl:return P(ItemPrimaryUse.Thrust,ItemSecondaryUse.Block,.72,10,.6,.6,2,.16);
                 case PossessionKind.Arrow:case PossessionKind.UnfletchedArrow:case PossessionKind.SpearDart:return P(ItemPrimaryUse.Thrust,ItemSecondaryUse.Throw,Math.Max(.8,item.HeightM*.8),14,.7,.75,3,.1);
                 case PossessionKind.Bow:return P(ItemPrimaryUse.Bow,ItemSecondaryUse.Block,1,0,0,.55,4,.2);
                 case PossessionKind.Torch:return P(ItemPrimaryUse.Blunt,ItemSecondaryUse.Block,.8,12,0,.55,3,.12);

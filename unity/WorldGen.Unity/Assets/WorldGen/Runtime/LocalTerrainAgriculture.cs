@@ -7,7 +7,15 @@ using WorldGen.Presentation;
 public sealed partial class LocalTerrainExplorer
 {
     static BuildingFootprint SmallCropOutline()=>BuildingFootprint.RoundedRectangle(3,4,.4,2);
-    string CropSiteReason(Possession seed,V at,BuildingFootprint outline)
+    float cropPlotWidth=3,cropPlotDepth=4;
+    BuildingFootprint PlayerCropOutline()=>BuildingFootprint.RoundedRectangle(cropPlotWidth,cropPlotDepth,Math.Min(1.5,Math.Min(cropPlotWidth,cropPlotDepth)*.12),2);
+    void DrawCropDimensions(Possession seed)
+    {
+        GUILayout.Label("Plot width "+cropPlotWidth.ToString("0")+" m");cropPlotWidth=Mathf.Round(GUILayout.HorizontalSlider(cropPlotWidth,2,60));
+        GUILayout.Label("Plot depth "+cropPlotDepth.ToString("0")+" m");cropPlotDepth=Mathf.Round(GUILayout.HorizontalSlider(cropPlotDepth,2,60));
+        GUILayout.Label("Seed needed: "+NeolithicAgriculture.SeedMass(seed,PlayerCropOutline()).ToString("0.##")+" kg");
+    }
+    string CropSiteReason(Possession seed,V at,BuildingFootprint outline,CampObject ignore=null)
     {
         string why=NeolithicAgriculture.PlantReason(seed,WildSite(at),LivingClock.CalendarDay,outline);if(why.Length>0)return why;
         TerrainHandoff.Coordinates(frame,at,out double x,out double z);
@@ -20,6 +28,7 @@ public sealed partial class LocalTerrainExplorer
         double radius=Math.Sqrt(outline.Area)*.6;
         foreach(var c in Camp.Objects)
         {
+            if(c==ignore)continue;
             double other=c.Kind==CampKind.CropPatch?Math.Sqrt(c.Crops.Outline.Area)*.6:c.Kind==CampKind.WildPlantPatch?WildPlantPatches.RadiusM:IsBlueprint(c)?Math.Sqrt(c.Blueprint.WidthM*c.Blueprint.WidthM+c.Blueprint.DepthM*c.Blueprint.DepthM)*.5:.8;
             if((c.Position-at).Length*frame.RadiusM<radius+other+.5)return "Leave room for existing houses, paths and planted ground.";
         }
@@ -32,12 +41,12 @@ public sealed partial class LocalTerrainExplorer
         if(!AccessiblePossession(seed))return "Bring the seed within reach before preparing the plot.";
         if(WildPatchTool()==null)return "Bring a usable digging stick to prepare planting pockets.";
         if(HeightAboveGround>3||!CampGround(out var point,out _,true))return "Look at reachable planting ground.";
-        return CropSiteReason(seed,frame.Position(point.x+originX,point.z+originZ),SmallCropOutline());
+        return CropSiteReason(seed,frame.Position(point.x+originX,point.z+originZ),PlayerCropOutline());
     }
     void BeginCropPatch(Possession seed)
     {
         string why=PlayerCropReason(seed);if(why.Length>0){InventoryFeedback(why);return;}
-        CampGround(out var point,out _,true);var at=frame.Position(point.x+originX,point.z+originZ);var outline=SmallCropOutline();var tool=WildPatchTool();
+        CampGround(out var point,out _,true);var at=frame.Position(point.x+originX,point.z+originZ);var outline=PlayerCropOutline();var tool=WildPatchTool();
         if(Inventory.Find(tool.Id)==null&&!MovePossession(tool.Id,PossessionPlace.Ground))return;
         if(Inventory.Find(seed.Id)==null&&!MovePossession(seed.Id,PossessionPlace.Ground))return;
         if(Inventory.Crafts.Any(j=>PortableCrafting.Affects(j,seed.Id))){InventoryFeedback("Finish the work using these seeds first.");return;}
@@ -47,7 +56,7 @@ public sealed partial class LocalTerrainExplorer
             if(!AccessiblePossession(seed)||reason.Length>0){InventoryFeedback(reason.Length>0?reason:"The seed is no longer available.");return;}
             WitnessPropertyUse(seed);var crop=NeolithicAgriculture.Plant(Camp,seed,at,WildSite(at),LivingClock.CalendarDay,out reason,outline);
             if(crop==null){InventoryFeedback(reason);return;}
-            crop.ClearedWidthM=3;crop.ClearedDepthM=4;
+            crop.ClearedWidthM=outline.Bounds.maxX-outline.Bounds.minX;crop.ClearedDepthM=outline.Bounds.maxZ-outline.Bounds.minZ;
             if(seed.MassKg<=0)Inventory.Items.Remove(seed);RefreshChangedPossession(seed);campUpdateAt=0;
             InventoryFeedback("Grain sown. Keep seed for another season; harvest the ripe heads, thresh and grind before cooking.");
         });inventoryContext=null;SetInventoryOpen(false);
@@ -84,6 +93,7 @@ public sealed partial class LocalTerrainExplorer
     void CreateCropVisual(CampObject c,GameObject root)
     {
         var crop=c.Crops;if(crop==null)return;
+        if(crop.Outline.Area>32){CreateInstancedCropVisual(c,root);return;}
         TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);double floor=CampFloor(x,z);
         double harvested=crop.TotalHarvestedHeadsKg,standing=NeolithicAgriculture.AvailableHeadsKg(c);
         float remaining=NeolithicAgriculture.Growth(c)<1?1:(float)(standing/Math.Max(.0001,standing+harvested));

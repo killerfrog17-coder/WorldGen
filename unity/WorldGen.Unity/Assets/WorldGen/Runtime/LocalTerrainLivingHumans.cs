@@ -96,6 +96,7 @@ public sealed partial class LocalTerrainExplorer
         UpdateLivingSites();
         UpdateLivingResources();
         UpdateNpcWaterworks();
+        UpdateNpcAgriculture();
         if(Time.unscaledTimeAsDouble>=livingCampLifeAt)
         {livingCampLifeAt=Time.unscaledTimeAsDouble+.5;foreach(var group in livingGroups.Values)AdvanceLivingCampLife(group);foreach(var trace in livingTraces.Values)if(trace.CampLoaded)AdvanceLivingTrace(trace);}
         if(livingWork==null&&Time.unscaledTimeAsDouble>=livingQueryAt)ScheduleLivingQuery();

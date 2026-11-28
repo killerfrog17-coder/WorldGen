@@ -84,6 +84,7 @@ public sealed partial class LocalTerrainExplorer
         if(c?.Kind==CampKind.Deadfall&&d<maximum)return DeadfallPrompt(c);
         if(c?.Kind==CampKind.WildPlantPatch&&d<maximum)return WildPatchPrompt(c);
         if(c?.Kind==CampKind.CropPatch&&d<maximum)return CropPrompt(c);
+        if(c?.Copper!=null&&d<maximum)return CopperWorkshopPrompt(c);
         if(c!=null&&d<maximum)return c.Kind==CampKind.Fire?QuickFirePrompt(c):(c.Kind==CampKind.FrameWood?"Frame wood - "+FrameSummary(c):c.Kind==CampKind.Stake?(FrameRules.Fork(c.Materials[0])?"Forked post - ":"Planted stick - ")+c.EmbedM.ToString("0.00")+" m embedded":"Bedding - "+(c.BeddingDepthM*100).ToString("0")+" cm")+"  [E]";
         if(maximum<float.MaxValue||!CampGround(out var point,out var s)||!CampGrassAvailable(point,s))return null;
         if(AimedNature(out _)!=null||AimedCorpse(out _)!=null||AimedWater(maximum)!=null)return null;
@@ -206,11 +207,12 @@ public sealed partial class LocalTerrainExplorer
     }
     void RemoveCamp(CampObject c)
     {
+        AdvanceCopperWorkshop(c);string copperReason=CopperDismantleReason(c);if(copperReason.Length>0){InventoryFeedback(copperReason);return;}
         if(c.Burning||c.EmberSeconds>0){InventoryFeedback("Extinguish and cool the fire first.");return;}
         WitnessPropertyUse(null,c);c.TrapArmed=false;
         if(c.Kind==CampKind.FrameWood){foreach(var p in c.Materials)DropFrameMaterial(c,p,true);foreach(var j in c.FrameJoints)foreach(var p in j.Bindings)DropFrameBinding(c,j,p);}
         else if(IsBlueprint(c)){CancelBlueprintWork();ReleaseBlueprintMaterials(c);}
-        else foreach(var p in c.Materials.Concat(c.CookingItems)){p.Position=c.Position;p.Place=PossessionPlace.Ground;p.ContainerId="";p.InFlight=false;p.GroundVelocity=p.GroundSpin=new V();p.GroundOffsetM=.06;p.CaveSystemId=c.CaveSystemId;p.CaveFloorElevationM=c.CaveFloorElevationM;p.GroundMoving=true;Inventory.Items.Add(p);}
+        else foreach(var p in c.Materials.Concat(c.CookingItems).Concat(c.Copper?.OwnedMaterials()??Enumerable.Empty<Possession>())){p.Position=c.Position;p.Place=PossessionPlace.Ground;p.ContainerId="";p.CampOwner="";p.InFlight=false;p.GroundVelocity=p.GroundSpin=new V();p.GroundOffsetM=.06;p.CaveSystemId=c.CaveSystemId;p.CaveFloorElevationM=c.CaveFloorElevationM;p.GroundMoving=true;Inventory.Items.Add(p);}
         if(c.Blueprint!=null)watercraftHydro.Remove(c.Blueprint);c.Materials.Clear();Camp.Objects.Remove(c);InvalidateCampVisual(c);frameDirty=true;RefreshFrameStructure();campMenu=null;inventoryNearbyAt=0;CaptureMouse();
     }
     void GatherCampGrass()

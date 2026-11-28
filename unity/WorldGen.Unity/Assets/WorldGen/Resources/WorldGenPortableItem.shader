@@ -28,9 +28,9 @@ Shader "WorldGen/PortableItem"
         TEXTURE2D(_ItemSurfaces);SAMPLER(sampler_ItemSurfaces);
         TEXTURE2D(_CampThatch);SAMPLER(sampler_CampThatch);
         float _SkyExposure,_HuntingClue,_WorldGenHuntingVision;float _HasFur,_Coat,_Preview,_Wearer,_FogDistance,_MarkCoverage;float4 _FurRect,_MarkColour;float _WorldGenFirstPersonHumanId;
-        struct A{float4 position:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;float2 surface:TEXCOORD1;half4 color:COLOR;};
+        struct A{float4 position:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;float2 surface:TEXCOORD1;half4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID};
         struct O{float4 position:SV_POSITION;float3 world:TEXCOORD0;float3 normal:TEXCOORD1;float2 uv:TEXCOORD2;half4 color:COLOR;nointerpolation float surface:TEXCOORD3;};
-        O vert(A a){O o;o.position=TransformObjectToHClip(a.position.xyz);o.world=TransformObjectToWorld(a.position.xyz);o.normal=TransformObjectToWorldNormal(a.normal);o.uv=a.uv;o.color=a.color;o.surface=a.surface.x;return o;}
+        O vert(A a){UNITY_SETUP_INSTANCE_ID(a);O o;o.position=TransformObjectToHClip(a.position.xyz);o.world=TransformObjectToWorld(a.position.xyz);o.normal=TransformObjectToWorldNormal(a.normal);o.uv=a.uv;o.color=a.color;o.surface=a.surface.x;return o;}
         void ClipWearer(){clip(_Preview<.5&&_Wearer>.5&&_WorldGenFirstPersonHumanId>.5&&abs(_Wearer-_WorldGenFirstPersonHumanId)<.25?-1:1);}
         ENDHLSL
         Pass
@@ -39,6 +39,7 @@ Shader "WorldGen/PortableItem"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
@@ -76,6 +77,7 @@ Shader "WorldGen/PortableItem"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment fragDepth
+            #pragma multi_compile_instancing
             half4 fragDepth(O i):SV_Target{ClipWearer();return 0;}
             ENDHLSL
         }

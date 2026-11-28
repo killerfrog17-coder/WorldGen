@@ -119,6 +119,7 @@ static partial class LocalScatterMeshes
                     if(p.x>.26f){p.x=.29f;surface=material==ToolStoneMaterial.Chert?new Color(.52f,.55f,.57f):new Color(.94f,.94f,.92f);}
                     else if(material==ToolStoneMaterial.Chert)surface=new Color(1.45f,1.31f,1.05f);
                 }
+                surface=CopperRockSurface(variant,p,surface);
                 Add(p,surface,new Vector2(x/(float)sides,y/(float)rings));
             }
             for(int y=0;y<rings;y++)for(int x=0;x<sides;x++){int a=first+y*(sides+1)+x;Triangle(a,a+1,a+sides+1);Triangle(a+1,a+sides+2,a+sides+1);}

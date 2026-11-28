@@ -9,6 +9,7 @@ static partial class LocalScatterMeshes
         var d=PortableTechnology.Item(item.Kind);using var b=new Builder();
         Color wood=new Color(.43f,.28f,.13f,0),bone=new Color(.87f,.8f,.59f,0),cord=new Color(.58f,.45f,.25f,0),leather=new Color(.55f,.34f,.19f,0),fur=new Color(.83f,.7f,.53f,1);
         V pigment=ToolStone.Color(item.Variant,new V(.43,.43,.4));Color stone=new Color((float)pigment.X,(float)pigment.Y,(float)pigment.Z,0);
+        var copperColor=new Color(.76f,.36f,.18f,0);if(item.Kind==PossessionKind.CopperAxe||item.Kind==PossessionKind.CopperAxeHead)stone=copperColor;
         void Quad(Vector3 a,Vector3 c,Vector3 e,Vector3 f,Color color)
         {int i=b.Add(a,color,new Vector2(0,0)),j=b.Add(c,color,new Vector2(1,0)),k=b.Add(e,color,new Vector2(1,1)),l=b.Add(f,color,new Vector2(0,1));b.Triangle(i,j,k);b.Triangle(i,k,l);}
         void Tube(Vector3 a,Vector3 c,float r,Color color,int sides=8)
@@ -37,6 +38,16 @@ static partial class LocalScatterMeshes
         {
             for(int i=0;i<count*24;i++){float a=i*Mathf.PI*2/24,c=(i+1)*Mathf.PI*2/24;Tube(new Vector3(Mathf.Cos(a)*radius,y+i*.00065f,Mathf.Sin(a)*radius),new Vector3(Mathf.Cos(c)*radius,y+(i+1)*.00065f,Mathf.Sin(c)*radius),.014f,cord,5);}
             Tube(new Vector3(radius,y,0),new Vector3(-radius,y+count*.015f,radius*.3f),.018f,cord,5);
+        }
+        void CopperHead(float bottom,float top)
+        {
+            var rim=new[]{new Vector2(-.16f,bottom),new Vector2(.2f,bottom+.02f),new Vector2(.49f,top-.12f),new Vector2(.46f,top),new Vector2(-.46f,top),new Vector2(-.49f,top-.12f)};
+            for(int side=0;side<2;side++)
+            {
+                float z=side==0?-.22f:.22f;var center=new Vector3(0,(bottom+top)*.5f,z);
+                for(int i=0;i<rim.Length;i++){var a=rim[i];var c=rim[(i+1)%rim.Length];int v=b.Add(center,copperColor,new Vector2(.5f,.5f)),w=b.Add(new Vector3(a.x,a.y,z),copperColor,new Vector2(a.x+.5f,a.y)),q=b.Add(new Vector3(c.x,c.y,z),copperColor,new Vector2(c.x+.5f,c.y));if(side==0)b.Triangle(v,q,w);else b.Triangle(v,w,q);}
+            }
+            for(int i=0;i<rim.Length;i++){var a=rim[i];var c=rim[(i+1)%rim.Length];Quad(new Vector3(a.x,a.y,-.22f),new Vector3(c.x,c.y,-.22f),new Vector3(c.x,c.y,.22f),new Vector3(a.x,a.y,.22f),copperColor*.85f);}
         }
         void AxeHead(bool adze)
         {
@@ -185,8 +196,10 @@ static partial class LocalScatterMeshes
             {
                 // One closed, thick-walled lathed surface: rounded belly,
                 // open mouth, continuous rim and interior, rather than a box.
-                Color clay=item.Kind==PossessionKind.FiredClayPot?new Color(.62f,.35f,.19f,0):new Color(.42f,.29f,.2f,0);
+                Color clay=item.Kind==PossessionKind.FiredClayPot||item.Kind==PossessionKind.FiredCrucible?new Color(.62f,.35f,.19f,0):new Color(.42f,.29f,.2f,0);
                 var profile=new[]{new Vector2(.001f,.03f),new Vector2(.24f,.03f),new Vector2(.36f,.12f),new Vector2(.48f,.35f),new Vector2(.49f,.57f),new Vector2(.43f,.8f),new Vector2(.35f,.97f),new Vector2(.31f,.98f),new Vector2(.39f,.79f),new Vector2(.45f,.56f),new Vector2(.44f,.35f),new Vector2(.32f,.16f),new Vector2(.22f,.1f),new Vector2(.001f,.1f)};
+                if(item.Kind==PossessionKind.UnfiredCrucible||item.Kind==PossessionKind.FiredCrucible)
+                    profile=new[]{new Vector2(.001f,.03f),new Vector2(.24f,.03f),new Vector2(.39f,.18f),new Vector2(.49f,.8f),new Vector2(.47f,.98f),new Vector2(.39f,.98f),new Vector2(.4f,.78f),new Vector2(.31f,.22f),new Vector2(.18f,.15f),new Vector2(.001f,.15f)};
                 const int sides=36;int begin=b.V.Count;
                 for(int ring=0;ring<profile.Length;ring++)for(int side=0;side<=sides;side++)
                 {
@@ -274,19 +287,24 @@ static partial class LocalScatterMeshes
                 if(item.Kind==PossessionKind.FishingGorge){b.Tube(Vector3.zero,Vector3.up*.5f,.005f,.35f,10,bone);b.Tube(Vector3.up*.5f,Vector3.up,.35f,.005f,10,bone);Wrap(.46f,.37f,2);}
                 else if(item.Kind==PossessionKind.BoneNeedle)
                 {b.Tube(Vector3.up*.105f,Vector3.up,.21f,.005f,10,bone);for(int i=0;i<24;i++){float a=i*Mathf.PI/12,c=(i+1)*Mathf.PI/12;Tube(new Vector3(Mathf.Cos(a)*.27f,.06f+Mathf.Sin(a)*.045f,0),new Vector3(Mathf.Cos(c)*.27f,.06f+Mathf.Sin(c)*.045f,0),.055f,bone,6);}}
-                else b.Tube(Vector3.zero,Vector3.up,.23f,.005f,10,bone);break;
+                else b.Tube(Vector3.zero,Vector3.up,.23f,.005f,10,item.Kind==PossessionKind.CopperAwl?copperColor:bone);break;
             case PortableForm.Hook:
                 if(item.Kind==PossessionKind.HandLine){for(int j=0;j<3;j++)Arc(Vector3.zero,.3f,.3f,j*.15f,cord,.025f);}
                 for(int i=0;i<12;i++){float a=-Mathf.PI*.5f+i*Mathf.PI*1.6f/12,c=-Mathf.PI*.5f+(i+1)*Mathf.PI*1.6f/12;Tube(new Vector3(Mathf.Cos(a)*.36f,.52f+Mathf.Sin(a)*.4f,0),new Vector3(Mathf.Cos(c)*.36f,.52f+Mathf.Sin(c)*.4f,0),.05f,bone);}break;
             case PortableForm.Feather:
                 for(int j=0;j<3;j++){float x=(j-1)*.2f;Tube(new Vector3(x,0,0),new Vector3(x,1,0),.012f,bone);for(int i=0;i<8;i++){float y=.2f+i*.08f;Quad(new Vector3(x,y,0),new Vector3(x-.16f,y+.12f,.02f),new Vector3(x,y+.08f,0),new Vector3(x+.16f,y+.12f,.02f),new Color(.74f,.65f,.43f,0));}}break;
-            case PortableForm.Blade:case PortableForm.Point:case PortableForm.Chopper:Head(0,1,1,(item.Kind==PossessionKind.BonePoint||item.Kind==PossessionKind.BarbedPoint)?bone:stone,item.Kind==PossessionKind.BarbedPoint);break;
+            case PortableForm.Blade:case PortableForm.Point:case PortableForm.Chopper:if(item.Kind==PossessionKind.CopperAxeHead){CopperHead(.04f,.96f);break;}Head(0,1,1,(item.Kind==PossessionKind.BonePoint||item.Kind==PossessionKind.BarbedPoint)?bone:stone,item.Kind==PossessionKind.BarbedPoint);break;
             case PortableForm.Knife:Tube(Vector3.zero,new Vector3(0,.45f,0),.28f,wood,12);Head(.4f,.6f,.9f,stone);Wrap(.38f,.30f,5);break;
             case PortableForm.Axe:
                 for(int i=0;i<6;i++){float t=i/6f,q=(i+1)/6f;Tube(new Vector3(-.16f*t*t,t*.87f,0),new Vector3(-.16f*q*q,q*.87f,0),.09f,wood,10);}
-                AxeHead(item.Kind==PossessionKind.StoneAdze);Wrap(.73f,.17f,5);break;
+                if(item.Kind==PossessionKind.CopperAxe)CopperHead(.69f,.99f);else AxeHead(item.Kind==PossessionKind.StoneAdze);Wrap(.73f,.17f,5);break;
             case PortableForm.Shaft:
-                if(item.Kind==PossessionKind.HandDrillSet)
+                if(item.Kind==PossessionKind.UnfiredTuyere||item.Kind==PossessionKind.FiredTuyere)
+                {
+                    Color clay=item.Kind==PossessionKind.FiredTuyere?new Color(.61f,.35f,.2f,0):new Color(.43f,.3f,.21f,0);
+                    for(int i=0;i<24;i++){float a=i*Mathf.PI/12,c=(i+1)*Mathf.PI/12;Vector3 P(float ang,float y,float r)=>new Vector3(Mathf.Cos(ang)*r,y,Mathf.Sin(ang)*r);Quad(P(a,0,.47f),P(c,0,.47f),P(c,1,.36f),P(a,1,.36f),clay);Quad(P(c,0,.27f),P(a,0,.27f),P(a,1,.2f),P(c,1,.2f),clay*.6f);Quad(P(a,1,.36f),P(c,1,.36f),P(c,1,.2f),P(a,1,.2f),clay);Quad(P(c,0,.47f),P(a,0,.47f),P(a,0,.27f),P(c,0,.27f),clay);}
+                }
+                else if(item.Kind==PossessionKind.HandDrillSet)
                 {
                     // A slender spindle rests in the socket of a separate flat
                     // hearthboard; the generic shaft looked like one fat pole.
@@ -310,7 +328,7 @@ static partial class LocalScatterMeshes
             case PortableForm.Net:
                 for(int i=0;i<9;i++){float t=i/8f;Tube(new Vector3(-.45f,t,Mathf.Sin(t*8)*.12f),new Vector3(.45f,t,Mathf.Sin(t*8)*.12f),.012f,cord);Tube(new Vector3(t-.5f,0,0),new Vector3(t-.5f,1,.1f),.012f,cord);}break;
         }
-        var mesh=b.Finish();mesh.name=d.Name;
+        var mesh=b.Finish();TintCopperMesh(mesh,item);mesh.name=d.Name;
         if(d.Form==PortableForm.Spear||d.Form==PortableForm.Knife||d.Form==PortableForm.Axe||d.Form==PortableForm.Thrower||d.Form==PortableForm.Arrow)
         {
             // Width describes the broad stone head; depth is its thickness.

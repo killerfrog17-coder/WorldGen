@@ -36,6 +36,7 @@ public sealed partial class LocalTerrainExplorer
     static Possession RockPossession(ScatterInstance p)
     {
         if(p.Kind==ScatterKind.Branch)return WoodCrafting.Branch(p);
+        var copper=CopperRockPossession(p);if(copper!=null)return copper;
         // Match visible dimensions. Massive boulders are scenery, not pocket rocks.
         double mass=p.WidthM*p.WidthM*.86*p.HeightM*Math.PI/6*2600;
         bool small=p.WidthM<=.2&&mass<=2;
