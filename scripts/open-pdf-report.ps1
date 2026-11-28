@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 public static class PdfReportWindows {
+ [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
  public struct Rect {public int Left,Top,Right,Bottom;}
  public delegate bool Callback(IntPtr h,IntPtr p);
  [DllImport("user32.dll")] static extern bool EnumWindows(Callback c,IntPtr p);
@@ -33,6 +34,7 @@ public static class PdfReportWindows {
  }
 }
 '@
+[void][PdfReportWindows]::SetThreadDpiAwarenessContext([IntPtr]::new(-4))
 $left=[System.Windows.Forms.Screen]::AllScreens|Sort-Object {$_.Bounds.X}|Select-Object -First 1
 $target=$null
 foreach($handle in [PdfReportWindows]::Chrome()){
