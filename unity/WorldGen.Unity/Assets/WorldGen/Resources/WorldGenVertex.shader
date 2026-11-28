@@ -55,7 +55,7 @@ Shader "WorldGen/VertexSurface"
                 {
                     float h=geo.r*16384;
                     float3 elevation=SAMPLE_TEXTURE2D(_MapElevationLut,sampler_MapElevationLut,float2(saturate((max(0,h)+11000)/22000),.5)).rgb;
-                    if(_MapDetailStyle>0.5&&_MapDetailStyle<1.5){if(_Linear>.5)satellite=pow(satellite,2.2);if(_Regional>.5&&_RegionalBackground>.5)satellite=lerp(satellite,color,.65);color=satellite*reliefLight;}
+                    if(_MapDetailStyle>0.5&&_MapDetailStyle<1.5){if(_Linear>.5)satellite=pow(satellite,2.2);color=satellite*reliefLight;}
                     else if(_MapDetailStyle>1.5&&_MapDetailStyle<2.5)color=elevation*reliefLight;
                     else if(_MapDetailStyle>2.5&&_MapDetailStyle<3.5){float grey=saturate((h+5000)/11000);color=grey.xxx;}
                     else if(_MapDetailStyle>3.5&&_MapDetailStyle<4.5)color=(elevation*.45+float3(.5,.52,.46)*.55)*reliefLight;

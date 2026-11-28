@@ -359,7 +359,7 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
         if(Keyboard.current!=null&&Keyboard.current.f11Key.wasPressedThisFrame)SetFullscreen(!Screen.fullScreen);
         PollWorldEntry();
         UpdateMusic();HandleQuickSave(Keyboard.current,Application.isFocused);
-        if(terrainExplorer!=null){PollHumans();if(SharedWorldMapActive)UpdateSharedMapView();return;}if(terrainReturnFrame==Time.frameCount)return;
+        if(terrainExplorer!=null){PollHumans();if(SharedWorldMapActive)UpdateSharedMapView();else WarmStartingWorldMap();return;}if(terrainReturnFrame==Time.frameCount)return;
         if(continueLoadedGame&&humans!=null&&!Busy&&humanStep==null){continueLoadedGame=false;RequestTerrain();}
         if((screen=="Setup"||screen=="Simulation")&&!saveDialog&&!worldEntryOpen&&!atlasOpen&&!simulationPaused&&GUIUtility.keyboardControl==0&&Keyboard.current!=null&&!Keyboard.current.ctrlKey.isPressed&&!Keyboard.current.altKey.isPressed)
         {

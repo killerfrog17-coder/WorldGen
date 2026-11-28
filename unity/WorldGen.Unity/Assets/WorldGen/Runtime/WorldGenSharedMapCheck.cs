@@ -43,6 +43,7 @@ public sealed partial class WorldGenRuntime
         deadline=Time.realtimeSinceStartupAsDouble+240;
         while(terrainExplorer!=null&&(!terrainExplorer.Ready||!terrainExplorer.InitialViewReady)&&terrainExplorer.Error==""&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         Check(terrainExplorer!=null&&terrainExplorer.Ready&&terrainExplorer.InitialViewReady&&terrainExplorer.Error=="","Actual explorer opens in spectator mode without adopting an NPC");
+        receipts.Add("Entry prewarm: "+(geographicWarmWanted.Length>0?geographicWarmWanted.Count(k=>geographicTiles.Ready().Any(t=>t.Key.Equals(k))).ToString():"0")+" / "+geographicWarmWanted.Length+" starting tiles; "+SharedMapDiagnostics);
         double at=Time.realtimeSinceStartupAsDouble;terrainExplorer.OpenSharedWorldMap();yield return new WaitForEndOfFrame();
         double firstMs=(Time.realtimeSinceStartupAsDouble-at)*1000;
         Check(SharedWorldMapActive&&cameraView.enabled&&globe.activeSelf,"Gameplay M-map uses the retained world camera and scene immediately");
