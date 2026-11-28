@@ -1,0 +1,33 @@
+﻿{
+    "BuiltUtc":  "2026-11-28T07:46:24.2847067Z",
+    "SourceCommit":  "208adb7f6e804e1fad0a98fa72d52b01ef68b5b9",
+    "SourceChanges":  [
+
+                      ],
+    "Backend":  "Mono",
+    "Development":  false,
+    "ScriptsOnly":  true,
+    "Inputs":  [
+                   {
+                       "Assembly":  "WorldGen.Core",
+                       "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Core.dll",
+                       "Sha256":  "d545ce53a92e8b87b058d805d2684beb84d4377a227d92b3650c458c23736ac5"
+                   },
+                   {
+                       "Assembly":  "WorldGen.Serialization",
+                       "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Serialization.dll",
+                       "Sha256":  "774932bf709d87cee6b2d3b352fadb123cd8833ee0eb4b9163dd6fa8f4841479"
+                   },
+                   {
+                       "Assembly":  "WorldGen.Presentation",
+                       "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Presentation.dll",
+                       "Sha256":  "14ab454c6c856f82c8b6947a4bd5f472bf9642781b521160acb2fb799bde05cd"
+                   },
+                   {
+                       "Assembly":  "DelaunatorSharp",
+                       "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\DelaunatorSharp.dll",
+                       "Sha256":  "7ec621c554d7dc696dd7638b5eed835ea973548f18e478961d3692563689389e"
+                   }
+               ],
+    "TerrainWorkerSha256":  "0c2b5a774281b191a7dd7db533960316ca72d6df3f21f82536d414c7f6264129"
+}

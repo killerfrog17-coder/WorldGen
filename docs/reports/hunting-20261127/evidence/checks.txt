@@ -1,0 +1,47 @@
+PASS The actual initial terrain gate has cleared
+PASS A real dry gentle non-rock18m local corridor admits the controlled terrestrial fixture
+PASS The surveyed player's local ground settles through bounded normal frames
+PASS The18m dry gentle non-rock corridor remains valid after near-ground settling
+PASS The original deer is requested through ordinary manual admission
+PASS The actual original-skinned deer has loaded
+PASS Ordinary UpdateAnimal accepts 5m of controlled ground movement
+PASS Accepted deer steps emit source-matching split-hoof tracks
+PASS Detailed tracks remain along the actual traversed corridor
+PASS The normal bounded nearby-track mesh includes the actual source's marks
+PASS The actual deer bounds are in front of the native camera
+PASS The actual deer bounds are in front of the native camera
+PASS The actual deer bounds are in front of the native camera
+PASS The actual deer bounds are in front of the native camera
+PASS The actual deer bounds are in front of the native camera
+PASS The actual deer bounds are in front of the native camera
+PASS The actual deer bounds are in front of the native camera
+PASS The actual deer bounds are in front of the native camera
+PASS The original deer occupies a useful visible native image area
+PASS Hunting vision changes actual unobstructed animal pixels
+PASS Opaque fixture rendering uses layer30 and its separate solid child uses layer27
+PASS The native solid ray is blocked before reaching the animal
+PASS An actual opaque solid prevents animal enhancement pixels from appearing through it
+FIXTURE A finite controlled wound is injected into the same living deer; blood emission and movement use ordinary runtime updates.
+PASS Ordinary UpdateAnimal accepts 8m of controlled ground movement
+PASS The same wounded moving deer emits a source-matching directional blood trail
+PASS Ordinary blood drops follow accepted movement rather than one stationary pool
+PASS Full player copy, StorePlayer and JSON retain source tracks, blood and the same wounded actor
+PASS The finite coarse fixture has no rendered members
+FIXTURE One finite four-member deer group is registered on the admitted dry corridor; normal group ticks accept movement without rendered members.
+PASS Actual group ticks accept at least4m of the real corridor
+PASS Flushing commits the actual accepted pending group route
+PASS The committed coarse passage matches actual accepted start and current position
+PASS The accepted saved passage has a stable bounded sample
+PASS Derived coarse evidence identifies its actual source group without inventing an individual
+PASS The accepted saved passage has a stable bounded sample
+PASS Changing the current goal cannot rewrite an already accepted passage sample
+PASS The accepted saved passage has a stable bounded sample
+PASS Full capture and JSON retain the actual coarse passage and stable source-group sample
+PASS The existing original deer is actually admitted as a detailed member of the fixture group
+PASS The admitted detailed member and real group both move during the bounded active interval
+PASS Detailed accepted footsteps suppress duplicate coarse passages during the same active interval
+PASS The same tracked and bleeding animal becomes an actual persistent corpse
+PASS Full current-version save retains corpse pose and its original trail identity
+PASS The same saved corpse can stream back through ordinary animal admission
+PASS Streaming restores the original source corpse rather than a replacement animal
+PASS no runtime errors or exceptions

@@ -1,0 +1,41 @@
+{
+  "feature": "Local physical hunting trails and visible-surface hunting vision",
+  "native_source": "d52bbd34",
+  "final_source": "208adb7f",
+  "core": {
+    "command": "dotnet run --project tests/WorldGen.Core.Tests -c Release -- --hunting-only",
+    "result": "PASS",
+    "checks": 53
+  },
+  "native": {
+    "case": "evidence-v6",
+    "result": "PASS",
+    "checks": 47,
+    "exit_code": 0,
+    "visuals": "Ordinary/vision deer tracks, actual exposed deer, blood and settled same-source corpse inspected.",
+    "scope": [
+      "Actual accepted detailed movement produces source-matching marks",
+      "Actual bleeding updates along accepted movement emit identified blood",
+      "Controlled coarse group moves through TickWildlifeGroup, immutable sample/save/current-goal independence verified",
+      "Actual detailed admission suppresses overlapping coarse passages",
+      "Full current-session copy/JSON retains tracks, wounds, source identity and corpse pose",
+      "Original saved corpse is re-admitted, not replaced"
+    ],
+    "fixture": "Command-admitted deer, actual surveyed soil corridor, finite injected wound and finishing blow; controlled4member coarse group. No claim of natural population density or an unaided completed hunt."
+  },
+  "occlusion": "crop=(x:436, y:161, width:384, height:435) exposedChanged=7247 occludedChanged=0 pixels=167040",
+  "final_followup": "One-line ground-place gate also clears clue treatment for picked-up projectiles whose old attachment metadata remains. Source reviewed and Unity compiled; native visual evidence predates this isolated gate.",
+  "performance": {
+    "status": "UNMEASURED",
+    "reason": "Owner has not supplied promised idle signal; all native checks capped60 and functional only.",
+    "implementation": "Bounded local record capacities and reusable mesh work budgets; no measured100FPS-floor claim."
+  },
+  "limits": [
+    "Procedural footprint families, not individual skeletal foot-contact simulation or per-species foot anatomy.",
+    "Offscreen passage history is bounded; no unlimited global per-animal record.",
+    "Natural weather windows modeled; forced debug weather does not rewrite historical exposure.",
+    "Advanced coordinated NPC hunting, a skill tree and general investigation are deferred.",
+    "Opaque wall occlusion proved natively; ordinary forward depth/alpha remains responsible for terrain and foliage. No broad cover sweep claimed.",
+    "Spent-projectile highlighting and pickup treatment source-reviewed; no separate native projectile fixture."
+  ]
+}

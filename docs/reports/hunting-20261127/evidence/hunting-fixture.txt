@@ -1,0 +1,6 @@
+seed=11610541 scale=0.1 modelScale=0.1 lat=-32.8403254620601 lon=-7.85827104897524
+Controlled command deer, deferred decisions and finite injected wound; ordinary accepted movement and bleeding emission. Functional capped60 run, not an FPS measurement.
+corridorProbes=1 found=True x=0 z=0 heading=0
+reject wet=0 slope=0 substrate=0 solid=0 (first rejection per probe)
+firstSample material=Soil depthM=1.38447475493685 substrate=Soil strength=0.368411888118253
+settledCorridor=admitted stableFrames=80

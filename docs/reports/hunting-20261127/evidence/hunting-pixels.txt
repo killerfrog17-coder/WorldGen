@@ -1,0 +1,1 @@
+crop=(x:436, y:161, width:384, height:435) exposedChanged=7247 occludedChanged=0 pixels=167040
