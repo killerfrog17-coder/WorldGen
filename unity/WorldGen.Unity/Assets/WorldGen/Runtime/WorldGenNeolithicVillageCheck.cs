@@ -74,6 +74,13 @@ public sealed partial class LocalTerrainExplorer
             Check(houses.Length>0&&houses.All(h=>h.NpcHousehold!=0&&CampBlueprints.Complete(h.Blueprint)),"Permanent household homes have stable identities and complete actual construction parts");
             Check(plots.Length>0,"Existing bounded natural site surveys produce at least one actual household field");
             Check(plots.All(p=>houses.Any(h=>h.NpcHousehold==p.NpcHousehold)&&p.Crops.Founder.MassKg>0),"The actual fields retain household ownership and consumed finite sowing stock");
+            int surveyedTrees=0;
+            foreach(var field in plots.Where(p=>p.Id.StartsWith("npc-crop-",StringComparison.Ordinal)))
+            {
+                Check(NpcHistoricalFieldTreeCounts(field,out int trees,out int removed)&&trees==removed,"The historical field's actual canonical trees are saved as removed: "+field.Id+" ("+removed+"/"+trees+")");
+                surveyedTrees+=trees;
+            }
+            Note("Historical occupied-field clearance accounted for "+surveyedTrees+" canonical source trees through the ordinary saved felling/removal path.");
             Check(stock.Any(NpcSeedReserve)&&stock.Any(p=>p.Kind==PossessionKind.Grindstone),"The village retains actual reserved sowing seed and household querns");
             foreach(var herd in herds)
                 Check(herd.Head<=4&&herd.Head>0&&FindManagedPen(herd)!=null&&CampBlueprints.Complete(FindManagedPen(herd).Blueprint),"Initial finite native livestock occupy their real complete material-backed pen: "+herd.Species);

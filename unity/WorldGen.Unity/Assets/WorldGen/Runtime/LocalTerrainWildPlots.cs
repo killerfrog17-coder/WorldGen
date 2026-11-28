@@ -9,7 +9,11 @@ public sealed partial class LocalTerrainExplorer
 {
     WildPlantSite WildSite(V position)
     {
-        var sample=walkingPatch.Sample(position);TerrainMapViewport.Degrees(position,out double latitude,out _);
+        var sample=walkingPatch.Sample(position);
+        // Saved occupied-village fields have already removed their actual trees.
+        // Regional potential forest cover must not shade that cleared footprint.
+        if(ClearedNpcCropGround(position))sample.Forest.Coverage=0;
+        TerrainMapViewport.Degrees(position,out double latitude,out _);
         double mean=CurrentWeather.TemperatureC,moisture=.65;
         if(sourceWorld.Ecology?.Habitat!=null&&sample.Cell>=0&&sample.Cell<sourceWorld.Ecology.Habitat.Length)
         {var habitat=ForagerHabitat.For(sourceWorld)?.Cell(sample.Cell)?.Habitat??sourceWorld.Ecology.Habitat[sample.Cell];mean=habitat.MeanTenthsC*.1;moisture=habitat.AridityMilli*.001;}

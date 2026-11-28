@@ -137,10 +137,46 @@ public sealed partial class LocalTerrainExplorer
             var knife=HumanEquipment.Item(PossessionKind.HaftedKnife,913,"settlement-review-knife",Position);Inventory.Items.Add(knife);SetCraftWorkArea(knife);Check(MovePossession(knife.Id,PossessionPlace.RightHand),"The finite cutting tool is held normally");Aim(transform.InverseTransformPoint(selectedGoat.Renderer.bounds.center));
             paused=false;yield return E();Check(worldToolWork!=null,"Actual E begins timed slaughter work with the held tool");until=Time.unscaledTimeAsDouble+20;
             while(worldToolWork!=null&&Time.unscaledTimeAsDouble<until){HoldFounders();yield return null;}Check(selectedGoat.Dead&&selectedGoat.Ragdoll!=null&&herd.Head==1&&!ManagedLivestockId(selectedGoat.Spawn.Id),"Timed work kills the actual selected goat through the normal health/ragdoll path and debits stock");
-            until=Time.unscaledTimeAsDouble+3.2;while(Time.unscaledTimeAsDouble<until)yield return null;paused=true;landscapeReviewCamera=null;Aim(transform.InverseTransformPoint(selectedGoat.Renderer.bounds.center));paused=false;yield return E();paused=true;
+            until=Time.unscaledTimeAsDouble+3.2;while(Time.unscaledTimeAsDouble<until)yield return null;paused=true;landscapeReviewCamera=null;
+            // The ragdoll's expanded renderer bounds need not centre on skin.
+            // Approach its actual settled posed surface, then let the normal E
+            // dispatch perform the interaction. Never move the corpse itself.
+            selectedGoat.CollisionFrame=-1;var corpseSurface=AnimalSurface(selectedGoat);var corpseVertices=PosedAnimal(selectedGoat);
+            Vector3 bodyCentre=Vector3.zero;int bodyPoints=0;
+            for(int i=0;i<corpseVertices.Length;i++)if(corpseSurface.Visible(i,selectedGoat.Parts)){bodyCentre+=corpseVertices[i];bodyPoints++;}
+            Check(bodyPoints>0,"The settled actual corpse has visible posed skin vertices");bodyCentre/=bodyPoints;
+            var corpseFocus=transform.InverseTransformPoint(bodyCentre);var approachLog=new List<string>{"source="+selectedGoat.Spawn.Id+" skin centroid="+corpseFocus+" renderer centre="+transform.InverseTransformPoint(selectedGoat.Renderer.bounds.center)+" root="+selectedGoat.Root.transform.localPosition};
+            bool carcassAimed=false;
+            for(int side=0;side<8&&!carcassAimed;side++)
+            {
+                float a=side*Mathf.PI/4;var feet=corpseFocus+new Vector3(Mathf.Sin(a)*1.25f,0,Mathf.Cos(a)*1.25f);
+                double x=feet.x+originX,z=feet.z+originZ;var at=frame.Position(x,z);feet.y=(float)CampFloor(x,z);
+                if(walkingPatch.Sample(at).Underwater||!ManagedPenContains(herd,at)||Math.Abs(feet.y-CampFloor(corpseFocus.x+originX,corpseFocus.z+originZ))>.45)continue;
+                if(Physics.CheckCapsule(transform.TransformPoint(feet+Vector3.up*.3f),transform.TransformPoint(feet+Vector3.up*1.4f),.22f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))continue;
+                Stand(feet);
+                for(int sample=0;sample<17&&!carcassAimed;sample++)
+                {
+                    Vector3 point=bodyCentre;
+                    if(sample>0)
+                    {
+                        int tri=((sample-1)*corpseSurface.Triangles.Length/16)/3*3;
+                        int ia=corpseSurface.Triangles[tri],ib=corpseSurface.Triangles[tri+1],ic=corpseSurface.Triangles[tri+2];
+                        if(!corpseSurface.Visible(ia,selectedGoat.Parts))continue;point=(corpseVertices[ia]+corpseVertices[ib]+corpseVertices[ic])/3;
+                    }
+                    Aim(transform.InverseTransformPoint(point));var hit=AimedCorpse(out float corpseDistance);var campHit=AimedCamp(out float campDistance);var liveHit=AimedManagedLivestock(3.5f,out float liveDistance);var loose=AimedPossession();
+                    float looseDistance=loose!=null&&loose.Bounds.IntersectRay(new Ray(view.transform.localPosition,view.transform.forward),out float ld)?ld:float.MaxValue;
+                    var nature=AimedNature(out float natureDistance);
+                    approachLog.Add("side="+side+" sample="+sample+" feet="+feet+" eye="+view.transform.localPosition+" target="+transform.InverseTransformPoint(point)+" corpseHit="+(hit?.Spawn.Id.ToString()??"none")+" corpseDistance="+corpseDistance+" reach="+CorpseReach(selectedGoat)+" camp="+(campHit?.Id??"none")+" campDistance="+campDistance+" live="+(liveHit?.Spawn.Id.ToString()??"none")+" liveDistance="+liveDistance+" loose="+(loose?.Item.Id??"none")+" natureDistance="+natureDistance);
+                    carcassAimed=hit==selectedGoat&&campHit==null&&liveHit==null&&corpseDistance<looseDistance&&(nature==null||corpseDistance<natureDistance);
+                }
+            }
+            File.WriteAllLines(Path.Combine(output,"carcass-approach.txt"),approachLog);
+            Check(carcassAimed,"The actual settled carcass is reachable and skin-ray targeted without a nearer loose item, live goat or camp interaction");
+            paused=false;yield return E();paused=true;
+            File.AppendAllText(Path.Combine(output,"carcass-approach.txt"),"\nE corpseMenu="+(corpseMenu?.Spawn.Id.ToString()??"none")+" campMenu="+(campMenu?.Id??"none")+" inventory="+inventoryOpen+" notice="+inventoryNotice);
             Check(corpseMenu==selectedGoat&&Inventory.Items.Any(p=>p.Place==PossessionPlace.Corpse&&p.CorpseOwner==selectedGoat.Spawn.Id),"Actual carcass interaction exposes normal same-ID meat/hide/bone contents");
             int contents=Inventory.Items.Count(p=>p.CorpseOwner==selectedGoat.Spawn.Id);EnsureAnimalLoot(selectedGoat);Check(Inventory.Items.Count(p=>p.CorpseOwner==selectedGoat.Spawn.Id)==contents&&Inventory.Items.Where(p=>p.CorpseOwner==selectedGoat.Spawn.Id).Sum(p=>p.MassKg)<selectedGoat.MassKg,"The ordinary corpse ledger prevents duplicated loot and limits output to real animal mass");
-            SetInventoryOpen(false);corpseMenu=null;yield return Shot("07-slaughtered-goat",selectedGoat.Root.transform.localPosition+new Vector3(2.8f,1.8f,3),transform.InverseTransformPoint(selectedGoat.Renderer.bounds.center));
+            SetInventoryOpen(false);corpseMenu=null;yield return Shot("07-slaughtered-goat",corpseFocus+new Vector3(.8f,2.7f,1.1f),corpseFocus);
             packet=PlayerRules.Copy();StorePlayer(packet);loaded=WorldJson.Read<PlaySession>(WorldJson.Write(packet));loaded.Validate();
             Check(loaded.Livestock.Herds.Single(h=>h.Id==herd.Id).Head==1&&loaded.Wildlife.Individuals.Single(a=>a.Id==selectedGoat.Spawn.Id).Dead&&loaded.Livestock.AcquiredFounders.Contains(selectedGoat.Spawn.Id),"Full current-version save keeps one survivor and the original slaughtered founder's corpse without regeneration");
             File.WriteAllText(Path.Combine(output,"settlement-session.json"),WorldJson.Write(packet));
