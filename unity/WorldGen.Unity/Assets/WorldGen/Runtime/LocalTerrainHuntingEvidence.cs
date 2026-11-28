@@ -35,7 +35,7 @@ public sealed partial class LocalTerrainExplorer
     void ApplyHuntingItemClue(GameObject root,Possession item)
     {
         var form=PortableTechnology.Item(item.Kind)?.Form;
-        bool clue=item.AttachedAnimal!=0||item.AttachedHuman!=0||item.Place==PossessionPlace.Ground&&(item.Kind==PossessionKind.WoodenSpear||form==PortableForm.Spear||form==PortableForm.Arrow);
+        bool clue=item.Place==PossessionPlace.Ground&&(item.AttachedAnimal!=0||item.AttachedHuman!=0||item.Kind==PossessionKind.WoodenSpear||form==PortableForm.Spear||form==PortableForm.Arrow);
         root.GetComponentsInChildren<Renderer>(true,huntingItemRenderers);
         foreach(var renderer in huntingItemRenderers)
         {if(renderer.sharedMaterial==null||!renderer.sharedMaterial.HasProperty("_HuntingClue"))continue;renderer.GetPropertyBlock(huntingItemProperties);huntingItemProperties.SetFloat("_HuntingClue",clue?1:0);renderer.SetPropertyBlock(huntingItemProperties);}
