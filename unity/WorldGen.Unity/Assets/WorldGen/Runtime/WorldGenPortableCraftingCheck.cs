@@ -72,7 +72,15 @@ public sealed partial class WorldGenRuntime
         if(!worldReady||Busy||humans==null)throw new InvalidOperationException("Portable crafting fixture unavailable");
         var fixturePoint=TerrainMapViewport.FromDegrees(50,10);
         if(Environment.GetCommandLineArgs().Contains("--worldgen-neolithic-crops-review"))
-        {fixturePoint=TerrainMapViewport.FromDegrees(-32.84032546206008,-7.858271039651513);play=new PlaySession{Settings=new PlaySettings{HorizontalScale=.1}};}
+        {
+            var soils=GroundEnvironment.For(world);
+            int cropCell=Enumerable.Range(0,world.Surface.Cells.Length).Where(i=>world.ElevationM[i]>20&&world.ElevationM[i]<900&&world.Ecology.Habitat[i].Biome==Biome.Grassland&&world.Ecology.Habitat[i].MeanTenthsC>=100&&world.Ecology.Habitat[i].MeanTenthsC<=250)
+                .Where(i=>{var s=soils.Cell(i);return s.RootSupport>.4&&s.DepthM>.35&&s.Salinity<.08&&s.Gravel<.4;})
+                .OrderByDescending(i=>soils.Cell(i).RootSupport).ThenBy(i=>i).DefaultIfEmpty(-1).First();
+            if(cropCell<0)throw new InvalidOperationException("No natural open-soil crop review cell in this fixture.");
+            fixturePoint=world.Surface.Cells[cropCell].Position;play=new PlaySession{Settings=new PlaySettings{HorizontalScale=.1}};
+            Debug.Log("NEOLITHIC CROPS natural grassland fixture cell="+cropCell+" root support="+soils.Cell(cropCell).RootSupport);
+        }
         if(Environment.GetCommandLineArgs().Contains("--worldgen-hunting-evidence-review"))
         {fixturePoint=TerrainMapViewport.FromDegrees(-32.84032546206008,-7.858271039651513);play=new PlaySession{Settings=new PlaySettings{HorizontalScale=.1}};}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-cave-review"))

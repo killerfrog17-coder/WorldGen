@@ -17,7 +17,7 @@ namespace WorldGen.Core
     }
     [Serializable] public sealed class ManagedHerd
     {
-        public ulong Id;public long OwnerPerson,Settlement;public string Species="";public V Home;
+        public ulong Id;public long OwnerPerson,Settlement;public string Species="",PenId="";public V Home;
         public double LastCalendarDay,FeedDryKg,WaterLitres,FeedDeficitDays,WaterDeficitDays;
         // The runtime must verify a real enclosure/restraint before setting this.
         // Feeding or ownership alone never supplies containment or domestication.
@@ -111,7 +111,8 @@ namespace WorldGen.Core
         {
             if(food==null||food.MassKg<=0||food.Burnt||food.FoodToxicity>.05)return 0;
             if(species!="wild-boar")
-            {if(food.Kind==PossessionKind.DryGrass)return .85;if(food.Kind==PossessionKind.ReedBundle)return .55;}
+            {if(food.Kind==PossessionKind.DryGrass)return .85;if(food.Kind==PossessionKind.Straw)return .7;if(food.Kind==PossessionKind.ReedBundle)return .55;}
+            if(food.Kind==PossessionKind.CleanGrain)return .88;if(food.Kind==PossessionKind.GrainHeads)return .52;
             if(food.Kind==PossessionKind.EdibleRoot)return .2;if(food.Kind==PossessionKind.Fruit||food.Kind==PossessionKind.Berries)return .18;
             if(food.Kind==PossessionKind.Nuts)return .85;if(food.Kind==PossessionKind.PlantMeal)return .9;return 0;
         }

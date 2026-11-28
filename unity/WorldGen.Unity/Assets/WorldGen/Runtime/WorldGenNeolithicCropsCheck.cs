@@ -45,6 +45,7 @@ public sealed partial class LocalTerrainExplorer
                 seed.CropFamily=site.MeanTemperatureC>=20?(site.Moisture>.75?3:2):1;
                 for(int day=0;day<365;day+=7)
                 {
+                    last=NeolithicAgriculture.PlantReason(seed,site,now+day,SmallCropOutline());if(last.Length>0)continue;
                     Calendar(now+day);last=CropSiteReason(seed,at,SmallCropOutline());if(last.Length>0)continue;
                     chosen=at;sowDay=LivingClock.CalendarDay;break;
                 }
