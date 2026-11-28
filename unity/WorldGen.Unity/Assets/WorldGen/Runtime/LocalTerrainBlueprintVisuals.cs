@@ -15,7 +15,7 @@ static partial class LocalScatterMeshes
         foreach(var c in CampBlueprints.Components(plan))
         {
             bool done=CampBlueprints.Done(plan,c);if(!preview&&done!=completed)continue;
-            if(omitHide&&c.Kind==CampPartKind.Cover&&plan.Cover==CampCover.Hide)continue;
+            if(omitHide&&(c.Kind==CampPartKind.Cover||c.Kind==CampPartKind.Wall)&&plan.Cover==CampCover.Hide)continue;
             int start=b.V.Count;int surface=1;var points=c.Points.Select(P).ToArray();float weather=(float)(CampBlueprints.State(plan,c)?.Weathering??0);
             if(c.Kind==CampPartKind.Hull)
             {
@@ -40,7 +40,7 @@ static partial class LocalScatterMeshes
             }
             else if(c.Kind==CampPartKind.Wall||c.Kind==CampPartKind.Floor)
             {
-                var source=CampBlueprints.State(plan,c)?.Materials.FirstOrDefault();surface=source?.Kind==PossessionKind.BarkSheet?2:7;
+                var source=CampBlueprints.State(plan,c)?.Materials.FirstOrDefault();surface=source!=null&&CampRules.Hide(source)?4:source?.Kind==PossessionKind.BarkSheet?2:7;
                 var color=c.Kind==CampPartKind.Floor?new Color(.52f,.46f,.28f,0):new Color(.63f,.53f,.32f,0);
                 for(int face=0;face+3<points.Length;face+=4)Quad(points[face],points[face+1],points[face+2],points[face+3],color);
                 if(c.Kind==CampPartKind.Wall&&points.Length==4)
@@ -152,16 +152,25 @@ public sealed partial class LocalTerrainExplorer
     void CreateBlueprintVisual(CampObject c,GameObject root)
     {
         var plan=c.Blueprint;var mesh=LocalScatterMeshes.BuildBlueprint(plan,true,omitHide:true);AddBlueprintMesh(root,mesh,PortableMaterial(),"Fitted camp components");
+        var hidePatches=new List<(Mesh Mesh,Possession Source)>();
         if(plan.Cover==CampCover.Hide)
-        foreach(var component in CampBlueprints.Components(plan).Where(d=>d.Kind==CampPartKind.Cover&&CampBlueprints.Done(plan,d)))
+        foreach(var component in CampBlueprints.Components(plan).Where(d=>(d.Kind==CampPartKind.Cover||d.Kind==CampPartKind.Wall)&&CampBlueprints.Done(plan,d)))
         {
             var supplied=CampBlueprints.State(plan,component).Materials;float total=(float)supplied.Sum(i=>i.MassKg),cursor=0;
             foreach(var hide in supplied)
             {
-                float end=cursor+(float)hide.MassKg/total;var child=new GameObject("Hide covering · "+hide.Name,typeof(MeshFilter),typeof(MeshRenderer));child.layer=30;child.transform.SetParent(root.transform,false);
-                child.GetComponent<MeshFilter>().sharedMesh=LocalScatterMeshes.BuildCampHide(component.Points,cursor,end);child.GetComponent<MeshRenderer>().sharedMaterial=PortableMaterial();
-                portableRoots[child]=hide;if(PortableFur(hide))portableCoatWanted.Add(hide.AppearanceSpecies);RefreshPortableRoot(child,hide);cursor=end;
+                float end=cursor+(float)hide.MassKg/total;hidePatches.Add((LocalScatterMeshes.BuildCampHide(component.Points,cursor,end),hide));cursor=end;
             }
+        }
+        // A house can contain dozens of panels from the same donor coat.
+        // Keep their UVs/provenance while submitting one mesh per appearance.
+        foreach(var group in hidePatches.GroupBy(p=>(p.Source.AppearanceSpecies,p.Source.AppearanceCoat,p.Source.AppearanceSeed,p.Source.PigmentMarked,p.Source.PigmentColour,p.Source.Tint)))
+        {
+            var hide=group.First().Source;var combined=new Mesh{name="Camp donor hide panels",indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
+            combined.CombineMeshes(group.Select(p=>new CombineInstance{mesh=p.Mesh,transform=Matrix4x4.identity}).ToArray(),true,true);foreach(var patch in group)Destroy(patch.Mesh);
+            var child=new GameObject("Hide covering · "+hide.Name,typeof(MeshFilter),typeof(MeshRenderer));child.layer=30;child.transform.SetParent(root.transform,false);
+            child.GetComponent<MeshFilter>().sharedMesh=combined;child.GetComponent<MeshRenderer>().sharedMaterial=PortableMaterial();portableRoots[child]=hide;
+            if(PortableFur(hide))portableCoatWanted.Add(hide.AppearanceSpecies);RefreshPortableRoot(child,hide);
         }
         var collisionSource=plan.Cover==CampCover.Hide?LocalScatterMeshes.BuildBlueprint(plan,true):mesh;
         if(collisionSource.vertexCount>0)

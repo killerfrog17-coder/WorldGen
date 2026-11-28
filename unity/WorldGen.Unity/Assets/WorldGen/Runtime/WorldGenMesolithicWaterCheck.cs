@@ -16,13 +16,17 @@ public sealed partial class LocalTerrainExplorer
     {
         void Check(bool ok,string message){if(!ok)throw new InvalidOperationException("MESOLITHIC WATER "+message);report.Add("PASS "+message);Debug.Log("MESOLITHIC WATER PASS "+message);}
         IEnumerator Shot(string name)
-        {for(int i=0;i<12;i++)yield return null;yield return new WaitForEndOfFrame();var shot=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),shot.EncodeToPNG());Destroy(shot);}
+        {bool held=paused;paused=false;UpdateCamera();for(int i=0;i<12;i++)yield return null;yield return new WaitForEndOfFrame();var shot=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),shot.EncodeToPNG());Destroy(shot);paused=held;}
         void Aim(Vector3 target)
         {for(int i=0;i<5;i++){UpdateHumans();UpdateCamera();var direction=(target-view.transform.localPosition).normalized;heading=Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg;pitch=-Mathf.Asin(direction.y)*Mathf.Rad2Deg;UpdateCamera();}}
         InitializeInventory();Directory.CreateDirectory(output);Application.targetFrameRate=60;
         PlayerRules.Mode=GameMode.Creative;ApplyPlayerMode();humanCamera.Restore(0,false);PlayerRules.Settings.ItemCraftingTimeMultiplier=.002;WeatherControl.Set("clear");
-        V bank=TerrainMapViewport.FromDegrees(.17930170506363216,117.31300341710354);Teleport(bank);paused=false;
-        double until=Time.unscaledTimeAsDouble+90;while((!CenterReady||!scatterChunks.Values.Any(c=>c.Roots!=null&&c.Source.Instances.Any(p=>p.Kind==ScatterKind.GeneratedTree)))&&Time.unscaledTimeAsDouble<until)yield return null;paused=true;
+        // Canonical CPU survey of the corrected world: real .792 m timber by
+        // the wooded freshwater bank, source river45360. The historical .179N
+        // fixture is open ocean in this world's geometry and is not reused.
+        V bank=TerrainMapViewport.FromDegrees(-32.8396525921287,-7.859858733899748);Teleport(bank);paused=false;
+        bool TimberReady()=>scatterChunks.Values.Any(c=>c.Roots!=null&&c.Source.Instances.Any(p=>p.Kind==ScatterKind.GeneratedTree&&p.WidthM*new TreeMorphology(p.Variant).TrunkRadius*2>=.65&&p.HeightM*new TreeMorphology(p.Variant).CrownBase*.85>=3&&HumanLocalLife.Angle(p.Position,bank)*frame.RadiusM<30));
+        double until=Time.unscaledTimeAsDouble+90;while((!CenterReady||!TimberReady())&&Time.unscaledTimeAsDouble<until)yield return null;paused=true;
         Check(CenterReady,"Corrected-world freshwater fixture and nearby interactive vegetation load");
         var axe=PortableTechnology.Create(PossessionKind.StoneAxe,Position);Inventory.Items.Add(axe);SetCraftWorkArea(axe);
         var blade=PortableTechnology.Create(PossessionKind.StoneBlade,Position);Inventory.Items.Add(blade);SetCraftWorkArea(blade);
@@ -47,7 +51,7 @@ public sealed partial class LocalTerrainExplorer
                     if(!WatercraftSite(smallest,new Vector3((float)(wx-originX),(float)water.Surface,(float)(wz-originZ)),(float)yaw,out _))continue;
                     bool dry=true;double low=double.PositiveInfinity,high=double.NegativeInfinity;
                     foreach(double x in new[]{-.5,0,.5})foreach(double z in new[]{-.5,0,.5})
-                    {double cx=px+Math.Cos(r)*x*.65+Math.Sin(r)*z*3,cz=pz-Math.Sin(r)*x*.65+Math.Cos(r)*z*3,g=CampFloor(cx,cz);var w=SampleMotionWater(cx,cz);dry&=!double.IsFinite(w.Surface)||w.Surface-g<=.02;low=Math.Min(low,g);high=Math.Max(high,g);}
+                    {double candidateX=px+Math.Cos(r)*x*.65+Math.Sin(r)*z*3,candidateZ=pz-Math.Sin(r)*x*.65+Math.Cos(r)*z*3,g=CampFloor(candidateX,candidateZ);var w=SampleMotionWater(candidateX,candidateZ);dry&=!double.IsFinite(w.Surface)||w.Surface-g<=.02;low=Math.Min(low,g);high=Math.Max(high,g);}
                     if(!dry||high-low>.25)continue;
                     motion.Place(bx,bz,CampFloor(bx,bz));PreparePlayerSolids();Aim(new Vector3((float)(tx-originX),(float)CampFloor(tx,tz)+1,(float)(tz-originZ)));
                     if(DugoutLogReason(axe).Length!=0)continue;timber=tree;canoeHeading=yaw;found=true;

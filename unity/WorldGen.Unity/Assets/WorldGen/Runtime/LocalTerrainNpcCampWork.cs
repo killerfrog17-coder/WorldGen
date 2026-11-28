@@ -163,7 +163,7 @@ public sealed partial class LocalTerrainExplorer
         var blueprint=shelter.Blueprint;
         if(!CampBlueprints.HasMaterial(blueprint,part))
         {
-            bool cut=actor.Belongings.Items.Any(p=>actor.Belongings.Carried(p)&&(WoodCrafting.Cutter(p)||(PortableTechnology.Capabilities(p)&CraftCapability.Chop)!=0&&ItemUseRules.Condition(p)>0));
+            bool cut=actor.Belongings.Items.Any(p=>actor.Belongings.Carried(p)&&(WoodCrafting.Cutter(p)||(PortableTechnology.Capabilities(p)&CraftCapability.Chop)!=0)&&ItemUseRules.Condition(p)>0);
             var material=actor.Belongings.Items.FirstOrDefault(p=>actor.Belongings.Carried(p)&&CampBlueprints.Suitable(blueprint,part,p)&&(part.Kg>0||p.HeightM<=part.LengthM+.1||cut));
             if(material!=null)
             {

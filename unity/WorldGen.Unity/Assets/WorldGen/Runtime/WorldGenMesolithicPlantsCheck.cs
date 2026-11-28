@@ -15,7 +15,7 @@ public sealed partial class LocalTerrainExplorer
         void Check(bool ok,string text){if(!ok)throw new InvalidOperationException("MESOLITHIC PLANTS "+text);report.Add("PASS "+text);Debug.Log("MESOLITHIC PLANTS PASS "+text);}
         void Note(string text){report.Add("FIXTURE "+text);Debug.Log("MESOLITHIC PLANTS FIXTURE "+text);}
         IEnumerator Shot(string name)
-        {for(int i=0;i<16;i++)yield return null;yield return new WaitForEndOfFrame();var shot=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),shot.EncodeToPNG());Destroy(shot);}
+        {bool held=paused;paused=false;UpdateCamera();for(int i=0;i<16;i++)yield return null;yield return new WaitForEndOfFrame();var shot=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),shot.EncodeToPNG());Destroy(shot);paused=held;}
         void Aim(Vector3 target)
         {
             for(int i=0;i<4;i++){UpdateHumans();UpdateCamera();var direction=(target-view.transform.localPosition).normalized;heading=Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg;pitch=-Mathf.Asin(direction.y)*Mathf.Rad2Deg;UpdateCamera();}
@@ -36,25 +36,49 @@ public sealed partial class LocalTerrainExplorer
         Note("One usable digging stick supplied as a controlled tool fixture; food must come from an actual placed, currently harvestable local plant. No pre-grown stand or date advance.");
         try
         {
-            var sources=scatterChunks.Values.Where(c=>c.Roots!=null).SelectMany(c=>c.Source.Instances).Where(p=>(p.Kind==ScatterKind.Herb||p.Kind==ScatterKind.MidPlant)&&!CollectedRock(p)&&!CampClearedPlant(p)).OrderBy(p=>HumanDistance(p.Position,Position)).Take(100).ToArray();
-            ScatterInstance source=default;ForageProduct product=null;Vector3 plantingPoint=default;double standX=0,standZ=0;
-            foreach(var plant in sources)
+            // Filter actual food-bearing species before imposing the small
+            // source cap: nearby flower/fibre colonies are not seed sources.
+            var surveyOrigin=Position;var rejected=new Dictionary<string,int>();var diagnostics=new List<string>();
+            void Reject(string reason){rejected.TryGetValue(reason,out int n);rejected[reason]=n+1;}
+            var nearby=scatterChunks.Values.Where(c=>c.Roots!=null).SelectMany(c=>c.Source.Instances).Where(p=>(p.Kind==ScatterKind.Herb||p.Kind==ScatterKind.MidPlant)&&HumanDistance(p.Position,surveyOrigin)<350&&!CollectedRock(p)&&!CampClearedPlant(p)).OrderBy(p=>HumanDistance(p.Position,surveyOrigin)).Take(6000).ToArray();
+            var sources=new List<(ScatterInstance Plant,ForageProduct Product)>();int products=0,viable=0;var foodSpecies=new HashSet<string>();
+            foreach(var plant in nearby)
             {
-                TerrainMapViewport.Degrees(plant.Position,out double latitude,out _);
-                var candidate=NpcPlantProducts(plant).FirstOrDefault(p=>(p.Kind==PossessionKind.EdibleRoot||p.Kind==PossessionKind.Berries)&&p.Available(skyYear,latitude,CurrentWeather.TemperatureC)&&WildPlantPatches.Viable(Foraging.Gather(p,plant.Position)));
-                if(candidate==null)continue;var probe=Foraging.Gather(candidate,plant.Position);
-                TerrainHandoff.Coordinates(frame,plant.Position,out double x,out double z);
-                for(int i=0;i<12;i++)
+                TerrainMapViewport.Degrees(plant.Position,out double latitude,out _);bool edible=false;
+                foreach(var candidate in NpcPlantProducts(plant))
                 {
-                    double a=i*Math.PI/6,px=x+Math.Sin(a)*3.5,pz=z+Math.Cos(a)*3.5;var at=frame.Position(px,pz);
-                    if(WildPlantPatches.PlantReason(probe,WildSite(at)).Length>0||WildPatchSpace(at).Length>0)continue;
-                    double sx=px,sz=pz-1.6;var footing=walkingPatch.Sample(frame.Position(sx,sz));if(footing.Underwater||Math.Abs(CampFloor(sx,sz)-CampFloor(px,pz))>.4)continue;
+                    if(candidate.Kind!=PossessionKind.EdibleRoot&&candidate.Kind!=PossessionKind.Berries)continue;
+                    edible=true;products++;
+                    if(foodSpecies.Add(candidate.Species))diagnostics.Add("FOOD "+candidate.Species+" kind="+candidate.Kind+" toxin="+candidate.Toxicity.ToString("F3")+" morphology="+plant.Variant+" season="+candidate.SeasonCentre.ToString("F3")+" +/-"+candidate.SeasonWidth.ToString("F3"));
+                    if(!WildPlantPatches.Viable(Foraging.Gather(candidate,plant.Position))){Reject("food is nonviable or toxic");continue;}viable++;
+                    if(!candidate.Available(skyYear,latitude,CurrentWeather.TemperatureC)){Reject("viable food out of season");continue;}
+                    sources.Add((plant,candidate));
+                }
+                if(!edible)Reject("placed species has no roots or seeded berries");
+                if(sources.Count>=80)break;
+            }
+            ScatterInstance source=default;ForageProduct product=null;Vector3 plantingPoint=default;double standX=0,standZ=0;
+            int sites=0,admittedSites=0;
+            foreach(var entry in sources)
+            {
+                var plant=entry.Plant;var candidate=entry.Product;var probe=Foraging.Gather(candidate,plant.Position);
+                TerrainHandoff.Coordinates(frame,plant.Position,out double x,out double z);
+                for(int i=0;i<24;i++)
+                {
+                    sites++;double a=(i%8)*Math.PI/4,radius=i<8?2:i<16?4:7,px=x+Math.Sin(a)*radius,pz=z+Math.Cos(a)*radius;var at=frame.Position(px,pz);var site=WildSite(at);
+                    string why=WildPlantPatches.PlantReason(probe,site);
+                    if(why.Length>0){Reject("site: "+why);if(diagnostics.Count<20)diagnostics.Add("SITE quality="+site.Quality.ToString("F3")+" moisture="+site.Moisture.ToString("F3")+" slope="+site.Slope.ToString("F3")+" depth="+site.Terrain.Ground.DepthM.ToString("F3")+" waterCapacity="+site.Terrain.Ground.WaterCapacityMm.ToString("F1")+" salinity="+site.Terrain.Ground.Salinity.ToString("F3")+" meanC="+site.MeanTemperatureC.ToString("F1")+" tempC="+site.TemperatureC.ToString("F1")+" reject="+why);continue;}
+                    why=WildPatchSpace(at);if(why.Length>0){Reject("space: "+why);continue;}admittedSites++;
+                    double sx=px,sz=pz-1.6;var footing=walkingPatch.Sample(frame.Position(sx,sz));if(footing.Underwater||Math.Abs(CampFloor(sx,sz)-CampFloor(px,pz))>.4){Reject("standing point submerged or steep");continue;}
                     motion.Place(sx,sz,CampFloor(sx,sz));PreparePlayerSolids();Aim(new Vector3((float)(px-originX),(float)CampFloor(px,pz),(float)(pz-originZ)));
-                    if(PlayerWildPlantReason(probe).Length>0)continue;
+                    why=PlayerWildPlantReason(probe);if(why.Length>0){Reject("aim/action: "+why);if(diagnostics.Count<24)diagnostics.Add("AIM altitude="+HeightAboveGround.ToString("F3")+" eye="+view.transform.localPosition+" forward="+view.transform.forward+" tool="+(WildPatchTool()?.Id??"none")+" reject="+why);continue;}
                     CampGround(out plantingPoint,out _,true);standX=sx;standZ=sz;source=plant;product=candidate;break;
                 }
                 if(product!=null)break;yield return null;
             }
+            string summary="nearbyRaw="+nearby.Length+" rootBerryProducts="+products+" viableProducts="+viable+" inSeasonSources="+sources.Count+" sites="+sites+" admittedSites="+admittedSites+" skyYear="+skyYear.ToString("F5")+" weatherC="+CurrentWeather.TemperatureC.ToString("F1")+" rejected={"+string.Join("; ",rejected.Select(p=>p.Key+"="+p.Value))+"}";
+            diagnostics.Insert(0,summary);if(product!=null)diagnostics.Add("SELECTED naturalId="+source.Id+" species="+product.Species+" position="+source.Position+" planting="+plantingPoint);
+            File.WriteAllLines(Path.Combine(output,"wild-plant-source-survey.txt"),diagnostics);Note("Actual ecological source/site survey: "+summary);
             Check(product!=null,"An actual local edible plant and unobstructed moist planting site are available");
             TerrainHandoff.Coordinates(frame,source.Position,out double sourceX,out double sourceZ);motion.Place(sourceX+.6,sourceZ,CampFloor(sourceX+.6,sourceZ));PreparePlayerSolids();UpdateHumans();UpdateCamera();natureRefreshAt=0;RefreshNatureSources();
             var natural=natureSources.FirstOrDefault(p=>p.Plant.Id==source.Id);Check(natural!=null,"The selected placed plant resolves through ordinary nearby nature interaction");

@@ -68,9 +68,10 @@ public sealed partial class WorldGenRuntime
         double deadline=Time.realtimeSinceStartupAsDouble+180;while((Busy||!worldReady||humans==null)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         if(!worldReady||Busy||humans==null)throw new InvalidOperationException("Portable crafting fixture unavailable");
         var fixturePoint=TerrainMapViewport.FromDegrees(50,10);
-        if(Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-review"))fixturePoint=TerrainMapViewport.FromDegrees(-5.234911774066132,-154.9274693138915);
-        if(Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-water-review")&&!Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-review"))fixturePoint=TerrainMapViewport.FromDegrees(.17930170506363216,117.31300341710354);
-        if(Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-dogs-review")||Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-plants-review"))fixturePoint=TerrainMapViewport.FromDegrees(-5.234911774066132,-154.9274693138915);
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-review")||Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-houses-review"))fixturePoint=TerrainMapViewport.FromDegrees(-5.234911774066132,-154.9274693138915);
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-water-review")&&!Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-review"))fixturePoint=TerrainMapViewport.FromDegrees(-32.8396525921287,-7.859858733899748);
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-dogs-review"))fixturePoint=TerrainMapViewport.FromDegrees(-5.234911774066132,-154.9274693138915);
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-plants-review")&&!Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-review"))fixturePoint=TerrainMapViewport.FromDegrees(-32.84032546206008,-7.858271039651513);
         if(Environment.GetCommandLineArgs().Contains("--worldgen-watercraft-review")||Environment.GetCommandLineArgs().Contains("--worldgen-paleo-fishing-review"))fixturePoint=TerrainMapViewport.FromDegrees(.17930170506363216,117.31300341710354);
         bool binderReview=Environment.GetCommandLineArgs().Contains("--worldgen-binders-review");
         if(Environment.GetCommandLineArgs().Contains("--worldgen-clay-heat-review")||binderReview)

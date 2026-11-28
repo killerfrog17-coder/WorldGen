@@ -56,6 +56,15 @@ public sealed partial class LocalTerrainExplorer
             }
             var free=created.Last();var origin=BlueprintOrigin(free);var small=CampBlueprints.Create(CampDesign.Windbreak,1,.25);
             Check(!BlueprintPlanOverlap(small,origin+new Vector3(1.6f,0,1.5f),0,free),"An L-shaped house leaves its notch available for another structure");
+            var hideHouse=created[0];hideHouse.Blueprint.Cover=CampCover.Hide;HumanCampLayout.FitShelter(hideHouse,hideHouse.Blueprint.FloorHeights);
+            foreach(var hide in hideHouse.OwnedMaterials().Where(CampRules.Hide)){hide.AppearanceSpecies="deer";hide.AppearanceCoat=1;hide.AppearanceSeed=731;}
+            hideHouse.Blueprint.Revision++;InvalidateCampVisual(hideHouse);campUpdateAt=0;UpdateCamp();portableCoatWanted.Add("deer");
+            double coatBy=Time.unscaledTimeAsDouble+40;while(!animalModels.ContainsKey("deer")&&Time.unscaledTimeAsDouble<coatBy)yield return null;portableAppearanceAt=0;UpdatePortableAppearances();
+            Check(animalModels.ContainsKey("deer"),"Controlled donor-hide material fixture loads the original approved deer coat");
+            var donors=portableRoots.Where(p=>p.Key!=null&&p.Key.transform.IsChildOf(campVisuals[hideHouse.Id].Root.transform)&&p.Value.AppearanceSpecies=="deer").ToArray();
+            var coat=new MaterialPropertyBlock();if(donors.Length>0)donors[0].Key.GetComponent<Renderer>().GetPropertyBlock(coat);
+            Check(donors.Length==1&&coat.GetTexture("_SourceCoats")==animalModels["deer"].Asset.Coats&&coat.GetFloat("_Coat")==1,"Walls and roof preserve the supplied hide coat in one batched donor draw");
+            var hideOrigin=BlueprintOrigin(hideHouse);yield return Shot("donor-hide-house",hideOrigin+new Vector3(7,3,8),hideOrigin+Vector3.up*1.1f);
             var session=new PlaySession();StorePlayer(session);WorldJson.Read<PlaySession>(WorldJson.Write(session)).Validate();Check(true,"Full current-version session capture/load accepts fitted polygon houses");
             var centres=created.Select(BlueprintOrigin).ToArray();Vector3 middle=centres.Aggregate(Vector3.zero,(a,b)=>a+b)/centres.Length;
             yield return Shot("houses-overview",middle+new Vector3(20,24,25),middle);
@@ -63,6 +72,7 @@ public sealed partial class LocalTerrainExplorer
         }
         finally{humanReviewBodyMask=-1;landscapeReviewCamera=null;CancelBlueprintWork();UpdateCamera();}
         File.WriteAllLines(Path.Combine(output,"house-checks.txt"),report);
+        if(args.Contains("--worldgen-mesolithic-houses-review"))yield break;
         yield return CheckMesolithicPlantsFlow(output,report);
         yield return CheckMesolithicDogsFlow(output,report);
         if(args.Contains("--worldgen-mesolithic-water-review"))yield return CheckMesolithicWaterFlow(output,report);

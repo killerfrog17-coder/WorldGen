@@ -60,7 +60,7 @@ public sealed partial class LocalTerrainExplorer
         // Gathering follows the same cutting prerequisite as actual supply.
         // Without a cutter, do not repeatedly collect overlong poles that the
         // worker cannot use and then abandon them while searching again.
-        bool canCut=component!=null&&actor.Belongings.Items.Any(p=>actor.Belongings.Carried(p)&&(WoodCrafting.Cutter(p)||(PortableTechnology.Capabilities(p)&CraftCapability.Chop)!=0&&ItemUseRules.Condition(p)>0));
+        bool canCut=component!=null&&actor.Belongings.Items.Any(p=>actor.Belongings.Carried(p)&&(WoodCrafting.Cutter(p)||(PortableTechnology.Capabilities(p)&CraftCapability.Chop)!=0)&&ItemUseRules.Condition(p)>0);
         bool Match(Possession p)=>component!=null?CampBlueprints.Suitable(construction,component,p)&&(component.Kg>0||p.HeightM<=component.LengthM+.1||canCut):p.CampMaterial==0&&(purpose=="bedding"?p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle:purpose=="food"?Foraging.Food(p):purpose=="tinder"?CampRules.Tinder(p):purpose=="kit"?p.Kind==PossessionKind.HandDrillSet:purpose=="cutter"?WoodCrafting.Cutter(p):NpcMaterialUse.Fuel(p)&&!CampRules.Tinder(p));
         var community=livingGroups[actor.GroupId];bool wild=actor.CurrentActivity==HumanActivity.GatherFuel||actor.CurrentActivity==HumanActivity.GatherPlants;
         if(community.MaterialStockRadius<=0||community.MaterialStockSite!=community.Situation.Camp.Id)
@@ -162,7 +162,7 @@ public sealed partial class LocalTerrainExplorer
                 if(!CollectedRock(task.Plant)&&task.Plant.Kind==ScatterKind.GeneratedTree&&task.Construction!=null)
                 {
                     var part=CampBlueprints.Components(task.Construction).FirstOrDefault(p=>p.Key==task.ConstructionKey);var pole=part==null?null:PermanentDwellings.SaplingPole(task.Plant,part);
-                    var tool=actor.Belongings.Items.FirstOrDefault(p=>actor.Belongings.Carried(p)&&(WoodCrafting.Cutter(p)||(PortableTechnology.Capabilities(p)&CraftCapability.Chop)!=0&&ItemUseRules.Condition(p)>0));
+                    var tool=actor.Belongings.Items.FirstOrDefault(p=>actor.Belongings.Carried(p)&&(WoodCrafting.Cutter(p)||(PortableTechnology.Capabilities(p)&CraftCapability.Chop)!=0)&&ItemUseRules.Condition(p)>0);
                     if(pole!=null&&tool!=null){tool.UseDamage=Math.Min(1,tool.UseDamage+.012);gathered=NpcCarryProduced(actor,pole);if(gathered){RememberFelledTree(task.Plant.Id);canopySourceRevision++;nextCanopyBuild=0;solidRefreshAt=0;}}
                 }
                 else if(!CollectedRock(task.Plant))gathered=NpcCarryProduced(actor,RockPossession(task.Plant));
