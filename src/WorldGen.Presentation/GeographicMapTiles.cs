@@ -36,7 +36,7 @@ namespace WorldGen.Presentation
     // jobs; no work queue continuing across the planet after the map is closed.
     public sealed class GeographicMapTiles : IDisposable
     {
-        const int Version=2,Magic=0x57474d54,MemoryLimit=160;
+        const int Version=3,Magic=0x57474d54,MemoryLimit=160;
         public const long DiskBudgetBytes=32L*1024*1024;
         readonly World world;readonly LocalTerrain terrain;readonly string directory,root;
         readonly CancellationTokenSource lifetime=new CancellationTokenSource();readonly object gate=new object();
@@ -116,6 +116,7 @@ namespace WorldGen.Presentation
             var tile=new GeographicMapTile{Key=key,Fields=new float[side*side*4],Colors=new byte[side*side*4],SpacingM=spacing};
             // Farther than source-cell precision, sample the existing source
             // field. Never construct full soil/vegetation patches for map pixels.
+            var materialScratch=new List<int>();
             bool macro=spacing>Math.Sqrt(4*Math.PI/world.Surface.Cells.Length)*radius*.65;
             for(int y=0;y<side;y++)for(int x=0;x<side;x++)
             {
@@ -130,8 +131,10 @@ namespace WorldGen.Presentation
                 else s=cursor.Sample(p,spacing*.45);
                 int at=(y*side+x)*4;double depth=s.WaterKind==LocalWaterKind.None?-Math.Max(1,Math.Abs(s.ElevationM)):Math.Min(s.WaterMaskM,s.WaterSurfaceM-s.ElevationM);
                 tile.Fields[at]=(float)(s.ElevationM/16384);tile.Fields[at+1]=(float)(depth/16384);tile.Fields[at+2]=s.WaterKind==LocalWaterKind.Ocean?1:0;tile.Fields[at+3]=macro?0:1;
-                var profile=terrain.Profile(s.Cell);double cover=D.Clamp(profile.Cover.Coverage/.45),forest=D.Clamp(profile.Forest.Coverage*TreeFlora.Stand(profile.Forest,p,terrain.SourceSeed,radius)*.8);
-                var color=profile.Ground.SoilColor*(1-cover)+profile.Cover.Color*(cover*.9);color=color*(1-forest)+profile.Forest.Color*forest;
+                if(!macro)terrain.FillMapMaterials(p,ref s,materialScratch);
+                var profile=terrain.Profile(s.Cell);var ground=macro?profile.Ground:s.Ground;var plants=macro?profile.Cover:s.Cover;var trees=macro?profile.Forest:s.Forest;
+                double cover=D.Clamp(plants.Coverage/.45),forest=D.Clamp(trees.Coverage*TreeFlora.Stand(trees,p,terrain.SourceSeed,radius)*.8);
+                var color=ground.SoilColor*(1-cover)+plants.Color*(cover*.9);color=color*(1-forest)+trees.Color*forest;
                 tile.Colors[at]=(byte)(255*D.Clamp(color.X));tile.Colors[at+1]=(byte)(255*D.Clamp(color.Y));tile.Colors[at+2]=(byte)(255*D.Clamp(color.Z));tile.Colors[at+3]=255;
             }
             if(!macro)tile.Rivers=GeographicMapRivers.Build(world,terrain,key,spacing,token);

@@ -13,6 +13,7 @@ public sealed partial class WorldGenRuntime
     {
         string output=Argument("--worldgen-output","");Directory.CreateDirectory(output);AudioListener.volume=0;
         QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
+        Screen.SetResolution(1440,900,FullScreenMode.Windowed);
         var checks=new List<string>();var receipts=new List<string>();var errors=new List<string>();
         Application.LogCallback record=(m,t,k)=>{if(k==LogType.Error||k==LogType.Exception)errors.Add(m);};Application.logMessageReceived+=record;
         void Check(bool ok,string text){checks.Add((ok?"PASS ":"FAIL ")+text);File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);if(!ok){Debug.LogError(text);Application.Quit(1);throw new InvalidOperationException(text);}}
@@ -36,19 +37,23 @@ public sealed partial class WorldGenRuntime
         yield return Shot("01-simulation-map");
         play.Mode=GameMode.Spectator;play.Settings.HorizontalScale=.1;
         selectedCell=Enumerable.Range(0,world.Surface.Cells.Length).Where(i=>world.ElevationM[i]>10&&world.ElevationM[i]<900&&Math.Abs(world.Surface.Cells[i].Position.Z)<.85&&world.Surface.Cells[i].Neighbors.Any(j=>world.ElevationM[j]<0)).First();
+        var coastPoint=world.Surface.Cells[selectedCell].Position;selectedCell=45257<world.Surface.Cells.Length&&world.ElevationM[45257]>0?45257:selectedCell;
         var point=world.Surface.Cells[selectedCell].Position;ExploreTerrain(point);
         deadline=Time.realtimeSinceStartupAsDouble+240;
-        while(terrainExplorer!=null&&!terrainExplorer.Ready&&terrainExplorer.Error==""&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
-        Check(terrainExplorer!=null&&terrainExplorer.Ready&&terrainExplorer.Error=="","Actual explorer opens in spectator mode without adopting an NPC");
-        terrainExplorer.TestView(50);double at=Time.realtimeSinceStartupAsDouble;terrainExplorer.OpenSharedWorldMap();yield return new WaitForEndOfFrame();
+        while(terrainExplorer!=null&&(!terrainExplorer.Ready||!terrainExplorer.InitialViewReady)&&terrainExplorer.Error==""&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+        Check(terrainExplorer!=null&&terrainExplorer.Ready&&terrainExplorer.InitialViewReady&&terrainExplorer.Error=="","Actual explorer opens in spectator mode without adopting an NPC");
+        double at=Time.realtimeSinceStartupAsDouble;terrainExplorer.OpenSharedWorldMap();yield return new WaitForEndOfFrame();
         double firstMs=(Time.realtimeSinceStartupAsDouble-at)*1000;
         Check(SharedWorldMapActive&&cameraView.enabled&&globe.activeSelf,"Gameplay M-map uses the retained world camera and scene immediately");
+        var openingImage=ScreenCapture.CaptureScreenshotAsTexture();var openingColors=new HashSet<Color32>();
+        for(int y=1;y<=8;y++)for(int x=1;x<=12;x++)openingColors.Add(openingImage.GetPixel(openingImage.width*x/13,openingImage.height*y/10));Destroy(openingImage);
+        Check(openingColors.Count>20,"First map frame contains rendered geography rather than a loading panel or empty camera");
         Check(firstMs<500,"Map opening renders a resident base within 500 ms (functional/shared-PC ceiling)");
         receipts.Add("Open-to-rendered-base: "+firstMs.ToString("F2")+" ms; capped60/shared workload, not isolated FPS.");
         Check(SocietyPosition(terrainExplorer.Position,out var playerPixel)&&cameraView.pixelRect.Contains(new Vector2(playerPixel.x,Screen.height-playerPixel.y)),"Player location projects inside the actual shared gameplay map");
         yield return Shot("02-gameplay-map-first-frame");
         yield return Detail();yield return Shot("03-gameplay-satellite");
-        mapZoom=.012f;RecenterSharedMap();yield return Detail();yield return Shot("04-coast-detail");
+        mapZoom=.012f;centerLongitude=(float)(Math.Atan2(coastPoint.Y,coastPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(coastPoint.Z)*2/Math.PI);yield return Detail();yield return Shot("04-coast-detail");
         int resident=geographicSlots.Count;var before=geographicWanted;mapZoom*=.98f;centerLongitude+=.01f;yield return null;
         Check(before.Intersect(geographicWanted).Count()>=before.Length*.7&&geographicSlots.Count>=resident,"Small pan and zoom preserve cached geographic detail instead of rebuilding the view");
         int uploads=geographicUploads;double clock=PlayCalendar.Seconds(play,SimulationTime.Seconds(world.Prehistory));
@@ -61,7 +66,7 @@ public sealed partial class WorldGenRuntime
         historyOverlay=HistoryOverlay.Technology;humanOverlayOpacity=.8f;UpdateHumanPalette();ApplyCachedDisplay();
         deadline=Time.realtimeSinceStartupAsDouble+30;while((humanPaletteJob!=null||humanPaletteReady!=null||humanPalettePending)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         Check(surfaceMaterial.GetFloat("_Simulation")>.5&&surfaceMaterial.GetFloat("_OverlayOpacity")>.5,"The gameplay map binds the same history overlay as the simulation map");
-        mapZoom=.16f;settlementMarkerMode=SettlementMarkerMode.All;yield return null;yield return Shot("06-gameplay-technology");
+        var societyPoint=cachedSettlementMarkers[1].First().Site.Position;centerLongitude=(float)(Math.Atan2(societyPoint.Y,societyPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(societyPoint.Z)*2/Math.PI);mapZoom=.16f;settlementMarkerMode=SettlementMarkerMode.All;yield return null;yield return Shot("06-gameplay-technology");
         Check(cachedSettlementMarkers.Length==5&&cachedSettlementMarkers[2].Length>0,"Gameplay retains real generated settlement markers from regional history");
         Check(errors.Count==0,"No runtime or shader errors during map entry, layer changes, pan/zoom and reopen");
         TerrainMapViewport.Degrees(point,out double latitude,out double longitude);receipts.Add("Fixture cell "+selectedCell+" at "+latitude+","+longitude+"; world year "+world.Prehistory.Years);
