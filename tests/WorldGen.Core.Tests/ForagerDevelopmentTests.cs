@@ -1,0 +1,54 @@
+using WorldGen.Core;
+
+static class ForagerDevelopmentTests
+{
+    public static void Run()
+    {
+        int checks=0;void Check(bool ok,string why){checks++;if(!ok)throw new Exception(why);}
+        ForagerCohort Community()=>new ForagerCohort{Adults=700,Children=250,Elders=50,FoodSecurity=.95,Knowledge=new double[ForagerTechnology.Count],Skill=new double[ForagerTechnology.Count],Use=new double[ForagerTechnology.Count]};
+        var d=new ForagerDistrict{AreaKm2=10000,GrowingDays=240,MeanC=16,WinterC=6,SummerC=26,Water=.8,River=.8,Coast=.2,Canopy=.6,Wood=.8,Fiber=.8,Stone=.8,Aridity=1,Food=new[]{.8,.3,.2,.8,.4},Seasonality=new[]{.65,.3,.3,.1,.1}};
+        ForagerEnvironment Environment(double water=.8,double summer=26,double ice=0)=>new ForagerEnvironment(0,6,summer,16,ice,1,700,.6,water,.1,0,1,(double[])d.Food.Clone(),new[]{.1,.6,.6,.8,.8});
+        var e=Environment();var c=Community();
+        Check(ForagerTechnology.Count==48&&ForagerTechnology.ValidGraph(),"Mesolithic refinements append stable IDs to an acyclic toolkit");
+        var path=new double[ForagerTechnology.Count];path[3]=path[7]=1;
+        Check(ForagerTechnology.Prerequisites(path,ForagerDevelopment.FishWeirs)==1,"Stake-and-binding fish barriers do not require a net-making tradition");
+        path[34]=path[33]=1;
+        Check(ForagerTechnology.Prerequisites(path,ForagerDevelopment.DurableDwellings)==1,"Durable timber shelters can use bifacial tools without mandatory ground-edge axes");
+        path[0]=path[4]=1;
+        Check(ForagerTechnology.Prerequisites(path,ForagerDevelopment.Microliths)==1,"Mechanical hafting can bind composites without compound adhesive");
+        path[4]=0;
+        Check(ForagerTechnology.Prerequisites(path,ForagerDevelopment.Microliths)==0,"Composite tools still require a workable attachment pathway");
+        path[10]=1;
+        Check(ForagerTechnology.Prerequisites(path,ForagerDevelopment.Microliths)==1,"Adhesive and binding provide an alternative composite-tool pathway");
+        Array.Fill(c.Knowledge,1);Array.Fill(c.Skill,.25);
+        Check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.MiddlePaleolithic,"Knowledge alone does not confer a later ordinary lifeway");
+        c.Use[17]=c.Use[21]=c.Use[22]=.5;
+        Check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.LatePaleolithic,"Existing late-toolkit identity remains available");
+        c.Use[ForagerDevelopment.Microliths]=.5;
+        Check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.Epipaleolithic,"Composite-tool refinement can describe an Epipaleolithic toolkit");
+        c.Use[24]=.65;c.Use[23]=.7;
+        Check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.Mesolithic,"Complementary routinely used food crafts and preservation support Mesolithic classification");
+        c.Use[24]=c.Use[ForagerDevelopment.Microliths]=0;c.Use[26]=c.Use[27]=.8;
+        Check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.Mesolithic,"An inland plant-processing and hunting toolkit does not need boats or fishing to qualify");
+        Check(ForagerDevelopment.WildPlantSupport(d,e,c)==0,"Plant processing does not imply invented tending knowledge");
+        var untended=c.Copy();c.Use[ForagerDevelopment.WildPlantTending]=.9;
+        Check(ForagerDevelopment.WildPlantSupport(d,e,c)>0,"Practised wild-plant tending responds to productive local growing conditions");
+        Check(ForagerDevelopment.WildPlantSupport(d,Environment(water:0),c)==0&&ForagerDevelopment.WildPlantSupport(d,Environment(summer:0),c)==0&&ForagerDevelopment.WildPlantSupport(d,Environment(ice:1),c)==0,"Tending cannot create plant opportunity without water, summer growth or ice-free ground");
+        var culture=new ForagerCulture{FoodPreference=Enumerable.Repeat(.6,5).ToArray()};var lineage=new HomininLineage();var stock=new ForagerResources();
+        var baseline=ForagerEcology.Livelihood(d,e,lineage,untended,culture,stock);var managed=ForagerEcology.Livelihood(d,e,lineage,c,culture,stock);
+        Check(managed.AnnualReturn>baseline.AnnualReturn&&managed.AnnualReturn<baseline.AnnualReturn*1.18,"Wild tending modestly improves plant returns without agricultural-scale capacity");
+        Check(managed.Capacity/managed.AnnualReturn>baseline.Capacity/baseline.AnnualReturn,"Wild tending also moderates the plant lean season, beyond merely increasing annual calories");
+        var depleted=new ForagerResources();depleted.Stock[0]=0;
+        Check(ForagerEcology.Livelihood(d,e,lineage,c,culture,depleted).AnnualReturn==ForagerEcology.Livelihood(d,e,lineage,untended,culture,depleted).AnnualReturn,"Managed wild foods retain their existing wild-resource depletion constraint");
+        c.Use[24]=.9;c.Use[32]=.9;
+        Check(ForagerDevelopment.CanMaintainPermanentBase(d,e,c),"Reliable aquatic foods, security and preservation permit a permanent forager base");
+        var insecure=c.Copy();insecure.FoodSecurity=.3;
+        Check(!ForagerDevelopment.CanMaintainPermanentBase(d,e,insecure),"A later toolkit cannot override an insecure food supply");
+        var desert=d.Copy();desert.River=desert.Coast=desert.Wood=desert.Fiber=0;desert.GrowingDays=20;
+        Check(!ForagerDevelopment.CanMaintainPermanentBase(desert,Environment(water:.02),c),"Mesolithic capabilities do not force dry-country communities into permanent settlements");
+        Check(ForagerTechnology.Materials(d,e,ForagerDevelopment.FishWeirs)>ForagerTechnology.Materials(desert,e,ForagerDevelopment.FishWeirs)&&ForagerTechnology.Materials(desert,e,ForagerDevelopment.FishWeirs)==0,"Fish-weir practice follows local rivers and building materials");
+        Check(ForagerTechnology.Materials(d,e,ForagerDevelopment.Dugouts)>ForagerTechnology.Materials(desert,e,ForagerDevelopment.Dugouts),"Dugout production remains constrained by wood and water access");
+        Check(ForagerDevelopment.ResidencePotential(d,Environment(ice:1),c)==0,"Ice suppresses residence despite a complete toolkit");
+        Console.WriteLine("Forager development checks PASS: "+checks);
+    }
+}

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace WorldGen.Core
 {
-    public enum CampKind { Fire,Bedding,Stake,FrameWood,Blueprint,Deadfall }
+    public enum CampKind { Fire,Bedding,Stake,FrameWood,Blueprint,Deadfall,WildPlantPatch }
     [Serializable] public sealed class CampObject
     {
         public string Id="camp-"+Guid.NewGuid().ToString("N");public CampKind Kind;public V Position;
@@ -25,6 +25,7 @@ namespace WorldGen.Core
         [System.Runtime.Serialization.OptionalField] public bool FrameGrounded;
         [System.Runtime.Serialization.OptionalField] public List<FrameJoint> FrameJoints=new List<FrameJoint>();
         [System.Runtime.Serialization.OptionalField] public CampBlueprint Blueprint;
+        [System.Runtime.Serialization.OptionalField] public WildPlantPatch WildPlants;
         public double MassKg=>Materials.Sum(p=>p.MassKg)+(FrameJoints??new List<FrameJoint>()).Sum(j=>(j.Bindings??new List<Possession>()).Sum(p=>p.MassKg))+(Blueprint?.Parts?.Sum(s=>s.Materials.Sum(p=>p.MassKg))??0);
         public double FuelKg=>Materials.Where(CampRules.Fuel).Sum(p=>p.MassKg);
         public double BeddingDepthM=>Kind==CampKind.Bedding?Math.Min(.4,Materials.Sum(p=>p.MassKg/(p.Kind==PossessionKind.LeafLitter?45:p.Kind==PossessionKind.ReedBundle?40:p.Kind==PossessionKind.WovenMat?75:CampRules.Hide(p)?650:32))/1.8):0;
@@ -32,7 +33,7 @@ namespace WorldGen.Core
         public double FuelEnergyKg {get{double sum=0;foreach(var p in Materials)if(CampRules.Fuel(p))sum+=p.MassKg*CampRules.FuelEnergy(p);return sum;}}
         public double FirePowerKw=>!Burning?EmberSeconds>0?.8*D.Clamp(EmberSeconds/1800):0:8*(1-Math.Exp(-FuelEnergyKg/2))*(1-Wetness*.7);
         public IEnumerable<Possession> OwnedMaterials()=>Materials.Concat(CookingItems??Enumerable.Empty<Possession>()).Concat((FrameJoints??new List<FrameJoint>()).SelectMany(j=>j.Bindings??new List<Possession>())).Concat(Blueprint?.Parts.SelectMany(p=>p.Materials)??Enumerable.Empty<Possession>());
-        public CampObject Copy(){var c=(CampObject)MemberwiseClone();c.Materials=Materials.Select(p=>p.Copy()).ToList();c.CookingItems=(CookingItems??new List<Possession>()).Select(p=>p.Copy()).ToList();c.FrameJoints=(FrameJoints??new List<FrameJoint>()).Select(j=>j.Copy()).ToList();c.Blueprint=Blueprint?.Copy();return c;}
+        public CampObject Copy(){var c=(CampObject)MemberwiseClone();c.Materials=Materials.Select(p=>p.Copy()).ToList();c.CookingItems=(CookingItems??new List<Possession>()).Select(p=>p.Copy()).ToList();c.FrameJoints=(FrameJoints??new List<FrameJoint>()).Select(j=>j.Copy()).ToList();c.Blueprint=Blueprint?.Copy();c.WildPlants=WildPlants?.Copy();return c;}
     }
     [Serializable] public sealed class CampState
     {
@@ -51,6 +52,7 @@ namespace WorldGen.Core
                 if(c.FrameJoints==null)c.FrameJoints=new List<FrameJoint>();
                 if(c.FrameJoints.Any(j=>j==null||j.Bindings==null))throw new ArgumentException("Invalid frame joint.");
                 CampBlueprints.Validate(c);Deadfalls.Validate(c);
+                WildPlantPatches.Validate(c);
                 if(!Finite(c.BoatVelocityEast)||!Finite(c.BoatVelocityNorth)||Math.Abs(c.BoatVelocityEast)>30||Math.Abs(c.BoatVelocityNorth)>30)throw new ArgumentException("Invalid watercraft velocity.");
                 foreach(var p in c.OwnedMaterials())if(p==null||string.IsNullOrEmpty(p.Id)||!materials.Add(p.Id)||!Finite(p.MassKg)||p.MassKg<=0||!Finite(p.HeightM)||p.HeightM<=0||!Finite(p.WidthM)||p.WidthM<=0)throw new ArgumentException("Invalid camp material.");
                 foreach(var p in c.CookingItems)PaleolithicWater.Validate(p);
@@ -111,7 +113,7 @@ namespace WorldGen.Core
         public static void Advance(CampObject c,double seconds,double rain,double humidity,double wind,double sun)
         {
             if(!double.IsFinite(seconds)||seconds<0||seconds>1e12)throw new ArgumentOutOfRangeException(nameof(seconds));
-            if(c.Kind==CampKind.Deadfall||c.Kind==CampKind.Stake||c.Kind==CampKind.FrameWood||c.Kind==CampKind.Blueprint&&c.Blueprint?.Design!=CampDesign.RaisedBed)return;
+            if(c.Kind==CampKind.Deadfall||c.Kind==CampKind.WildPlantPatch||c.Kind==CampKind.Stake||c.Kind==CampKind.FrameWood||c.Kind==CampKind.Blueprint&&c.Blueprint?.Design!=CampDesign.RaisedBed)return;
             // Analytic environmental relaxation; streaming catch-up is O(materials),
             // not a replay of every elapsed simulation frame.
             double wetTarget=rain>.1?D.Clamp(.35+rain*.12):D.Clamp(humidity*.25-sun*.2);

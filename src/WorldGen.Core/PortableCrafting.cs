@@ -64,7 +64,7 @@ namespace WorldGen.Core
             R("notch-shaft","Cut a spear-shaft seat",PossessionKind.NotchedShaft,P(PossessionKind.TrimmedPole),180,tools:T(CraftCapability.Cut),yield:.95,length:1.2,wood:true),
             R("seat-point","Seat stone point on shaft",PossessionKind.LooseStoneSpear,P(PossessionKind.NotchedShaft),90,new[]{N(1,PossessionKind.StonePoint)},yield:.98),
             R("bind-spear","Bind a stone-tipped spear",PossessionKind.StoneTippedSpear,P(PossessionKind.LooseStoneSpear),300,new[]{Binding(2)},yield:.98),
-            R("bone-spear","Bind a bone-tipped spear",PossessionKind.BoneTippedSpear,P(PossessionKind.NotchedShaft),300,new[]{N(1,PossessionKind.BonePoint),Binding(2)},yield:.98),
+            R("bone-spear","Bind a bone-tipped spear",PossessionKind.BoneTippedSpear,P(PossessionKind.NotchedShaft),300,new[]{N(1,PossessionKind.BonePoint,PossessionKind.CompositePoint),Binding(2)},yield:.98),
             R("barbed-spear","Bind a barbed spear",PossessionKind.Harpoon,P(PossessionKind.NotchedShaft),300,new[]{N(1,PossessionKind.BarbedPoint),Binding(2)},yield:.98),
             R("haft-knife","Haft a stone knife",PossessionKind.HaftedKnife,P(PossessionKind.StoneBlade),360,new[]{N(1,PossessionKind.WoodHandle),Binding(1)},yield:.9),
             R("haft-axe","Grind and haft a stone axe",PossessionKind.StoneAxe,P(PossessionKind.Handaxe),900,new[]{N(1,PossessionKind.WoodHandle),Binding(2)},T(CraftCapability.Grind),yield:.9),
@@ -77,7 +77,7 @@ namespace WorldGen.Core
             R("wood-thrower","Carve a wooden spear-thrower",PossessionKind.SpearThrower,P(PossessionKind.TrimmedPole,PossessionKind.Branch),600,tools:T(CraftCapability.Cut),yield:.35,length:.4,wood:true),
             R("antler-thrower","Carve an antler spear-thrower",PossessionKind.SpearThrower,P(PossessionKind.Antler),720,tools:T(CraftCapability.Cut|CraftCapability.Scrape),yield:.7),
             R("dart-shaft","Shape a dart shaft",PossessionKind.DartShaft,P(PossessionKind.TrimmedPole),360,tools:T(CraftCapability.Cut),yield:.5,length:1.2,wood:true),
-            R("tip-dart","Bind a spear-thrower dart",PossessionKind.SpearDart,P(PossessionKind.DartShaft),240,new[]{N(1,PossessionKind.StonePoint,PossessionKind.BonePoint),Binding(1)},yield:.95),
+            R("tip-dart","Bind a spear-thrower dart",PossessionKind.SpearDart,P(PossessionKind.DartShaft),240,new[]{N(1,PossessionKind.StonePoint,PossessionKind.BonePoint,PossessionKind.CompositePoint),Binding(1)},yield:.95),
             R("sling","Knot a sling with hide pocket",PossessionKind.Sling,P(PossessionKind.Cordage),300,new[]{N(1,PossessionKind.Cordage),N(1,PossessionKind.RawhideStrips)},yield:.85),
             R("fishing-line","Twist a fishing line",PossessionKind.FishingLine,P(PossessionKind.Thread,PossessionKind.SinewCord),180,new[]{Thread(1)},yield:.95),
             R("hand-line","Tie a hook to a hand-line",PossessionKind.HandLine,P(PossessionKind.FishingLine),120,new[]{N(1,PossessionKind.Fishhook,PossessionKind.FishingGorge)},yield:.98),
@@ -93,7 +93,7 @@ namespace WorldGen.Core
             R("hide-belt","Cut and lace a hide belt",PossessionKind.HideBelt,P(PossessionKind.WorkedHide),360,new[]{Binding(1)},T(CraftCapability.Cut,CraftCapability.Pierce),yield:.3),
             R("needle-case","Carve and close a bone needle case",PossessionKind.NeedleCase,P(PossessionKind.Bone),420,new[]{Binding(1)},T(CraftCapability.Cut,CraftCapability.Pierce),yield:.3),
             R("knife-sheath","Cut and lace a knife sheath",PossessionKind.KnifeSheath,P(PossessionKind.WorkedHide),480,new[]{Binding(1)},T(CraftCapability.Cut,CraftCapability.Pierce),yield:.25)
-        }.Concat(PaleolithicClothing.Recipes).Concat(PaleolithicWater.Recipes).Concat(PaleolithicProcessing.Recipes).Concat(PaleolithicClay.Recipes).Concat(PaleolithicCampcraft.Recipes).Concat(PaleolithicBinders.Recipes).Concat(PortableFire.Recipes).Concat(Deadfalls.Recipes).Concat(PrimitiveWatercraft.Recipes).Concat(AdvancedStonework.Recipes()).Concat(ItemMaintenance.Recipes()).ToArray();
+        }.Concat(PaleolithicClothing.Recipes).Concat(PaleolithicWater.Recipes).Concat(PaleolithicProcessing.Recipes).Concat(PaleolithicClay.Recipes).Concat(PaleolithicCampcraft.Recipes).Concat(PaleolithicBinders.Recipes).Concat(PortableFire.Recipes).Concat(Deadfalls.Recipes).Concat(PrimitiveWatercraft.Recipes).Concat(MesolithicCrafting.Recipes).Concat(AdvancedStonework.Recipes()).Concat(ItemMaintenance.Recipes()).ToArray();
         public static PortableRecipe Recipe(string id)=>Recipes.FirstOrDefault(r=>r.Id==id);
         public static bool IsJob(ItemCraftJob job)=>job!=null&&!string.IsNullOrEmpty(job.RecipeId);
         public static bool Affects(ItemCraftJob job,string id)=>job.WorkpieceId==id||job.ToolId==id||(job.IngredientIds?.Contains(id)??false)||(job.ToolIds?.Contains(id)??false);
@@ -101,6 +101,7 @@ namespace WorldGen.Core
         static string PrimaryReason(PortableRecipe r,Possession p)
         {
             if(!r.Accepts(p))return "Start with "+r.PrimaryName+".";
+            if(r.Id==MesolithicCrafting.BladeletRecipe&&ToolStone.Quality(p.Variant)<=0)return "Needs a flake of stone suitable for a fine cutting edge.";
             if(r.RefuelFire&&p.FireLit)return "Extinguish the torch before rewrapping it.";
             if(r.RefuelFire&&p.FireRemainingSeconds>PortableFire.TorchSeconds*.1)return "Use most of the existing torch fuel before rewrapping it.";
             if(r.PrepareCore&&p.CorePrepared)return "This stone already has a prepared flaking face.";
@@ -179,7 +180,7 @@ namespace WorldGen.Core
             }
             var ingredients=plan.Ingredients.Select(s.Find).ToArray();var p=s.Find(plan.PrimaryId);var r=plan.Recipe;var template=PortableTechnology.Create(r.Output,p.Position);double length=p.HeightM;
             var origins=ingredients.SelectMany(i=>i.MaterialOrigins??(string.IsNullOrEmpty(i.AppearanceSpecies)?new List<MaterialOrigin>():new List<MaterialOrigin>{new MaterialOrigin{Species=i.AppearanceSpecies,Coat=i.AppearanceCoat,Seed=i.AppearanceSeed,AnimalId=i.SourceAnimalId}})).Select(o=>o.Copy()).ToList();
-            var stone=ingredients.FirstOrDefault(i=>StoneCrafting.Rock(i)||i.Kind==PossessionKind.StoneFlake||PortableTechnology.Item(i.Kind)?.Form==PortableForm.Blade||PortableTechnology.Item(i.Kind)?.Form==PortableForm.Point);
+            var stone=ingredients.FirstOrDefault(i=>i.Kind==PossessionKind.Microlith||i.Kind==PossessionKind.CompositePoint)??ingredients.FirstOrDefault(i=>StoneCrafting.Rock(i)||i.Kind==PossessionKind.StoneFlake||PortableTechnology.Item(i.Kind)?.Form==PortableForm.Blade||PortableTechnology.Item(i.Kind)?.Form==PortableForm.Point);
             double mass=ingredients.Sum(i=>i.MassKg)*r.Yield+r.WaterLitres;
             var water=r.WaterLitres>0?plan.Tools.Select(s.Find).First(i=>PaleolithicWater.Vessel(i)&&i.WaterLitres+1e-9>=r.WaterLitres):null;
             var food=r.PreserveNutrition?PaleolithicProcessing.Nutrition(ingredients,r.Yield,water,r.WaterLitres):default;
@@ -189,9 +190,18 @@ namespace WorldGen.Core
             if(r.Output!=PossessionKind.HidePack&&!r.PreserveNutrition&&!r.WholeStone){double ratio=(r.Output==PossessionKind.NotchedShaft||r.Output==PossessionKind.LooseStoneSpear||r.Output==PossessionKind.StoneTippedSpear||r.Output==PossessionKind.BoneTippedSpear||r.Output==PossessionKind.Harpoon||r.Output==PossessionKind.Bow)?length/template.HeightM:1;mass=Math.Min(mass,template.MassKg*ratio);}
             bool pressure=stone?.PressureFinished??p.PressureFinished;
             int variant=stone?.Variant??p.Variant;double straight=p.WoodStraightness,sound=p.WoodSoundness;
+            bool inset=r.Id==MesolithicCrafting.PointRecipe||r.Id==MesolithicCrafting.KnifeRecipe;
+            bool compositePoint=ingredients.Any(i=>i.Kind==PossessionKind.CompositePoint);
+            bool bonded=ingredients.Any(i=>i.HaftBonded||i.Kind==PossessionKind.CompoundAdhesive);
+            double insetSharpness=inset?ingredients.Where(i=>i.Kind==PossessionKind.Microlith).Min(i=>i.EdgeSharpness):0;
+            double insetWear=inset||compositePoint?ingredients.Max(i=>i.UseDamage):0;
+            double pointSharpness=compositePoint?ingredients.First(i=>i.Kind==PossessionKind.CompositePoint).EdgeSharpness:0;
             foreach(var other in ingredients.Where(i=>i.Id!=p.Id))s.Items.Remove(other);
             p.Kind=template.Kind;p.WidthM=template.WidthM;p.HeightM=template.HeightM;p.DepthM=template.DepthM;p.MassKg=mass;p.CellsWide=template.CellsWide;p.CellsHigh=template.CellsHigh;p.EdgeSharpness=template.EdgeSharpness;p.Tint=r.PreserveTint?primaryTint:template.Tint;p.Variant=variant;p.MaterialOrigins=origins;p.FlakeRemovals=0;p.CorePrepared=false;p.PressureFinished=pressure;
             p.WoodStraightness=straight;p.WoodSoundness=sound;
+            if(inset){p.EdgeSharpness=insetSharpness;p.UseDamage=insetWear;}
+            if(compositePoint){p.EdgeSharpness=pointSharpness;p.UseDamage=insetWear;}
+            if(inset||compositePoint)p.HaftBonded=bonded;
             PortableFire.Initialise(p);
             if(p.Kind==PossessionKind.AdhesiveMixture)p.AdhesiveGumBased=primaryKind==PossessionKind.PlantGum;
             if(water!=null)PaleolithicWater.Drain(water,r.WaterLitres);

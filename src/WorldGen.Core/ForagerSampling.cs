@@ -49,6 +49,8 @@ namespace WorldGen.Core
             if(id>=0&&id<f.Cohorts.Length&&f.Cohorts[id].Id==id)return f.Cohorts[id];
             return f.Cohorts.FirstOrDefault(c=>c.Id==id);
         }
+        public ForagerCohort ForagerProjectedCohort(PrehistoryState state,int cohortId)
+            =>Foraging(state)?ForagerAdoption.Project(state.Foragers,ForagerResident(state.Foragers,cohortId)):null;
         // These are demographic candidates, not authoritative spawned NPCs.
         // A host retains people/camp edits once instantiated. Identifiers use
         // ancestry and birth cohorts, never request order, date or frame RNG.
@@ -61,6 +63,18 @@ namespace WorldGen.Core
             // dependable resource bases support larger co-resident camps.
             double typical=26+18*D.Clamp(d.Productivity/450d)+10*culture.GuestAccess;
             if(culture.Residence==ForagerResidence.AquaticResidence)typical+=14*D.Clamp(d.Coast+d.River);
+            if(culture.Residence!=ForagerResidence.ResidentialMobility)
+            {
+                var projected=ForagerAdoption.Project(s.Foragers,c);
+                var environment=ForagerEcology.At(World.Recipe.Seed,d,s.Foragers.Seconds/(double)SimulationTime.Year,World.ElevationM[d.Cell]);
+                if(d.Id<s.Foragers.Biota.Length)environment=ForagerBiota.Apply(environment,s.Foragers.Biota[d.Id]);
+                double support=D.Clamp((ForagerDevelopment.ResidencePotential(d,environment,projected)-.35)/.65);
+                double localTradition=Rng.Value(World.Recipe.Seed,"resident-base-aggregation",c.Id);
+                // A continuous, uncommon tail of larger co-resident bases.
+                // Regional population and procedural ordinal identities remain
+                // the same ledger; this only changes its household sampling.
+                typical+=100*support*Math.Pow(localTradition,6);
+            }
             typical*=.8+.4*Rng.Value(World.Recipe.Seed,"resident-band-size",c.Id);
             return population<12?0:Math.Max(1,(int)Math.Round(population/typical));
         }

@@ -60,7 +60,13 @@ namespace WorldGen.Core
             new ForagerTechnique(39,"Fired clay vessels",new[]{0,5,26},1400000,380,300,1200),
             new ForagerTechnique(40,"Slings",new[]{7},650000,280,220,1500),
             new ForagerTechnique(41,"Personal adornment",new[]{0,7},260000,150,120,2500),
-            new ForagerTechnique(42,"Pigment preparation",new[]{0},150000,130,110,3000)
+            new ForagerTechnique(42,"Pigment preparation",new[]{0},150000,130,110,3000),
+            // Refinements of existing crafts, not universal chronological boundaries.
+            new ForagerTechnique(43,"Microlith composite tools",new[]{0,3},850000,300,220,1500,new[]{new[]{4,7},new[]{10,7}}),
+            new ForagerTechnique(44,"Fish weirs",new[]{3},650000,240,220,1600,new[]{new[]{7},new[]{24},new[]{28}}),
+            new ForagerTechnique(45,"Dugout canoes",new[]{3,5},950000,350,300,1400,new[]{new[]{38},new[]{33}}),
+            new ForagerTechnique(46,"Durable timber dwellings",new[]{3,7,34},900000,320,280,2000,new[]{new[]{38},new[]{33}}),
+            new ForagerTechnique(47,"Wild-plant tending",new[]{27,28},1100000,300,220,1800)
         };
         public static int Count=>All.Length;
         static readonly uint[] InventionStreams=Enumerable.Range(0,All.Length).Select(k=>Rng.StreamHash("forager-invention-"+k)).ToArray();
@@ -84,6 +90,11 @@ namespace WorldGen.Core
                 case 41:return .25+.75*Math.Max(stone,Math.Max(fiber,d.Coast));
                 case 26:return .55+.45*stone;
                 case 27:return .1+.9*D.Clamp(e.Food[0]);
+                case ForagerDevelopment.Microliths:return D.Clamp(.12+.68*stone+.2*fiber);
+                case ForagerDevelopment.FishWeirs:return D.Clamp((.2+.8*wood)*(.2+.8*fiber)*d.River);
+                case ForagerDevelopment.Dugouts:return D.Clamp(wood*wood*(.25+.75*D.Clamp(d.River+d.Coast)));
+                case ForagerDevelopment.DurableDwellings:return D.Clamp(wood*(.3+.7*fiber));
+                case ForagerDevelopment.WildPlantTending:return ForagerDevelopment.PlantOpportunity(d,e);
                 default:return .4+.6*D.Clamp(wood+fiber);
             }
         }
@@ -110,7 +121,13 @@ namespace WorldGen.Core
                 case 34:return .25+.6*cold;case 35:return .15+.7*cold;case 36:return .25+.3*e.Moisture+.2*season;
                 case 37:return .01+.97*aquatic;case 38:return .1+.7*forest;
                 case 39:return .05+.45*season+.35*aquatic;case 40:return .15+.55*D.Clamp(e.Food[1])+.2*(1-forest);
-                case 41:case 42:return .15+.5*c.Connectivity;default:return .5;
+                case 41:case 42:return .15+.5*c.Connectivity;
+                case ForagerDevelopment.Microliths:return D.Clamp(.2+.45*D.Clamp(e.Food[1]+e.Food[2])+.2*c.Use[17]);
+                case ForagerDevelopment.FishWeirs:return D.Clamp(d.River*D.Clamp(e.Food[3])*(.3+.7*(1-d.Seasonality[3])));
+                case ForagerDevelopment.Dugouts:return D.Clamp(d.River+d.Coast)*(.15+.75*aquatic);
+                case ForagerDevelopment.DurableDwellings:return D.Clamp((.15+.5*season+.35*aquatic)*(.3+.7*Math.Max(c.Use[23],c.Use[32])));
+                case ForagerDevelopment.WildPlantTending:return ForagerDevelopment.PlantOpportunity(d,e)*D.Clamp(.2+.45*c.ResourcePressure+.35*c.Use[26]);
+                default:return .5;
             }
         }
         // Shared by demographic winter survival and local NPC equipment samples.

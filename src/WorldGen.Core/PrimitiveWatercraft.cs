@@ -7,10 +7,11 @@ namespace WorldGen.Core
  {
   public static readonly PortableItem[] Items={new PortableItem{Kind=PossessionKind.Paddle,Name="Carved wooden paddle",Form=PortableForm.Paddle,Width=.12,Height=1.4,Depth=.035,Mass=1.1,Aliases="paddle"}};
   public static readonly PortableRecipe[] Recipes={new PortableRecipe{Id="hew-paddle",Name="Hew a wooden paddle",Output=PossessionKind.Paddle,Primary=new[]{PossessionKind.Branch},MinLength=1.4,MinWidthM=.12,MaxThickness=.25,SoundWood=true,Materials=Array.Empty<CraftMaterialNeed>(),Tools=new[]{CraftCapability.Chop,CraftCapability.Cut},WorkSeconds=7200,Yield=.5}};
-  public static bool Design(CampDesign d)=>d==CampDesign.ReedRaft||d==CampDesign.SkinBoat;
+  public static bool Design(CampDesign d)=>d==CampDesign.ReedRaft||d==CampDesign.SkinBoat||d==CampDesign.DugoutCanoe;
   public static bool Boat(CampObject c)=>c?.Kind==CampKind.Blueprint&&c.Blueprint!=null&&Design(c.Blueprint.Design);
   public static List<CampComponent> Components(CampBlueprint p)
   {
+   if(p.Design==CampDesign.DugoutCanoe)return MesolithicWaterworks.CanoeComponents(p);
    var list=new List<CampComponent>();int id=0;double w=p.WidthM,d=p.DepthM;
    void Part(string name,CampPartKind kind,int stage,V[] points,double width=0,double mass=0,double seconds=180)
    {double length=0;for(int i=1;i<points.Length;i++)length+=(points[i]-points[i-1]).Length;list.Add(new CampComponent{Key="boat"+id++,Name=name,Kind=kind,Stage=stage,Points=points,WidthM=width,LengthM=length,Kg=mass,Seconds=seconds});}
@@ -31,7 +32,7 @@ namespace WorldGen.Core
    }
    return list.OrderBy(c=>c.Stage).ToList();
   }
-  public static double Height(CampObject c)=>c.Blueprint.Design==CampDesign.ReedRaft?.4:.55;
+  public static double Height(CampObject c)=>c.Blueprint.Design==CampDesign.ReedRaft?.4:c.Blueprint.Design==CampDesign.DugoutCanoe?.5:.55;
   public static double Waterplane(CampObject c)=>c.Blueprint.WidthM*c.Blueprint.DepthM*(c.Blueprint.Design==CampDesign.ReedRaft?.72:.55);
   public static double Draft(CampObject c,double loadKg)=>Math.Max(.035,(c.MassKg+Math.Max(0,loadKg))/(1000*Waterplane(c)));
   public static double CapacityKg(CampObject c)=>Math.Max(0,1000*Waterplane(c)*(Height(c)-.12)-c.MassKg);
@@ -39,7 +40,7 @@ namespace WorldGen.Core
   public static V Step(CampObject c,double seconds,double forward,double turn,double flowEast,double flowNorth,bool paddle)
   {
    seconds=Math.Max(0,Math.Min(.25,seconds));c.Heading+=Math.Max(-1,Math.Min(1,turn))*45*seconds;
-   double speed=paddle?(c.Blueprint.Design==CampDesign.ReedRaft?1.6:2.2)*Math.Max(-.4,Math.Min(1,forward)):0,a=c.Heading*Math.PI/180,relax=1-Math.Exp(-seconds/.8);
+   double speed=paddle?(c.Blueprint.Design==CampDesign.ReedRaft?1.6:c.Blueprint.Design==CampDesign.DugoutCanoe?2.5:2.2)*Math.Max(-.4,Math.Min(1,forward)):0,a=c.Heading*Math.PI/180,relax=1-Math.Exp(-seconds/.8);
    c.BoatVelocityEast+=(flowEast+Math.Sin(a)*speed-c.BoatVelocityEast)*relax;c.BoatVelocityNorth+=(flowNorth+Math.Cos(a)*speed-c.BoatVelocityNorth)*relax;
    return new V(c.BoatVelocityEast*seconds,0,c.BoatVelocityNorth*seconds);
   }

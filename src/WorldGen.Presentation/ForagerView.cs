@@ -10,7 +10,14 @@ namespace WorldGen.Presentation
         static string Percent(double x)=>(x*100).ToString("0")+"%";
         static string Year(int year)=>year<0?(-year).ToString("N0")+" years before the starting year":"Year "+year.ToString("N0");
         public static string Age(PrehistoryState s)
-        {var live=s.Foragers.Cohorts.Where(c=>c.Population>=1).Select(c=>ForagerAdoption.Project(s.Foragers,c)).ToArray();return live.Any(c=>c.Use[17]+c.Use[21]+c.Use[22]>1)?"Late Paleolithic traditions":"Middle Paleolithic traditions";}
+        {
+            // The world heading needs a broad era, not cloned adoption arrays
+            // for every resident on each UI repaint. Detailed cards still project
+            // the selected community's practices at the exact requested date.
+            var age=ForagerDevelopmentStage.MiddlePaleolithic;
+            foreach(var c in s.Foragers.Cohorts)if(c.Population>=1){var local=ForagerDevelopment.Classify(c);if(local>age)age=local;if(age==ForagerDevelopmentStage.Mesolithic)break;}
+            return ForagerDevelopment.Name(age);
+        }
         public static AtlasLink? Selection(PrehistoryState s,int cell,HistoryOverlay overlay)
         {
             var map=ForagerMaps.For(s);var c=map.Dominant(cell);if(c==null)return null;
@@ -22,12 +29,12 @@ namespace WorldGen.Presentation
         public static SelectionCard Card(PrehistoryState s,int cell,HistoryOverlay overlay,Prehistory? engine)
         {
             var f=s.Foragers;var map=ForagerMaps.For(s);double P(ForagerCohort p)=>map.Population(p);var local=map.Residents(cell);var c=local.FirstOrDefault();
-            var card=new SelectionCard{Title="No resident community",Subtitle="Paleolithic"};
+            var card=new SelectionCard{Title="No resident community",Subtitle="Forager lifeways"};
             if(overlay==HistoryOverlay.States||overlay==HistoryOverlay.Territories||overlay==HistoryOverlay.Provinces||overlay==HistoryOverlay.ReligiousInstitutions)
-            {card.Title="No "+(overlay==HistoryOverlay.ReligiousInstitutions?"formal religious institutions":"state administration");card.Note="Mobile communities use home ranges, seasonal camps and reciprocal access. These are not administrative territories.";return card;}
+            {card.Title="No "+(overlay==HistoryOverlay.ReligiousInstitutions?"formal religious institutions":"state administration");card.Note="Forager communities use home ranges, returning bases, seasonal camps and reciprocal access. These are not administrative territories.";return card;}
             if(c==null){card.Note="No surviving human population is recorded in this district.";return card;}
             var d=f.Districts[c.District];card.Title=map.Name(map.Id(cell,overlay),overlay);card.Subtitle=Year(s.Years)+" · "+f.Lineages[c.Lineage].Name;
-            var facts=new List<AtlasFact>{F("District population",local.Sum(p=>P(p)).ToString("N0")),F("Occupied home-range area",(d.AreaKm2*local.Max(p=>p.Occupation)).ToString("N0")+" km²"),F("Local density",(local.Sum(p=>P(p))/d.AreaKm2*100).ToString("0.00")+" people / 100 km²")};
+            var facts=new List<AtlasFact>{F("Local lifeway",ForagerDevelopment.Name(ForagerDevelopment.Classify(c))),F("District population",local.Sum(p=>P(p)).ToString("N0")),F("Occupied home-range area",(d.AreaKm2*local.Max(p=>p.Occupation)).ToString("N0")+" km²"),F("Local density",(local.Sum(p=>P(p))/d.AreaKm2*100).ToString("0.00")+" people / 100 km²")};
             if(overlay==HistoryOverlay.HumanSpecies)
             {facts.AddRange(local.Select(p=>F(f.Lineages[p.Lineage].Name,P(p).ToString("N0")+" residents · "+Percent(p.Admixture[p.Lineage])+" lineage ancestry")));card.Note="Coexisting lineages share local food opportunities; ancestry and cultural identity are separate.";}
             else if(overlay==HistoryOverlay.Technology)
@@ -49,7 +56,7 @@ namespace WorldGen.Presentation
             else
             {facts.Add(F("Residence",Residence(f.Cultures[c.Culture].Residence)));facts.Add(F("Food security",Percent(c.FoodSecurity)));facts.Add(F("Winter protection",Percent(c.WinterSecurity)));facts.Add(F("Speech",f.Languages[c.Language].Name));facts.Add(F("Tradition",f.Beliefs[c.Belief].Name));card.Note="Seasonal camps and kin/exchange connections generate local bands and household candidates.";}
             if(engine!=null)
-            {var e=ForagerEcology.At(engine.World.Recipe.Seed,d,f.Seconds/(double)SimulationTime.Year,engine.World.ElevationM[cell]);facts.Add(F("Winter / summer",e.WinterC.ToString("0.0")+" / "+e.SummerC.ToString("0.0")+" °C"));facts.Add(F("Perennial ice",Percent(e.IceCover)));}
+            {var e=ForagerEcology.At(engine.World.Recipe.Seed,d,f.Seconds/(double)SimulationTime.Year,engine.World.ElevationM[cell]);facts.Add(F("Winter / summer",e.WinterC.ToString("0.0")+" / "+e.SummerC.ToString("0.0")+" °C"));facts.Add(F("Perennial ice",Percent(e.IceCover)));facts.Add(F("Returning-base support",Percent(ForagerDevelopment.ResidencePotential(d,e,c))));facts.Add(F("Wild-plant tending",Percent(ForagerDevelopment.WildPlantSupport(d,e,c))));}
             card.Facts=facts.ToArray();return card;
         }
         public static string Residence(ForagerResidence r)=>r==ForagerResidence.CollectorCamps?"Seasonal base camps and collecting parties":r==ForagerResidence.AquaticResidence?"Aquatic seasonal residence":r==ForagerResidence.SeasonalBaseCamps?"Returning seasonal base camps":"Mobile residential camps";
@@ -92,7 +99,7 @@ namespace WorldGen.Presentation
         static AtlasLink Link(string kind,int id,int cell,string name)=>new AtlasLink{Kind=kind,Id=id,Cell=cell,Name=name};
         public static AtlasDocument Document(PrehistoryState s,string kind,int id,Prehistory? engine)
         {
-            var f=s.Foragers;var map=ForagerMaps.For(s);double P(ForagerCohort p)=>map.Population(p);var live=f.Cohorts.Where(c=>P(c)>=1).ToArray();var doc=new AtlasDocument{Kind=kind,Id=id,Year=s.Years,EpochYear=-1,Title="Paleolithic world",Subtitle=Year(s.Years)+" · "+Age(s)};var sections=new List<AtlasSection>();
+            var f=s.Foragers;var map=ForagerMaps.For(s);double P(ForagerCohort p)=>map.Population(p);var live=f.Cohorts.Where(c=>P(c)>=1).ToArray();var doc=new AtlasDocument{Kind=kind,Id=id,Year=s.Years,EpochYear=-1,Title="Forager world",Subtitle=Year(s.Years)+" · "+Age(s)};var sections=new List<AtlasSection>();
             if(kind=="world")
             {
                 doc.Facts=new[]{F("All human lineages",live.Sum(c=>P(c)).ToString("N0")),F("Homo sapiens",live.Sum(c=>P(c)*f.SpeciesShare(c,0)).ToString("N0")),F("Resident districts",live.Select(c=>c.District).Distinct().Count().ToString()),F("Speech varieties / families",Directory(s,"language","",false).Length+" / "+Directory(s,"language-family","",false).Length),F("Local traditions",Directory(s,"religion","",false).Length.ToString()),F("States / farms","0")};

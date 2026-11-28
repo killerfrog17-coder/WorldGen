@@ -1,0 +1,48 @@
+{
+  "scope": {
+    "player_floorplans": "Free-drawn simple polygons plus adjustable shared house designs; generated households reuse the same construction rules.",
+    "lifeway": "Mobile, seasonal/reoccupied and persistent hunter-gatherer-fisher bases coexist; regional practice and ecology determine suitability.",
+    "plants": "Small stands established from actual gathered roots or berry seeds; no domesticated crop field or herding chain.",
+    "dogs": "Settlement dogs and earned player companions; feeding, follow/stay, danger warning. No advanced hunting.",
+    "water": "Material-backed dugouts and shallow freshwater fish weirs; caught fish remain existing animals."
+  },
+  "research": [
+    {
+      "topic": "Circular post-built house at Star Carr",
+      "url": "https://www.york.ac.uk/news-and-events/news/2010/research/earliest-house/"
+    },
+    {
+      "topic": "Howick sunken-floor dwelling and rebuilding",
+      "url": "https://eprints.whiterose.ac.uk/id/eprint/1195/1/waddington_bailey_et_al_AA0032_0.pdf"
+    },
+    {
+      "topic": "Echline oval sunken-floor house",
+      "url": "https://archaeologydataservice.ac.uk/library/browse/issue.xhtml?recordId=1123033&recordType=GreyLitSeries"
+    },
+    {
+      "topic": "Seasonal camp reuse",
+      "url": "https://en.natmus.dk/historical-knowledge/denmark/prehistoric-period-until-1050-ad/the-mesolithic-period/the-aurochs-from-vig/how-did-the-people-live-in-the-maglemosian-period/"
+    },
+    {
+      "topic": "Coastal settlements, fishing equipment and dugouts",
+      "url": "https://en.natmus.dk/historical-knowledge/denmark/prehistoric-period-until-1050-ad/the-mesolithic-period/the-dugout-boat-from-broksoe/coastal-settlements/"
+    },
+    {
+      "topic": "Dugout timber and repairs",
+      "url": "https://en.natmus.dk/historical-knowledge/denmark/prehistoric-period-until-1050-ad/the-mesolithic-period/the-dugout-boat-from-broksoe/the-dugout-boats-of-the-stone-age/"
+    },
+    {
+      "topic": "Mesolithic lifeways, dogs and craft",
+      "url": "https://historiska.se/en/explore-history/historical-periods/stone-age-mesolithic-period/"
+    },
+    {
+      "topic": "Hunter-gatherer pottery",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6077741/"
+    },
+    {
+      "topic": "Wild plant processing before farming",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6077754/"
+    }
+  ],
+  "status": "Implementation in progress; native visuals and final integration not yet accepted."
+}

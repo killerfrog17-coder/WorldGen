@@ -94,14 +94,23 @@ namespace WorldGen.Core
             double flake=Use(0),haft=Use(4),fire=Use(5),hide=Use(8),fitted=Use(13),insulated=Use(14),bow=Use(17),barbs=Use(18),line=Use(19),atlatl=Use(22),preserve=Use(23);
             double nets=Use(24),snares=Use(25),grinding=Use(26),plants=Use(27),baskets=Use(28),containers=Use(29),boats=Use(30),shelter=Use(31),storage=Use(32);
             double handtools=Use(33),frames=Use(34),coverings=Math.Max(Use(35),Use(36)),hooks=Use(37),axes=Use(38),pots=Use(39),slings=Use(40);
+            double microliths=Use(ForagerDevelopment.Microliths),weirs=Use(ForagerDevelopment.FishWeirs)*D.Clamp(d.River),dugouts=Use(ForagerDevelopment.Dugouts)*D.Clamp(d.River+d.Coast);
+            double tending=ForagerDevelopment.WildPlantSupport(d,e,c);
             containers=D.Clamp(containers+.35*pots);plants=D.Clamp(plants+.08*handtools+.1*pots);
             double[] returns={.038*(.35+.2*flake+.35*plants+.25*grinding+.1*baskets+.06*axes),.014*(.2+.45*snares+.3*bow+.1*haft+.15*slings),.034*(.2+.3*haft+.25*atlatl+.12*bow+.1*Use(3)+.06*handtools),.075*(.08+.3*line+.5*nets+.2*barbs+.18*hooks),.13*(.18+.22*line+.3*nets+.45*boats+.1*hooks)};
+            // Managed wild patches remain wild-food support. They do not create
+            // domesticated crops, fields or an agricultural population ledger.
+            returns[0]*=1+.18*tending;
+            returns[1]+=.014*.12*microliths;returns[2]+=.034*.06*microliths;
+            returns[3]+=.075*(.22*weirs+.08*dugouts);returns[4]+=.13*.06*dugouts;
             var diet=new double[5];double annual=0,lean=0;
             for(int k=0;k<5;k++)
             {
                 double stock=resources?.Stock[k]??1,preference=culture?.FoodPreference.Length>k?culture.FoodPreference[k]:.5;
                 diet[k]=e.Food[k]*returns[k]*stock*(.65+.7*preference);annual+=diet[k];
-                double stored=D.Clamp(.28*preserve+.27*storage+.08*baskets);lean+=diet[k]*D.Clamp(e.LeanSeason[k]+stored,0,1);
+                double stored=D.Clamp(.28*preserve+.27*storage+.08*baskets);
+                double localReliability=k==0?.07*tending:k==3?.06*weirs:0;
+                lean+=diet[k]*D.Clamp(e.LeanSeason[k]+stored+localReliability,0,1);
             }
             // Annual routine use is not the fraction of protection people wear
             // in winter. A trained community can prepare its known winter gear
@@ -110,6 +119,7 @@ namespace WorldGen.Core
             double WinterPractice(int k)=>ForagerTechnology.WinterPractice(d,e,c,k,sharedProducts);
             double winterCover=Math.Max(WinterPractice(35),WinterPractice(36));
             double protection=7*WinterPractice(5)+12*WinterPractice(8)+13*WinterPractice(13)+16*WinterPractice(14)+9*WinterPractice(31)+3*WinterPractice(34)*(.2+.8*winterCover)+2*(lineage.Compactness-.5);
+            protection+=3*Use(ForagerDevelopment.DurableDwellings)*D.Clamp(d.Wood)*winterCover;
             double winter=Sigmoid((e.WinterC+protection+4)/3.5);
             double summer=1-D.Clamp((e.SummerC-34)/13)*(1-D.Clamp(e.Water+.3*containers+.15*e.Canopy));
             double water=D.Clamp((e.Water+.15*containers)/.33);

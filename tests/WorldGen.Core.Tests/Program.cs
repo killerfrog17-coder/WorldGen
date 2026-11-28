@@ -1,6 +1,7 @@
 using WorldGen.Core;
 using WorldGen.Serialization;
 using WorldGen.Presentation;
+if(args.Contains("--mesolithic-world")){MesolithicWorldTests.Run(args[1],args[2]);return;}
 if(args.Contains("--terrain-cursor-zero")){TerrainQueryCostTests.CursorZero(args[1],args[2]);return;}
 if(args.Contains("--cliff-surface-diagnose")){CliffSurfaceDiagnostic.Run(args[1],int.Parse(args[2]),args[3],args.Contains("--upper"),args.Contains("--waterfall"));return;}
 if(args.Contains("--human-phenotypes")){HumanPhenotypeTests.Run();return;}
@@ -23,6 +24,7 @@ if(args.Contains("--river-cold-preparation")){RiverColdPreparationAudit.Run(args
 if(args.Contains("--river-surface-grades-reference")){RiverColdPreparationAudit.Grades(args[1],args[2]);return;}
 if(args.Contains("--river-bank-contact-reference")){RiverColdPreparationAudit.Contact(args[1],args[2],args[3]);return;}
 if(args.Contains("--river-bank-contact")){RiverBankContactAudit.Run(args[1],args[2]);return;}
+if(args.Contains("--mesolithic-core-only")){BuildingFootprintTests.Run();ForagerDevelopmentTests.Run();MesolithicCraftingTests.Run();HumanMesolithicSettlementTests.Run();PermanentDwellingTests.Run();ExcavatedDwellingTests.Run();CompanionDogTests.Run();WildPlantPatchTests.Run();MesolithicWaterworksTests.Run();return;}
 if(args.Contains("--camp-blueprint-queries")){CampBlueprintQueryTests.Run();return;}
 if(args.Contains("--paleo-dispersal-audit")){PaleolithicDispersalAudit.Run(args[1],int.Parse(args[2]),args.Length>3?int.Parse(args[3]):200000,args.Length>4?args[4]:"Continents",args.Length>5?int.Parse(args[5]):190000);return;}
 if(args.Contains("--paleo-clothing-only")){PaleolithicClothingTests.Run();return;}

@@ -38,7 +38,13 @@ namespace WorldGen.Core
             new CampDesignDefinition(CampDesign.RaisedCache,"Raised cache","An elevated, roofed food and equipment store; does not make food predator-proof.",CampFunction.Storage,1,3,1,2.5),
             new CampDesignDefinition(CampDesign.StoneWindbreak,"Stone windbreak","A low dry-laid stone screen; no bindings or roof required.",CampFunction.Screen,1,6,.5,.5),
             new CampDesignDefinition(CampDesign.ReedRaft,"Reed raft","Bound reed floats with wooden crosspieces.",CampFunction.None,1.5,2.5,2.5,4),
-            new CampDesignDefinition(CampDesign.SkinBoat,"Hide-frame boat","A sealed hide hull over bent wooden ribs.",CampFunction.None,1.75,2.5,1.75,2.5,true)
+            new CampDesignDefinition(CampDesign.SkinBoat,"Hide-frame boat","A sealed hide hull over bent wooden ribs.",CampFunction.None,1.75,2.5,1.75,2.5,true),
+            new CampDesignDefinition(CampDesign.TimberRoundhouse,"Timber roundhouse","A durable post-built family house.",CampFunction.Shelter,3.5,8,3.5,8,true),
+            new CampDesignDefinition(CampDesign.TimberOvalHouse,"Timber oval house","A post-built oval dwelling.",CampFunction.Shelter,3.5,7,4,10),
+            new CampDesignDefinition(CampDesign.SunkenHouse,"Sunken-floor house","A shallow excavated dwelling with a timber roof.",CampFunction.Shelter,4,8,4,9),
+            new CampDesignDefinition(CampDesign.FreeformHouse,"Draw a house floorplan","Mark the outside walls; the first edge faces the doorway.",CampFunction.Shelter,2,16,2,16),
+            new CampDesignDefinition(CampDesign.DugoutCanoe,"Dugout canoe","Hollow a substantial log into an open wooden hull.",CampFunction.None,.65,1.1,3,5.5),
+            new CampDesignDefinition(CampDesign.FishWeir,"Fish weir","Driven stakes and woven guides in shallow freshwater.",CampFunction.None,2,6,1.5,4)
         };
         public static IReadOnlyList<CampDesignDefinition> Catalogue=>Array.AsReadOnly(catalogue);
         public static CampDesignDefinition Definition(CampDesign design)
@@ -50,10 +56,13 @@ namespace WorldGen.Core
         public static double CoverKg(CampCover c)=>c==CampCover.Hide?.8:c==CampCover.Bark?.55:c==CampCover.Reed?1.4:1.2;
         public static double NominalHeight(CampBlueprint p)
         {
+            if(PermanentDwellings.Design(p.Design))return 3.1;
             switch(p.Design)
             {
                 case CampDesign.ReedRaft:return .4;
                 case CampDesign.SkinBoat:return .55;
+                case CampDesign.DugoutCanoe:return .5;
+                case CampDesign.FishWeir:return .9;
                 case CampDesign.Windbreak:return p.ScreenHeightM>0?Math.Max(.6,Math.Min(2.2,p.ScreenHeightM)):1.35;
                 case CampDesign.StoneWindbreak:return p.ScreenHeightM>0?Math.Max(.5,Math.Min(1.5,p.ScreenHeightM)):1;
                 case CampDesign.DryingRack:return p.Version>=2?1.65:1.15;
@@ -72,13 +81,13 @@ namespace WorldGen.Core
         // Metres in local plan coordinates. Openings face +Z. Future camp layout
         // uses this rather than guessing an entrance from mesh bounds.
         public static V Entrance(CampBlueprint p)
-        {double z=p.DepthM*.5*(p.Design==CampDesign.LeanTo?-1:1);return new V(0,FloorAt(p,0,z),z);}
+        {if(PermanentDwellings.Design(p.Design))return PermanentDwellings.Entrance(p);double z=p.DepthM*.5*(p.Design==CampDesign.LeanTo?-1:1);return new V(0,FloorAt(p,0,z),z);}
         public static double EntranceHeight(CampBlueprint p)
         {
             double floor=Entrance(p).Y;
             return Math.Max(.35,p.Design==CampDesign.RidgeTent?1.5-floor:p.Design==CampDesign.ConicalTent?1.45-floor:p.Design==CampDesign.BrushHut||p.Design==CampDesign.LongHut?NominalHeight(p)*Math.Sin(Math.PI/3):NominalHeight(p));
         }
-        public static int SleepingPlaces(CampBlueprint p)=>!Has(p.Design,CampFunction.Shelter)&&!Has(p.Design,CampFunction.Sleeping)?0:Math.Max(1,(int)Math.Floor(p.WidthM*p.DepthM*(Round(p.Design)?.68:.75)/1.7));
+        public static int SleepingPlaces(CampBlueprint p)=>!Has(p.Design,CampFunction.Shelter)&&!Has(p.Design,CampFunction.Sleeping)?0:Math.Max(1,(int)Math.Floor((PermanentDwellings.Design(p.Design)?p.Footprint.Area*.75:p.WidthM*p.DepthM*(Round(p.Design)?.68:.75))/1.7));
         public static bool HasStorage(CampDesign d)=>Has(d,CampFunction.Storage)||Has(d,CampFunction.Drying);
         public static bool HasCover(CampDesign d)=>Has(d,CampFunction.Shelter)||d==CampDesign.Windbreak||d==CampDesign.RaisedBed||d==CampDesign.RaisedCache;
 

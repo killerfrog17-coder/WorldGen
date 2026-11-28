@@ -58,6 +58,8 @@ namespace WorldGen.Core
             D(PossessionKind.Handaxe,"Handaxe",PortableForm.Chopper,.1,.18,.035,.6,CraftCapability.Chop|CraftCapability.Cut|CraftCapability.Scrape,aliases:"hand axe"),
             D(PossessionKind.StonePoint,"Stone spear point",PortableForm.Point,.06,.13,.015,.1,aliases:"stone point|spearhead"),
             D(PossessionKind.Arrowhead,"Stone arrowhead",PortableForm.Point,.025,.04,.007,.015,aliases:"arrowhead"),
+            D(PossessionKind.Microlith,"Backed microlith",PortableForm.Point,.01,.035,.003,.003,CraftCapability.Cut,aliases:"microlith|bladelet"),
+            D(PossessionKind.CompositePoint,"Bone point with microlith insets",PortableForm.Point,.025,.16,.018,.055,aliases:"composite point|inset point"),
             D(PossessionKind.StoneBorer,"Stone borer",PortableForm.Point,.025,.08,.015,.05,CraftCapability.Pierce,aliases:"borer|stone drill"),
             D(PossessionKind.BoneAwl,"Bone awl",PortableForm.Needle,.02,.15,.015,.035,CraftCapability.Pierce,aliases:"awl"),
             D(PossessionKind.BoneNeedle,"Bone needle",PortableForm.Needle,.008,.09,.004,.006,CraftCapability.Sew,aliases:"needle"),

@@ -48,7 +48,8 @@ namespace WorldGen.Core
         [System.Runtime.Serialization.OptionalField] public WildlifeState Wildlife=new WildlifeState();
         [System.Runtime.Serialization.OptionalField] public CampState Camp=new CampState();
         [System.Runtime.Serialization.OptionalField] public HumanLocalState Humans=new HumanLocalState();
-        public PlaySession Copy(){var s=(PlaySession)MemberwiseClone();s.Settings=Settings.Copy();s.Survival=Survival?.Copy()??new PlayerSurvival();s.Inventory=Inventory?.Copy()??new PlayerInventory();s.Wildlife=Wildlife?.Copy()??new WildlifeState();s.Camp=Camp?.Copy()??new CampState();s.Humans=Humans?.Copy()??new HumanLocalState();s.Identity=Identity?.Copy();return s;}
+        [System.Runtime.Serialization.OptionalField] public CompanionDogState Dogs=new CompanionDogState();
+        public PlaySession Copy(){var s=(PlaySession)MemberwiseClone();s.Settings=Settings.Copy();s.Survival=Survival?.Copy()??new PlayerSurvival();s.Inventory=Inventory?.Copy()??new PlayerInventory();s.Wildlife=Wildlife?.Copy()??new WildlifeState();s.Camp=Camp?.Copy()??new CampState();s.Humans=Humans?.Copy()??new HumanLocalState();s.Dogs=Dogs?.Copy()??new CompanionDogState();s.Identity=Identity?.Copy();return s;}
         public static PlaySession Legacy()=>new PlaySession{Settings=new PlaySettings{HorizontalScale=1,Sky=CelestialSettings.Preset("No moons"),MoonVisualExaggeration=1,SunVisualExaggeration=1}};
         public void Validate()
         {
@@ -59,6 +60,7 @@ namespace WorldGen.Core
             if(Identity!=null&&string.Equals(Inventory.PlayerName,Identity.Person.Name,StringComparison.OrdinalIgnoreCase))Inventory.PlayerName=Identity.Person.Name;
             Inventory.Validate();Wildlife=Wildlife??new WildlifeState();Wildlife.Validate();
             Camp=Camp??new CampState();Camp.Validate();Humans=Humans??new HumanLocalState();Humans.Validate();
+            Dogs=Dogs??new CompanionDogState();Dogs.Validate();
             CampBlueprints.ValidateContents(Camp,Inventory);
             if(!string.IsNullOrEmpty(WatercraftId)&&!Camp.Objects.Any(c=>c.Id==WatercraftId&&PrimitiveWatercraft.Boat(c)))throw new ArgumentException("Missing boarded watercraft.");
             var carriedIds=new System.Collections.Generic.HashSet<string>(Inventory.Items.ConvertAll(p=>p.Id));

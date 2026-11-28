@@ -17,7 +17,9 @@ namespace WorldGen.Core
     public sealed class HumanCampSite
     {
         public long Id;public int Index,Cell;public V Position;public double ShelterWidth,ShelterDepth,WaterAccess,FoodOpportunity;
-        public CampDesign Design;public CampCover Cover;public string Purpose="";public bool LongStay,ShelterAvailable,CarryPoles;
+        // Derived local layout size, filled once when real households arrive.
+        public double HouseholdRadiusM;
+        public CampDesign Design;public CampCover Cover;public string Purpose="";public bool LongStay,PermanentBase,ShelterAvailable,CarryPoles;
     }
     public sealed class HumanGroupSituation
     {
@@ -110,6 +112,10 @@ namespace WorldGen.Core
             bool Has(int k)=>band.Techniques.Length>k&&band.Techniques[k];
             bool stableWater=d.River+d.Coast>.35&&d.Seasonality[3]+d.Seasonality[4]<1;
             bool permanent=culture.Residence==ForagerResidence.AquaticResidence&&stableWater&&(Has(23)||Has(32))&&band.FoodSecurity>.65;
+            var cohort=history.ForagerProjectedCohort(state,band.Cohort);
+            var environment=ForagerEcology.At(world.Recipe.Seed,d,clock.Years,world.ElevationM[d.Cell]);
+            if(d.Id<f.Biota.Length)environment=ForagerBiota.Apply(environment,f.Biota[d.Id]);
+            permanent|=culture.Residence!=ForagerResidence.ResidentialMobility&&Has(ForagerDevelopment.DurableDwellings)&&cohort!=null&&ForagerDevelopment.CanMaintainPermanentBase(d,environment,cohort);
             int count=permanent?1:Math.Max(2,band.SeasonalCamps.Length);var sites=new HumanCampSite[count];var weights=new double[count];
             double travelShare=culture.Residence==ForagerResidence.ResidentialMobility?.09:culture.Residence==ForagerResidence.SeasonalBaseCamps?.065:.04;
             double budgetKm=clock.YearRealSeconds*1.15*travelShare/(2*count*1000*clock.HorizontalScale);
@@ -125,9 +131,12 @@ namespace WorldGen.Core
                 // Religion/preferences affect shared meeting space and camp
                 // organisation; there is no universal hereditary chief's house.
                 double communal=D.Clamp(belief.CollectiveRites*culture.GuestAccess);
-                sites[i]=new HumanCampSite{Id=SiteId(band.Id,i),Index=i,Cell=cell,Position=position,Design=architecture.Design,Cover=architecture.Cover,LongStay=longStay,ShelterAvailable=architecture.Available,CarryPoles=architecture.CarryPoles,
-                    ShelterWidth=2.1+.5*communal+.3*Unit(band.Id,world.Recipe.Seed,"camp-width",i),ShelterDepth=2.4+.5*Unit(band.Id,world.Recipe.Seed,"camp-depth",i),
-                    WaterAccess=local?.WaterAccess??source.WaterAccess,FoodOpportunity=source.FoodOpportunity,Purpose=source.Purpose};
+                bool durable=HumanCampLayout.DurableHome(architecture.Design);
+                double width=durable?4+1.8*Unit(band.Id,world.Recipe.Seed,"camp-width",i):2.1+.5*communal+.3*Unit(band.Id,world.Recipe.Seed,"camp-width",i);
+                double depth=durable?5+2*Unit(band.Id,world.Recipe.Seed,"camp-depth",i):2.4+.5*Unit(band.Id,world.Recipe.Seed,"camp-depth",i);
+                sites[i]=new HumanCampSite{Id=SiteId(band.Id,i),Index=i,Cell=cell,Position=position,Design=architecture.Design,Cover=architecture.Cover,LongStay=longStay,PermanentBase=permanent,ShelterAvailable=architecture.Available,CarryPoles=architecture.CarryPoles,
+                    ShelterWidth=width,ShelterDepth=depth,
+                    WaterAccess=local?.WaterAccess??source.WaterAccess,FoodOpportunity=source.FoodOpportunity,Purpose=permanent?"Permanent forager base with collecting parties":source.Purpose};
                 weights[i]=.65+.7*Unit(band.Id,world.Recipe.Seed,"camp-stay",i);
                 if(source.Season==3&&cold)weights[i]*=1.3;if(stableWater&&source.Season==1)weights[i]*=1.2;
             }
@@ -188,7 +197,7 @@ namespace WorldGen.Core
             var f=snapshot.Foragers;var culture=localCulture??f.Cultures[group.Band.Culture];var belief=f.Beliefs[group.Band.Belief];int seed=world.Recipe.Seed;
             double age=person.AgeYears,personality=Unit(person.Id,seed,"human-work-personality"),social=Unit(person.Id,seed,"human-social-personality"),day=HumanDailyLife.LocalDay(clock.SolarDays,group.LocalHour);
             var result=new HumanActivitySample{Person=person.Id,Group=group.Band.Id,Position=group.Position,Destination=group.Position,Role=person.Role};
-            var homeOffset=HumanCampLayout.HouseholdOffset(residents,person.Household,group.Camp.Id,seed);
+            var homeOffset=HumanCampLayout.HouseholdOffset(residents,person.Household,group.Camp,seed);
             var family=residents.Members.Where(p=>p.Household==person.Household).OrderBy(p=>p.BirthYear).ToArray();
             var peers=family.Where(p=>(p.AgeYears>=13)==(age>=13)).ToArray();int place=Array.FindIndex(peers,p=>p.Id==person.Id);
             double bearing=Math.Atan2(homeOffset.X,homeOffset.Z)+Math.PI;
@@ -235,7 +244,7 @@ namespace WorldGen.Core
                 var homes=residents.Members.Select(p=>p.Household).Distinct().OrderBy(h=>h).ToArray();int hearth=Array.IndexOf(homes,person.Household)/3;
                 var sharing=homes.Skip(hearth*3).Take(3).ToHashSet();var seats=residents.Members.Where(p=>p.AgeYears>=3&&sharing.Contains(p.Household)).OrderBy(p=>p.Id).ToArray();
                 int seat=Array.FindIndex(seats,p=>p.Id==person.Id);double bearingAt=seat*Math.PI*2/Math.Max(1,seats.Length);
-                var center=HumanCampLayout.HearthOffset(residents,hearth,group.Camp.Id,seed);double distance=2.1+Math.Max(0,seats.Length-10)*.055;
+                var center=HumanCampLayout.HearthOffset(residents,hearth,group.Camp,seed);double distance=2.1+Math.Max(0,seats.Length-10)*.055;
                 var offset=center+new V(Math.Cos(bearingAt)*distance,0,Math.Sin(bearingAt)*distance);
                 result.Position=result.Destination=Offset(group.Camp.Position,offset.Length/1000/clock.HorizontalScale,Math.Atan2(offset.Z,offset.X));return result;
             }

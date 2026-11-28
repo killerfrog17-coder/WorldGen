@@ -5,7 +5,7 @@ using System.Linq;
 namespace WorldGen.Core
 {
     public enum PossessionPlace { Ground,RightHand,LeftHand,Container,Back,Shoulder,Waist,SlungBack,Corpse,CampStorage,Torso,Legs,Feet,Head,Neck }
-    public enum PossessionKind { SmallRock,LargeRock,TestBag,StoneFlake,Branch,TrimmedPole,DiggingStick,WoodenSpear,RawFibre,PreparedFibre,Cordage,Thread,BarkStrips,ReedBundle,RawHide,ScrapedHide,WorkedHide,RawhideStrips,Sinew,SinewCord,Feather,Bone,Antler,StoneBlade,StoneScraper,StoneChopper,Handaxe,StonePoint,Arrowhead,StoneBorer,BoneAwl,BoneNeedle,BonePoint,BarbedPoint,FishingGorge,Fishhook,AntlerRetoucher,WoodHandle,NotchedShaft,LooseStoneSpear,StoneTippedSpear,BoneTippedSpear,Harpoon,HaftedKnife,StoneAxe,StoneAdze,ArrowShaft,UnfletchedArrow,Arrow,BowStave,Bow,SpearThrower,DartShaft,SpearDart,Sling,FishingLine,HandLine,FibreNet,HidePouch,BarkContainer,WovenBasket,HideSatchel,HidePack,CarryFrame,Quiver,FibreBelt,HideBelt,NeedleCase,KnifeSheath,BarkSheet,WeavingStrips,Berries,Fruit,Nuts,Mushroom,EdibleRoot,RawMeat,RawFish,AnimalFat,DryGrass,LeafLitter,TinderBundle,KindlingBundle,HandDrillSet,CampBundle,HideWrap,HideTunic,FurCoat,HideLeggings,HideFootwear,HideHood,Waterskin,BarkWaterVessel,Grindstone,PlantMeal,PlantCake,RawClay,UnfiredClayPot,FiredClayPot,WovenMat,BonePendant,PlantGum,PlantResin,RawOchre,OchrePowder,Charcoal,AdhesiveMixture,CompoundAdhesive,Torch,EmberCarrier,DeadfallTrigger,Paddle }
+    public enum PossessionKind { SmallRock,LargeRock,TestBag,StoneFlake,Branch,TrimmedPole,DiggingStick,WoodenSpear,RawFibre,PreparedFibre,Cordage,Thread,BarkStrips,ReedBundle,RawHide,ScrapedHide,WorkedHide,RawhideStrips,Sinew,SinewCord,Feather,Bone,Antler,StoneBlade,StoneScraper,StoneChopper,Handaxe,StonePoint,Arrowhead,StoneBorer,BoneAwl,BoneNeedle,BonePoint,BarbedPoint,FishingGorge,Fishhook,AntlerRetoucher,WoodHandle,NotchedShaft,LooseStoneSpear,StoneTippedSpear,BoneTippedSpear,Harpoon,HaftedKnife,StoneAxe,StoneAdze,ArrowShaft,UnfletchedArrow,Arrow,BowStave,Bow,SpearThrower,DartShaft,SpearDart,Sling,FishingLine,HandLine,FibreNet,HidePouch,BarkContainer,WovenBasket,HideSatchel,HidePack,CarryFrame,Quiver,FibreBelt,HideBelt,NeedleCase,KnifeSheath,BarkSheet,WeavingStrips,Berries,Fruit,Nuts,Mushroom,EdibleRoot,RawMeat,RawFish,AnimalFat,DryGrass,LeafLitter,TinderBundle,KindlingBundle,HandDrillSet,CampBundle,HideWrap,HideTunic,FurCoat,HideLeggings,HideFootwear,HideHood,Waterskin,BarkWaterVessel,Grindstone,PlantMeal,PlantCake,RawClay,UnfiredClayPot,FiredClayPot,WovenMat,BonePendant,PlantGum,PlantResin,RawOchre,OchrePowder,Charcoal,AdhesiveMixture,CompoundAdhesive,Torch,EmberCarrier,DeadfallTrigger,Paddle,Microlith,CompositePoint }
     [Serializable] public sealed class NaturalToolRecord
     {
         public string Id="";public double Work;public int Bark,Branches,Digging;
@@ -52,6 +52,9 @@ namespace WorldGen.Core
         [System.Runtime.Serialization.OptionalField] public List<MaterialOrigin> MaterialOrigins;
         [System.Runtime.Serialization.OptionalField] public ulong CorpseOwner;
         [System.Runtime.Serialization.OptionalField] public string FoodSpecies;
+        [System.Runtime.Serialization.OptionalField] public bool PropaguleViable;
+        [System.Runtime.Serialization.OptionalField] public int PlantMorphologyCode;
+        [System.Runtime.Serialization.OptionalField] public double PlantSeasonCentre,PlantSeasonWidth;
         [System.Runtime.Serialization.OptionalField] public double FoodKcalPerKg,FoodWaterPerKg,FoodToxicity,FoodDelayHours;
         [System.Runtime.Serialization.OptionalField] public bool Cooked,Burnt;
         [System.Runtime.Serialization.OptionalField] public PossessionKind FoodSourceKind;

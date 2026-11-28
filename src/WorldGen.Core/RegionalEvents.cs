@@ -90,7 +90,11 @@ namespace WorldGen.Core
                 {
                     if(c.Knowledge[k]>0&&c.FirstKnownYear[k]<0)c.FirstKnownYear[k]=year;
                     if(c.Skill[k]>=.5&&c.FirstSkilledYear[k]<0)c.FirstSkilledYear[k]=year;
-                    if((invented&(1UL<<k))!=0)engine.AddRegionalEvent(f,c,year,ForagerEventKind.Innovation,ForagerTechnology.All[k].Name+" is being developed in this region.");
+                    if((invented&(1UL<<k))!=0)
+                    {
+                        RecordForagerDiscovery(f,k,c,year);
+                        engine.AddRegionalEvent(f,c,year,ForagerEventKind.Innovation,ForagerTechnology.All[k].Name+" is being developed in this region.");
+                    }
                 }
             }
             void Language(ForagerCohort c,int year,int elapsed)

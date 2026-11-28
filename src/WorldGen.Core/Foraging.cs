@@ -76,6 +76,7 @@ namespace WorldGen.Core
         public static Possession Gather(ForageProduct product,V position,double fraction=1)
         {
             var p=PortableTechnology.Create(product.Kind,position);p.FoodSpecies=product.Species;p.FoodKcalPerKg=product.KcalPerKg;p.FoodWaterPerKg=product.WaterPerKg;p.FoodToxicity=product.Toxicity;p.FoodDelayHours=product.DelayHours;p.Tint=product.Tint;
+            WildPlantPatches.MarkPropagule(p,product);
             Resize(p,product.MassKg*fraction);return p;
         }
         public static void Resize(Possession p,double mass)
