@@ -10,7 +10,7 @@ public sealed partial class LocalTerrainExplorer
     {
         public string Purpose="";public ScatterInstance Plant;public ForageProduct Product;public Possession Loose;
         public CampObject WildPatch;public Possession PlantPropagule;public bool TendWildPatch;
-        public CampObject CropPatch;public Possession CropSeed;public BuildingFootprint CropOutline;public bool TendCrop;
+        public CampObject CropPatch;public Possession CropSeed;public BuildingFootprint CropOutline;public bool TendCrop,Sowing;
         public CampObject FishingWeir;public bool BindingCraft;
         public V Point;public bool Natural,Grass,Delivering;public double Work,SearchAt,Needed=30,ClaimUntil;
         public CampBlueprint Construction;public string ConstructionKey="";public CampObject WorkFire;public V WorkPoint;public double WorkPointUntil;public int Deliveries;public string[] LastDelivered=Array.Empty<string>();
@@ -58,7 +58,7 @@ public sealed partial class LocalTerrainExplorer
         if(actor.SimulationAge<task.SearchAt||!npcMaterialAdmission.Try(actor.ResidentId,Time.frameCount,Time.unscaledTimeAsDouble))return false;
         npcMaterialSearches++;task.SearchAt=actor.SimulationAge+3+HumanHash(actor.ResidentId)%20*.1;
         task.Purpose=purpose;task.Natural=false;task.Grass=false;task.Loose=null;task.Product=null;task.WildPatch=null;task.PlantPropagule=null;task.FishingWeir=null;task.BindingCraft=false;task.Work=0;
-        task.CropPatch=null;task.CropSeed=null;task.CropOutline=null;
+        task.CropPatch=null;task.CropSeed=null;task.CropOutline=null;task.Sowing=false;
         var construction=purpose=="shelter"?task.Construction:null;var component=construction==null?null:CampBlueprints.Components(construction).FirstOrDefault(c=>c.Key==task.ConstructionKey);
         if(component?.Kind==CampPartKind.Binding&&StartNpcBindingCraft(actor,task))return true;
         // Gathering follows the same cutting prerequisite as actual supply.
@@ -154,11 +154,11 @@ public sealed partial class LocalTerrainExplorer
         // A live worker refreshes it while walking/working, and abandons a
         // single item immediately if another actor has already collected it.
         if(task.Loose!=null&&!Inventory.Items.Contains(task.Loose)||task.Natural&&task.Product==null&&(CollectedRock(task.Plant)||NpcMaterialClaimed(actor,task.Plant.Id)))
-        {task.Loose=null;task.Natural=task.Grass=false;task.Product=null;task.Work=0;task.SearchAt=task.ClaimUntil=0;target=actor.Planet;return;}
+        {task.Loose=null;task.Natural=task.Grass=false;task.Product=null;task.CropPatch=null;task.CropSeed=null;task.CropOutline=null;task.Sowing=false;task.Work=0;task.SearchAt=task.ClaimUntil=0;target=actor.Planet;return;}
         task.ClaimUntil=Time.unscaledTimeAsDouble+3;
-        target=task.Point;actor.TaskDetail=task.CropSeed!=null?"carrying grain seed to the household plot":task.CropPatch!=null?task.TendCrop?"going to weed the household grain":"going to cut ripe cereal heads":task.PlantPropagule!=null?"carrying gathered propagules to planting pockets":task.WildPatch!=null?task.TendWildPatch?"going to tend the household's wild stand":"going to gather the household's wild plants":"going to gather "+(task.Purpose=="food"?"a known local food":task.Purpose=="tinder"?"fine fire material":task.Purpose=="kit"?"the fire-making kit":"fallen wood");actor.TaskWaiting=true;
-        if(HumanDistance(actor.Planet,task.Point)>1.7)return;
-        actor.TaskDetail=task.CropSeed!=null?"sowing real grain seed in planting pockets":task.CropPatch!=null?task.TendCrop?"weeding the grain stand":"harvesting actual grain heads and straw":task.PlantPropagule!=null?"planting actual gathered roots or berry seeds":task.WildPatch!=null?task.TendWildPatch?"tending small wild planting pockets":"gathering the tended wild stand":"gathering "+(task.Loose?.Name??task.Product?.Species??(task.Grass?"dry grass":"fallen wood"));actor.TaskWaiting=false;if(task.Natural&&task.Product==null&&task.Plant.Kind==ScatterKind.GeneratedTree)actor.TaskDetail="cutting and trimming a small tree for structural timber";task.Work+=NpcWorkSeconds(dt);if(task.Work<task.Needed)return;
+        target=task.Point;actor.TaskDetail=task.Sowing?(task.Loose!=null?"going to collect a small seed parcel":task.CropSeed!=null?"carrying seed to the household field":"preparing and sowing the household field"):task.CropSeed!=null?"carrying grain seed to the household plot":task.CropPatch!=null?task.TendCrop?"going to weed the household grain":"going to cut ripe cereal heads":task.PlantPropagule!=null?"carrying gathered propagules to planting pockets":task.WildPatch!=null?task.TendWildPatch?"going to tend the household's wild stand":"going to gather the household's wild plants":"going to gather "+(task.Purpose=="food"?"a known local food":task.Purpose=="tinder"?"fine fire material":task.Purpose=="kit"?"the fire-making kit":"fallen wood");actor.TaskWaiting=true;
+        if(HumanDistance(actor.Planet,task.Point)>(task.Sowing&&task.Loose==null?.55:1.7))return;
+        actor.TaskDetail=task.Sowing?(task.Loose!=null?"going to collect a small seed parcel":task.CropSeed!=null?"carrying seed to the household field":"preparing and sowing the household field"):task.CropSeed!=null?"sowing real grain seed in planting pockets":task.CropPatch!=null?task.TendCrop?"weeding the grain stand":"harvesting actual grain heads and straw":task.PlantPropagule!=null?"planting actual gathered roots or berry seeds":task.WildPatch!=null?task.TendWildPatch?"tending small wild planting pockets":"gathering the tended wild stand":"gathering "+(task.Loose?.Name??task.Product?.Species??(task.Grass?"dry grass":"fallen wood"));actor.TaskWaiting=false;if(task.Natural&&task.Product==null&&task.Plant.Kind==ScatterKind.GeneratedTree)actor.TaskDetail="cutting and trimming a small tree for structural timber";if(task.Sowing)AdvanceNpcSowingWork(actor,task,dt);else task.Work+=NpcWorkSeconds(dt);if(task.Work<task.Needed)return;
         bool gathered=false;
         if(task.CropSeed!=null||task.CropPatch!=null)gathered=CompleteNpcCropWork(actor,task);
         else if(task.PlantPropagule!=null||task.WildPatch!=null)gathered=CompleteNpcWildPlantWork(actor,task);
@@ -193,7 +193,7 @@ public sealed partial class LocalTerrainExplorer
         }
         if(gathered){if(task.Loose!=null)NpcMemoryFor(actor.ResidentId).Did(NpcDeedKind.Gathered,task.Loose.Id,task.Loose.Name,PlayerRules.SolarDays);npcMaterialHarvests++;if(task.Purpose=="fuel"||task.Purpose=="food"&&actor.Belongings.Items.Where(p=>actor.Belongings.Carried(p)&&NpcFoodStock(p)).Sum(p=>p.MassKg)>=.4)task.Delivering=true;}
         task.Loose=null;task.Natural=task.Grass=false;task.Product=null;task.WildPatch=null;task.PlantPropagule=null;task.Work=0;task.ClaimUntil=0;task.SearchAt=actor.SimulationAge+(gathered?1:3);inventoryNearbyAt=0;
-        task.CropPatch=null;task.CropSeed=null;task.CropOutline=null;
+        task.CropPatch=null;task.CropSeed=null;task.CropOutline=null;task.Sowing=false;
     }
     bool PrepareNpcMaterialTask(HumanActor actor,LivingGroup group,HumanActivitySample routine,float dt,ref V target)
     {
@@ -255,7 +255,7 @@ public sealed partial class LocalTerrainExplorer
             }
         }
         if(routine.Activity==HumanActivity.GatherPlants&&TryNpcWeirCatch(actor,group,dt,ref target))return true;
-        if(task.Purpose!=purpose){task.Purpose=purpose;task.Loose=null;task.Natural=task.Grass=false;task.WildPatch=null;task.PlantPropagule=null;task.CropPatch=null;task.CropSeed=null;task.CropOutline=null;task.FishingWeir=null;task.BindingCraft=false;task.SearchAt=0;task.Work=0;}
+        if(task.Purpose!=purpose){task.Purpose=purpose;task.Loose=null;task.Natural=task.Grass=false;task.WildPatch=null;task.PlantPropagule=null;task.CropPatch=null;task.CropSeed=null;task.CropOutline=null;task.Sowing=false;task.FishingWeir=null;task.BindingCraft=false;task.SearchAt=0;task.Work=0;}
         if(!NpcHasMaterialTarget(task)&&!NpcFindMaterial(actor,task,purpose)){actor.TaskWaiting=true;actor.TaskDetail="looking for reachable "+purpose+"; none gathered yet";return true;}
         if(NpcHasMaterialTarget(task))NpcGatherMaterial(actor,task,dt,ref target);return true;
     }

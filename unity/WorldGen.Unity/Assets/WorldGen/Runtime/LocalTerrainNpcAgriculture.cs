@@ -7,7 +7,7 @@ using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
-    static bool NpcSeedReserve(Possession p)=>p?.Id?.StartsWith("npc-grain-stock-",StringComparison.Ordinal)==true&&p.Id.EndsWith("-seed",StringComparison.Ordinal);
+    static bool NpcSeedReserve(Possession p)=>p?.Id?.StartsWith("npc-sowing-",StringComparison.Ordinal)==true||p?.Id?.StartsWith("npc-grain-stock-",StringComparison.Ordinal)==true&&p.Id.EndsWith("-seed",StringComparison.Ordinal);
     static bool NpcFoodStock(Possession p)=>!NpcSeedReserve(p)&&(Foraging.Food(p)||p?.Kind==PossessionKind.GrainHeads);
     string NpcProductionContext(HumanActor actor,LivingGroup group)
     {
@@ -226,6 +226,71 @@ public sealed partial class LocalTerrainExplorer
         if(seed.MassKg-consumed<1e-8)Inventory.Items.Remove(seed);else Foraging.Resize(seed,seed.MassKg-consumed);
         selected.ClearedWidthM=width;selected.ClearedDepthM=depth;NeolithicAgriculture.Advance(selected,now);Camp.Objects.Add(selected);StoreLivingCamp(group);campUpdateAt=0;inventoryNearbyAt=0;
     }
+    static string NpcSowingParcelPrefix(CampObject field)=>"npc-sowing-"+field.Id+"-";
+    static string NpcSowingWorkKey(CampObject field)=>"npc-sow-"+field.Id;
+    bool NpcFieldParcel(Possession p,CampObject field)=>p.Id.StartsWith(NpcSowingParcelPrefix(field),StringComparison.Ordinal)&&p.OwnerGroup==field.NpcGroup&&p.OwnerHousehold==field.NpcHousehold&&p.CropId==field.Crops.Founder.CropId&&NeolithicAgriculture.Viable(p);
+    Possession[] NpcFieldSeedPool(CampObject field)=>Inventory.Items.Where(p=>NpcFieldParcel(p,field)&&p.Place==PossessionPlace.Ground&&p.ContainerId.Length==0&&HumanDistance(p.Position,field.Position)<2.2&&!Inventory.Crafts.Any(j=>PortableCrafting.Affects(j,p.Id))).ToArray();
+    bool PlanNpcReplant(HumanActor actor,NpcMaterialTask task,CampObject field)
+    {
+        if(HumanDistance(actor.Planet,field.Position)>450||NpcMaterialClaimed(actor,0,field.Id))return false;
+        var outline=field.Crops.Outline;double required=NeolithicAgriculture.SeedMass(field.Crops.Founder,outline);
+        // The saved founder supplies only the lineage for this site/season
+        // query. Actual planting below consumes only delivered world seed.
+        if(CropSiteReason(field.Crops.Founder,field.Position,outline,field).Length>0)return false;
+        var carried=actor.Belongings.Items.FirstOrDefault(p=>actor.Belongings.Carried(p)&&NpcFieldParcel(p,field));
+        double delivered=NpcFieldSeedPool(field).Sum(p=>p.MassKg);
+        Possession source=null;
+        if(carried==null&&delivered+1e-8<required)
+        {
+            source=Inventory.Items.Where(p=>p.Place==PossessionPlace.Ground&&p.ContainerId.Length==0&&p.OwnerGroup==actor.GroupId&&p.OwnerHousehold==actor.Resident.Household&&NeolithicAgriculture.Viable(p)&&p.CropId==field.Crops.Founder.CropId&&NpcSeedReserve(p)&&!npcInitialSeedPending.Contains(p.Id)&&!NpcMaterialClaimed(actor,0,p.Id)&&!Inventory.Crafts.Any(j=>PortableCrafting.Affects(j,p.Id))&&
+                (NpcFieldParcel(p,field)?HumanDistance(p.Position,field.Position)>=2.2:!p.Id.StartsWith("npc-sowing-",StringComparison.Ordinal)))
+                .OrderBy(p=>HumanDistance(actor.Planet,p.Position)).FirstOrDefault();
+            if(source==null)return false;
+        }
+        task.Sowing=true;task.CropPatch=field;task.CropOutline=outline;task.CropSeed=carried;task.Loose=source;task.TendCrop=false;
+        task.Point=source?.Position??field.Position;task.Needed=source!=null||carried!=null?2:outline.Area*75;
+        task.Work=source!=null||carried!=null?0:ToolResource(NpcSowingWorkKey(field)).Work;task.ClaimUntil=Time.unscaledTimeAsDouble+3;return true;
+    }
+    bool AcquireNpcSowingParcel(HumanActor actor,CampObject field,Possession reserve)
+    {
+        if(!NpcCanUseWorldItem(actor,reserve)||HumanDistance(NpcWorldItemPosition(reserve),actor.Planet)>1.7)return false;
+        if(NpcFieldParcel(reserve,field))return AcquireNpcItem(actor,reserve);
+        double needed=NeolithicAgriculture.SeedMass(field.Crops.Founder,field.Crops.Outline)-NpcFieldSeedPool(field).Sum(p=>p.MassKg);
+        double mass=Math.Min(2,Math.Min(reserve.MassKg,needed));if(mass<=1e-8)return false;
+        var parcel=reserve.Copy();parcel.Id=NpcSowingParcelPrefix(field)+Guid.NewGuid().ToString("N");parcel.NaturalId=0;Foraging.Resize(parcel,mass);Inventory.Items.Add(parcel);
+        if(!AcquireNpcItem(actor,parcel)){Inventory.Items.Remove(parcel);return false;}
+        // Debit only after the ordinary ownership/reach/Pack/Hold path succeeds.
+        if(reserve.MassKg-mass<1e-8){reserve.MassKg=0;Inventory.Items.Remove(reserve);}else Foraging.Resize(reserve,reserve.MassKg-mass);
+        RefreshChangedPossession(reserve);return true;
+    }
+    void AdvanceNpcSowingWork(HumanActor actor,NpcMaterialTask task,float dt)
+    {
+        if(HumanDistance(actor.Planet,task.Point)>(task.Loose==null?.6:1.7)||dt<=0)return;
+        if(task.Loose!=null||task.CropSeed!=null){task.Work+=NpcWorkSeconds(dt);return;}
+        var work=ToolResource(NpcSowingWorkKey(task.CropPatch));work.Work=Math.Min(task.Needed,work.Work+NpcWorkSeconds(dt));task.Work=work.Work;
+    }
+    bool CompleteNpcSowingStep(HumanActor actor,NpcMaterialTask task,LivingGroup group)
+    {
+        var field=task.CropPatch;if(field==null||!Camp.Objects.Contains(field)||HumanDistance(actor.Planet,task.Point)>(task.Loose==null?.6:1.7))return false;
+        if(task.Loose!=null)return AcquireNpcSowingParcel(actor,field,task.Loose);
+        if(task.CropSeed!=null)
+        {
+            var parcel=task.CropSeed;if(!actor.Belongings.Items.Contains(parcel)||!actor.Belongings.Carried(parcel)||!NpcFieldParcel(parcel,field))return false;
+            parcel.Place=PossessionPlace.Ground;parcel.ContainerId="";parcel.Position=actor.Planet;parcel.GroundOffsetM=.04;PublishNpcGroundGoods(actor);
+            NpcMemoryFor(actor.ResidentId).Did(NpcDeedKind.Delivered,parcel.Id,"carried seed to the household field",PlayerRules.SolarDays);return false;
+        }
+        var work=ToolResource(NpcSowingWorkKey(field));if(work.Work+1e-8<field.Crops.Outline.Area*75)return false;
+        var pool=NpcFieldSeedPool(field).Where(p=>HumanDistance(p.Position,actor.Planet)<=2.5).ToArray();double mass=pool.Sum(p=>p.MassKg),required=NeolithicAgriculture.SeedMass(field.Crops.Founder,field.Crops.Outline);
+        if(pool.Length==0||mass+1e-8<required)return false;
+        var combined=pool[0].Copy();Foraging.Resize(combined,mass);
+        if(CropSiteReason(combined,field.Position,field.Crops.Outline,field).Length>0)return false;
+        // Pool only compatible parcels actually delivered beside this worker.
+        var seed=pool[0];foreach(var extra in pool.Skip(1)){Inventory.Items.Remove(extra);RefreshChangedPossession(extra);}Foraging.Resize(seed,mass);
+        var planted=NeolithicAgriculture.Plant(Camp,seed,field.Position,WildSite(field.Position),LivingClock.CalendarDay,out _,field.Crops.Outline);if(planted==null)return false;
+        planted.Id=field.Id;planted.Crops.Founder.Id=field.Id+"-sown-seed";planted.NpcGroup=field.NpcGroup;planted.NpcSite=field.NpcSite;planted.NpcHousehold=field.NpcHousehold;planted.ClearedWidthM=field.ClearedWidthM;planted.ClearedDepthM=field.ClearedDepthM;
+        Camp.Objects.Remove(field);InvalidateCampVisual(field);if(seed.MassKg<=0)Inventory.Items.Remove(seed);RefreshChangedPossession(seed);work.Work=0;
+        NpcMemoryFor(actor.ResidentId).Did(NpcDeedKind.Made,planted.Id,"sowed the household's delivered grain",PlayerRules.SolarDays);StoreLivingCamp(group);return false;
+    }
     bool PlanNpcCrops(HumanActor actor,NpcMaterialTask task,LivingGroup group)
     {
         if(!NpcCultivates(group)||actor.Resident.AgeYears<12||!actor.Belongings.Items.Any(p=>actor.Belongings.Carried(p)&&p.Kind==PossessionKind.DiggingStick&&ItemUseRules.Condition(p)>0))return false;
@@ -240,7 +305,8 @@ public sealed partial class LocalTerrainExplorer
             task.CropPatch=c;task.TendCrop=!harvest;task.Point=c.Position;task.Needed=harvest?90:120;task.ClaimUntil=Time.unscaledTimeAsDouble+3;return true;
         }
         if(!group.Situation.PermanentBase&&!group.Situation.Camp.LongStay||plots.Any(c=>NeolithicAgriculture.Growth(c)<1||NeolithicAgriculture.AvailableHeadsKg(c)>.01))return false;
-        var outline=plots.FirstOrDefault()?.Crops.Outline??NpcCropOutline(group,actor.Resident.Household);
+        if(plots.Length>0)return PlanNpcReplant(actor,task,plots[0]);
+        var outline=NpcCropOutline(group,actor.Resident.Household);
         bool Enough(Possession p)=>NeolithicAgriculture.Viable(p)&&p.MassKg+1e-8>=NeolithicAgriculture.SeedMass(p,outline);
         var seeds=actor.Belongings.Items.FirstOrDefault(p=>actor.Belongings.Carried(p)&&Enough(p)&&!actor.Belongings.Crafts.Any(j=>PortableCrafting.Affects(j,p.Id)));
         if(seeds==null)
@@ -250,10 +316,6 @@ public sealed partial class LocalTerrainExplorer
         }
         if(seeds==null)return false;
         var home=LivingHouse(actor)?.Position??group.Anchor;TerrainHandoff.Coordinates(frame,home,out double x,out double z);
-        var spent=plots.FirstOrDefault();
-        if(spent!=null&&CropSiteReason(seeds,spent.Position,outline,spent).Length==0)
-        {task.CropPatch=spent;task.CropSeed=seeds;task.CropOutline=outline;task.Point=spent.Position;task.Needed=outline.Area*75;task.ClaimUntil=Time.unscaledTimeAsDouble+3;return true;}
-        if(plots.Length>0)return false;
         for(int k=0;k<6;k++)
         {
             double angle=(HumanHash(actor.Resident.Household)%628)*.01+k*2.399963229728653,distance=HumanCampLayout.Radius(group.Residents,group.Situation.Camp,sourceWorld.Recipe.Seed)+Math.Sqrt(outline.Area)*(.8+k*.25);
@@ -266,6 +328,7 @@ public sealed partial class LocalTerrainExplorer
     bool CompleteNpcCropWork(HumanActor actor,NpcMaterialTask task)
     {
         if(!livingGroups.TryGetValue(actor.GroupId,out var group))return false;
+        if(task.Sowing)return CompleteNpcSowingStep(actor,task,group);
         if(task.CropSeed!=null)
         {
             var seed=task.CropSeed;var outline=task.CropOutline??SmallCropOutline();if(!actor.Belongings.Items.Contains(seed)||CropSiteReason(seed,task.Point,outline,task.CropPatch).Length>0)return false;

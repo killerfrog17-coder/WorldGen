@@ -90,7 +90,7 @@ public sealed partial class LocalTerrainExplorer
             paused=true;livingQueryAt=Time.unscaledTimeAsDouble+300;while(livingWork!=null)yield return null;
             var pair=livingPeople.Values.Where(a=>a.GroupId==band&&a.Resident.AgeYears>=18&&a.Health>=50)
                 .Select(a=>new{Actor=a,Heads=Inventory.Items.FirstOrDefault(p=>p.Kind==PossessionKind.GrainHeads&&!NpcSeedReserve(p)&&p.OwnerGroup==band&&p.OwnerHousehold==a.Resident.Household&&NpcCanUseWorldItem(a,p)&&p.MassKg>.05)})
-                .Where(p=>p.Heads!=null).OrderBy(p=>HumanDistance(p.Actor.Planet,p.Heads.Position)).FirstOrDefault();
+                .Where(p=>p.Heads!=null&&plots.Any(f=>f.NpcHousehold==p.Actor.Resident.Household)&&!p.Actor.Belongings.Items.Any(i=>i.Id.StartsWith("npc-sowing-",StringComparison.Ordinal))).OrderBy(p=>HumanDistance(p.Actor.Planet,p.Heads.Position)).FirstOrDefault();
             Check(pair!=null,"A real named adult and that household's existing cereal heads are available for ordinary work");
             worker=pair.Actor;priorRoutine=worker.Routine;priorTask=worker.MaterialTask;
             string inputId=pair.Heads.Id;double inputKg=pair.Heads.MassKg;long deedBefore=NpcMemoryFor(worker.ResidentId).DeedSequence;
@@ -110,11 +110,43 @@ public sealed partial class LocalTerrainExplorer
             var remaining=Inventory.Find(inputId)??worker.Belongings.Find(inputId);
             Check(remaining==null||remaining.MassKg<inputKg-1e-8,"Grain processing debits the original finite input instead of cloning food");
             yield return Shot("04-named-grain-worker",worker.Root.transform.localPosition+new Vector3(3,2,4),worker.Root.transform.localPosition+Vector3.up*.8f);
+            var seedField=plots.First(f=>f.NpcHousehold==worker.Resident.Household);
+            double sowDate=LivingClock.CalendarDay;bool sowSeason=false;
+            for(int day=0;day<=365;day++)
+            {
+                PlayerRules.CalendarOffsetSeconds=(sowDate+day)*SimulationTime.Day-SimulationTime.Seconds(sourceWorld.Prehistory)-PlayerRules.PendingHistorySeconds;
+                if(CropSiteReason(seedField.Crops.Founder,seedField.Position,seedField.Crops.Outline,seedField).Length==0){sowSeason=true;break;}
+            }
+            Check(sowSeason,"The existing field has a real admissible next sowing season");
+            Note("Explicit next-season calendar skip; one scheduled seed delivery to this existing field, not a completed full-size annual replant or natural harvest-season claim.");
+            double ReserveKg()=>Inventory.Items.Where(p=>p.OwnerGroup==band&&p.OwnerHousehold==worker.Resident.Household&&NpcSeedReserve(p)&&!p.Id.StartsWith("npc-sowing-",StringComparison.Ordinal)&&p.CropId==seedField.Crops.Founder.CropId).Sum(p=>p.MassKg);
+            double reserveBefore=ReserveKg(),deliveredBefore=NpcFieldSeedPool(seedField).Sum(p=>p.MassKg),travel=0;bool sawParcel=false;
+            var seedTask=new NpcMaterialTask{Purpose="food"};
+            Check(PlanNpcReplant(worker,seedTask,seedField)&&seedTask.Loose!=null,"The actual household reserve admits a bounded parcel collection job");
+            worker.MaterialTask=seedTask;until=Time.unscaledTimeAsDouble+210;nextWorkStatus=0;
+            while(NpcFieldSeedPool(seedField).Sum(p=>p.MassKg)<=deliveredBefore+1e-8&&Time.unscaledTimeAsDouble<until)
+            {
+                worker.Threat=null;worker.Daily=null;
+                if(!NpcHasMaterialTarget(seedTask))Check(PlanNpcReplant(worker,seedTask,seedField),"The carried seed is replanned for physical delivery");
+                var before=worker.Planet;UpdateLivingHuman(worker,false,Math.Min(.1f,Time.unscaledDeltaTime));travel+=HumanDistance(before,worker.Planet);
+                foreach(var parcel in worker.Belongings.Items.Where(p=>worker.Belongings.Carried(p)&&NpcFieldParcel(p,seedField)))
+                {if(parcel.MassKg>2+1e-8)throw new InvalidOperationException("Oversized NPC seed parcel");sawParcel=true;}
+                if(Time.unscaledTimeAsDouble>=nextWorkStatus){nextWorkStatus=Time.unscaledTimeAsDouble+5;File.WriteAllText(Path.Combine(output,"village-seed-status.txt"),"person="+worker.Resident.Name+" task="+worker.TaskDetail+" travel="+travel+" reserve="+ReserveKg()+" delivered="+NpcFieldSeedPool(seedField).Sum(p=>p.MassKg)+" targetDistance="+HumanDistance(worker.Planet,seedTask.Point));}
+                yield return null;
+            }
+            double delivered=NpcFieldSeedPool(seedField).Sum(p=>p.MassKg)-deliveredBefore;
+            Check(sawParcel&&travel>3&&delivered>0&&delivered<=2+1e-8&&Math.Abs(reserveBefore-ReserveKg()-delivered)<1e-7,"A real small seed parcel travels from the household reserve to the field with exact source debit");
+            var prep=new NpcMaterialTask{Purpose="food",Sowing=true,CropPatch=seedField,Point=seedField.Position,Needed=seedField.Crops.Outline.Area*75};var workTarget=seedField.Position;
+            double workBefore=ToolResource(NpcSowingWorkKey(seedField)).Work;NpcGatherMaterial(worker,prep,.25f,ref workTarget);
+            double retainedWork=ToolResource(NpcSowingWorkKey(seedField)).Work;worker.MaterialTask=new NpcMaterialTask{Purpose="social"};
+            Check(retainedWork>workBefore&&ToolResource(NpcSowingWorkKey(seedField)).Work==retainedWork,"Actual on-field preparation survives replacement of the interrupted NPC task");
+            yield return Shot("05-seed-delivery",worker.Root.transform.localPosition+new Vector3(4,3,5),worker.Root.transform.localPosition+Vector3.up*.6f);
             CaptureLivingHumans();StoreLivingCamp(group);
             var packet=PlayerRules.Copy();StorePlayer(packet);packet.Validate();var restored=WorldJson.Read<PlaySession>(WorldJson.Write(packet));restored.Validate();
             var expected=packet.Camp.Objects.Where(c=>c.NpcGroup==band&&c.NpcSite==site).Select(c=>c.Id).OrderBy(x=>x).ToArray();
             Check(expected.SequenceEqual(restored.Camp.Objects.Where(c=>c.NpcGroup==band&&c.NpcSite==site).Select(c=>c.Id).OrderBy(x=>x)),"Full current session Copy/Store/JSON retains exact village object and field identities");
             Check(restored.Livestock.Herds.Where(h=>h.Settlement==band).Select(h=>h.Id).SequenceEqual(packet.Livestock.Herds.Where(h=>h.Settlement==band).Select(h=>h.Id))&&restored.Livestock.Herds.Where(h=>h.Settlement==band).Sum(h=>h.Head)==herds.Sum(h=>h.Head),"Optional saved livestock retain exact herd identities and finite stock counts");
+            Check(restored.Inventory.ToolResources.Single(r=>r.Id==NpcSowingWorkKey(seedField)).Work==retainedWork,"Current-session save retains the interrupted field labor");
             File.WriteAllText(Path.Combine(output,"village-session.json"),WorldJson.Write(packet));
             File.WriteAllText(Path.Combine(output,"village-community.json"),WorldJson.Write(group.Residents));
             File.WriteAllText(Path.Combine(output,"village-worker-memory.json"),WorldJson.Write(NpcMemoryFor(worker.ResidentId)));
