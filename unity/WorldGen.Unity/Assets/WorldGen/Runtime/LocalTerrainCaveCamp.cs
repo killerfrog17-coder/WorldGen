@@ -1,10 +1,46 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using WorldGen.Core;
 using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
+    readonly List<Renderer> caveLitRenderers=new List<Renderer>();
+    readonly MaterialPropertyBlock caveLightProperties=new MaterialPropertyBlock();
+    double caveObjectLightAt;bool caveObjectsWereInside;
+    static readonly int CaveSkyId=Shader.PropertyToID("_SkyExposure");
+    float CaveSky(ulong id,V point)
+    {
+        if(id==0||!caveDescriptors.TryGetValue(id,out var cave))return 1;
+        double distance=0;
+        foreach(var section in cave.Sections)
+        {
+            double length=(section.End-section.Start).Length*frame.RadiusM;
+            if(section.Coordinates(point,frame.RadiusM,out double t,out double lateral)&&Math.Abs(lateral)<=section.WidthAt(t)*.5)
+            {float sky=Mathf.Clamp01(1-(float)((distance+length*t)/14));return sky*sky;}
+            distance+=length;
+        }
+        return 0;
+    }
+    void ApplyCaveSky(GameObject root,float sky)
+    {
+        if(root==null)return;root.GetComponentsInChildren<Renderer>(true,caveLitRenderers);
+        foreach(var renderer in caveLitRenderers)
+        {
+            if(renderer.sharedMaterial==null||!renderer.sharedMaterial.HasProperty(CaveSkyId))continue;
+            renderer.GetPropertyBlock(caveLightProperties);caveLightProperties.SetFloat(CaveSkyId,sky);renderer.SetPropertyBlock(caveLightProperties);
+        }
+        caveLitRenderers.Clear();
+    }
+    void UpdateCaveObjectLighting()
+    {
+        if(Time.unscaledTimeAsDouble<caveObjectLightAt)return;caveObjectLightAt=Time.unscaledTimeAsDouble+.25;
+        if(activeCaveId==0&&!caveObjectsWereInside)return;caveObjectsWereInside=activeCaveId!=0;
+        float playerSky=CaveSky(activeCaveId,Position);if(humanPlayer!=null)ApplyCaveSky(humanPlayer.Root,playerSky);
+        foreach(var pair in inventoryVisuals)
+        {var p=Inventory.Find(pair.Key);if(p!=null)ApplyCaveSky(pair.Value,Inventory.Carried(p)?playerSky:CaveSky(p.CaveSystemId,p.Position));}
+    }
     // These are object/player queries. Outdoor camp, vegetation and NPC ground
     // queries deliberately continue to use their existing surface support.
     bool PlayerInCave()=>TryCaveFloor(motion.X,motion.Z,motion.Y-TerrainMotion.EyeHeightM,out _,out _,out _);

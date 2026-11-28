@@ -11,15 +11,15 @@ namespace WorldGen.Presentation
     {
         public int Id;
         public V Start,End,StartRight,EndRight;
-        public double StartFloorM,EndFloorM,WidthM,HeightM,AsymmetryM;
+        public double StartFloorM,EndFloorM,WidthM,HeightM,AsymmetryM,ProfilePhase;
         public bool Room;
         public int[] Links=Array.Empty<int>();
         public V Center(double t)=>(Start*(1-t)+End*t).Unit;
         public V Right(double t)=>V.Tangent(Center(t),StartRight*(1-t)+EndRight*t);
         // Identical endpoint profiles join adjacent sections. Natural widening
         // stays inside the section; there is no assumption of rectangular rooms.
-        public double WidthAt(double t)=>WidthM*(1+(Room?1.65:.065)*Bulge(t));
-        public double HeightAt(double t)=>HeightM*(1+(Room?.45:.045)*Bulge(t));
+        public double WidthAt(double t)=>WidthM*(1+(Room?1.65:.18)*Bulge(t));
+        public double HeightAt(double t)=>HeightM*(1+(Room?.45:.12)*Bulge(t));
         public double FloorAt(double t)=>StartFloorM+(EndFloorM-StartFloorM)*t;
         static double Bulge(double t){double s=Math.Sin(Math.PI*Math.Max(0,Math.Min(1,t)));return s*s;}
         /// <summary>Shared continuous mesh/support profile. Centre72% is a gently
@@ -31,6 +31,10 @@ namespace WorldGen.Presentation
             double side=Math.Max(0,(x-.72)/.28),signed=lateralM/(WidthAt(t)*.5),skew=AsymmetryM*Bulge(t)*signed;
             floorM=FloorAt(t)+h*.4*side*side+skew*.2;
             ceilingM=FloorAt(t)+h*(.55+.45*Math.Sqrt(Math.Max(0,1-x*x)))+skew*(1-x*x);
+            // Broad dissolution scallops, shared by shell and collision. Portal
+            // phase is common to the system; axial relief vanishes at joints.
+            ceilingM+=h*(.065*(Math.Sin(signed*7+ProfilePhase)+.45*Math.Sin(signed*15-ProfilePhase))*(.2+.8*(1-x*x))
+                +.08*Math.Sin(ProfilePhase+t*13+signed*5)*Bulge(t)*(1-x*x));
             return true;
         }
         public bool Coordinates(V point,double radiusM,out double t,out double lateralM)
@@ -180,7 +184,7 @@ namespace WorldGen.Presentation
             for(int i=0;i<4;i++)
             {
                 var section=new LocalCaveSection{Id=i,Start=nodes[i],End=nodes[i+1],StartRight=rights[i],EndRight=rights[i+1],
-                    StartFloorM=floors[i],EndFloorM=floors[i+1],WidthM=width,HeightM=height,AsymmetryM=(random.Unit()-.5)*.6,Room=i==3,
+                    StartFloorM=floors[i],EndFloorM=floors[i+1],WidthM=width,HeightM=height,AsymmetryM=(random.Unit()-.5)*.6,ProfilePhase=(Rng.Mix(unchecked((uint)id))%8192)*.001,Room=i==3,
                     Links=i==0?new[]{1}:i==3?new[]{2}:new[]{i-1,i+1}};
                 sections[i]=section;
                 // The first span is the sole exposed entrance throat. Every
@@ -189,7 +193,7 @@ namespace WorldGen.Presentation
                 {
                     token.ThrowIfCancellationRequested();double t=j/4d;
                     V center=section.Center(t),side=section.Right(t);
-                    double roof=section.FloorAt(t)+section.HeightAt(t)+Math.Abs(section.AsymmetryM)*.4;
+                    double roof=section.FloorAt(t)+section.HeightAt(t)*1.18+Math.Abs(section.AsymmetryM)*.4;
                     foreach(double lateral in new[]{-1d,0,1d})
                     {
                         V point=Offset(center,side*(lateral*(section.WidthAt(t)*.5+1)),radiusM);

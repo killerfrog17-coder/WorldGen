@@ -165,6 +165,7 @@ public sealed partial class LocalTerrainExplorer
                 }
             }
         }
+        ApplyCaveSky(root,CaveSky(c.CaveSystemId,c.Position));
         v.FlameRenderers=root.GetComponentsInChildren<MeshRenderer>().Where(r=>r.name=="Flame sheet"||r.name=="Live ember bed").ToArray();return v;
     }
     void DisposeCamp()

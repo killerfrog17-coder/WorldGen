@@ -2,6 +2,7 @@ Shader "WorldGen/Human"
 {
     Properties
     {
+        _SkyExposure("Interior daylight exposure",Range(0,1))=1
         _BloodMask("Runtime impact stains",2D)="black"{} _BloodEnabled("Impact stains",Float)=0 _BloodColor("Blood pigment",Color)=(.23,.012,.009,1)
         _BaseMap("Pigment and opacity",2D)="white"{}
         _PigmentMode("Inherited pigment region",Float)=0
@@ -22,7 +23,7 @@ Shader "WorldGen/Human"
         TEXTURE2D(_BaseMap);SAMPLER(sampler_BaseMap);
         CBUFFER_START(UnityPerMaterial)
         float4 _BloodColor;float _BloodEnabled;
-        float4 _BaseMap_ST;float _Roughness,_Cutoff,_HumanViewId,_VegetationSceneEnabled;
+        float4 _BaseMap_ST;float _SkyExposure;float _Roughness,_Cutoff,_HumanViewId,_VegetationSceneEnabled;
         float4 _PigmentColor;float _PigmentMode,_PigmentReference;
         CBUFFER_END
         #define WORLDGEN_VEGETATION_SCENE_MATERIAL_SWITCH
@@ -82,8 +83,8 @@ Shader "WorldGen/Human"
                 input.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(i.positionCS);
                 SurfaceData s=(SurfaceData)0;s.albedo=albedo;s.alpha=1;s.occlusion=1;s.normalTS=half3(0,0,1);s.smoothness=1-_Roughness;
                 half3 color=WorldGenCanopyPbr(UniversalFragmentPBR(input,s).rgb,albedo,input.bakedGI,1,WorldGenCanopyShadow(1,i.world))+SecondaryCelestialLight(n,albedo);
-                color+=CampDiffuseLight(i.world,n,albedo);
-                return half4(ApplyPlanetAir(color,i.world,_WorldSpaceCameraPos,VegetationFogLinear(float3(.285,.434,.539)),VegetationFogDistance(60000)),1);
+                color=color*_SkyExposure+CampDiffuseLight(i.world,n,albedo);
+                return half4(lerp(color,ApplyPlanetAir(color,i.world,_WorldSpaceCameraPos,VegetationFogLinear(float3(.285,.434,.539)),VegetationFogDistance(60000)),_SkyExposure),1);
             }
             ENDHLSL
         }

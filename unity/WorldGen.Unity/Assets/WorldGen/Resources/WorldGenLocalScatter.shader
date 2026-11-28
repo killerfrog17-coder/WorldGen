@@ -1,6 +1,7 @@
 Shader "WorldGen/LocalScatter"
 {
-    Properties { [HideInInspector] _VegetationSceneEnabled("Shared camera scene",Float)=0
+    Properties { _SkyExposure("Interior daylight exposure",Range(0,1))=1
+        [HideInInspector] _VegetationSceneEnabled("Shared camera scene",Float)=0
 
         _BaseMap("Albedo",2D)="white"{} _BaseColor("Tint",Color)=(1,1,1,1)
         _NormalMap("RGB tangent normal",2D)="bump"{} _MaskMap("R AO, G roughness, B height, A metallic",2D)="white"{}
@@ -52,7 +53,7 @@ Shader "WorldGen/LocalScatter"
             TEXTURE2D_ARRAY(_RockAlbedo);SAMPLER(sampler_RockAlbedo);TEXTURE2D_ARRAY(_RockNormals);
             float _RockLayer,_RockLayers,_CliffSurface;
             float4 _TerrainGeologyDatum;
-            float4 _BaseMap_ST,_BaseColor,_FogColor,_AmbientTint,_PlantTraits;float _Roughness,_Metallic,_NormalStrength,_Cutoff,_Wind,_FogDistance,_HerbWind;
+            float _SkyExposure;float4 _BaseMap_ST,_BaseColor,_FogColor,_AmbientTint,_PlantTraits;float _Roughness,_Metallic,_NormalStrength,_Cutoff,_Wind,_FogDistance,_HerbWind;
             float _TreeSurface,_TreeLeafShape,_TreeBarkPattern,_SimpleFoliage,_WorldGenFullPlantPbr;
             UNITY_INSTANCING_BUFFER_START(Props)
                 UNITY_DEFINE_INSTANCED_PROP(float4,_Tint)
@@ -99,9 +100,9 @@ Shader "WorldGen/LocalScatter"
                     half diffuse=saturate((dot(n,sun.direction)+.20)/1.20);
                     half transmission=.12*pow(saturate(dot(-n,sun.direction)),2);
                     half3 color=albedo*(VegetationAmbient(_AmbientTint).rgb*(1.4*WorldGenCanopyAmbient(canopy))+sun.color*(diffuse+transmission)*sun.shadowAttenuation);
-                    color+=SecondaryCelestialLight(n,albedo)+CampDiffuseLight(i.position,n,albedo);
+                    color=(color+SecondaryCelestialLight(n,albedo))*_SkyExposure+CampDiffuseLight(i.position,n,albedo);
                     float3 fog=VegetationFogLinear(SRGBToLinear(_FogColor.rgb));
-                    return half4(ApplyPlanetAir(color,i.position,_WorldSpaceCameraPos,fog,VegetationFogDistance(_FogDistance)),1);
+                    return half4(lerp(color,ApplyPlanetAir(color,i.position,_WorldSpaceCameraPos,fog,VegetationFogDistance(_FogDistance)),_SkyExposure),1);
                 }
                 float3 bump=SAMPLE_TEXTURE2D(_NormalMap,sampler_BaseMap,i.uv).xyz*2-1;
                 n=normalize(n+(t*bump.x+cross(n,t)*i.tangent.w*bump.y)*_NormalStrength);
@@ -147,13 +148,13 @@ Shader "WorldGen/LocalScatter"
                 half3 color=WorldGenCanopyPbr(UniversalFragmentPBR(input,s).rgb,s.albedo,input.bakedGI,s.occlusion,WorldGenCanopyShadow(1,i.position));
                 if(_TreeSurface>.5&&i.plant.y>.5&&i.plant.y<2.5)
                 {Light sun=GetMainLight(input.shadowCoord);sun.shadowAttenuation=WorldGenCanopyShadow(sun.shadowAttenuation,i.position);color+=s.albedo*sun.color*(pow(saturate(dot(-n,sun.direction)),2)*.12)*sun.shadowAttenuation;}
-                color+=SecondaryCelestialLight(n,s.albedo)+CampDiffuseLight(i.position,n,s.albedo);
+                color=(color+SecondaryCelestialLight(n,s.albedo))*_SkyExposure+CampDiffuseLight(i.position,n,s.albedo);
                 float3 fog=_FogColor.rgb;
                 #ifndef UNITY_COLORSPACE_GAMMA
                 fog=SRGBToLinear(fog);
                 #endif
                 fog=VegetationFogLinear(fog);
-                return half4(ApplyPlanetAir(color,i.position,_WorldSpaceCameraPos,fog,VegetationFogDistance(_FogDistance)),1);
+                return half4(lerp(color,ApplyPlanetAir(color,i.position,_WorldSpaceCameraPos,fog,VegetationFogDistance(_FogDistance)),_SkyExposure),1);
             }
             ENDHLSL
         }

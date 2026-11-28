@@ -69,6 +69,8 @@ public sealed partial class LocalTerrainExplorer
                 Check(MovePossession(torch.Id,PossessionPlace.LeftHand),"A finite controlled torch fixture can be held in the cave");
                 Check(PortableFire.Light(torch,true,PlayerRules.SolarDays),"The ordinary portable-fire state lights the held torch");
                 paused=false;yield return Shot("cave-torch");Check(PortableFire.Burning(torch),"The actual torch remains alight underground");
+                var heldProps=new MaterialPropertyBlock();var heldRock=inventoryVisuals[torch.Id].GetComponentsInChildren<Renderer>().First(r=>r.sharedMaterial.HasProperty(CaveSkyId));heldRock.GetPropertyBlock(heldProps);
+                Check(heldProps.GetFloat(CaveSkyId)<.001f,"Held equipment loses outdoor daylight deep inside the cave");
                 Check(MovePossession(torch.Id,PossessionPlace.Ground),"The actual torch can be dropped onto the cave floor");
                 for(int i=0;i<45;i++)yield return null;
                 Check(torch.CaveSystemId==cave.Id&&torch.GroundOffsetM<.4&&MovePossession(torch.Id,PossessionPlace.LeftHand),"A physical dropped torch stays underground and can be picked up again");
@@ -97,6 +99,7 @@ public sealed partial class LocalTerrainExplorer
             {yield return Walk(section.Center(.65),"outward passage "+section.Id);yield return Walk(section.Center(.05),"outward joint "+section.Id);}
             var start=cave.Sections[0];var direction=V.Tangent(start.Start,start.End);var outside=(start.Start-direction*(1.5/frame.RadiusM)).Unit;yield return Walk(outside,"the natural exit to the outdoor terrain");
             UpdateCaves();Check(activeCaveId==0,"Walking out returns to surface support without teleporting");
+            yield return Walk(cave.Sections[0].Center(.18),"back through the mouth from the outdoor terrain");UpdateCaves();Check(activeCaveId==cave.Id,"The natural entrance can also be entered from outside with ordinary collision");
             File.WriteAllLines(Path.Combine(output,"cave-checks.txt"),report);
         }
         finally

@@ -113,6 +113,7 @@ public sealed partial class LocalTerrainExplorer
         }
         if(!caveRestorePending)
             activeCaveId=TryCaveFloor(motion.X,motion.Z,motion.Y-TerrainMotion.EyeHeightM,out _,out _,out var current)?current.Id:0;
+        UpdateCaveObjectLighting();
     }
     bool TryCaveFloor(double x,double z,double feet,out double floor,out double ceiling,out LocalCaveSystem cave)
     {
@@ -156,7 +157,7 @@ public sealed partial class LocalTerrainExplorer
             var s=resident.Source.Sections[0];TerrainHandoff.Coordinates(frame,s.Start,out double ax,out double az);TerrainHandoff.Coordinates(frame,s.End,out double bx,out double bz);
             caveCutStart[index]=new Vector4((float)(ax-originX),(float)frame.SurfaceY(s.Start,s.StartFloorM),(float)(az-originZ),(float)s.WidthM);
             caveCutEnd[index]=new Vector4((float)(bx-originX),(float)frame.SurfaceY(s.End,s.EndFloorM),(float)(bz-originZ),(float)s.HeightM);
-            caveCutRight[index]=new Vector4((float)V.Dot(s.StartRight,frame.East),(float)V.Dot(s.StartRight,frame.North),(float)s.AsymmetryM,0);index++;
+            caveCutRight[index]=new Vector4((float)V.Dot(s.StartRight,frame.East),(float)V.Dot(s.StartRight,frame.North),(float)s.AsymmetryM,(float)s.ProfilePhase);index++;
             var start=transform.TransformPoint(new Vector3((float)(ax-originX),(float)frame.SurfaceY(s.Start,s.StartFloorM),(float)(az-originZ)));
             var end=transform.TransformPoint(new Vector3((float)(bx-originX),(float)frame.SurfaceY(s.End,s.EndFloorM),(float)(bz-originZ)));
             var bounds=new Bounds(start,Vector3.zero);bounds.Encapsulate(end);bounds.Expand((float)Math.Max(s.HeightM*2,s.WidthM*2)+4);

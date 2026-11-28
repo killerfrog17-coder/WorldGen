@@ -232,6 +232,7 @@ public sealed partial class LocalTerrainExplorer
         }
         ApplyLegacyPigment(root,item);
         RegisterPortableFire(root,item);
+        if(layer==30){bool carried=Inventory.Find(item.Id)==item&&Inventory.Carried(item);ApplyCaveSky(root,CaveSky(carried?activeCaveId:item.CaveSystemId,carried?Position:item.Position));}
         root.transform.localScale=new Vector3((float)item.WidthM,(float)item.HeightM,(float)(item.Kind==PossessionKind.TestBag?item.DepthM/.55:item.Kind==PossessionKind.StoneFlake||WoodCrafting.Wood(item)||PortableTechnology.Item(item.Kind)!=null?item.DepthM:item.WidthM));return root;
     }
     void UpdateInventoryVisuals()
