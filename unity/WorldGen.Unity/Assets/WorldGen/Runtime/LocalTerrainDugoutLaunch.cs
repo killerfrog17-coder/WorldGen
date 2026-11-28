@@ -13,18 +13,21 @@ public sealed partial class LocalTerrainExplorer
     bool DugoutPathSite(CampObject boat,double x,double z,bool afloat,out string reason)
     {
         reason="";double a=boat.Heading*Math.PI/180,s=Math.Sin(a),c=Math.Cos(a),low=double.PositiveInfinity,high=double.NegativeInfinity,waterDatum=double.NaN;
+        bool floating=true;double draft=Math.Max(.08,WatercraftDraft(boat,WatercraftLoad)+.02);
         foreach(double dx in new[]{-.5,0,.5})foreach(double dz in new[]{-.5,0,.5})
         {
             double px=x+c*dx*boat.Blueprint.WidthM+s*dz*boat.Blueprint.DepthM,pz=z-s*dx*boat.Blueprint.WidthM+c*dz*boat.Blueprint.DepthM;
             double ground=CampFloor(px,pz);low=Math.Min(low,ground);high=Math.Max(high,ground);var water=SampleMotionWater(px,pz);double depth=water.Surface-ground;
-            if(afloat&&(!double.IsFinite(water.Surface)||depth<Math.Max(.08,WatercraftDraft(boat,WatercraftLoad)+.02)||depth>1.5)){reason="The whole loaded hull needs calm shallow water.";return false;}
+            bool supported=double.IsFinite(water.Surface)&&depth>=draft;floating&=supported;
+            if(afloat&&!supported){reason="The whole loaded hull needs enough calm water to float.";return false;}
             if(double.IsFinite(water.Surface)&&depth>.02)
             {
                 if(Math.Sqrt(water.FlowX*water.FlowX+water.FlowZ*water.FlowZ)>1.2){reason="Choose a slower stretch of water.";return false;}
                 if(double.IsNaN(waterDatum))waterDatum=water.Surface;else if(Math.Abs(waterDatum-water.Surface)>.2){reason="The launch crosses uneven water.";return false;}
             }
         }
-        if(!afloat&&high-low>.4){reason="The canoe needs a gentler bank beneath its whole hull.";return false;}
+        // Once buoyant, the hull follows the water surface rather than the bed.
+        if(!afloat&&!floating&&high-low>.4){reason="The canoe needs a gentler bank beneath its whole hull.";return false;}
         double floor=WatercraftFloor(boat,x,z);var centre=transform.TransformPoint(new Vector3((float)(x-originX),(float)floor+.28f,(float)(z-originZ)));
         int count=Physics.OverlapBoxNonAlloc(centre,new Vector3((float)boat.Blueprint.WidthM*.5f,.26f,(float)boat.Blueprint.DepthM*.5f),watercraftContacts,transform.rotation*Quaternion.Euler(0,(float)boat.Heading,0),1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore);
         if(count==watercraftContacts.Length){reason="The launch path is obstructed.";return false;}
@@ -51,7 +54,7 @@ public sealed partial class LocalTerrainExplorer
             for(int i=1;i<=steps;i++)
             {
                 double t=i/(double)steps,x=bx+(tx-bx)*t,z=bz+(tz-bz)*t;
-                if(CampFloor(x,z)>startGround+.15||Math.Abs(CampFloor(x,z)-startGround)>.65||!DugoutPathSite(boat,x,z,false,out _)){clear=false;break;}
+                if(CampFloor(x,z)>startGround+.15||!DugoutPathSite(boat,x,z,false,out _)){clear=false;break;}
             }
             if(clear){launchTargetX=tx;launchTargetZ=tz;return "";}
         }

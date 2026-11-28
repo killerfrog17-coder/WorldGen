@@ -62,7 +62,7 @@ public sealed partial class LocalTerrainExplorer
                     for(int step=1;step<=steps;step++)
                     {
                         double t=step/(double)steps,x=px+(wx-px)*t,z=pz+(wz-pz)*t,delta=CampFloor(x,z)-CampFloor(px,pz);
-                        if(delta>.15||Math.Abs(delta)>.65||!DugoutPathSite(preview,x,z,false,out _)){corridor=false;break;}
+                        if(delta>.15||!DugoutPathSite(preview,x,z,false,out _)){corridor=false;break;}
                     }
                     if(!corridor)continue;
                     if(DugoutLogReason(axe).Length!=0)continue;timber=tree;canoeHeading=yaw;found=true;
@@ -105,7 +105,7 @@ public sealed partial class LocalTerrainExplorer
                 double angle=direction*Math.PI/8,dx=Math.Sin(angle)*ring*1.5,dz=Math.Cos(angle)*ring*1.5;string rejected="";
                 if(DugoutPathSite(canoe,surveyX+dx,surveyZ+dz,true,out rejected))
                 for(int step=1;step<=(int)Math.Ceiling(ring*1.5/.3);step++)
-                {double t=step/(double)(int)Math.Ceiling(ring*1.5/.3),x=surveyX+dx*t,z=surveyZ+dz*t,delta=CampFloor(x,z)-CampFloor(surveyX,surveyZ);if(delta>.15||Math.Abs(delta)>.65){rejected="bank height delta "+delta;break;}if(!DugoutPathSite(canoe,x,z,false,out rejected))break;}
+                {double t=step/(double)(int)Math.Ceiling(ring*1.5/.3),x=surveyX+dx*t,z=surveyZ+dz*t,delta=CampFloor(x,z)-CampFloor(surveyX,surveyZ);if(delta>.15){rejected="uphill bank height delta "+delta;break;}if(!DugoutPathSite(canoe,x,z,false,out rejected))break;}
                 survey.Add(ring+","+direction+","+rejected);
                 if(rejected.Contains("rocks"))survey.Add("contacts: "+string.Join(";",watercraftContacts.Where(c=>c!=null).Select(c=>c.name+" "+c.bounds).Distinct()));
             }
