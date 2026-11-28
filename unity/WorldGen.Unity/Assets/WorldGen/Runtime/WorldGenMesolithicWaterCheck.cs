@@ -16,9 +16,10 @@ public sealed partial class LocalTerrainExplorer
     {
         void Check(bool ok,string message){if(!ok)throw new InvalidOperationException("MESOLITHIC WATER "+message);report.Add("PASS "+message);Debug.Log("MESOLITHIC WATER PASS "+message);}
         IEnumerator Shot(string name)
-        {bool held=paused;paused=false;UpdateCamera();for(int i=0;i<12;i++)yield return null;yield return new WaitForEndOfFrame();var shot=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),shot.EncodeToPNG());Destroy(shot);paused=held;}
+        {bool held=paused;int bodyMask=humanReviewBodyMask;humanReviewBodyMask=0;paused=false;UpdateCamera();for(int i=0;i<12;i++)yield return null;yield return new WaitForEndOfFrame();var shot=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),shot.EncodeToPNG());Destroy(shot);humanReviewBodyMask=bodyMask;paused=held;}
         void Aim(Vector3 target)
         {for(int i=0;i<5;i++){UpdateHumans();UpdateCamera();var direction=(target-view.transform.localPosition).normalized;heading=Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg;pitch=-Mathf.Asin(direction.y)*Mathf.Rad2Deg;UpdateCamera();}}
+        double originalCraftMultiplier=PlayerRules.Settings.ItemCraftingTimeMultiplier;
         InitializeInventory();Directory.CreateDirectory(output);Application.targetFrameRate=60;
         PlayerRules.Mode=GameMode.Creative;ApplyPlayerMode();humanCamera.Restore(0,false);PlayerRules.Settings.ItemCraftingTimeMultiplier=.002;WeatherControl.Set("clear");
         // Canonical CPU survey of the corrected world: real .792 m timber by
@@ -154,6 +155,6 @@ public sealed partial class LocalTerrainExplorer
         Check(fish.Dead&&fish.Ragdoll!=null&&!fish.FishingTethered&&animals.Count==population&&Wildlife.Individuals.Any(p=>p.Id==spawn.Id&&p.Health==0),"Retrieval lands and records the same whole fish without spawning replacement food or an extra animal");
         campUpdateAt=0;UpdateCamp();var weirOrigin=BlueprintOrigin(weir);landscapeReviewCamera=weirOrigin+new Vector3(3,2.5f,3);landscapeReviewRotation=Quaternion.LookRotation(weirOrigin+Vector3.up*.3f-landscapeReviewCamera.Value,Vector3.up);yield return Shot("mesolithic-fish-weir");landscapeReviewCamera=null;CaptureWildlife();var saved=new PlaySession();StorePlayer(saved);var restored=WorldJson.Read<PlaySession>(WorldJson.Write(saved));restored.Validate();
         Check(restored.Inventory.CollectedNatural.Contains(timber.Id)&&restored.Camp.Objects.Any(c=>c.Id==canoe.Id&&c.Blueprint.Parts.Single().Materials.Single().Id==log.Id)&&restored.Camp.Objects.Any(c=>c.Id==weir.Id)&&restored.Wildlife.Individuals.Any(p=>p.Id==spawn.Id&&p.Health==0),"Full session capture/reload retains timber depletion, original hull, constructed weir and exact caught fish");
-        File.WriteAllLines(Path.Combine(output,"mesolithic-water-checks.txt"),report);paused=false;
+        File.WriteAllLines(Path.Combine(output,"mesolithic-water-checks.txt"),report);PlayerRules.Settings.ItemCraftingTimeMultiplier=originalCraftMultiplier;paused=false;
     }
 }

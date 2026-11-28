@@ -1,0 +1,108 @@
+{
+  "date": "2026-11-27",
+  "kind": "Read-only code integration audit and proposed acceptance; no gameplay implementation or runtime verification",
+  "observed_head": "2f65f0bc",
+  "owner_decisions": {
+    "next_priority": ["Finish Mesolithic checkpoint", "Caves", "Hunting", "Neolithic/Copper"],
+    "vision": "Ordinary toggle enhances all hunting clues and visible animals only. No revelation through terrain, walls, foliage or other cover.",
+    "skills": "No skill gates for this update. A general perception/investigation skill tree is future work; do not implement the tree or a gating framework now.",
+    "scope": "Local evidence and regional/group aggregates, never global per-animal history. No new LLM or advanced NPC hunting."
+  },
+  "existing_systems": [
+    {
+      "source": "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainFauna.cs:338",
+      "hook": "UpdateAnimal; accepted X/Z/Planet assignment near line376",
+      "finding": "Actual animal movement already resolves turning, speed, terrain steps and water before committing its position. Record terrestrial tracks after accepted movement, not from TargetSpeed or intended destination. Teleports, initial placement and tangent-chart rebases must not stamp connecting trails."
+    },
+    {
+      "source": "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainWildlifeGroups.cs:87",
+      "hook": "TickWildlifeGroup accepted group.Position=next; ChooseGroupGoal",
+      "finding": "Locally active coarse groups already move when no detailed actor represents them. Updates are spatially selected and processed under an existing0.75ms budget. Distant groups outside their tracking range do not move here. Saved Home/Position/Goal/Decision are not a route history, and goals depend on habitat/weather/encounters. Do not reconstruct past movement by drawing a line backwards from today's goal."
+    },
+    {
+      "source": "src/WorldGen.Core/WildlifeBehaviour.cs:114",
+      "hook": "WildlifeGroup; WildlifeGroup.Copy/Validate",
+      "finding": "Coarse identity, current position, intent, heading, decision ordinal and clocks exist. No accepted path segments exist. A small retained set of accepted group segments is sufficient for deterministic offscreen passage clues without storing every member's steps."
+    },
+    {
+      "source": "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainBleeding.cs:109",
+      "hook": "DropBloodSign; UpdateCombatBleeding; UpdateBloodSigns",
+      "finding": "Actual wounds emit saved ground blood at0.6–3s intervals. Stationary drops pool into the last spot. Nearby display is capped at1024 signs within65m and updates at most twice per second. Signs expire after3 solar days; current shader has no age fade or rain washout. BloodSign stores position/size/date/kind but no source identity, heading or weather date. Remote wounded records lose blood at their saved position; this code does not generate an offscreen blood route."
+    },
+    {
+      "source": "src/WorldGen.Core/WildlifeState.cs:37",
+      "hook": "WildlifeState.BloodSigns/Groups/Individuals; Copy/Validate",
+      "finding": "Use the current session save boundary. Preserve actual clue identities, dates and source provenance across save/reload; extend deep copy and validation once. Current WildlifeIndividual already saves wounds, body blood, corpse pose and stable identity."
+    },
+    {
+      "source": "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainWildlifeHealth.cs:93",
+      "hook": "RememberAnimal; CaptureWildlife; MergeSavedWildlifeCandidates",
+      "finding": "Injured/notable/dead individuals and physical corpses survive streaming and saving. Reuse those corpses as clues; do not create a second carcass registry or allow vision to regenerate dead animals."
+    },
+    {
+      "source": "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainNature.cs:51",
+      "hook": "AimedCorpse; EnsureAnimalLoot",
+      "finding": "Posed-mesh corpse aiming, actual reach and an identity-keyed harvest ledger already exist. Investigation labels can reuse this real corpse and ledger; visual enhancement must not duplicate loot or bypass reach. No dung, browse-damage or footprint clue system was found."
+    },
+    {
+      "source": "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainFootsteps.cs:96",
+      "hook": "GroundContact; LocalGeology.Surface",
+      "finding": "Existing ground classification distinguishes soil, sand, gravel, stone, organic and snow; footsteps are audio only. Reuse substrate classification for mark strength rather than adding an independent noisy soil sampler. Use SurfaceGround/ExcavatedGround for displayed clues so prepared sunken floors and ramps remain coherent."
+    },
+    {
+      "source": "src/WorldGen.Core/WorldWeather.cs:79",
+      "hook": "WorldWeather.Sample.Between(start,end); SurfaceAt",
+      "finding": "Analytical rain/snow totals already exist for arbitrary bounded date windows. ProceduralWeather.Between allows windows up to366 days; expire short-lived clues before querying longer windows. Clue weather dates must use the weather clock (seasonalYear*365 from LocalTerrainSky.cs:73), not assume PlayerRules.SolarDays is the same clock. This avoids a new weather history or year replay."
+    },
+    {
+      "source": "unity/WorldGen.Unity/Assets/WorldGen/Resources/WorldGenFauna.shader:97",
+      "hook": "Forward fragment after ClipFauna; per-animal MaterialPropertyBlock in UpdateAnimal",
+      "finding": "No investigation highlight exists. Add a bounded tint/rim contribution to the actual forward animal surface. Preserve current part masks, coat alpha, fade, depth test and foliage depth. An extra always-on-top silhouette or projected screen box would violate the owner decision. _Glow currently serves firefly emission, so do not repurpose it."
+    },
+    {
+      "source": "unity/WorldGen.Unity/Assets/WorldGen/Resources/WorldGenBloodTrace.shader:9",
+      "hook": "Existing batched ground-sign draw; default depth test and ground projection",
+      "finding": "Reuse its batched ground geometry approach for blood/track clue display and vision brightness. Keep correct depth occlusion. Nearby geometry limits are separate from logical evidence lifetime."
+    },
+    {
+      "source": "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainWildlifeBehaviour.cs:45",
+      "hook": "WildlifeVisibility; HuntingColumn in LocalTerrainHunting.cs:14",
+      "finding": "Terrain, solid-object and physical grass-column visibility helpers exist for animal perception. Adapt their terrain/cover contract for the player where an inspector label needs LOS; do not reuse an animal observer's eyes as the player's eyes. Renderer.isVisible is only a culling indication. Debug radar intentionally includes coarse/hidden actors and must not power player vision labels."
+    },
+    {
+      "source": "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainProjectiles.cs:104",
+      "hook": "AttachToAnimal; UpdateAttachedProjectiles; saved Possession.AttachedAnimal and ground items",
+      "finding": "Spent projectiles and arrows attached to the actual animal/corpse are existing physical clues. Reuse their real inventory visuals and ownership; highlighting must neither create another item nor reveal the attachment through a hidden animal."
+    },
+    {
+      "source": "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainGroundTrace.cs:9",
+      "hook": "GroundCorrectionTrace",
+      "finding": "This is terrain-publication diagnostics, not animal ground marks. Do not extend it into a gameplay track system."
+    }
+  ],
+  "recommended_slice": {
+    "first_observable_target": "Walk along an actual hoof/paw trail, see its direction and fading blood, follow it to the same wounded animal or corpse. Toggle vision to make those clues and exposed animal pixels legible; hidden animals remain hidden.",
+    "nearby_actual_tracks": "One small saved clue record with stable ID, individual/group provenance, kind, unit-world position, heading, size, substrate, initial strength and creation clocks. Stamp spaced pairs/clusters after accepted terrestrial movement, not every rendered frame or every bone. Flying/swimming animals leave no dry-ground footprints; hard rock receives little or no imprint. Keep model-specific foot-contact animation work out of the first slice.",
+    "offscreen_group_trails": "Retain a short bounded list of accepted movement segments for already active local coarse groups. Deterministically sample passage clusters from immutable group/segment identity and distance ordinal only when querying nearby clues. This remains truthful for groups not currently rendered; it does not invent passage by groups whose route was never advanced. Prefer detailed actor evidence over overlapping coarse evidence for the same source/time interval, and retain that provenance through handoff. A deterministic global wildlife route generator is not currently present and is not needed for this slice.",
+    "other_clues": "Enhance every implemented clue category, including blood, carcasses and spent/attached projectiles. If adding dung or feeding disturbance, create it only at an actual low-frequency rest/forage event or retained group event with substrate/habitat admission. Do not decorate arbitrary terrain with evidence pointing to nonexistent animals. Use one small clue-kind enum/list, not a generic investigation framework.",
+    "weather_aging": "Compute remaining visibility from age, substrate and accumulated natural rain/snow since the clue's weather date using WorldWeather.Sample.Between at the clue's location. Snowfall covers older evidence; washout and maximum age remove it. The player should see approximate freshness, not a precise game timestamp. Forced weather overrides need an explicit small local exposure accumulator during the override; natural past-weather queries cannot account for a manually forced storm.",
+    "vision": "Add an ordinary toggle separate from debug UI, suppress its input while typing/in menus, and show a small active indicator. Use distinct but restrained clue/animal colors and a stable brightness/rim, with no flashing full-screen effect. All detection/inspection is unlocked now. Clue history remains physical evidence when vision is off; toggling must not create, rejuvenate, move or delete it.",
+    "visibility": "Only existing exposed surface fragments receive animal enhancement. Keep normal depth and alpha/foliage masking; show no marker, label, silhouette, distance or hidden position through cover. Screen labels require independent player-eye LOS and cover admission. Ground clues remain grounded and occluded by terrain, buildings and vegetation. Do not remove vegetation or increase draw radius to make vision work.",
+    "bounds": "Start with the existing65m clue-display neighborhood and1024 displayed signs, a fixed retained-clue capacity and short TTL, and a fixed small accepted-segment capacity for local groups. Reuse one mesh/material/property block path and refresh on movement, new evidence, age/weather change or terrain rebase. Exact capacities are initial implementation choices, not measured performance claims. No world scan, per-person global simulation, per-frame full reconstruction or per-clue GameObject.",
+    "future_skill_tree": "Defer it. Keep current clue truth and rendering usable by later general perception/investigation abilities, without introducing skill checks, progression state or an abstraction layer now."
+  },
+  "acceptance": [
+    "An actual moving ground animal leaves directional substrate-appropriate evidence along accepted positions; a standing, airborne, swimming or teleported actor does not leave a connecting footprint trail.",
+    "A locally active coarse group produces the same nearby passage clues before and after rendering admission, save/reload and repeated query; rejected wet/steep moves produce no accepted trail segment.",
+    "A wounded animal's ground blood begins at real wounds, follows actual accepted movement, fades/washes out, and ends at the same saved corpse. Different sources do not merge into one provenance record when drops pool nearby. No invented offscreen blood path is claimed.",
+    "Age and analytical rain/snow windows weaken evidence consistently across a save/load or direct-date visit; no full interval replay and no current storm applied retrospectively to all past time.",
+    "With vision enabled, an exposed animal is legible while a fully hidden animal remains absent behind a hill, solid wall, tree trunk and dense ground cover. Partial occlusion enhances only exposed pixels. Repeat a representative cover case at low and high vegetation settings.",
+    "A clue on a slope, river bank and prepared sunken-house/ramp uses current visible/physical ground; it neither floats above terrain nor appears through a hill or wall.",
+    "The ordinary toggle and inspection work with a new player regardless of skill values; chat/menu input does not toggle vision, and toggling off preserves evidence and existing combat/loot behavior.",
+    "Inspect one actual daylight and one dark/forest visual case early. Then run focused provenance/determinism/weather/save/occlusion checks once; measure representative travel/turning only after fixture readiness and focus are verified."
+  ],
+  "verification": {
+    "performed": ["Read repository code and shader sources", "Wrote this requested JSON recommendation", "Parsed the JSON artifact"],
+    "not_performed": ["Production source edits", "Builds", "GPU work", "Native gameplay/visual tests", "Performance measurements"]
+  }
+}

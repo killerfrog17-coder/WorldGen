@@ -2,17 +2,17 @@
   "title": "Neolithic content and implementation dependencies",
   "date": "2026-11-27",
   "status": "Research and architecture recommendation; no production implementation or build in this task",
-  "scope": "Regional cultivation, animal management, food production and homes using existing local and aggregate systems. No universal historical date, automatic cities, metal industry or global simulation of individual farms.",
+  "scope": "Regional cultivation, animal management, food production, homes and an authorized Copper Age transition using existing local and aggregate systems. No universal historical date, automatic cities, bronze or global simulation of individual farms.",
   "decisions": [
     "Represent cultivation, reproductive herd management and inherited domestication traits separately. Managing wild plants or animals can precede recognizable domestic morphology; neither a planted patch nor a fed captive becomes domestic immediately.",
     "Use regional adoption and food reliance to describe development. Southwest Asian cereals/caprines, East Asian millet/rice and European farming settlements are not one simultaneous package.",
     "Pottery, polished axes, grinding stones, fishing, boats and permanent houses already exist in the game and also occur among hunter-gatherers. Reuse their functions rather than awarding duplicate Neolithic versions.",
     "Retain hunting, gathering and fishing alongside food production. Do not label all permanent villages cities or require Jericho's exceptional tower and enclosure everywhere.",
-    "Keep metallurgy outside the core slice pending owner scope. Occasional native copper objects do not establish ore smelting or a bulk metal economy."
+    "Owner authorized the Copper Age transition and physical feeding, containment, breeding and slaughter with offscreen aggregate livestock stock. Occasional native copper objects still do not establish ore smelting or a bulk metal economy."
   ],
   "observable_first_slice": {
     "crop_delivery": "Acquire real viable grain from an appropriate local seed-bearing plant, sow actual carried mass in a suitable irregular patch, wait through a finite growing season, harvest finite grain and straw, retain seed or consume it. Clean/thresh and grind grain with existing tools, then cook an actual meal with water and fire. NPC households perform the same material-backed work.",
-    "animal_delivery": "Acquire actual local founder animals and maintain a small managed caprine group. Age, sex, food, water, reproductive eligibility and elapsed gestation constrain births. Slaughter yields existing meat/hide/bone through the existing animal chain. This can follow the crop delivery as a second independently usable checkpoint.",
+    "animal_delivery": "Acquire actual local founder animals, feed/water and physically contain a small managed caprine group, breed eligible animals and slaughter selected stock. Age, sex, care and elapsed gestation constrain births. Slaughter yields existing meat/hide/bone through the existing animal chain. Offscreen stock remains bounded aggregate cohorts with saved local deviations; materialized animals must debit those cohorts. This follows crop delivery as a second independently usable checkpoint.",
     "home_delivery": "Reuse round, oval, sunken and free polygon plans. Add real daub or sun-dried mudbrick wall material, retaining timber and vegetation roofs where appropriate. Do not claim a complete Catalhoyuk house until flat accessible roofs, roof entry and ladders are actually playable.",
     "acceptance": [
       "Ordinary player UI acquires and consumes seed; processing seed as food removes its viability. Harvest cannot occur on the planting day and cannot exceed the finite patch stock.",
@@ -76,8 +76,40 @@
     ],
     "optional_or_later_boundary": [
       "Community towers, large enclosure works, collective ritual buildings, cemeteries and region-specific megaliths are contextual projects, not universal farming prerequisites.",
-      "Native copper objects are optional context; smelting, bulk metal tools, horse riding, chariots and urban districts require separate scope."
+      "Copper working and basic smelting/casting are now authorized below. Bronze, horse riding, chariots and urban districts remain outside this bounded update."
     ]
+  },
+  "copper_age_extension": {
+    "authorization": "Owner confirmed both Copper Age content and working physical feed/contain/breed/slaughter livestock with offscreen aggregate stock. Crop core remains the first implementation checkpoint.",
+    "historical_boundary": "Native metal working, ore reduction and molten-metal casting are distinct capabilities. Reduction and melting may occur together in one hot smelt; do not require a speculative low-temperature solid-reduction stage before all casting. Belovode provides secure smelting evidence around 5000 BCE, but its earliest installations are not sufficiently preserved to mandate a universal crucible or bellows sequence. Use one plausible small workshop rather than claim reconstruction of every regional tradition. No tin, bronze, brass, arsenic alloy recipes or iron.",
+    "small_observable_chain": [
+      "Find and extract finite native copper or a real copper-bearing oxidized outcrop. Crush/sort ore using existing hammer and grinding tools. Keep metallic copper separate from ore; track recoverable copper mass/grade.",
+      "Hammer native copper into an awl or blank with an existing hammerstone and working surface. Repeated cold work hardens and eventually risks cracking; a hearth anneal restores workability. Annealing is not melting and does not extract metal from ore.",
+      "Make actual charcoal from real dry wood in a covered, oxygen-limited burn. Existing collectible charcoal scraps may contribute their real mass, but ash is not a sufficient production-scale charcoal supply.",
+      "Charge crushed oxide/carbonate ore and charcoal into a small clay-lined hearth. Supply/tend real airflow using a clay nozzle and blowpipe or a simple hide/wood bellows choice. Successful reduction requires a hot reducing charge, time and consumed fuel; an ordinary pot on a low fire cannot produce copper by elapsed time alone.",
+      "Cool and break the reduced charge, separate finite copper prills from waste, then use the native-metal hammering path or remelt recovered metal in a suitable dry refractory crucible. Pure copper melts at about 1084 C; melting metal is not smelting ore.",
+      "Pour actual molten charge into a dry prepared open mold for an awl blank or small flat axe/adze head. Cool, remove and finish/work-harden; haft through existing wood/binding/adhesive mechanics. Keep spills, oxidation and processing losses bounded by input metal; scrap can be recovered without duplication."
+    ],
+    "terrain_and_acquisition": {
+      "plausible_sites": "Sparse native copper associated with suitable basalt flows/fractures, and malachite/azurite or oxide-bearing weathered copper occurrences in appropriate mineralized rock, including sediment-hosted settings. Visible green carbonate staining can guide prospecting, but green rock is not automatically copper.",
+      "implementation": "Use existing GroundProfile rock families and LocalGeology exposure plus a separately seeded, spatially coherent mineral occurrence descriptor. Basalt or limestone alone must not guarantee ore, and soil Iron is not copper content. Generate one finite local outcrop inventory from its stable site identity; save extracted amounts in the existing local removal/deviation approach. A small deterministic occurrence query is enough; no global per-mine simulation or underground mining framework.",
+      "regional": "Aggregate access to ore, fuel and production knowledge permits local workshops/adoption and exchange; regions without deposits can obtain finite traded metal later rather than spawning ore beside every village."
+    },
+    "reuse_and_minimum_dependencies": [
+      "PaleolithicClay supplies clay shaping, drying and physical firing patterns; add a small crucible/nozzle/mold shape and a credible refractory/temper or heat-resistance requirement. Ordinary earthenware must not silently become guaranteed copper-melting refractory. The existing WorldGenPaleolithicClayHeatCheck is a native verification case, not a production temperature model.",
+      "PaleolithicBinders already defines Charcoal and CollectCharcoal; collection currently consumes AshKg in 0.03 kg scraps. Reuse the item, but add real covered-wood charcoal conversion with fuel mass/yield and saved completion, rather than relabel all ash as charcoal.",
+      "CampState fires currently expose FirePowerKw, fuel and heat dose. Reuse ownership, ignition, actual material burning, weather and saved state; add only a bounded charged-hearth thermal/process state tracking heat, charge, air delivery and reduction progress. Do not build general fluid dynamics, metallurgy solvers or a global furnace tick.",
+      "Portable inventory/recipes and existing point/axe/adze forms provide first functional tools. Native copper and recovered metal can share a mass-backed copper stock item with work state; keep ore, solid metal, molten charge and finished tool meaningfully distinct. No purely cosmetic copper inventory clones.",
+      "Append a few techniques for native working/annealing, charcoal/reducing hearths and melting/casting. Regional event history remains aggregate; nearby workshops and charges are local saved objects with analytic bounded catch-up. Check the combined Neolithic+Copper technique budget against the current 64-bit discovery mask before assigning IDs."
+    ],
+    "first_acceptance": [
+      "Native copper becomes a usable awl through real hammering/annealing without requiring ore smelting.",
+      "A genuine natural ore source plus real charcoal yields less recovered metal than its contained copper; cold, oxidizing or unfueled charges fail honestly.",
+      "Player loads, tends, recovers and pours a charged hearth/crucible through ordinary actions; save/reentry retains exact charge and fuel without duplication.",
+      "A cast, cooled and hafted copper tool works in an existing task; soft copper does not receive universal steel-like performance.",
+      "One native visual review shows the actual outcrop, charcoal/hearth, hot crucible/pour and final tool before expanding forms."
+    ],
+    "source_ids": ["copper_processes", "belovode_smelting", "copper_geology", "native_copper_geology"]
   },
   "sources": [
     {
@@ -145,6 +177,32 @@
       "url": "https://discovery.ucl.ac.uk/id/eprint/1571679/1/Rehren_REVISION%20w%20figs%20EP%20ThR%20RPS.pdf",
       "type": "Primary archaeometallurgical reassessment, Journal of Archaeological Science 2017",
       "supports": "Reassessment of supposed Catalhoyuk smelting evidence finds accidental reduction of copper minerals rather than secure extractive metallurgy. Native copper working must be distinguished from smelting and later metal economies."
+    },
+    {
+      "id": "copper_processes",
+      "url": "https://historicengland.org.uk/images-books/publications/archaeometallurgy-guidelines-best-practice/heag003-archaeometallurgy-guidelines/",
+      "type": "Historic England archaeometallurgy guidance, copper sections 4.1–4.4",
+      "supports": "Pure copper melts at 1084 C. Hammering work-hardens it; annealing below melting restores workability. Charcoal hearths and added air support crucible melting, followed by casting in molds. Its general process evidence supports mechanics, not a claim that every early tradition had identical equipment."
+    },
+    {
+      "id": "belovode_smelting",
+      "url": "https://www.sciencedirect.com/science/article/pii/S0305440310001986",
+      "open_text": "https://edisciplinas.usp.br/pluginfile.php/8744786/mod_resource/content/1/On%20the%20origins%20of%20extractive%20metallurgy_new%20evidence%20from%20Europe%20%28Radivojevic%20et%20al%202010%29.pdf",
+      "type": "Primary copper slag/ore study, Radivojevic et al., Journal of Archaeological Science 2010, doi:10.1016/j.jas.2010.06.012",
+      "supports": "Belovode slag, ore and metal analyses establish copper extraction around the turn of the sixth to fifth millennium BCE. Dedicated crucibles/furnaces were absent from this evidence; a hole-in-ground installation is possible. The authors caution that chemical reduction and physical melting likely overlapped rather than forming a deliberate universal two-stage process."
+    },
+    {
+      "id": "copper_geology",
+      "url": "https://uwaterloo.ca/earth-sciences-museum/educational-resources/articles/copper",
+      "type": "University of Waterloo Earth Sciences Museum geological explanation",
+      "supports": "Copper mineralization occurs in specific geological deposits. Weathering and oxidation can produce malachite/azurite where copper-bearing solutions react with calcium-bearing rocks; native copper also occurs in suitable basalt flow/fracture settings. Supports localized ore provinces and visible weathered occurrences rather than ubiquitous ore."
+    },
+    {
+      "id": "native_copper_geology",
+      "url": "https://pubs.usgs.gov/bul/b1693/html/bull1bcl.htm",
+      "alternate": "https://pubs.usgs.gov/of/1983/0423/report.pdf",
+      "type": "US Geological Survey descriptive model of basaltic/native copper deposits",
+      "supports": "Native copper can occupy basalt flow tops, breccias, vesicles and fractures in suitable rift-associated sequences, with related red-bed sedimentary settings and dispersed stream nuggets. Host rock is only a geological possibility, not proof that every basalt outcrop contains exploitable copper."
     }
   ]
 }

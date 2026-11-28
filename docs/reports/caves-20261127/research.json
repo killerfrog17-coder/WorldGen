@@ -1,0 +1,118 @@
+{
+  "title": "Sparse natural caves and bounded underground integration",
+  "date": "2026-11-27",
+  "status": "Research and existing-code inspection only; no production edits, builds, GPU checks or performance measurements",
+  "owner_priority": "Caves after the Mesolithic checkpoint, hunting next, Neolithic and Copper Age afterward.",
+  "recommendation": "Add sparse, geology-conditioned cave descriptors and locally streamed interior mesh sections behind real entrances. Retain existing surface terrain. Use a bounded three-dimensional entrance cut and shared mesh/collider/support data, not full-world voxels or globally generated tunnel meshes.",
+  "geology": [
+    {
+      "type": "Solution/karst",
+      "admission": "Soluble host rock plus connected fractures/bedding, recharge and a drainage outlet. Initially use suitable limestone provinces; the current coarse RockFamily cannot distinguish chalk, massive limestone, marble, gypsum and salt adequately for every cave class.",
+      "form": "Passages follow joints and bedding rather than isotropic spaghetti. Descending stream passages can meet water-filled lower routes; older routes can remain dry above a lowered drainage level. Mix narrower fissures, irregular tubes, sloping floors, occasional enlarged intersections and localized breakdown.",
+      "entrances": "Exposed former passages in valley/cliff walls, stream sinks near suitable contacts, springs and localized collapse. Do not put a doorway at every limestone rock or require every cave to have two entrances.",
+      "sources": ["bgs_formation", "usgs_formation", "bgs_distribution"]
+    },
+    {
+      "type": "Lava tubes",
+      "admission": "Suitable basaltic flow provinces and downhill flow paths, not every basalt mountain or volcanic biome.",
+      "form": "Shallow sinuous drained flow tunnels, occasional branches, ledges and roof collapse/breakdown. Avoid limestone speleothems as a default lava-tube decoration.",
+      "entrances": "Roof collapses/skylights or collapsed trenches are plausible. A cliff mouth is possible but not the universal entrance model.",
+      "sources": ["nps_lava"]
+    },
+    {
+      "type": "Sea caves and talus shelters",
+      "admission": "Sea caves require exposed rocky shores and wave attack along weaknesses; talus caves require appropriate large fallen blocks in narrow gullies/fractures.",
+      "form": "Short irregular coastal recesses/occasional arches, or angular voids between blocks. These can provide small shelters without pretending they are deep solution systems.",
+      "sources": ["nps_sea", "nps_talus"]
+    }
+  ],
+  "distribution_and_water_limits": [
+    "Cave-bearing rock and human-accessible entrance density are different quantities. BGS demonstrates strong variation even among limestone aquifers. Do not translate the US karst land percentage into a percentage of terrain containing walkable caves.",
+    "Use broad, stable province eligibility and sparse deterministic system seeds, then validate actual local host rock, cover, exposure and hydrologic setting. Keep many provinces and most candidate sites empty; do not invent a universal measured entrances-per-square-kilometre rate from these sources.",
+    "A cave may extend below a water table and contain sumps. For the first walkable slice choose a naturally dry upper passage and represent a finite lower pool or blocked/flooded continuation when supported. Do not silently make all deep voids dry or allow ocean water to pass through arbitrary rock.",
+    "Existing soil WaterTableCm describes shallow habitat wetness; it is not a surveyed three-dimensional karst aquifer. Use surface river/lake/ocean levels and local relief to constrain an explicitly approximate cave drainage datum. Regional perched systems and fossil levels need modest local parameters, not a global groundwater solver.",
+    "Current climate alone cannot reproduce ancient cave formation. Treat plausible established geology and old drainage levels as deterministic geological descriptors; do not simulate erosion millennia during player loading."
+  ],
+  "existing_code_constraints": [
+    {
+      "area": "Surface representation",
+      "files": ["src/WorldGen.Presentation/LocalTerrainMesh.cs", "src/WorldGen.Presentation/TerrainContactSurface.cs", "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainScatter.cs"],
+      "finding": "The main terrain is a height field. SurfaceGround resolves resident triangles then the analytic Ground fallback; terrain contact chooses the upper surface. These remain correct for surface vegetation and actors, but cannot identify stacked underground floors."
+    },
+    {
+      "area": "Existing excavation",
+      "files": ["unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainExcavations.cs", "unity/WorldGen.Unity/Assets/WorldGen/Resources/WorldGenLocalTerrain.shader"],
+      "finding": "Prepared dwelling outlines upload bounded XZ polygon masks; the terrain shader clips every surface fragment inside the polygon, without a vertical limit. ExcavatedGround substitutes one floor/ramp. Reuse the invalidation and bounded-mask pattern, not this column cut or single floor unchanged for cave mouths."
+    },
+    {
+      "area": "Player and NPC movement",
+      "files": ["src/WorldGen.Presentation/LocalTerrainNavigation.cs", "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainSolidScatter.cs", "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainNpcNavigation.cs", "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainLivingHumans.cs"],
+      "finding": "TerrainMotion accepts a two-coordinate floor delegate and an existing bounded SolidContact callback. PlayerSolidGround begins at SurfaceGround and takes Math.Max with solid ray hits, so an underground actor would be lifted to the surface. NPC floor, slope, sight and solid resolution also assume surface height. A height/space-aware underground support query is necessary; swapping the global SurfaceGround would incorrectly move trees and surface fauna underground."
+    },
+    {
+      "area": "Physics and save/load",
+      "files": ["unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainInventoryPhysics.cs", "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainExplorer.cs", "src/WorldGen.Core/PlaySession.cs"],
+      "finding": "Loose-item collision builds small height-field floor colliders from SurfaceGround. Item offsets are relative to Ground. Player session capture clamps ordinary HeightAboveGround to nonnegative, startup clamps it to eye height, and PlaySession rejects negative ordinary height. Underground saves therefore need an explicit space/section identity plus true vertical position; an unchanged save would restore the player above ground."
+    },
+    {
+      "area": "Rock appearance and lighting",
+      "files": ["unity/WorldGen.Unity/Assets/WorldGen/Resources/WorldGenLocalScatter.shader", "unity/WorldGen.Unity/Assets/WorldGen/Resources/WorldGenCliffSurface.hlsl", "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainScatter.cs"],
+      "finding": "Existing cliff/rock arrays and triplanar material logic can texture inward-facing cave meshes. The scatter shader already has shadow/depth passes and camp light, but also outdoor ambient, celestial light and atmospheric fog. Caves need explicit interior daylight/ambient attenuation and local light behavior; enclosing geometry alone does not remove unshadowed sky ambient or secondary celestial contribution."
+    }
+  ],
+  "smallest_adequate_architecture": [
+    {
+      "step": 1,
+      "change": "A deterministic local cave-system descriptor keyed by stable planet/province identity: type, host rock, section graph, entrance volumes, section bounds and drainage information. Use immutable analytic passage/room descriptors with stable IDs. Query only eligible nearby provinces through the current terrain planning work; no per-person/global cave history."
+    },
+    {
+      "step": 2,
+      "change": "Generate only nearby graph sections into irregular passage/room boundary meshes and matching walkable/collision triangles on background CPU work. Start with a few connected spline sections and deliberately joined chambers, avoiding intersecting unsealed tubes. Global planet addresses/local frames preserve origin-shift identity. Shared endpoint rings and bounds prevent seams across independently loaded sections."
+    },
+    {
+      "step": 3,
+      "change": "At a validated entrance, clip only the terrain fragments within a bounded oriented 3D throat volume; provide a tightly joined collar/interior mesh. Apply the same hole to terrain support, aim/occlusion traces and any collision geometry. Bind cuts only to overlapping near tile materials with a zero-work path elsewhere, rather than loop all cave entrances in every landscape fragment. Suppress only vegetation rooted inside the actual mouth, retaining canopy above a deep passage."
+    },
+    {
+      "step": 4,
+      "change": "Publish mouth cut, interior collar, floor/wall/ceiling colliders and support data together after preparation. Keep the previous complete terrain state until replacement is ready. Prefetch from the visible entrance before an actor can reach it; do not expose a black unready void or let an actor fall into unloaded geometry. Reuse the existing staged publication/cancellation pattern, not an extra world-loading screen."
+    },
+    {
+      "step": 5,
+      "change": "Add an actor support query taking horizontal position, current feet height and current space/section. In a cave, select the reachable floor below that actor, with wall/ceiling capsule collision through the existing SolidContact path; permit portal transitions only through open connected mouths. Keep outdoor support unchanged. Use the same canonical sections for NPC route/line-of-sight, item/projectile collision and cave water queries."
+    },
+    {
+      "step": 6,
+      "change": "Persist player/camp/item underground space identity and vertical position plus local deviations. Generate unchanged natural geometry deterministically. Save modified sections, construction, removed rock and finite extracted resources only when edited; never recreate mined contents on reentry. Interior climate/shelter, fire and portable torches reuse existing systems with cave exposure/light rules."
+    }
+  ],
+  "large_modified_spaces_boundary": {
+    "support_now": "Section identities, arbitrary 3D room bounds and explicit portals must not assume one floor or a tiny maximum total cave length. A room can later be a natural chamber, excavated hall or built structure, with stacked levels and stairs/shafts connecting spaces.",
+    "defer": "Do not generate Moria/Erebor-scale halls naturally to prove extensibility, or implement a city simulator, global voxel field, arbitrary whole-mountain boolean engine or massive edit system now. Future engineered spaces can supply section meshes and local edits through the same support/portal/save contract.",
+    "streaming": "Bound resident mesh/collider work by visible/reachable sections, with portal/frustum culling and coarse distant shells for genuinely long sightlines. Total connected space may be large while the active working set stays small. Large open halls still need real LOD/occlusion and measured budgets; a portal graph alone does not make a million-triangle visible hall free."
+  },
+  "first_observable_slice": {
+    "delivery": "One naturally admitted dry limestone cave with an actual cliff/valley mouth, a short irregular passage, a bend and one modest chamber. Walk from daylight into real darkness, light/carry a torch, collide with floor/walls/ceiling, place a camp/item and save/reload inside, then walk out through the same opening. Include a nearby ineligible-rock control with no cave. A later representative lava tube validates the second geological rule.",
+    "avoid": "No teleport-only interior, painted dark doorway, universal dungeon rooms, mandatory loot, infinite resources, one giant hidden mesh per planet, all-caves-on-world-load work or surface-floor snapping.",
+    "checks": [
+      "Descriptor/entrance identity agrees across tile borders, origin changes, query order and save/reentry; actual mouth mesh/cut and walking collision agree.",
+      "Player can stand underground while a surface actor directly above stays on the surface. Ceiling collision works; dropped items, aim/E interactions and projectiles resolve the same interior.",
+      "Save inside preserves exact space and height, camp inventory and finite removed stock. Exit/reentry and section retirement leave no stale cut, collider or light state.",
+      "Inspect entrance seam, chamber material/shape and daylight-to-torch transition in the native player. Geological parameters alone are not evidence of acceptable art.",
+      "Before claiming no FPS/loading regression, measure the same surface approach/travel/turning fixture with and without nearby caves after readiness settles, plus one cave traversal and first approach. Record worker generation, main-thread upload/collider-cook stalls and resident memory; no performance claim is currently established."
+    ]
+  },
+  "implementation_limits": [
+    "Choose explicit per-section mesh/collider and per-frame publication budgets after a small native case; do not invent a zero-cost guarantee or load an entire deep system when one mouth becomes visible.",
+    "Use bounded local geometry and perhaps local implicit meshing at complex joins only if necessary; fullworld signed-distance fields are unnecessary for the first slice.",
+    "Natural floods, water-table transients, cave ecology, arbitrary digging and underground settlements can follow after support/render/save continuity works. Initial realistic generation is not a claim of a validated hydrogeologic simulation."
+  ],
+  "sources": [
+    {"id":"bgs_formation","url":"https://www2.bgs.ac.uk/mendips/caveskarst/caveform.htm","institution":"British Geological Survey","supports":"Limestone dissolution follows joints, bedding and fractures. Mendip sinks connect through descending passages and water-table routes to springs; lower drainage can abandon older dry passages. Passage styles depend on bedding/fractures, with breakdown and sediment modifying them."},
+    {"id":"usgs_formation","url":"https://pubs.usgs.gov/gip/7000072/report.pdf","institution":"US Geological Survey, How Caves Form","supports":"Solution caves form part of underground drainage. Carbon dioxide-bearing water dissolves carbonate along openings; the water table bounds the saturated zone. Supports hydrologic constraints rather than arbitrary dry void placement."},
+    {"id":"bgs_distribution","url":"https://www.bgs.ac.uk/groundwater/water-resources/groundwater-resources-in-the-uk/karst-aquifers/","institution":"British Geological Survey","supports":"Accessible cave development varies sharply among soluble-rock formations. Extensive Carboniferous limestone caves contrast with much less cave development in English chalk and some other limestones, despite smaller dissolutional pathways. Limestone alone is not a sufficient density rule."},
+    {"id":"nps_lava","url":"https://www.nps.gov/subjects/caves/lava-caves-or-tubes.htm","institution":"US National Park Service","supports":"Lava flows can roof over and drain, leaving tunnels. Most lava tubes are shallow with more frequent collapse entrances; later flows can bury or fill them. Supports flow-conditioned tubes and skylights rather than arbitrary basalt dungeons."},
+    {"id":"nps_sea","url":"https://www.nps.gov/subjects/caves/sea-or-littoral-caves.htm","institution":"US National Park Service","supports":"Wave erosion enlarges faults, fractures and weak layers in rocky coasts or lakeshores, across many rock types. Continued erosion can make arches and later stacks. Coastal caves need actual wave-exposed rock settings."},
+    {"id":"nps_talus","url":"https://www.nps.gov/pinn/learn/nature/cave.htm","institution":"US National Park Service, Pinnacles","supports":"Talus caves are voids between large fallen blocks wedged in narrow canyons/fractures. Mechanical block structure and breakdown differ from solution caves; water erosion can affect support and passage form."}
+  ]
+}
