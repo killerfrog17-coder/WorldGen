@@ -44,9 +44,11 @@ public sealed partial class LocalTerrainExplorer
                 // Preview only the natural bank: no inventory item or boat is
                 // moved here to manufacture a usable timber-to-water route.
                 double px=bx-Math.Sin(a)*.8,pz=bz-Math.Cos(a)*.8;
-                for(int direction=0;direction<16&&!found;direction++)for(int ring=2;ring<=4&&!found;ring++)
+                // Hull orientation and the direction it slides are independent:
+                // on a narrow bank the boat often needs to move partly sideways.
+                for(int direction=0;direction<8&&!found;direction++)for(int toward=0;toward<16&&!found;toward++)for(int ring=1;ring<=4&&!found;ring++)
                 {
-                    double yaw=((direction+6)%16)*22.5,r=yaw*Math.PI/180,wx=px+Math.Sin(r)*ring*1.5,wz=pz+Math.Cos(r)*ring*1.5;var water=SampleMotionWater(wx,wz);
+                    double yaw=((direction+3)%8)*45,r=yaw*Math.PI/180,launchAngle=((toward+9)%16)*Math.PI/8,wx=px+Math.Sin(launchAngle)*ring*1.5,wz=pz+Math.Cos(launchAngle)*ring*1.5;var water=SampleMotionWater(wx,wz);
                     if(!double.IsFinite(water.Surface)||water.Surface-CampFloor(wx,wz)<.3||water.Surface-CampFloor(wx,wz)>1.2)continue;
                     if(!WatercraftSite(smallest,new Vector3((float)(wx-originX),(float)water.Surface,(float)(wz-originZ)),(float)yaw,out _))continue;
                     bool dry=true;double low=double.PositiveInfinity,high=double.NegativeInfinity;
