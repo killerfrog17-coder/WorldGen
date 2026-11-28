@@ -30,7 +30,8 @@ public sealed partial class LocalTerrainExplorer
         var keyboard=InputSystem.AddDevice<Keyboard>();var mouse=InputSystem.AddDevice<Mouse>();TestKeyboard(keyboard);keyboard.MakeCurrent();mouse.MakeCurrent();
         if(mouseWasEnabled)InputSystem.DisableDevice(previousMouse);
         var background=InputSystem.settings.backgroundBehavior;InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
-        bool previousPaused=paused;SetInventoryOpen(false);humanCamera.Restore(0,false);WeatherControl.Set("clear");PlayerRules.SetLocalSolarHour(11,Math.Atan2(Position.Y,Position.X)*180/Math.PI);SetDaylight(LocalSolarHour,skyYear);debugOpen=false;
+        bool resuming=Environment.GetCommandLineArgs().Contains("--worldgen-cave-resume");
+        bool previousPaused=paused;SetInventoryOpen(false);humanCamera.Restore(0,false);WeatherControl.Set("clear");if(!resuming)PlayerRules.SetLocalSolarHour(11,Math.Atan2(Position.Y,Position.X)*180/Math.PI);SetDaylight(LocalSolarHour,skyYear);debugOpen=false;
         IEnumerator Shot(string name)
         {bool held=paused;paused=false;UpdateCamera();for(int i=0;i<18;i++)yield return null;yield return new WaitForEndOfFrame();var shot=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),shot.EncodeToPNG());Destroy(shot);paused=held;}
         Vector3 Point(V p,double elevation){TerrainHandoff.Coordinates(frame,p,out double x,out double z);return new Vector3((float)(x-originX),(float)frame.SurfaceY(p,elevation),(float)(z-originZ));}
@@ -44,10 +45,10 @@ public sealed partial class LocalTerrainExplorer
         }
         try
         {
-            bool resuming=Environment.GetCommandLineArgs().Contains("--worldgen-cave-resume");
             if(resuming)
             {
                 Check(activeCaveId==cave.Id&&Math.Abs(motion.Y-frame.SurfaceY(Position,playState.CaveEyeElevationM))<.12,"A fresh scene restores the saved underground eye height without raising the player to the roof");
+                Check(PortableFire.Burning(Inventory.Find("cave-review-torch"))&&Camp.Objects.Any(c=>c.CaveSystemId==cave.Id&&c.Kind==CampKind.Fire&&c.Burning),"A fresh scene preserves the actual torch, hearth and saved clock without an artificial time jump");
                 yield return Shot("cave-resumed");
             }
             else
@@ -87,7 +88,7 @@ public sealed partial class LocalTerrainExplorer
                 var kindling=PortableTechnology.Create(PossessionKind.KindlingBundle,Position);SetCraftWorkArea(kindling);Inventory.Items.Add(kindling);ClaimPlayerItem(kindling);AddCampMaterial(hearth,kindling);
                 Check(PortableFire.Ignite(hearth,torch)&&hearth.Burning,"Finite kindling and carried flame light an actual cave hearth");
                 pitch=35;UpdateCamera();campUpdateAt=0;UpdateCamp();yield return Shot("cave-camp");
-                var saved=new PlaySession();StorePlayer(saved);saved.Settings=PlayerRules.Settings.Copy();var loaded=WorldJson.Read<PlaySession>(WorldJson.Write(saved));loaded.Validate();
+                var saved=PlayerRules.Copy();StorePlayer(saved);var loaded=WorldJson.Read<PlaySession>(WorldJson.Write(saved));loaded.Validate();
                 Check(loaded.CaveSystemId==cave.Id&&Math.Abs(loaded.CaveEyeElevationM-saved.CaveEyeElevationM)<1e-9&&loaded.Inventory.Find(torch.Id)!=null,"Current session round-trip preserves cave identity, absolute eye height and actual held torch");
                 Check(loaded.Camp.Objects.Any(c=>c.Id==bed.Id&&c.CaveSystemId==cave.Id)&&loaded.Camp.Objects.Any(c=>c.Id==hearth.Id&&c.CaveSystemId==cave.Id&&c.Burning),"Current session round-trip preserves underground bedding and the material-backed hearth");
                 File.WriteAllText(Path.Combine(output,"cave-session.json"),WorldJson.Write(loaded));
