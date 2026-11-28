@@ -30,7 +30,7 @@ public sealed partial class LocalTerrainExplorer
             // Isolate its actual game view from every bootstrap screen camera,
             // not only whichever camera currently owns the MainCamera tag.
             var cameras=FindObjectsByType<Camera>(FindObjectsInactive.Include,FindObjectsSortMode.None);
-            File.WriteAllLines(Path.Combine(output,name+"-all-cameras.txt"),cameras.Select(c=>"id="+c.GetInstanceID()+" name="+c.name+" actualView="+(c==view)+" enabled="+c.enabled+" active="+c.gameObject.activeInHierarchy+" tag="+c.tag+" depth="+c.depth+" display="+c.targetDisplay+" rect="+c.rect+" target="+(c.targetTexture==null?"screen":c.targetTexture.name)+" mask="+c.cullingMask+" world="+c.transform.position+" forward="+c.transform.forward));
+            File.WriteAllLines(Path.Combine(output,name+"-all-cameras.txt"),cameras.Select(c=>"id="+c.GetEntityId()+" name="+c.name+" actualView="+(c==view)+" enabled="+c.enabled+" active="+c.gameObject.activeInHierarchy+" tag="+c.tag+" depth="+c.depth+" display="+c.targetDisplay+" rect="+c.rect+" target="+(c.targetTexture==null?"screen":c.targetTexture.name)+" mask="+c.cullingMask+" world="+c.transform.position+" forward="+c.transform.forward));
             var otherScreenCameras=cameras.Where(c=>c!=view&&c.enabled&&c.targetTexture==null).ToArray();
             bool viewEnabled=view.enabled;var viewTarget=view.targetTexture;int viewDisplay=view.targetDisplay;var viewRect=view.rect;
             foreach(var other in otherScreenCameras)other.enabled=false;view.enabled=true;view.targetTexture=null;view.targetDisplay=0;view.rect=new Rect(0,0,1,1);
