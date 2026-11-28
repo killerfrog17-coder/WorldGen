@@ -77,5 +77,7 @@
   ],
   "reportOpenedChromeLeftmost": true,
   "selectedSlot": "slot-b",
-  "nativeChecks": 17
+  "nativeChecks": 17,
+  "rawNativeLogSha256": "c89b16137f1db2023a97bec02773b578630f5fe8256c90d06a3edeee4574097b",
+  "reportLogNormalization": "Line endings/trailing whitespace normalized; message content unchanged. Raw original remains in the native case."
 }
