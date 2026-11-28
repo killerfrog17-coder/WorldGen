@@ -88,6 +88,8 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         if(now<initialCoverageCheckAt||error.Length>0)return;initialCoverageCheckAt=now+.1;
         if(!HasInitialViewCoverage())return;
         initialViewReady=true;paused=initialPriorPaused;
+        sortedBackdropRevision=-1;
+        PrepareWalkingSampler(motion.X,motion.Z);
         // Reveal only the neighbourhood whose ground and forest were admitted.
         // The normal coverage-driven fog expands as surrounding chunks arrive.
         renderedStreamingFog=streamedFog=Math.Min(viewDistance*.98,InitialEntryRadius);SetFog();
@@ -160,10 +162,12 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     void PrepareWalkingSampler(double x,double z)
     {
         if(walkingPreparation!=null||Time.realtimeSinceStartupAsDouble<nextWalkingPreparation)return;
-        double speed=Math.Sqrt(streamingVX*streamingVX+streamingVZ*streamingVZ);if(speed<20)return;
+        double speed=Math.Sqrt(streamingVX*streamingVX+streamingVZ*streamingVZ);
+        bool expandStart=InitialViewReady&&walkingPatch!=null&&walkingPatch.HalfExtentM*HorizontalScale<2048;
+        if(speed<20&&!expandStart)return;
         nextWalkingPreparation=Time.realtimeSinceStartupAsDouble+.15;
-        double lead=Math.Min(1000,speed*.9);var target=frame.Position(x+streamingVX/speed*lead,z+streamingVZ/speed*lead);
-        if(walkingPatch!=null&&(target-walkingPatch.Center).Length*terrain.RadiusM*HorizontalScale<400)return;
+        double lead=Math.Min(1000,speed*.9);var target=expandStart?frame.Position(x,z):frame.Position(x+streamingVX/speed*lead,z+streamingVZ/speed*lead);
+        if(!expandStart&&walkingPatch!=null&&(target-walkingPatch.Center).Length*terrain.RadiusM*HorizontalScale<400)return;
         var model=terrain;double extent=2048/HorizontalScale;var token=cancellation.Token;
         walkingPreparationGeneration=generation;walkingPreparationAt=Time.realtimeSinceStartupAsDouble;
         walkingPreparation=Task.Run(()=>{token.ThrowIfCancellationRequested();var patch=model.Patch(target,extent);patch.RiverSpans();patch.Elevation(target);token.ThrowIfCancellationRequested();return patch;},token);
@@ -183,7 +187,8 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
             }
             else walkingPreparation=null;
         }
-        if(walkingPatch==null||(at-walkingPatch.Center).Length*terrain.RadiusM>500/HorizontalScale)walkingPatch=terrain.Patch(at,2048/HorizontalScale);
+        double walkingReach=walkingPatch==null?0:Math.Min(500,walkingPatch.HalfExtentM*HorizontalScale*.25);
+        if(walkingPatch==null||(at-walkingPatch.Center).Length*terrain.RadiusM*HorizontalScale>walkingReach)walkingPatch=terrain.Patch(at,(InitialViewReady?2048:128)/HorizontalScale);
         if(WorldGenPerformance.IndexedWalkingRivers)walkingPatch.RiverSpans();
         double elevation=WorldGenPerformance.Original?walkingPatch.Sample(at).ElevationM:walkingPatch.Elevation(at);double height=frame.SurfaceY(at,elevation);
         groundMemoElevation=elevation;

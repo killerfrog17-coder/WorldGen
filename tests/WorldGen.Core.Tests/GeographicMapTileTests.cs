@@ -47,6 +47,11 @@ static class GeographicMapTileTests
         Check(!unresolved.Task.IsCompleted&&cachedOnly.Length==wanted.Length&&withoutSampler.Built==0&&withoutSampler.DiskHits==wanted.Length,"Cached tiles publish within five seconds while the terrain sampler remains unresolved, skipping leading disk misses");
         Check(cold.All(x=>cachedOnly.Any(y=>x.Key.Equals(y.Key)&&x.SpacingM==y.SpacingM&&x.Fields.SequenceEqual(y.Fields)&&x.Colors.SequenceEqual(y.Colors)&&x.Rivers.SequenceEqual(y.Rivers))),"Unresolved-sampler cache reads retain the exact geographic, colour and river payload");
         var channel=terrain.Hydrology.Channels.OrderByDescending(c=>c.WidthM).First();TerrainMapViewport.Degrees(terrain.Amplification.RiverPoint(channel.From,.5),out double rlat,out double rlon);
+        foreach(var point in new[]{p,terrain.Amplification.RiverPoint(channel.From,.5)})
+        {
+            var small=terrain.Patch(point,128/.1).Sample(point);var large=terrain.Patch(point,2048/.1).Sample(point);
+            Check(small.ElevationM==large.ElevationM&&small.WaterSurfaceM.Equals(large.WaterSurfaceM)&&small.WaterKind==large.WaterKind,"Starting neighbourhood and full walking patch return identical coastal/river ground and water");
+        }
         var riverKey=new GeographicMapKey(level,(int)((rlon+180)/360*(2*rows)),Math.Min(rows-1,(int)((90-rlat)/180*rows)));
         var rivers=GeographicMapRivers.Build(w,terrain,riverKey,cold[0].SpacingM,CancellationToken.None);
         Check(rivers.Length>0&&rivers.Length<=5120&&rivers.Length%5==0&&rivers.All(float.IsFinite),"Indexed canonical river sampling produces bounded, finite visible geometry");

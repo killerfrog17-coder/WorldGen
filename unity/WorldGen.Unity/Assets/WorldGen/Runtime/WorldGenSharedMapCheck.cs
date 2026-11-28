@@ -12,12 +12,27 @@ public sealed partial class WorldGenRuntime
     IEnumerator CheckSharedWorldMap()
     {
         string output=Argument("--worldgen-output","");Directory.CreateDirectory(output);AudioListener.volume=0;
-        QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
-        Screen.SetResolution(1440,900,FullScreenMode.Windowed);
+        QualitySettings.vSyncCount=0;Application.targetFrameRate=60;Application.runInBackground=true;
+        if(!Environment.GetCommandLineArgs().Contains("--worldgen-review-hidden"))Screen.SetResolution(1440,900,FullScreenMode.Windowed);
         var checks=new List<string>();var receipts=new List<string>();var errors=new List<string>();
+        bool hiddenReview=Environment.GetCommandLineArgs().Contains("--worldgen-review-hidden");
         Application.LogCallback record=(m,t,k)=>{if(k==LogType.Error||k==LogType.Exception)errors.Add(m);};Application.logMessageReceived+=record;
-        void Check(bool ok,string text){checks.Add((ok?"PASS ":"FAIL ")+text);File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);if(!ok){Debug.LogError(text);Application.Quit(1);throw new InvalidOperationException(text);}}
-        IEnumerator Shot(string name){yield return new WaitForEndOfFrame();var image=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),image.EncodeToPNG());Destroy(image);}
+        void Check(bool ok,string text){checks.Add((ok?"PASS ":"FAIL ")+text);File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);if(!ok){File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts.Concat(new[]{SharedMapDiagnostics}));Debug.LogError(text);Application.Quit(1);throw new InvalidOperationException(text);}}
+        Texture2D MapFrame()
+        {
+            var target=RenderTexture.GetTemporary(1440,900,24);var previous=RenderTexture.active;var priorTarget=cameraView.targetTexture;
+            var image=new Texture2D(1440,900,TextureFormat.RGB24,false);
+            try{cameraView.targetTexture=target;cameraView.Render();RenderTexture.active=target;image.ReadPixels(new Rect(0,0,1440,900),0,0);image.Apply();return image;}
+            finally{cameraView.targetTexture=priorTarget;RenderTexture.active=previous;RenderTexture.ReleaseTemporary(target);}
+        }
+        IEnumerator Shot(string name)
+        {
+            if(hiddenReview&&terrainExplorer!=null&&!SharedWorldMapActive){terrainExplorer.Capture(Path.Combine(output,name+".png"));yield break;}
+            if(hiddenReview)yield return null;else yield return new WaitForEndOfFrame();
+            var image=hiddenReview?MapFrame():ScreenCapture.CaptureScreenshotAsTexture();var pixels=image.GetPixels32();
+            Check(pixels.Any(p=>!p.Equals(pixels[0])),"Captured frame contains actual rendered geography");
+            File.WriteAllBytes(Path.Combine(output,name+".png"),image.EncodeToPNG());Destroy(image);
+        }
         IEnumerator Detail()
         {
             double started=Time.realtimeSinceStartupAsDouble,end=started+(Environment.GetCommandLineArgs().Contains("--worldgen-cached-map-check")?5:45);yield return null;
@@ -39,9 +54,12 @@ public sealed partial class WorldGenRuntime
         play.Mode=GameMode.Spectator;if(!entryCheck)play.Settings.HorizontalScale=.1;
         if(Environment.GetCommandLineArgs().Contains("--worldgen-cached-map-check"))
         {
+            double cachedMapStarted=Time.realtimeSinceStartupAsDouble;
             yield return Detail();
-            Check(geographicTiles.DiskHits>0&&geographicTiles.Built==0,"Cached geographic detail reaches the actual map renderer within five seconds without regenerating terrain");
-            yield return Shot("cached-map-complete");File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts);Application.logMessageReceived-=record;Application.Quit(0);yield break;
+            yield return Shot("cached-map-complete");double renderedSeconds=Time.realtimeSinceStartupAsDouble-cachedMapStarted;
+            receipts.Add("All cached detail actually rendered/captured in "+renderedSeconds.ToString("F3")+"s");
+            Check(renderedSeconds<5&&geographicTiles.DiskHits>0&&geographicTiles.Built==0,"Cached geographic detail reaches the actual map renderer within five seconds without regenerating terrain");
+            File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts);Application.logMessageReceived-=record;Application.Quit(0);yield break;
         }
         if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated"))Check(ReferenceEquals(terrainSnapshotWorld,world)&&File.Exists(terrainSnapshotPath),"Fresh generation retains the same completed planet for terrain/history workers instead of regenerating its recipe");
         selectedCell=Enumerable.Range(0,world.Surface.Cells.Length).Where(i=>world.ElevationM[i]>10&&world.ElevationM[i]<900&&Math.Abs(world.Surface.Cells[i].Position.Z)<.85&&world.Surface.Cells[i].Neighbors.Any(j=>world.ElevationM[j]<0)).First();
@@ -59,7 +77,8 @@ public sealed partial class WorldGenRuntime
         }
         if(entryCheck)
         {
-            yield return new WaitForEndOfFrame();double entrySeconds=Time.realtimeSinceStartupAsDouble-entryStarted;
+            if(hiddenReview&&terrainExplorer!=null&&terrainExplorer.InitialViewReady)terrainExplorer.Capture(null);else yield return new WaitForEndOfFrame();
+            double entrySeconds=Time.realtimeSinceStartupAsDouble-entryStarted;
             File.WriteAllText(Path.Combine(output,"entry-time.txt"),entrySeconds.ToString("F3")+" seconds from the actual Random land entry choice to the first playable rendered frame\n"+terrainExplorer?.EntryReadinessState+"\nentry error="+worldEntryError);
             if(terrainExplorer!=null&&terrainExplorer.InitialViewReady)yield return Shot("00-first-playable");
             if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated"))File.Copy(terrainSnapshotPath,Path.Combine(output,"generated"+Path.GetExtension(terrainSnapshotPath)),true);

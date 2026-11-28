@@ -25,6 +25,16 @@ public sealed partial class WorldGenRuntime
     World localTerrainWorld;
     double localTerrainScale;
     CancellationTokenSource localTerrainCancellation;
+    ResourceRequest[] localStartingArt;
+    void PrepareLocalStartingArt()
+    {
+        if(localStartingArt!=null)return;
+        localStartingArt=new[]{Resources.LoadAsync<LocalTerrainArtSet>("LocalTerrainArtSet"),
+            Resources.LoadAsync<WorldGenHumanLibrary>("HumanAppearance/Library"),
+            Resources.LoadAsync<WorldGenHumanMotionBank>("HumanKimodo/Library"),
+            Resources.LoadAsync<WorldGenHumanDetailLibrary>("HumanDetail/Library"),
+            Resources.LoadAsync<Texture2D>("GroundGrassV2"),Resources.LoadAsync<Texture2D>("GroundMossV1"),Resources.LoadAsync<Texture2D>("GroundLichenV1")};
+    }
     V terrainPickedPosition; int terrainPickedCell = -1, terrainReturnFrame = -1; World terrainPickedWorld;
     bool CanExploreTerrain => worldReady && !Busy && world != null && humanStep == null;
     bool CanRequestTerrain => worldReady && !Busy && world != null && !enteringTerrain;
@@ -43,6 +53,7 @@ public sealed partial class WorldGenRuntime
         if(world==null||!worldReady)return;
         if (!ReferenceEquals(localTerrainWorld, world) || localTerrainScale!=play.Settings.HorizontalScale || localTerrainTask == null || localTerrainTask.IsCanceled || localTerrainTask.IsFaulted || terrainMeshProcess?.PreparationFailed==true)
         {
+            PrepareLocalStartingArt();
             StartCoroutine(LocalTreeTextures.Prepare());
             localTerrainCancellation?.Cancel(); localTerrainCancellation?.Dispose(); localTerrainCancellation = new CancellationTokenSource();
             var source = world; var token = localTerrainCancellation.Token; localTerrainWorld = source;var scale=localTerrainScale=play.Settings.HorizontalScale;

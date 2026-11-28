@@ -242,7 +242,14 @@ public sealed partial class LocalTerrainExplorer
         }
     }
     int CompareBackdrop(BackdropEntry a,BackdropEntry b)
-    {int byDistance=TerrainLod.DistanceSquared(a.Key,motion.X,motion.Z).CompareTo(TerrainLod.DistanceSquared(b.Key,motion.X,motion.Z));return byDistance!=0?byDistance:a.Order.CompareTo(b.Order);}
+    {
+        int byDistance=TerrainLod.DistanceSquared(a.Key,motion.X,motion.Z).CompareTo(TerrainLod.DistanceSquared(b.Key,motion.X,motion.Z));
+        if(byDistance!=0)return byDistance;
+        // Several containing tiles all have zero gap. Entry needs the small
+        // surrounding support tile before a fifty-kilometre horizon tile.
+        if(!InitialViewReady){int bySize=a.Key.SizeM.CompareTo(b.Key.SizeM);if(bySize!=0)return bySize;}
+        return a.Order.CompareTo(b.Order);
+    }
     bool HasChartTerrainJob(TerrainTileKey key)
     {foreach(var job in jobs)if(job.Prepared==null&&job.Key.Equals(key))return true;return false;}
     void UpdateStreamingFog()
