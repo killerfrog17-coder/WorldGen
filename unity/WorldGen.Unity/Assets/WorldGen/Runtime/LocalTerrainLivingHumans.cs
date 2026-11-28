@@ -21,6 +21,7 @@ public sealed partial class LocalTerrainExplorer
         public readonly HashSet<long> CampWorkers=new HashSet<long>();public double CampWorkersAt;
         public long MaterialStockSite;public double MaterialStockRadius;
         public CampObject FishWeir;public long WeirSite;public bool MayPlanWeir,InheritedWeir;public int WeirProbe;public double WeirSurveyAt;
+        public V? FarmCandidate;public V FarmField;public int FarmProbe;public Possession FarmSeed;public BuildingFootprint FarmOutline;
     }
     sealed class LivingPacket
     {
@@ -184,7 +185,7 @@ public sealed partial class LocalTerrainExplorer
                 continue;
             }
             if(group.Situation.Camp.Id!=situation.Camp.Id||situation.Phase==HumanCampPhase.Travelling&&group.CampLoaded)
-            {UnloadLivingCamp(group,true);group.Grounded=false;group.PlacementAttempt=0;group.Resources=null;group.SiteSurvey=null;group.SiteSurveyRadius=200;group.Anchor=situation.Camp.Position;}
+            {UnloadLivingCamp(group,true);group.Grounded=false;group.PlacementAttempt=0;group.Resources=null;group.SiteSurvey=null;group.SiteSurveyRadius=200;group.FarmCandidate=null;group.FarmSeed=null;group.FarmOutline=null;group.FarmField=default;group.Anchor=situation.Camp.Position;}
             group.Situation=situation;group.LastSeen=Time.unscaledTimeAsDouble;group.PlannedSolarDay=packet.SolarDay;
             if(packet.Residents.TryGetValue(id,out var residents)){group.Residents=residents;if(packet.Activities.TryGetValue(id,out var activities))group.Activities=activities;}
             if(group.CampLoaded&&(situation.Phase==HumanCampPhase.SettingUp||situation.Phase==HumanCampPhase.Packing||previousPhase==HumanCampPhase.SettingUp&&situation.Phase==HumanCampPhase.Occupied))UpdateLivingCampConstruction(group);
@@ -221,12 +222,25 @@ public sealed partial class LocalTerrainExplorer
         if(memory!=null){anchor=memory.Position;return true;}
         anchor=default;var at=group.Situation.Camp.Position;TerrainHandoff.Coordinates(frame,at,out double cx,out double cz);
         if(group.SiteSurvey==null||group.SiteSurvey.ProjectionFrame!=frame)return false;
+        if(group.FarmCandidate.HasValue)
+        {
+            var candidate=group.FarmCandidate.Value;
+            if(TryNpcFarmAccess(group,candidate,out var field)){group.FarmField=field;group.FarmCandidate=null;group.FarmSeed=null;anchor=candidate;return true;}
+            if(group.FarmProbe<24)return false;
+            group.FarmCandidate=null;group.FarmSeed=null;
+            // Continue the existing spatial search after all field positions
+            // fail. Never retry one unsuitable village anchor indefinitely.
+        }
         // Stable expanding search, resumed across frames. Dry, modest slopes
         // and room for the household ring are required before a camp appears.
         long searchStarted=System.Diagnostics.Stopwatch.GetTimestamp();
         for(int step=0;step<16&&(step==0||ElapsedHumanMs(searchStarted)<.35);step++)
         {
-            int attempt=group.PlacementAttempt++;double bearing=attempt*2.399963229728653,range=attempt==0?0:Math.Sqrt(attempt)*7;
+            int attempt=group.PlacementAttempt++;double bearing=attempt*2.399963229728653;
+            // Adjacent seven-metre village candidates mostly resample the
+            // same full-size farm. Cultivation bases survey at half-field scale.
+            double stride=NpcNeedsFarmAccess(group)?Math.Max(16,Math.Min(28,Math.Sqrt(group.FarmOutline?.Area??1600)*.5)):7;
+            double range=attempt==0?0:Math.Sqrt(attempt)*stride;
             if(range+group.SiteSurvey.FootprintRadius+10>group.SiteSurvey.Radius)
             {if(group.SiteSurveyRadius<1200){group.SiteSurveyRadius=Math.Min(1200,group.SiteSurveyRadius*2);group.SiteSurvey=null;}group.PlacementAttempt--;return false;}
             double x=cx+Math.Sin(bearing)*range,z=cz+Math.Cos(bearing)*range;var position=frame.Position(x,z);
@@ -243,6 +257,11 @@ public sealed partial class LocalTerrainExplorer
                 if(double.IsNaN(h)||edge.Underwater||Math.Abs(h-center)>2.7){suitable=false;break;}
             }
             if(!suitable)continue;
+            if(NpcNeedsFarmAccess(group))
+            {
+                if(!BeginNpcFarmAccess(group,position))continue;
+                return false;
+            }
             anchor=position;return true;
         }
         // No unsafe fallback after a fixed attempt count. The next frame

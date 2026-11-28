@@ -45,7 +45,7 @@ Shader "WorldGen/PortableItem"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             half4 frag(O i,FRONT_FACE_TYPE face:FRONT_FACE_SEMANTIC):SV_Target
             {
-                ClipWearer();half3 color=i.color.rgb;
+                ClipWearer();half3 color=i.color.rgb;bool copper=i.surface>9.5&&i.surface<10.5;
                 float slot=clamp(round(i.surface),0,7);float2 tile=float2(fmod(slot,4),1-floor(slot/4));
                 float2 grain=1-abs(frac(i.uv*2)*2-1);float2 texuv=(tile+lerp(.012,.988,grain))*float2(.25,.5);
                 half3 surface=i.surface>7.5?half3(1,1,1):SAMPLE_TEXTURE2D(_ItemSurfaces,sampler_ItemSurfaces,texuv).rgb;
@@ -54,14 +54,16 @@ Shader "WorldGen/PortableItem"
                 if(_HasFur>.5&&i.color.a>.5)color=SAMPLE_TEXTURE2D_ARRAY(_SourceCoats,sampler_SourceCoats,lerp(_FurRect.xy,_FurRect.zw,saturate(i.uv)),_Coat).rgb;
                 if(_MarkCoverage>.5)color=lerp(color,_MarkColour.rgb,.8*step(.34,frac(i.uv.y*3)));
                 half3 n=normalize(i.normal)*IS_FRONT_VFACE(face,1,-1);
-                if(_Preview>.5){half light=.45+.5*saturate(dot(n,normalize(float3(-.5,.8,-.6))));return half4(color*light,1);}
+                if(_Preview>.5){half light=.45+.5*saturate(dot(n,normalize(float3(-.5,.8,-.6))));if(copper)light+=.28*pow(saturate(dot(n,normalize(float3(-.3,.5,-1)))),12);return half4(color*light,1);}
                 InputData input=(InputData)0;input.positionWS=i.world;input.normalWS=n;input.viewDirectionWS=GetWorldSpaceNormalizeViewDir(i.world);
                 input.shadowCoord=TransformWorldToShadowCoord(i.world);input.bakedGI=VegetationAmbient(float4(.12,.14,.17,1)).rgb;input.shadowMask=1;
                 input.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(i.position);
                 SurfaceData material=(SurfaceData)0;material.albedo=color;material.alpha=1;material.occlusion=1;material.normalTS=half3(0,0,1);
-                // Rough, nonmetallic natural materials. One shared albedo read;
+                // Existing natural surfaces stay rough; tagged copper uses the shared PBR path.
+                // One shared albedo read;
                 // no generated per-item normal/mask textures or reflection maps.
                 material.smoothness=slot<.5?.28:slot<1.5?.16:slot<2.5?.05:slot<3.5?.1:slot<4.5?.14:slot<5.5?.24:.04;
+                if(copper){material.metallic=.8;material.smoothness=.38;}
                 if(_HasFur>.5&&i.color.a>.5)material.smoothness=.04;
                 color=WorldGenCanopyPbr(UniversalFragmentPBR(input,material).rgb,material.albedo,input.bakedGI,1,WorldGenCanopyShadow(1,i.world))+SecondaryCelestialLight(n,material.albedo);
                 color=color*_SkyExposure+CampDiffuseLight(i.world,n,material.albedo);

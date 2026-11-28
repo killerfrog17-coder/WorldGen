@@ -126,7 +126,7 @@ public sealed partial class LocalTerrainExplorer
             File.WriteAllText(Path.Combine(output,"breeding-before.json"),WorldJson.Write(herd));
             paused=false;yield return E(true);paused=true;
             Check(herd.Stock.Count(s=>s.Pregnant)==1&&herd.Head==2,"Actual Shift+E begins one eligible pregnancy without an immediate new animal: "+inventoryNotice);
-            yield return Shot("06-fed-managed-goats",penOrigin+new Vector3(5.6f,2.8f,6.8f),penOrigin+Vector3.up*.6f);
+            yield return Shot("06-fed-managed-goats",penOrigin+new Vector3(2.8f,5.8f,4.2f),penOrigin+Vector3.up*.45f);
             var packet=PlayerRules.Copy();StorePlayer(packet);var loaded=WorldJson.Read<PlaySession>(WorldJson.Write(packet));loaded.Validate();var savedHerd=loaded.Livestock.Herds.Single(h=>h.Id==herd.Id);
             Check(savedHerd.PenId==pen.Id&&savedHerd.Head==2&&savedHerd.Stock.Count(s=>s.Pregnant)==1&&founders.All(id=>savedHerd.Stock.Any(s=>s.FirstId==id)),"Full player copy, capture and JSON retain the actual pen, care, pregnancy and founder identities");
             foreach(ulong id in founders)RemoveAnimal(id);Check(herd.Head==2&&herd.Stock.All(s=>!s.Materialized),"Local retirement returns the same two animals to saved stock once");

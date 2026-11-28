@@ -349,6 +349,6 @@ static partial class LocalScatterMeshes
         }
         if(d.Form==PortableForm.Bow){var vertices=mesh.vertices;float depth=(float)(item.WidthM/item.DepthM);for(int i=0;i<vertices.Length;i++)vertices[i].z*=depth;mesh.vertices=vertices;mesh.RecalculateNormals();mesh.RecalculateBounds();}
         var colors=mesh.colors;var tags=new System.Collections.Generic.List<Vector2>(colors.Length);var palette=new[]{stone,wood,new Color(.3f,.22f,.14f,0),new Color(.65f,.5f,.32f,0),leather,bone,cord,new Color(.57f,.56f,.28f,0)};
-        foreach(var color in colors){int best=0;float error=float.MaxValue;for(int i=0;i<palette.Length;i++){var delta=(Vector4)(color-palette[i]);float e=delta.x*delta.x+delta.y*delta.y+delta.z*delta.z;if(e<error){best=i;error=e;}}if(color.a>.5f)best=4;if(d.Form==PortableForm.Food||d.Form==PortableForm.Clay||d.Form==PortableForm.Pot)best=8;tags.Add(new Vector2(best,0));}mesh.SetUVs(1,tags);return mesh;
+        foreach(var color in colors){int best=0;float error=float.MaxValue;for(int i=0;i<palette.Length;i++){var delta=(Vector4)(color-palette[i]);float e=delta.x*delta.x+delta.y*delta.y+delta.z*delta.z;if(e<error){best=i;error=e;}}if(color.a>.5f)best=4;if(d.Form==PortableForm.Food||d.Form==PortableForm.Clay||d.Form==PortableForm.Pot)best=8;if(CopperCrafting.Metal(item)&&(item.Kind!=PossessionKind.CopperAxe||color==copperColor||color==copperColor*.85f))best=10;tags.Add(new Vector2(best,0));}mesh.SetUVs(1,tags);return mesh;
     }
 }

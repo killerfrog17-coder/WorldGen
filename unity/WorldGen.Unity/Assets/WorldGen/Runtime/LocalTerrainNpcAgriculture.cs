@@ -28,11 +28,88 @@ public sealed partial class LocalTerrainExplorer
     readonly Queue<InitialNpcCrop> initialNpcCrops=new Queue<InitialNpcCrop>();
     readonly HashSet<string> npcInitialSeedPending=new HashSet<string>();
     static bool NpcCultivates(LivingGroup group)=>group.Residents?.RoutineTechniques?.Length>ForagerDevelopment.Cultivation&&group.Residents.RoutineTechniques[ForagerDevelopment.Cultivation];
+    static bool NpcNeedsFarmAccess(LivingGroup group)=>!group.TraceOnly&&group.Situation.PermanentBase&&NpcCultivates(group)&&group.Residents.Members.Length>0;
     BuildingFootprint NpcCropOutline(LivingGroup group,long household)
     {
         double people=group.Residents.Members.Where(p=>p.Household==household).Sum(p=>p.AgeYears<3?.15:p.AgeYears<13?.6:1);
         double area=D.Clamp(people*1500*Math.Max(.08,group.Residents.CultivationShare),180,2400),width=Math.Round(Math.Sqrt(area)*.94);
         return BuildingFootprint.RoundedRectangle(width,Math.Round(area/width),1.5,2);
+    }
+    WildPlantSite NpcSowingSite(WildPlantSite actual,Possession seed)
+        =>new WildPlantSite(actual.Terrain,actual.Latitude,actual.MeanTemperatureC,Math.Max(seed.CropFamily==2?18:seed.CropFamily==3?16:10,actual.MeanTemperatureC),actual.Moisture,actual.Slope);
+    static string NpcFarmMetrics(WildPlantSite site)
+    {
+        var soil=site.Terrain.Ground;
+        return "quality="+site.Quality.ToString("0.000")+" root="+soil.RootSupport.ToString("0.000")+" depth="+soil.DepthM.ToString("0.000")+" water="+soil.WaterCapacityMm.ToString("0.0")+" gravel="+soil.Gravel.ToString("0.000")+" canopy="+site.Terrain.Forest.Coverage.ToString("0.000")+" slope="+site.Slope.ToString("0.000")+" salt="+soil.Salinity.ToString("0.000");
+    }
+    bool InitialNpcCropAt(Possession seed,V at,BuildingFootprint outline,long household,out CampObject selected,out string reason)
+    {
+        selected=null;reason="";TerrainHandoff.Coordinates(frame,at,out double x,out double z);
+        if(double.IsNaN(VisibleGround(x,z,double.NaN))){reason="Field ground is outside currently supported terrain";return false;}
+        var actual=WildSite(at);var site=NpcSowingSite(actual,seed);int desiredAge=70+(int)(HumanHash(household)%60);
+        for(int i=0;i<27;i++)
+        {
+            int back=(desiredAge-i*14+378)%378;double day=Math.Floor(LivingClock.CalendarDay)-back;if(day<0)continue;
+            reason=NeolithicAgriculture.PlantReason(seed,site,day,outline);
+            if(reason.Length>0)
+            {
+                // Only the seasonal rejection can change with another day.
+                // Repeating a poor-soil/shade test27 times adds no information.
+                if(reason.StartsWith("Wait for the next sowing season",StringComparison.Ordinal))continue;
+                reason+=" ["+NpcFarmMetrics(actual)+"]";return false;
+            }
+            foreach(var corner in outline.Vertices)
+            {
+                double px=x+corner.X,pz=z+corner.Z;
+                if(double.IsNaN(VisibleGround(px,pz,double.NaN))){reason="Field corner is outside currently supported terrain";return false;}
+                var edge=WildSite(frame.Position(px,pz));reason=NeolithicAgriculture.PlantReason(seed,NpcSowingSite(edge,seed),day,outline);
+                if(reason.Length>0){reason+=" [corner "+NpcFarmMetrics(edge)+"]";return false;}
+            }
+            var temporary=new CampState{SimulatedSeconds=Camp.SimulatedSeconds};selected=NeolithicAgriculture.Plant(temporary,seed.Copy(),at,site,day,out reason,outline);return selected!=null;
+        }
+        return false;
+    }
+    bool BeginNpcFarmAccess(LivingGroup group,V anchor)
+    {
+        var site=WildSite(anchor);int family=site.MeanTemperatureC>20?(site.Moisture>.8?3:2):1;
+        group.FarmOutline??=group.Residents.Members.GroupBy(p=>p.Household).Select(h=>NpcCropOutline(group,h.Key)).OrderByDescending(o=>o.Area).First();
+        // This unowned descriptor is only a suitability query. Actual founding
+        // seed is still created once, recorded and consumed by the stock path.
+        var seed=NeolithicAgriculture.CreateSeed(family,anchor,group.FarmOutline.Area*.04);
+        string reason=NeolithicAgriculture.PlantReason(seed,NpcSowingSite(site,seed),Math.Floor(LivingClock.CalendarDay),group.FarmOutline);
+        if(reason.Length>0&&!reason.StartsWith("Wait for the next sowing season",StringComparison.Ordinal))
+        {
+            if((group.PlacementAttempt&63)==1&&Environment.GetCommandLineArgs().Contains("--worldgen-npc-check"))Debug.Log("NPC FARM ANCHOR REJECTED "+group.Situation.Band.Id+" / "+reason+" ["+NpcFarmMetrics(site)+"]");
+            return false;
+        }
+        group.FarmSeed=seed;group.FarmProbe=0;group.FarmCandidate=anchor;return true;
+    }
+    V NpcFieldProbe(LivingGroup group,V anchor,BuildingFootprint outline,long household,int index)
+    {
+        double width=outline.Bounds.maxX-outline.Bounds.minX,depth=outline.Bounds.maxZ-outline.Bounds.minZ;
+        double radius=HumanCampLayout.Radius(group.Residents,group.Situation.Camp,sourceWorld.Recipe.Seed);
+        double angle=(HumanHash(household)%628)*.01+index*2.399963229728653,range=Math.Min(350,radius+Math.Max(width,depth)*(.8+.6*(index/8)));
+        TerrainHandoff.Coordinates(frame,anchor,out double x,out double z);return frame.Position(x+Math.Sin(angle)*range,z+Math.Cos(angle)*range);
+    }
+    bool NpcInitialFieldSpace(V at,BuildingFootprint outline)
+    {
+        double radius=Math.Sqrt(outline.Area)*.6;
+        foreach(var c in Camp.Objects)
+        {double other=c.Kind==CampKind.CropPatch?Math.Sqrt(c.Crops.Outline.Area)*.6:IsBlueprint(c)?Math.Sqrt(c.Blueprint.WidthM*c.Blueprint.WidthM+c.Blueprint.DepthM*c.Blueprint.DepthM)*.5:1;if(HumanDistance(c.Position,at)<radius+other+1)return false;}
+        return true;
+    }
+    bool TryNpcFarmAccess(LivingGroup group,V anchor,out V field)
+    {
+        field=default;int probe=group.FarmProbe++;long household=group.Residents.Members.Min(p=>p.Household);
+        var candidate=NpcFieldProbe(group,anchor,group.FarmOutline,household,probe);
+        if(!InitialNpcCropAt(group.FarmSeed,candidate,group.FarmOutline,household,out _,out _))return false;
+        // Admission uses actual house/workplace offsets from the same site
+        // survey that admitted the village. Fields remain outside those homes.
+        TerrainHandoff.Coordinates(frame,anchor,out double ax,out double az);TerrainHandoff.Coordinates(frame,candidate,out double x,out double z);double radius=Math.Sqrt(group.FarmOutline.Area)*.6;
+        foreach(var shape in group.SiteSurvey.Shapes)
+        {double dx=x-ax-shape.X,dz=z-az-shape.Z;if(Math.Sqrt(dx*dx+dz*dz)<radius+Math.Sqrt(shape.Width*shape.Width+shape.Depth*shape.Depth)*.5+1)return false;}
+        if(!NpcInitialFieldSpace(candidate,group.FarmOutline))return false;
+        field=candidate;return true;
     }
     void ConfigureNpcAgriculture(LivingGroup group,bool unvisited,bool initialStock)
     {
@@ -63,34 +140,15 @@ public sealed partial class LocalTerrainExplorer
         if(initialNpcCrops.Count==0)return;
         var pending=initialNpcCrops.Dequeue();var group=pending.Group;var house=pending.House;var seed=Inventory.Find(pending.Seed);
         if(seed==null||!Camp.Objects.Contains(house)||!group.CampLoaded||group.Situation.Camp.Id!=house.NpcSite){npcInitialSeedPending.Remove(pending.Seed);return;}
-        int index=pending.Probe++;double angle=(HumanHash(house.NpcHousehold)%628)*.01+index*2.399963229728653;
+        int index=pending.Probe++;
         double width=pending.Outline.Bounds.maxX-pending.Outline.Bounds.minX,depth=pending.Outline.Bounds.maxZ-pending.Outline.Bounds.minZ;
-        double homeRadius=HumanCampLayout.Radius(group.Residents,group.Situation.Camp,sourceWorld.Recipe.Seed);
-        double range=homeRadius+Math.Max(width,depth)*(.8+.6*(index/8));TerrainHandoff.Coordinates(frame,group.Anchor,out double cx,out double cz);
-        var at=frame.Position(cx+Math.Sin(angle)*range,cz+Math.Cos(angle)*range);var actual=WildSite(at);
+        bool reserved=index==0&&group.FarmField.Length>.5;
+        var at=reserved?group.FarmField:NpcFieldProbe(group,group.Anchor,pending.Outline,house.NpcHousehold,index-(group.FarmField.Length>.5?1:0));
         // Initial conditions describe a crop sown before the first visit. Its
         // historic sowing temperature is a seasonal prior; later work always
         // uses the actual weather, seed stock and saved depletion.
-        WildPlantSite SowingSite(WildPlantSite s)=>new WildPlantSite(s.Terrain,s.Latitude,s.MeanTemperatureC,Math.Max(seed.CropFamily==2?18:seed.CropFamily==3?16:10,s.MeanTemperatureC),s.Moisture,s.Slope);
-        var site=SowingSite(actual);double now=LivingClock.CalendarDay;CampObject selected=null;
-        int desiredAge=70+(int)(HumanHash(house.NpcHousehold)%60);
-        for(int i=0;i<27&&selected==null;i++)
-        {
-            int back=(desiredAge-i*14+378)%378;
-            double day=Math.Floor(now)-back;if(day<0)break;
-            pending.Reason=NeolithicAgriculture.PlantReason(seed,site,day,pending.Outline);if(pending.Reason.Length>0)continue;
-            var temporary=new CampState{SimulatedSeconds=Camp.SimulatedSeconds};
-            selected=NeolithicAgriculture.Plant(temporary,seed.Copy(),at,site,day,out _,pending.Outline);
-        }
-        bool suitable=selected!=null;
-        if(suitable)
-        {
-            foreach(var corner in pending.Outline.Vertices)
-            {var p=frame.Position(cx+Math.Sin(angle)*range+corner.X,cz+Math.Cos(angle)*range+corner.Z);pending.Reason=NeolithicAgriculture.PlantReason(seed,SowingSite(WildSite(p)),selected.Crops.PlantedCalendarDay,pending.Outline);if(pending.Reason.Length>0){suitable=false;break;}}
-            double radius=Math.Sqrt(pending.Outline.Area)*.6;
-            if(suitable)foreach(var c in Camp.Objects)
-            {double other=c.Kind==CampKind.CropPatch?Math.Sqrt(c.Crops.Outline.Area)*.6:IsBlueprint(c)?Math.Sqrt(c.Blueprint.WidthM*c.Blueprint.WidthM+c.Blueprint.DepthM*c.Blueprint.DepthM)*.5:1;if(HumanDistance(c.Position,at)<radius+other+1){pending.Reason="Overlaps existing camp or planted ground";suitable=false;break;}}
-        }
+        double now=LivingClock.CalendarDay;bool suitable=InitialNpcCropAt(seed,at,pending.Outline,house.NpcHousehold,out var selected,out pending.Reason);
+        if(suitable&&!NpcInitialFieldSpace(at,pending.Outline)){pending.Reason="Overlaps existing camp or planted ground";suitable=false;}
         if(!suitable){if(pending.Probe<24)initialNpcCrops.Enqueue(pending);else{npcInitialSeedPending.Remove(pending.Seed);if(Environment.GetCommandLineArgs().Contains("--worldgen-npc-check"))Debug.Log("NPC CROP SITE REJECTED "+house.Id+" / "+pending.Reason);}return;}
         double consumed=selected.Crops.Founder.MassKg;npcInitialSeedPending.Remove(pending.Seed);if(seed.MassKg+1e-8<consumed)return;
         if(seed.MassKg-consumed<1e-8)Inventory.Items.Remove(seed);else Foraging.Resize(seed,seed.MassKg-consumed);

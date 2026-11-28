@@ -23,8 +23,15 @@ public sealed partial class LocalTerrainExplorer
         Vector3 At(V point,float height=0){TerrainHandoff.Coordinates(frame,point,out double x,out double z);return new Vector3((float)(x-originX),(float)CampFloor(x,z)+height,(float)(z-originZ));}
         IEnumerator Shot(string name,Vector3 camera,Vector3 focus)
         {
+            Check(InitialViewReady&&(view.cullingMask&(1<<30))!=0,"The ordinary initial terrain reveal has enabled the exploration camera before "+name);
             bool held=paused,freeze=livingBenchmarkFreeze;paused=false;livingBenchmarkFreeze=true;landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);UpdateCamera();
-            for(int i=0;i<12;i++)yield return null;yield return NpcLifeImage(output,name);File.WriteAllText(Path.Combine(output,name+"-camera.txt"),"camera="+view.transform.localPosition+" target="+focus+" anchor="+group.Anchor+" motion="+motion.X+","+motion.Y+","+motion.Z+" tiles="+TileCount+" camp visuals="+campVisuals.Count);paused=held;livingBenchmarkFreeze=freeze;Debug.Log("NEOLITHIC VILLAGE IMAGE "+name);
+            for(int i=0;i<12;i++)yield return null;
+            if(name=="01-natural-village")
+            {
+                var planes=GeometryUtility.CalculateFrustumPlanes(view);
+                Check(Objects().Any(c=>c.Blueprint!=null&&PermanentDwellings.Design(c.Blueprint.Design)&&campVisuals.TryGetValue(c.Id,out var visual)&&visual.Root.GetComponentsInChildren<MeshRenderer>().Any(r=>r.enabled&&r.gameObject.activeInHierarchy&&(view.cullingMask&(1<<r.gameObject.layer))!=0&&GeometryUtility.TestPlanesAABB(planes,r.bounds))),"A rendered generated household home lies inside the actual review camera frustum");
+            }
+            yield return NpcLifeImage(output,name);File.WriteAllText(Path.Combine(output,name+"-camera.txt"),"camera="+view.transform.localPosition+" target="+focus+" anchor="+group.Anchor+" motion="+motion.X+","+motion.Y+","+motion.Z+" tiles="+TileCount+" camp visuals="+campVisuals.Count+" initialViewReady="+InitialViewReady+" cullingMask="+view.cullingMask);paused=held;livingBenchmarkFreeze=freeze;Debug.Log("NEOLITHIC VILLAGE IMAGE "+name);
         }
         try
         {
@@ -33,9 +40,18 @@ public sealed partial class LocalTerrainExplorer
             Note("World-generated community and original material-backed household stock; controlled dry 22C/day11 weather and one named adult work schedule. No farms, herds, tools or food are added by this check. Captures capped60; no FPS claim.");
             TerrainHandoff.Coordinates(frame,group.Anchor,out double campX,out double campZ);motion.Place(campX,campZ,CampFloor(campX,campZ));UpdateCamera();
             for(int i=0;i<4;i++)yield return null;
-            double groundUntil=Time.unscaledTimeAsDouble+120;while(!CenterReady&&Time.unscaledTimeAsDouble<groundUntil)yield return null;
-            Check(CenterReady,"The observer and terrain stream follow the actual validated village anchor before visual review");
-            var focus=At(group.Anchor,1);
+            double groundUntil=Time.unscaledTimeAsDouble+180,revealStatus=0;
+            while((!CenterReady||!InitialViewReady)&&Time.unscaledTimeAsDouble<groundUntil)
+            {
+                if(Time.unscaledTimeAsDouble>=revealStatus){revealStatus=Time.unscaledTimeAsDouble+5;File.WriteAllText(Path.Combine(output,"village-reveal-status.txt"),"centre="+CenterReady+" initialViewReady="+InitialViewReady+" cullingMask="+view.cullingMask+" tiles="+TileCount+" wanted="+WantedCount+" camp visuals="+campVisuals.Count+" error="+Error);}
+                yield return null;
+            }
+            Check(CenterReady&&InitialViewReady,"The observer and complete ordinary terrain reveal follow the validated village before visual review");
+            var firstHome=Objects().Where(c=>c.Blueprint!=null&&PermanentDwellings.Design(c.Blueprint.Design)).OrderBy(c=>c.Id).FirstOrDefault();
+            Check(firstHome!=null,"The natural village has an actual household home to frame");
+            // The camp anchor is a planning centre; a large village may have no
+            // house at that exact point. Frame a real generated household.
+            var focus=At(firstHome.Position,1);
             yield return Shot("01-natural-village",focus+new Vector3(26,13,31),focus);
             paused=false;
             double until=Time.unscaledTimeAsDouble+30,nextStatus=0;
