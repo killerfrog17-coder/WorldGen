@@ -125,6 +125,7 @@ public sealed partial class WorldGenRuntime
     World baseCardWorld;int baseCardCell=-2;Layer baseCardLayer;SelectionCard baseSelectionCard=new SelectionCard();
     SelectionCard CurrentBaseCard(){if(baseCardWorld!=displayedWorld||baseCardCell!=selectedCell||baseCardLayer!=layer){baseCardWorld=displayedWorld;baseCardCell=selectedCell;baseCardLayer=layer;baseSelectionCard=MapSelection.Read(displayedWorld,selectedCell,layer);}return baseSelectionCard;}
     SettlementMarker selectedSettlement,cardSettlement;
+    readonly System.Collections.Generic.HashSet<long> settlementPixels=new System.Collections.Generic.HashSet<long>();
     void SelectMapSettlement(SettlementMarker mark)
     {
         selectedCell=mark.Cell;selectedSettlement=mark;detailsOpen=true;mapSettings=false;
@@ -186,6 +187,7 @@ public sealed partial class WorldGenRuntime
         foreach(var c in cachedMapLabels.Take(80))if(SocietyPosition(c.LabelCell>=0?c.LabelCell:c.Cell,out var p)){string name=c.LabelName.Length>0?c.LabelName:c.Name;float width=style.CalcSize(new GUIContent(name)).x+8;var r=new Rect(p.x-width/2,p.y-11,width,22);if(labelRects.Any(previous=>previous.Overlaps(r)))continue;labelRects.Add(r);var shadow=new Rect(r.x+1,r.y+1,r.width,r.height);style.normal.textColor=Color.white;GUI.Label(shadow,name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(r,name,style);}
         if(cachedSettlementMarkers.Length==5&&settlementMarkerMode!=SettlementMarkerMode.Off)
         {
+            settlementPixels.Clear();
             if(settlementDot==null){settlementDot=new Texture2D(16,16,TextureFormat.RGBA32,false);var pixels=new Color[256];for(int y=0;y<16;y++)for(int x=0;x<16;x++){float distance=Vector2.Distance(new Vector2(x+.5f,y+.5f),new Vector2(8,8));pixels[y*16+x]=new Color(1,1,1,Mathf.Clamp01(7.5f-distance));}settlementDot.SetPixels(pixels);settlementDot.Apply(false,true);}
             foreach(var t in cachedSettlementMarkers[(int)settlementMarkerMode])
             {
@@ -193,11 +195,14 @@ public sealed partial class WorldGenRuntime
                 bool visible=VisibleProjection==Projection.Map?mapZoom<(major?2f:t.City?.5f:.18f):globeDistance<(major?6f:t.City?2.5f:1.7f);
                 if(!visible)continue;Vector2 p;
                 if(!(t.Site!=null?SocietyPosition(t.Site.Position,out p):SocietyPosition(t.Cell,out p)))continue;
-                float radius=t.Capital?4:t.City?3:2;GUI.color=new Color(.07f,.12f,.16f,humanOverlayOpacity);GUI.DrawTexture(new Rect(p.x-radius-1,p.y-radius-1,2*radius+2,2*radius+2),settlementDot);
-                GUI.color=t.Capital?new Color(1,.84f,.39f,humanOverlayOpacity):new Color(.95f,.95f,.91f,humanOverlayOpacity);GUI.DrawTexture(new Rect(p.x-radius,p.y-radius,2*radius,2*radius),settlementDot);
+                bool chosen=t.Site!=null&&selectedSettlement?.Site?.Band==t.Site.Band;
+                long pixel=((long)(int)(p.x/12)<<32)|(uint)(int)(p.y/12);
+                if(!settlementPixels.Add(pixel)&&!chosen)continue;
+                float radius=t.Capital||chosen?4:t.City?3:2;GUI.color=new Color(.07f,.12f,.16f,humanOverlayOpacity);GUI.DrawTexture(new Rect(p.x-radius-1,p.y-radius-1,2*radius+2,2*radius+2),settlementDot);
+                GUI.color=t.Capital||chosen?new Color(1,.84f,.39f,humanOverlayOpacity):new Color(.95f,.95f,.91f,humanOverlayOpacity);GUI.DrawTexture(new Rect(p.x-radius,p.y-radius,2*radius,2*radius),settlementDot);
                 if(t.Site!=null&&GUI.Button(new Rect(p.x-6,p.y-6,12,12),new GUIContent("",t.Name+" · "+t.Population.ToString("N0")+" people"),GUIStyle.none))SelectMapSettlement(t);
-                bool names=VisibleProjection==Projection.Map?mapZoom<(t.Capital?.32f:.16f):globeDistance<(t.Capital?1.9f:1.55f);if(!names)continue;
-                float width=style.CalcSize(new GUIContent(t.Name)).x+8;var label=new Rect(p.x-width/2,p.y+radius+2,width,18);if(labelRects.Any(r=>r.Overlaps(label)))continue;labelRects.Add(label);
+                bool names=chosen||(VisibleProjection==Projection.Map?mapZoom<(t.Capital?.32f:.16f):globeDistance<(t.Capital?1.9f:1.55f));if(!names)continue;
+                float width=style.CalcSize(new GUIContent(t.Name)).x+8;var label=new Rect(p.x-width/2,p.y+radius+2,width,18);if(!chosen&&labelRects.Any(r=>r.Overlaps(label)))continue;labelRects.Add(label);
                 GUI.color=new Color(1,1,1,humanOverlayOpacity);style.normal.textColor=Color.white;GUI.Label(new Rect(label.x+1,label.y+1,label.width,label.height),t.Name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(label,t.Name,style);
             }
         }

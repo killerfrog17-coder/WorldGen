@@ -31,10 +31,11 @@ public sealed partial class WorldGenRuntime
         yield return Shot("01-settlement-overview");
         Check(SocietyPosition(point,out var pixel),"Settlement home projects inside the actual map viewport");
         Check(WorldEraView.Label(world.Prehistory)!="Paleolithic","World heading advances beyond Paleolithic for the developed history");
-        SelectMapSettlement(mark);mapZoom=.055f;settlementMarkerMode=SettlementMarkerMode.All;ApplyCachedDisplay();
+        SelectMapSettlement(mark);mapZoom=.025f;mapPan.y=(float)(Math.Asin(point.Z)*2/Math.PI);settlementMarkerMode=SettlementMarkerMode.All;ApplyCachedDisplay();
         Check((terrainPickedPosition-site.Position).Length<1e-12&&terrainPickedCell==site.Cell,"Village selection retains its actual home as the play-entry location");
         var card=CurrentSelectionCard();Check(card.Title==mark.Name&&card.Facts.Any(f=>f.Label=="Village population"&&f.Value==mark.Population.ToString("N0")),"Map selection panel displays this specific village and population");
         yield return Shot("02-village-details");
+        Check(SocietyPosition(point,out var detailPixel)&&Math.Abs(detailPixel.x-Screen.width*.5f)<2&&Math.Abs(detailPixel.y-Screen.height*.5f)<2,"Detailed capture centers the selected village, after the overview's polar pan clamp");
         simulationPaused=true;yield return Shot("03-paused-settlements");
         Check(cachedSettlementMarkers[2].Length>0,"Pausing retains the settlement display and data");
         File.WriteAllText(Path.Combine(output,"receipt.txt"),"Era: "+WorldEraView.Label(world.Prehistory)+"\nYear: "+world.Prehistory.Years+"\nSettlements: "+cachedSettlementMarkers[2].Length+"\nOverview markers: "+cachedSettlementMarkers[1].Length+"\nVillage: "+mark.Name+"\nPopulation: "+mark.Population+"\nCohort/ordinal: "+site.Cohort+"/"+site.Ordinal+"\nBand: "+site.Band+"\nFunctional map/UI review capped60; not an isolated FPS measurement.\n");
