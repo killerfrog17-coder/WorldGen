@@ -261,12 +261,12 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
                 try
                 {
                     var elapsed = Stopwatch.StartNew();
-                    var result = snapshotPath != null ? Path.GetExtension(snapshotPath).Equals(".world", StringComparison.OrdinalIgnoreCase)
+                    var result = snapshotPath != null ? Path.GetExtension(snapshotPath).Equals(".runtime",StringComparison.OrdinalIgnoreCase)?RegionalWire.ReadWorldSnapshot(snapshotPath):Path.GetExtension(snapshotPath).Equals(".world", StringComparison.OrdinalIgnoreCase)
                         ? WorldFile.ReadFile(snapshotPath, token,stage=>progress=stage) : WorldJson.ReadWorld(File.ReadAllText(snapshotPath))
                         : generate ? new WorldPipeline().Generate(snapshot, p => { progress = p.Stage; percent = p.Percent * 80 / 100; if (uiCheck) Debug.Log("WORLDGEN UI STAGE " + p.Stage + " " + elapsed.ElapsedMilliseconds + "ms"); }, token) : existing;
                     token.ThrowIfCancellationRequested();
                     if(snapshotPath!=null||generate)WorldMeridian.For(result,token);
-                    if(snapshotPath!=null&&Path.GetExtension(snapshotPath).Equals(".world",StringComparison.OrdinalIgnoreCase)){terrainSnapshotWorld=result;terrainSnapshotPath=Path.GetFullPath(snapshotPath);}
+                    if(snapshotPath!=null&&(Path.GetExtension(snapshotPath).Equals(".world",StringComparison.OrdinalIgnoreCase)||Path.GetExtension(snapshotPath).Equals(".runtime",StringComparison.OrdinalIgnoreCase))){terrainSnapshotWorld=result;terrainSnapshotPath=Path.GetFullPath(snapshotPath);}
                     else if(!ReferenceEquals(result,terrainSnapshotWorld)){terrainSnapshotWorld=null;terrainSnapshotPath=null;}
                     int index = 0, total = DisplayCache.ExpectedChunkCount(result);
                     pendingPalettes = BuildPalettes(result, options.Layer, linear, token);

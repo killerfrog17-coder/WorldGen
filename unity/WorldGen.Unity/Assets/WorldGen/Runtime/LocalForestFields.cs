@@ -118,6 +118,7 @@ public sealed partial class LocalTerrainExplorer
     readonly HashSet<ForestPageKey> terrainForestRequired=new HashSet<ForestPageKey>();
     struct ForestRevealBounds {public V Center;public double Radius;}
     bool TreesNeededForReveal=>ScatterEnabled&&TerrainVideoOptions.GeneratedTrees&&TerrainVideoOptions.TreeDensity>0;
+    string entryVegetationBlocker="";
     bool ForestNeededForReveal=>TreesNeededForReveal&&TerrainVideoOptions.TreeRebuild&&TerrainVideoOptions.TreeImpostors&&TerrainVideoOptions.FarForest&&SystemInfo.supportsComputeShaders&&!forestUnavailable;
     // Distant terrain already carries continuous crown colour/coverage. Beyond
     // this band it represents the forest without per-tree GPU roots.
@@ -180,6 +181,7 @@ public sealed partial class LocalTerrainExplorer
     }
     double TreeRevealDistance(double limit)
     {
+        bool entryProbe=!InitialViewReady&&limit<=InitialEntryRadius;if(entryProbe)entryVegetationBlocker="ready";
         if(!TreesNeededForReveal)return limit;
         double gap=limit/.94,readyLimit=limit,localRange=Math.Min(TerrainVideoOptions.TreeIdentityRange,ForestNeededForReveal?ForestHandoffReach:1800);
         foreach(var pair in scatterRevealBounds)
@@ -188,7 +190,11 @@ public sealed partial class LocalTerrainExplorer
             // A nearby mesh must be ready at first reveal, not arrive after
             // billboards have already appeared at the same viewing distance.
             double distance=Math.Max(0,(pair.Value.Center-Position).Length*frame.RadiusM-pair.Value.Radius);
-            if(distance<localRange)gap=Math.Min(gap,distance);
+            if(distance<localRange)
+            {
+                if(entryProbe&&distance<gap)entryVegetationBlocker="scatter "+pair.Key+" task="+scatterJobs.FirstOrDefault(j=>j.Key.Equals(pair.Key))?.Task.Status+" install="+installingScatterAt+"/"+(installingScatter?.Source.Instances.Length??0);
+                gap=Math.Min(gap,distance);
+            }
         }
         if(ForestNeededForReveal)
         {
@@ -198,7 +204,9 @@ public sealed partial class LocalTerrainExplorer
                 forestFootprint=new ForestCoverageFootprint(forestFields.Where(p=>p.Value.RenderReady).Select(p=>p.Key),scatter.TreeLatticeCount);
                 forestFootprintEpoch=forestOwnershipEpoch;
             }
-            gap=forestFootprint.NearestGap(forestPriority,ForestRequiredGap,gap);
+            double forestGap=forestFootprint.NearestGap(forestPriority,ForestRequiredGap,gap);
+            if(entryProbe&&forestGap<gap)entryVegetationBlocker="forest "+string.Join(",",forestPriority.Where(k=>ForestRequiredGap(k)<=limit&&(!forestFields.TryGetValue(k,out var f)||!f.RenderReady)).Select(k=>forestFields.TryGetValue(k,out var f)?k+" unknown="+f.UnknownGroundRoots+" published="+f.Published:k+" absent"));
+            gap=forestGap;
             // The old plan remains useful while a moved-camera plan is in flight,
             // but only the billboard annulus needs tree packets. Its completion
             // must not shorten a much farther terrain/fog view to six kilometres.

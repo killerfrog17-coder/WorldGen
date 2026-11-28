@@ -66,7 +66,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         CaptureMouse();
     }
     double InitialEntryRadius=>Math.Min(16,TerrainLod.BaseSizeM*HorizontalScale*.5);
-    public string EntryReadinessState=>"sampler="+Ready+" center="+CenterReady+" playable="+InitialViewReady+" radius="+InitialEntryRadius+" terrain="+terrainRevealRadius+" forest="+forestRevealRadius+"; "+terrain?.PreparationDiagnostics+"; init "+entryInitialization+"; "+CheckStreamingState+"; "+PerformanceForestState;
+    public string EntryReadinessState=>"sampler="+Ready+" center="+CenterReady+" playable="+InitialViewReady+" radius="+InitialEntryRadius+" terrain="+terrainRevealRadius+" forest="+forestRevealRadius+"; "+terrain?.PreparationDiagnostics+"; init "+entryInitialization+"; blocked="+entryVegetationBlocker+"; "+CheckStreamingState+"; "+PerformanceForestState;
     public bool HasInitialViewCoverage()
     {
         if(!Ready||!CenterReady||wanted.Count==0)return false;

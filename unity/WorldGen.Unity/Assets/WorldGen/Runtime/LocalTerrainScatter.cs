@@ -239,6 +239,7 @@ public sealed partial class LocalTerrainExplorer
             chunk.Matrices=new Matrix4x4[count];chunk.Roots=new Vector3[count];chunk.GroundLevels=new int[count];chunk.Bounds=new Bounds[count];chunk.AllBounds=new Bounds();
         }
         long trace=WorldGenPerformance.TraceBegin(),started=System.Diagnostics.Stopwatch.GetTimestamp();int processed=0;
+        double sliceMs=InitialViewReady?1.5:Math.Max(.5,StreamingUploadBudgetMs-frameUploadMs);
         // New source patches used to project thousands of roots in one frame.
         // Retain ready forest fallback until this complete chunk is installed.
         while(installingScatterRechecks.Count>0||installingScatterAt<count)
@@ -247,7 +248,7 @@ public sealed partial class LocalTerrainExplorer
             ProjectScatterRoot(chunk,i);PrepareScatterRootBounds(chunk,i);
             if(i==0&&processed==0&&installingScatterAt==1)chunk.AllBounds=chunk.Bounds[i];else chunk.AllBounds.Encapsulate(chunk.Bounds[i]);
             processed++;
-            if((processed&15)==0&&(processed>=(legacyLoader?384:1536)||System.Diagnostics.Stopwatch.GetTimestamp()-started>System.Diagnostics.Stopwatch.Frequency*.0015))break;
+            if((processed&15)==0&&((InitialViewReady&&processed>=(legacyLoader?384:1536))||System.Diagnostics.Stopwatch.GetTimestamp()-started>System.Diagnostics.Stopwatch.Frequency*sliceMs/1000))break;
         }
         WorldGenPerformance.TraceEnd(11,trace);
         frameUploadMs+=(System.Diagnostics.Stopwatch.GetTimestamp()-installStarted)*1000d/System.Diagnostics.Stopwatch.Frequency;
