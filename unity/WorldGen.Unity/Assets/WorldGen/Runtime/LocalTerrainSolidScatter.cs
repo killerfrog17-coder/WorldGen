@@ -64,7 +64,7 @@ public sealed partial class LocalTerrainExplorer
                 {
                     var p=chunk.Source.Instances[i];bool tree=SolidTree(p.Kind);
                     bool rock=p.Kind==ScatterKind.Boulder||p.Kind==ScatterKind.Outcrop||p.Kind==ScatterKind.Stone;
-                    if(!tree&&!rock||rock&&(CollectedRock(p)||p.HeightM<.12))continue;
+                    if(!tree&&!rock||CollectedRock(p)||rock&&p.HeightM<.12)continue;
                     // Bounds include the entire rock, rather than only its root.
                     if(!chunk.Bounds[i].Intersects(region))continue;
                     if(!scatterSolids.TryGetValue(p.Id,out var solid))

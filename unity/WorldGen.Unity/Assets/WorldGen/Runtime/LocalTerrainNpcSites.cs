@@ -67,7 +67,7 @@ public sealed partial class LocalTerrainExplorer
         {
             int i=nearby.Current;
             var solid=survey.Solids[i];
-            if(!SolidTree(solid.Kind)&&CollectedRock(solid))continue;
+            if(CollectedRock(solid))continue;
             double sx=survey.SolidX[i],sz=survey.SolidZ[i],radius=survey.SolidRadius[i];
             if((sx-x)*(sx-x)+(sz-z)*(sz-z)>Math.Pow(survey.FootprintRadius+radius,2))continue;
             foreach(var shape in survey.Shapes)

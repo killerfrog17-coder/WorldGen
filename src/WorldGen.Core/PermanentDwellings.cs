@@ -46,7 +46,19 @@ namespace WorldGen.Core
             var ramp=new[]{At(inner-along*half,false),At(outer-along*half,true),At(outer+along*half,true),At(inner+along*half,false)};
             if(V.Cross(ramp[1]-ramp[0],ramp[2]-ramp[0]).Y<0)Array.Reverse(ramp);return ramp;
         }
-        public static double Roof(CampBlueprint p,V at)=>Floor(p)+1.85+Math.Min(1.25,(p.Footprint.ClosestBoundaryPoint(at)-at).Length*.9);
+        public static double Roof(CampBlueprint p,V at)
+        {
+            if(p.Design==CampDesign.FreeformHouse)return Floor(p)+1.85+Math.Min(1.25,(p.Footprint.ClosestBoundaryPoint(at)-at).Length*.9);
+            double length=Math.Sqrt(at.X*at.X+at.Z*at.Z);if(length<1e-8)return Floor(p)+3.1;
+            double dx=at.X/length,dz=at.Z/length,boundary=double.PositiveInfinity;var vertices=p.Footprint.Vertices;
+            for(int i=0;i<vertices.Length;i++)
+            {
+                var a=vertices[i];var edge=vertices[(i+1)%vertices.Length]-a;double cross=dx*edge.Z-dz*edge.X;if(Math.Abs(cross)<1e-10)continue;
+                double ray=(a.X*edge.Z-a.Z*edge.X)/cross,along=(a.X*dz-a.Z*dx)/cross;
+                if(ray>0&&along>=-1e-8&&along<=1+1e-8)boundary=Math.Min(boundary,ray);
+            }
+            return Floor(p)+1.85+1.25*Math.Max(0,1-length/boundary);
+        }
         public static bool GroundPrepared(CampBlueprint p)
         {double required=Math.Max(600,p.Footprint.Area*(Excavation(p)>0?1500:300));foreach(var part in p.Parts)if(part.Key=="house-earth"&&part.WorkSeconds+1e-6>=required)return true;return false;}
         public static List<CampComponent> Components(CampBlueprint p)
@@ -102,19 +114,23 @@ namespace WorldGen.Core
                 }
                 if(i==door)foreach(double t in new[]{.5-Math.Min(1.05,length*.8)/(2*length),.5+Math.Min(1.05,length*.8)/(2*length)}){var jamb=a+(b-a)*t;Wood(At(jamb,GroundAt(p,jamb.X,jamb.Z)-.32),At(jamb,eaves+.08),.075,CampPartKind.Post);Bind(At(jamb,eaves));}
             }
-            // Subdivide each triangulated polygon face with the SAME height
-            // function on shared edges. Concave notches remain genuinely empty.
-            for(int i=0;i<triangles.Length;i+=3)
+            // Generated round/oval houses have one coherent crown and radial
+            // rafters. Concave drawn plans retain their genuinely empty notches.
+            bool radial=p.Design!=CampDesign.FreeformHouse;var roofVertices=radial?vertices.Concat(new[]{new V()}).ToArray():vertices;
+            var roofTriangles=radial?Enumerable.Range(0,vertices.Length).SelectMany(i=>new[]{i,(i+1)%vertices.Length,vertices.Length}).ToArray():triangles;
+            for(int i=0;i<roofTriangles.Length;i+=3)
             {
-                V a=vertices[triangles[i]],b=vertices[triangles[i+1]],c=vertices[triangles[i+2]];var points=new List<V>();double area=0;
+                V a=roofVertices[roofTriangles[i]],b=roofVertices[roofTriangles[i+1]],c=roofVertices[roofTriangles[i+2]];var points=new List<V>();double area=0;
                 void Face(V x,V y,V z,int depth)
                 {
                     if(depth>0){var xy=(x+y)*.5;var yz=(y+z)*.5;var zx=(z+x)*.5;Face(x,xy,zx,depth-1);Face(xy,y,yz,depth-1);Face(zx,yz,z,depth-1);Face(xy,yz,zx,depth-1);return;}
                     var xx=At(x,Roof(p,x));var yy=At(y,Roof(p,y));var zz=At(z,Roof(p,z));area+=V.Cross(yy-xx,zz-xx).Length*.5;points.AddRange(new[]{xx,yy,zz,zz});
                 }
-                Face(a,b,c,2);result.Add(new CampComponent{Key="house-roof-"+i,Name=CampBlueprints.CoverName(p.Cover),Kind=CampPartKind.Cover,Stage=3,Points=points.ToArray(),Kg=Math.Max(.25,area*CampBlueprints.CoverKg(p.Cover)*1.2),Seconds=Math.Max(120,area*120)});
-                var center=(a+b+c)/3;var ridge=At(center,Roof(p,center)-.04);Wood(At(a,eaves),ridge,.045,CampPartKind.Rib);Wood(At(b,eaves),ridge,.045,CampPartKind.Rib);
+                Face(a,b,c,radial?0:3);result.Add(new CampComponent{Key="house-roof-"+i,Name=CampBlueprints.CoverName(p.Cover),Kind=CampPartKind.Cover,Stage=3,Points=points.ToArray(),Kg=Math.Max(.25,area*CampBlueprints.CoverKg(p.Cover)*1.2),Seconds=Math.Max(120,area*120)});
+                var center=radial?c:(a+b+c)/3;var ridge=At(center,Roof(p,center)-.04);Wood(At(a,eaves),ridge,.045,CampPartKind.Rib);
+                if(!radial){Wood(At(b,eaves),ridge,.045,CampPartKind.Rib);Wood(At(c,eaves),ridge,.045,CampPartKind.Rib);Wood(At(center,GroundAt(p,center.X,center.Z)-.25),ridge,.075,CampPartKind.Post);Bind(ridge);}
             }
+            if(radial)Bind(new V(0,Floor(p)+3.05,0));
             result.Add(new CampComponent{Key="house-floor",Name="Floor mats and bedding",Kind=CampPartKind.Floor,Stage=3,Points=floors.Select(v=>new V(v.X,v.Y+.018,v.Z)).ToArray(),Kg=Math.Max(.5,p.Footprint.Area*.35),Seconds=Math.Max(180,p.Footprint.Area*45)});
             return result.OrderBy(c=>c.Stage).ToList();
         }

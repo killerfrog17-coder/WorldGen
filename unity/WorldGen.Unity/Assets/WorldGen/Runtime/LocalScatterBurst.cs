@@ -188,7 +188,7 @@ public sealed partial class LocalTerrainExplorer
             for(int member=0;member<group.Count;member++)
             {
                 int i=Indices[group.Start+member];var p=Source[i];double distance=ScatterDistance(Roots[i],Options.Eye);
-                if((p.Kind==ScatterKind.Stone||p.Kind==ScatterKind.Boulder||p.Kind==ScatterKind.Branch||p.Kind==ScatterKind.Fungus)&&Collected.Contains(p.Id)||Cleared(p))continue;
+                if((p.Kind==ScatterKind.Stone||p.Kind==ScatterKind.Boulder||p.Kind==ScatterKind.Branch||p.Kind==ScatterKind.Fungus||p.Kind==ScatterKind.GeneratedTree)&&Collected.Contains(p.Id)||Cleared(p))continue;
                 if(Specialist(p.Kind)&&!Options.Specialists||p.Kind==ScatterKind.MidPlant&&!Options.Mid||p.Kind==ScatterKind.GeneratedTree&&(!Options.Tree||Options.NoTrees||distance>=Options.TreeIdentity))continue;
                 float density=p.Kind==ScatterKind.GeneratedTree?Options.TreeDensity:p.Kind==ScatterKind.MidPlant?Options.MidDensity:Specialist(p.Kind)?Options.SpecialistDensity:1;
                 if(density<1&&(density<=0||(Rng.Mix((uint)p.Id^Rng.Mix((uint)(p.Id>>32))^0x9a65c4u)&0xffffffu)/16777216f>=density))continue;

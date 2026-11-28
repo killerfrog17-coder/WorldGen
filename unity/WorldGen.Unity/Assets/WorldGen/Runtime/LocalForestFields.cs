@@ -592,6 +592,7 @@ public sealed partial class LocalTerrainExplorer
                 {ProjectForestRootGround(ref root,out level,out grid);lastX=source.CellX;lastY=source.CellY;lastRevision=residentRevision;lastLevel=level;lastGround=root;lastGrid=grid;}
                 grid.D=new Vector4(source.P00,source.P10,source.P01,source.P11);
                 grid.E=ForestMaskVector(source.AllowedMask.A);grid.F=ForestMaskVector(source.AllowedMask.B);grid.G=ForestMaskVector(source.AllowedMask.C);grid.H=ForestMaskVector(source.AllowedMask.D);
+                FilterFelledForestMask(page.Key.Face,source.CellX,source.CellY,ref grid);
                 AddForestRoot(field,target,root,level,grid,ref first);added++;
                 if(System.Diagnostics.Stopwatch.GetTimestamp()-started>=System.Diagnostics.Stopwatch.Frequency*.0007)
                 {forestRootTopologyRevision++;added=0;yield return null;started=System.Diagnostics.Stopwatch.GetTimestamp();}

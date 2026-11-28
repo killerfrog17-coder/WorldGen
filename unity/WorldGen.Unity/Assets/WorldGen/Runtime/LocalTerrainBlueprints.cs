@@ -15,6 +15,7 @@ public sealed partial class LocalTerrainExplorer
     CampCover blueprintCover;CampStore blueprintStore;Vector2 blueprintMenuScroll;
     sealed class BlueprintJob {public CampObject Camp;public string Key;public CraftEquipmentState Hands;public double X,Z;}
     BlueprintJob blueprintJob;
+    readonly List<Vector3> drawnHousePoints=new List<Vector3>();LineRenderer drawnHouseOutline;
     bool BlueprintBusy=>campPlansOpen||blueprintPlacement!=null;
     static Vector3 PlanVector(V v)=>new Vector3((float)v.X,(float)v.Y,(float)v.Z);
     bool IsBlueprint(CampObject c)=>c?.Kind==CampKind.Blueprint&&c.Blueprint!=null;
@@ -26,6 +27,7 @@ public sealed partial class LocalTerrainExplorer
     Vector3 BlueprintNearest(CampObject c,Vector3 from)
     {
         var origin=BlueprintOrigin(c);var rotation=Quaternion.Euler(0,(float)c.Heading,0);var local=Quaternion.Inverse(rotation)*(from-origin);
+        if(c.Blueprint.Footprint!=null){var near=c.Blueprint.Footprint.Contains(local.x,local.z)?new V(local.x,0,local.z):c.Blueprint.Footprint.ClosestBoundaryPoint(new V(local.x,0,local.z));return origin+rotation*new Vector3((float)near.X,(float)CampBlueprints.FloorAt(c.Blueprint,near.X,near.Z)+.3f,(float)near.Z);}
         return origin+rotation*new Vector3(Mathf.Clamp(local.x,-(float)c.Blueprint.WidthM*.5f,(float)c.Blueprint.WidthM*.5f),.3f,Mathf.Clamp(local.z,-(float)c.Blueprint.DepthM*.5f,(float)c.Blueprint.DepthM*.5f));
     }
     bool BlueprintRay(CampObject c,Ray ray,out float distance)
@@ -40,6 +42,7 @@ public sealed partial class LocalTerrainExplorer
     {
         if(blueprintPlacement!=null)
         {
+            if(blueprintPlacement.Design==CampDesign.FreeformHouse)return HandleDrawnHouse(k);
             bool primary=Mouse.current?.leftButton.wasPressedThisFrame==true,secondary=Mouse.current?.rightButton.wasPressedThisFrame==true;
             if(primary||secondary)campPointerConsumedFrame=Time.frameCount;
             if(k.escapeKey.wasPressedThisFrame){CancelBlueprintPlacement();return true;}
@@ -103,23 +106,34 @@ public sealed partial class LocalTerrainExplorer
     bool BlueprintSite(CampBlueprint p,Vector3 center,float yaw,out string reason)
     {
         if(PrimitiveWatercraft.Design(p.Design))return WatercraftSite(p,center,yaw,out reason);
+        if(p.Design==CampDesign.FishWeir)return WaterworksSite(p,center,yaw,out reason);
         reason="";var rot=Quaternion.Euler(0,yaw,0);float low=float.MaxValue,high=float.MinValue;p.FloorHeights=new double[9];int footing=0;
         foreach(float x in new[]{-.5f,0,.5f})foreach(float z in new[]{-.5f,0,.5f})
         {
             var v=center+rot*new Vector3(x*(float)p.WidthM,0,z*(float)p.DepthM);var sample=walkingPatch.Sample(frame.Position(v.x+originX,v.z+originZ));
-            var water=SampleMotionWater(v.x+originX,v.z+originZ);float ground=(float)CampFloor(v.x+originX,v.z+originZ);if(sample.Underwater||double.IsFinite(water.Surface)&&water.Surface>ground+.01){reason="The footprint must be above water.";return false;}low=Math.Min(low,ground);high=Math.Max(high,ground);p.FloorHeights[footing++]=Math.Round((ground-center.y)*50)/50;
+            var water=SampleMotionWater(v.x+originX,v.z+originZ);float ground=(float)CampFloor(v.x+originX,v.z+originZ);bool inside=p.Footprint==null||p.Footprint.Contains(x*p.WidthM,z*p.DepthM);
+            if(inside){if(sample.Underwater||double.IsFinite(water.Surface)&&water.Surface>ground-PermanentDwellings.Excavation(p)+.01){reason="The footprint and floor must be above water.";return false;}low=Math.Min(low,ground);high=Math.Max(high,ground);}p.FloorHeights[footing++]=Math.Round((ground-center.y)*50)/50;
         }
+        if(p.Footprint!=null)foreach(var corner in p.Footprint.Vertices)
+        {var v=center+rot*PlanVector(corner);var water=SampleMotionWater(v.x+originX,v.z+originZ);float ground=(float)CampFloor(v.x+originX,v.z+originZ);if(double.IsFinite(water.Surface)&&water.Surface>ground-PermanentDwellings.Excavation(p)+.01){reason="The walls and floor must remain above water.";return false;}low=Math.Min(low,ground);high=Math.Max(high,ground);}
+        if(p.Footprint!=null&&float.IsFinite(high))for(int i=0;i<9;i++)p.FloorHeights[i]=Math.Min(p.FloorHeights[i],high-center.y);
         if(high-low>1){reason="Choose flatter ground or a smaller footprint.";return false;}
         if(CampBlueprints.Components(p).Any(c=>c.Kg==0&&c.LengthM>4.5)){reason="These supports need longer poles. Choose flatter ground or a smaller footprint.";return false;}
         float h=(float)CampBlueprints.Height(p);
         var colliders=Physics.OverlapBox(transform.TransformPoint(center+Vector3.up*(h*.5f+.1f)),new Vector3((float)p.WidthM*.5f,h*.5f,(float)p.DepthM*.5f),transform.rotation*rot,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore);
         foreach(var collider in colliders)
         {
+            if(p.Footprint!=null)
+            {
+                var other=Camp.Objects.FirstOrDefault(c=>c.Blueprint!=null&&campVisuals.TryGetValue(c.Id,out var visual)&&collider.transform.IsChildOf(visual.Root.transform));
+                if(other!=null&&!BlueprintPlanOverlap(p,center,yaw,other))continue;
+                if(other==null){var bounds=collider.bounds;var corners=new[]{new Vector3(bounds.min.x,bounds.center.y,bounds.min.z),new Vector3(bounds.max.x,bounds.center.y,bounds.min.z),new Vector3(bounds.max.x,bounds.center.y,bounds.max.z),new Vector3(bounds.min.x,bounds.center.y,bounds.max.z)}.Select(v=>transform.InverseTransformPoint(v)).Select(v=>new V(v.x,0,v.z)).ToArray();if(!BlueprintOutline(p).Transformed(center.x,center.z,-yaw*Math.PI/180).Overlaps(BuildingFootprint.Polygon(corners)))continue;}
+            }
             bool joined=Camp.Objects.Where(IsBlueprint).Any(c=>BlueprintWindJoin(p,center,yaw,c)&&campVisuals.TryGetValue(c.Id,out var visual)&&collider.transform.IsChildOf(visual.Root.transform));
             if(!joined){reason="The frame would intersect a tree, rock or existing structure.";return false;}
         }
         foreach(var c in Camp.Objects.Where(c=>c.Kind==CampKind.Blueprint))
-        {if((c.Position-Position).Length*frame.RadiusM>40||CampBlueprints.Complete(c.Blueprint)||BlueprintWindJoin(p,center,yaw,c))continue;var offset=Quaternion.Inverse(rot)*(BlueprintOrigin(c)-center);if(Math.Abs(offset.x)<(p.WidthM+c.Blueprint.WidthM)*.5&&Math.Abs(offset.z)<(p.DepthM+c.Blueprint.DepthM)*.5){reason="Leave room for the existing blueprint.";return false;}}
+        {if((c.Position-Position).Length*frame.RadiusM>40||CampBlueprints.Complete(c.Blueprint)||BlueprintWindJoin(p,center,yaw,c))continue;if(BlueprintPlanOverlap(p,center,yaw,c)){reason="Leave room for the existing blueprint.";return false;}}
         return true;
     }
     bool BlueprintWindJoin(CampBlueprint plan,Vector3 center,float yaw,CampObject other)
@@ -137,7 +151,7 @@ public sealed partial class LocalTerrainExplorer
         Camp.Objects.Add(c);CancelBlueprintPlacement();campUpdateAt=0;UpdateCamp();InventoryFeedback(CampBlueprints.Name(c.Blueprint.Design)+" plan placed.");
     }
     void DestroyBlueprintGhost(){if(blueprintGhost==null)return;foreach(var f in blueprintGhost.GetComponentsInChildren<MeshFilter>())Destroy(f.sharedMesh);Destroy(blueprintGhost);blueprintGhost=null;}
-    void CancelBlueprintPlacement(){blueprintPlacement=null;blueprintAnchored=false;DestroyBlueprintGhost();blueprintGhostKey="";}
+    void CancelBlueprintPlacement(){blueprintPlacement=null;blueprintAnchored=false;drawnHousePoints.Clear();if(drawnHouseOutline!=null){Destroy(drawnHouseOutline.gameObject);drawnHouseOutline=null;}DestroyBlueprintGhost();blueprintGhostKey="";}
     string BlueprintPrompt(CampObject c)
     {
         var p=c.Blueprint;if(blueprintJob?.Camp==c)return "Working on "+CampBlueprints.Name(p.Design)+"  [E cancel]";
@@ -160,6 +174,8 @@ public sealed partial class LocalTerrainExplorer
         p.Cover=covering!=null&&CampRules.Hide(covering)?CampCover.Hide:covering?.Kind==PossessionKind.BarkSheet?CampCover.Bark:(covering?.Kind==PossessionKind.ReedBundle||covering?.Kind==PossessionKind.WovenMat)?CampCover.Reed:CampCover.Brush;p.Revision++;}
         var defs=CampBlueprints.Components(p);int stage=CampBlueprints.Stage(p);var next=defs.FirstOrDefault(d=>d.Stage==stage&&!CampBlueprints.Done(p,d));if(next==null)return;
         var available=CraftAccessible();bool cut=UnlimitedResources||available.Any(i=>(PortableTechnology.Capabilities(i)&(CraftCapability.Cut|CraftCapability.Chop))!=0&&ItemUseRules.Condition(i)>0);
+        if(!UnlimitedResources&&next.Kind==CampPartKind.Hull&&!available.Any(i=>(PortableTechnology.Capabilities(i)&CraftCapability.Chop)!=0&&ItemUseRules.Condition(i)>0)){InventoryFeedback("Bring a usable axe or adze to hew and hollow the log.");return;}
+        if(!UnlimitedResources&&next.Kind==CampPartKind.Earthwork&&!available.Any(i=>i.Kind==PossessionKind.DiggingStick&&ItemUseRules.Condition(i)>0)){InventoryFeedback("Bring a usable digging stick to prepare the floor.");return;}
         // Prefer a component fitting the held material, then accessible nearby supplies.
         if(!CampBlueprints.HasMaterial(p,next))
         {
@@ -186,7 +202,7 @@ public sealed partial class LocalTerrainExplorer
         Possession item;
         if(part.Kg>0)
         {
-            var kind=part.Kind==CampPartKind.Reedwork?PossessionKind.ReedBundle:part.Kind==CampPartKind.Seal?PossessionKind.CompoundAdhesive:part.Kind==CampPartKind.Stonework?PossessionKind.LargeRock:part.Kind==CampPartKind.Bonework?PossessionKind.Bone:part.Kind==CampPartKind.Deck?PossessionKind.Branch:part.Kind==CampPartKind.Binding?PossessionKind.Cordage:p.Cover==CampCover.Hide?PossessionKind.WorkedHide:p.Cover==CampCover.Bark?PossessionKind.BarkSheet:p.Cover==CampCover.Reed?PossessionKind.ReedBundle:PossessionKind.DryGrass;
+            var kind=part.Kind==CampPartKind.Floor?PossessionKind.WovenMat:part.Kind==CampPartKind.Reedwork?PossessionKind.ReedBundle:part.Kind==CampPartKind.Seal?PossessionKind.CompoundAdhesive:part.Kind==CampPartKind.Stonework?PossessionKind.LargeRock:part.Kind==CampPartKind.Bonework?PossessionKind.Bone:part.Kind==CampPartKind.Deck?PossessionKind.Branch:part.Kind==CampPartKind.Binding?PossessionKind.Cordage:p.Cover==CampCover.Hide?PossessionKind.WorkedHide:p.Cover==CampCover.Bark?PossessionKind.BarkSheet:p.Cover==CampCover.Reed?PossessionKind.ReedBundle:PossessionKind.DryGrass;
             item=PortableTechnology.Item(kind)!=null?PortableTechnology.Create(kind,Position):new Possession{Id="creative-material-"+Guid.NewGuid().ToString("N"),Kind=kind,Position=Position};item.MassKg=part.Kg;
             if(kind==PossessionKind.Branch){item.HeightM=1;item.WidthM=.025;item.WoodSoundness=.9;}
         }
@@ -258,8 +274,9 @@ public sealed partial class LocalTerrainExplorer
     {
         if(blueprintPlacement!=null)
         {
-            var p=blueprintPlacement;var components=CampBlueprints.Components(p);int wood=components.Count(c=>c.Kg==0);double binding=components.Where(c=>c.Kind==CampPartKind.Binding).Sum(c=>c.Kg),cover=components.Where(c=>c.Kind==CampPartKind.Cover).Sum(c=>c.Kg);
+            var p=blueprintPlacement;var components=CampBlueprints.Components(p);int wood=components.Count(c=>c.Kg==0&&c.Kind!=CampPartKind.Earthwork);double binding=components.Where(c=>c.Kind==CampPartKind.Binding).Sum(c=>c.Kg),cover=components.Where(c=>c.Kind==CampPartKind.Cover).Sum(c=>c.Kg);
             string action=blueprintAnchored?"Confirm [LMB] · Rotate [R] · Back [RMB]":"Set "+(CampBlueprints.Round(p.Design)?"centre":"first corner / end")+" [LMB] · Rotate [R] · Cancel [RMB]";
+            if(p.Design==CampDesign.FreeformHouse)action="Wall corners [LMB] · Finish [Enter / close outline] · Undo [RMB] · Cancel [Esc]";
             var style=new GUIStyle(GUI.skin.box){alignment=TextAnchor.MiddleCenter,wordWrap=true,fontSize=15};GUI.Box(new Rect(Screen.width*.5f-300,Screen.height-130,600,108),CampBlueprints.Name(p.Design)+" · "+p.WidthM.ToString("0.00")+" × "+p.DepthM.ToString("0.00")+" m\n"+wood+" wood pieces · "+binding.ToString("0.00")+" kg binding · "+cover.ToString("0.0")+" kg covering\n"+(blueprintValid?action:blueprintReason),style);
         }
         if(blueprintJob!=null)
@@ -292,6 +309,8 @@ public sealed partial class LocalTerrainExplorer
             {bool prior=GUI.enabled;GUI.enabled=CampBlueprints.Fits(p,StoredAt(c),item);if(GUILayout.Button(new GUIContent("Add "+item.Name,GUI.enabled?"":"No suitable space remaining"),GUILayout.Height(32)))StoreBlueprintItem(c,item);GUI.enabled=prior;}
             foreach(var item in StoredAt(c))if(GUILayout.Button("Take "+item.Name+(!item.Dried&&p.Design==CampDesign.DryingRack?" · "+Math.Min(99,item.DryingSeconds/216).ToString("0")+"%":""),GUILayout.Height(32)))TakeBlueprintItem(c,item);
         }
+        if(p.Design==CampDesign.FishWeir&&CampBlueprints.Complete(p))
+        {GUILayout.Label(WeirCatchStatus(c));if(GUILayout.Button("Retrieve held fish",GUILayout.Height(34))){LandWeirFish(c);campMenu=null;CaptureMouse();}}
         if(CampBlueprints.HasCover(p.Design))
         {
             foreach(var item in CraftAccessible().Where(i=>CampBlueprints.CoverMaterial(p,i)).GroupBy(i=>i.Kind).Select(g=>g.First()))

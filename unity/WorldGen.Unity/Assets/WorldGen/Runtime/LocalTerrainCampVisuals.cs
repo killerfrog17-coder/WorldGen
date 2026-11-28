@@ -8,7 +8,7 @@ using WorldGen.Presentation;
 public sealed partial class LocalTerrainExplorer
 {
     sealed class CampVisual {public GameObject Root;public AudioSource Sound;public ParticleSystem Smoke;public Quaternion SurfaceRotation;public int GroundLevel=-1;public double Mass;public bool Burning,Glowing;public double Embed;public int FoodState;public MeshRenderer[] FlameRenderers;public MaterialPropertyBlock FlameProperties=new MaterialPropertyBlock();}
-    static int CampFoodState(CampObject c){int hash=17;foreach(var p in c.CookingItems??Enumerable.Empty<Possession>())hash=unchecked(hash*31+p.Id.GetHashCode()+(int)p.Kind*3+(p.Cooked?1:0)+(p.Burnt?2:0));return hash;}
+    static int CampFoodState(CampObject c){if(c.Kind==CampKind.WildPlantPatch)return WildPatchVisualState(c);int hash=17;foreach(var p in c.CookingItems??Enumerable.Empty<Possession>())hash=unchecked(hash*31+p.Id.GetHashCode()+(int)p.Kind*3+(p.Cooked?1:0)+(p.Burnt?2:0));return hash;}
     readonly Dictionary<string,CampVisual> campVisuals=new Dictionary<string,CampVisual>();
     Material campFlameMaterial,campEmberMaterial;
     readonly Vector4[] campLightPositions=new Vector4[4],campLightColours=new Vector4[4];bool campLightTestOff;int campLightCount;
@@ -38,7 +38,7 @@ public sealed partial class LocalTerrainExplorer
         if(c.Kind==CampKind.FrameWood)return FrameRotation(c);
         var yaw=Quaternion.Euler(0,(float)c.Heading,0);if(c.Kind!=CampKind.Bedding)return yaw;
         TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);
-        var normal=new Vector3((float)(CampFloor(x-.5,z)-CampFloor(x+.5,z)),1,(float)(CampFloor(x,z-.5)-CampFloor(x,z+.5))).normalized;
+        var normal=new Vector3((float)(CampSurface(x-.5,z)-CampSurface(x+.5,z)),1,(float)(CampSurface(x,z-.5)-CampSurface(x,z+.5))).normalized;
         return Quaternion.FromToRotation(Vector3.up,normal)*yaw;
     }
     void BindCampLights(Camera camera)
@@ -48,7 +48,7 @@ public sealed partial class LocalTerrainExplorer
         for(int i=0,count=SelectCampLights();i<count;i++)
         {
             var c=nearestCampFires[i];
-            TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);var p=transform.TransformPoint(new Vector3((float)(x-originX),(float)CampFloor(x,z)+.45f,(float)(z-originZ)));
+            TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);var p=transform.TransformPoint(new Vector3((float)(x-originX),(float)CampSurface(x,z)+.45f,(float)(z-originZ)));
             campLightPositions[campLightCount]=new Vector4(p.x,p.y,p.z,81);float intensity=(float)c.FirePowerKw*3*Mathf.Lerp(1,.08f,(float)(SkyFrame?.Daylight??0))*(.94f+.06f*Mathf.Sin(Time.time*13.7f));campLightColours[campLightCount]=new Vector4(intensity,intensity*.34f,intensity*.075f,1);if(++campLightCount==4)break;
         }
         if(camera==view&&!campLightTestOff)campLightCount=AddPortableFireLights(campLightCount);
@@ -80,6 +80,7 @@ public sealed partial class LocalTerrainExplorer
             // geometry. Preserve their clock for elapsed catch-up on return.
             if(!near){InvalidateCampVisual(c);continue;}
             double elapsed=Math.Max(0,Camp.SimulatedSeconds-c.LastSimulatedSeconds);c.LastSimulatedSeconds=Camp.SimulatedSeconds;
+            if(c.Kind==CampKind.WildPlantPatch)WildPlantPatches.Advance(c,LivingClock.CalendarDay);
             if(!paused){var shelter=BlueprintProtectionAt(c.Position);CampRules.Advance(c,elapsed,CurrentWeather.RainMmPerHour*(1-shelter.Rain),CurrentWeather.Humidity,Math.Sqrt(CurrentWeather.WindEastMps*CurrentWeather.WindEastMps+CurrentWeather.WindNorthMps*CurrentWeather.WindNorthMps)*(1-shelter.Wind),SkyFrame?.Daylight??0);if(IsBlueprint(c))UpdateBlueprintContents(c,elapsed);}
             int foodState=IsBlueprint(c)?BlueprintContentsState(c):CampFoodState(c);
             if(campVisuals.TryGetValue(c.Id,out var old)&&(Math.Abs(old.Mass-c.MassKg)>.08||old.Burning!=c.Burning||old.Glowing!=(c.EmberSeconds>0)||old.Embed!=c.EmbedM||old.FoodState!=foodState)){InvalidateCampVisual(c);}
@@ -89,6 +90,7 @@ public sealed partial class LocalTerrainExplorer
                 v=CreateCampVisual(c);campVisuals.Add(c.Id,v);if(c.NpcGroup!=0)npcVisualsAdded++;
             }
             TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);double visible=VisibleGround(x,z,double.NaN,out int level);float floor=(float)(PrimitiveWatercraft.Boat(c)?WatercraftFloor(c,x,z):double.IsNaN(visible)?Ground(x,z):visible);
+            if(!IsBlueprint(c))floor=(float)ExcavatedGround(x,z,floor);
             if(v.GroundLevel!=level){v.SurfaceRotation=CampSurfaceRotation(c);v.GroundLevel=level;}
             if(c.Kind==CampKind.FrameWood)v.SurfaceRotation=FrameRotation(c);
             if(PrimitiveWatercraft.Boat(c))v.SurfaceRotation=Quaternion.Euler(0,(float)c.Heading,0);
@@ -107,12 +109,14 @@ public sealed partial class LocalTerrainExplorer
         }
         RetireCampVoices();
         foreach(var id in campVisuals.Keys.Where(id=>!Camp.Objects.Any(c=>c.Id==id)).ToArray())RemoveCampVisual(id);
+        UpdateExcavations();
     }
     CampVisual CreateCampVisual(CampObject c)
     {
         var root=new GameObject("Placed "+c.Kind);root.transform.SetParent(transform,false);root.layer=30;
         var v=new CampVisual{Root=root,SurfaceRotation=CampSurfaceRotation(c),Mass=c.MassKg,Burning=c.Burning,Glowing=c.EmberSeconds>0,Embed=c.EmbedM,FoodState=IsBlueprint(c)?BlueprintContentsState(c):CampFoodState(c)};
         if(c.Kind==CampKind.Deadfall)CreateDeadfallVisual(c,root);
+        else if(c.Kind==CampKind.WildPlantPatch)CreateWildPatchVisual(c,root);
         else if(IsBlueprint(c))CreateBlueprintVisual(c,root);
         else if(c.Kind==CampKind.FrameWood)CreateFrameVisual(c,root);
         else if(c.Kind==CampKind.Stake)
@@ -164,7 +168,7 @@ public sealed partial class LocalTerrainExplorer
         v.FlameRenderers=root.GetComponentsInChildren<MeshRenderer>().Where(r=>r.name=="Flame sheet"||r.name=="Live ember bed").ToArray();return v;
     }
     void DisposeCamp()
-    {CancelBlueprintWork();CancelBlueprintPlacement();blueprintProtectionCache.Clear();campPlansOpen=false;CancelCampPlacement();DisposeCampAudio();DisposeBodyFeedback();foreach(var c in Camp.Objects.ToArray())InvalidateCampVisual(c);if(blueprintPlacementMaterial!=null)Destroy(blueprintPlacementMaterial);if(blueprintGhostMaterial!=null)Destroy(blueprintGhostMaterial);if(campFlameMaterial!=null)Destroy(campFlameMaterial);if(campEmberMaterial!=null)Destroy(campEmberMaterial);if(campSmokeMaterial!=null)Destroy(campSmokeMaterial);if(frameBindingMaterial!=null)Destroy(frameBindingMaterial);campSleeping=campResting=false;}
+    {DisposeExcavations();CancelBlueprintWork();CancelBlueprintPlacement();blueprintProtectionCache.Clear();campPlansOpen=false;CancelCampPlacement();DisposeCampAudio();DisposeBodyFeedback();foreach(var c in Camp.Objects.ToArray())InvalidateCampVisual(c);if(blueprintPlacementMaterial!=null)Destroy(blueprintPlacementMaterial);if(blueprintGhostMaterial!=null)Destroy(blueprintGhostMaterial);if(campFlameMaterial!=null)Destroy(campFlameMaterial);if(campEmberMaterial!=null)Destroy(campEmberMaterial);if(campSmokeMaterial!=null)Destroy(campSmokeMaterial);if(frameBindingMaterial!=null)Destroy(frameBindingMaterial);campSleeping=campResting=false;}
 }
 
 static partial class LocalScatterMeshes

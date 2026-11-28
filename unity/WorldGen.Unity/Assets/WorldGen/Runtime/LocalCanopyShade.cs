@@ -57,7 +57,7 @@ public sealed partial class LocalTerrainExplorer
                 var chunk=canopyChunks[canopyChunk];
                 if(chunk.Roots==null||canopyRoot>=chunk.Source.Instances.Length){canopyChunk++;canopyRoot=0;continue;}
                 int index=canopyRoot++;var plant=chunk.Source.Instances[index];examined++;
-                if(plant.Kind==ScatterKind.GeneratedTree&&TerrainVideoOptions.KeepVegetation(plant.Kind,plant.Id))RasterCanopyCrown(chunk,index,plant);
+                if(plant.Kind==ScatterKind.GeneratedTree&&!CollectedRock(plant)&&TerrainVideoOptions.KeepVegetation(plant.Kind,plant.Id))RasterCanopyCrown(chunk,index,plant);
                 if((examined&7)==0&&Stopwatch.GetTimestamp()-started>limit)break;
             }
             if(canopyChunk>=canopyChunks.Count){canopyPhase=2;canopyChunks.Clear();}

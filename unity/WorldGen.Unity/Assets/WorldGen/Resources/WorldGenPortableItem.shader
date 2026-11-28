@@ -4,6 +4,7 @@ Shader "WorldGen/PortableItem"
     {
         _SourceCoats("Original animal coats",2DArray)=""{}
         _ItemSurfaces("Shared craft surface atlas",2D)="white"{}
+        _CampThatch("Reed thatch albedo",2D)="white"{}
         _HasFur("Use original coat",Float)=0 _Coat("Coat",Float)=0
         _FurRect("Torso UV rectangle",Vector)=(0,0,1,1)
         _MarkColour("Ochre marking",Color)=(.65,.24,.1,1) _MarkCoverage("Applied pigment",Float)=0
@@ -23,6 +24,7 @@ Shader "WorldGen/PortableItem"
         #include "WorldGenAir.hlsl"
         TEXTURE2D_ARRAY(_SourceCoats);SAMPLER(sampler_SourceCoats);
         TEXTURE2D(_ItemSurfaces);SAMPLER(sampler_ItemSurfaces);
+        TEXTURE2D(_CampThatch);SAMPLER(sampler_CampThatch);
         float _HasFur,_Coat,_Preview,_Wearer,_FogDistance,_MarkCoverage;float4 _FurRect,_MarkColour;float _WorldGenFirstPersonHumanId;
         struct A{float4 position:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;float2 surface:TEXCOORD1;half4 color:COLOR;};
         struct O{float4 position:SV_POSITION;float3 world:TEXCOORD0;float3 normal:TEXCOORD1;float2 uv:TEXCOORD2;half4 color:COLOR;nointerpolation float surface:TEXCOORD3;};
@@ -45,6 +47,7 @@ Shader "WorldGen/PortableItem"
                 float2 grain=1-abs(frac(i.uv*2)*2-1);float2 texuv=(tile+lerp(.012,.988,grain))*float2(.25,.5);
                 half3 surface=i.surface>7.5?half3(1,1,1):SAMPLE_TEXTURE2D(_ItemSurfaces,sampler_ItemSurfaces,texuv).rgb;
                 color=i.surface>7.5?i.color.rgb:surface*(.7+.6*i.color.rgb);
+                [branch] if(i.surface>8.5&&i.surface<9.5)color=SAMPLE_TEXTURE2D(_CampThatch,sampler_CampThatch,i.uv*.7).rgb*(.8+.3*i.color.rgb);
                 if(_HasFur>.5&&i.color.a>.5)color=SAMPLE_TEXTURE2D_ARRAY(_SourceCoats,sampler_SourceCoats,lerp(_FurRect.xy,_FurRect.zw,saturate(i.uv)),_Coat).rgb;
                 if(_MarkCoverage>.5)color=lerp(color,_MarkColour.rgb,.8*step(.34,frac(i.uv.y*3)));
                 half3 n=normalize(i.normal)*IS_FRONT_VFACE(face,1,-1);

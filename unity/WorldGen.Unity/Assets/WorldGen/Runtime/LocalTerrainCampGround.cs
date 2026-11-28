@@ -14,7 +14,7 @@ public sealed partial class LocalTerrainExplorer
     static bool NpcCampHasGroundWear(CampObject obj)
     {
         if(obj.NpcSite==0)return true;
-        if(obj.Blueprint!=null){foreach(var part in obj.Blueprint.Parts)if(part.Materials.Count>0)return true;return false;}
+        if(obj.Blueprint!=null){if(PermanentDwellings.Design(obj.Blueprint.Design)&&PermanentDwellings.GroundPrepared(obj.Blueprint))return true;foreach(var part in obj.Blueprint.Parts)if(part.Materials.Count>0)return true;return false;}
         return obj.Materials.Count>0||obj.Kind==CampKind.Fire&&obj.AshKg>0;
     }
     void UpdateCampClearing()
@@ -42,7 +42,7 @@ public sealed partial class LocalTerrainExplorer
         if(campMaskFrame==frame&&campMaskSignature==signature&&campMaskX==minX&&campMaskZ==minZ)return;
         campMaskFrame=frame;campMaskSignature=signature;campMaskX=minX;campMaskZ=minZ;campMaskCount=campFootprints.Count;
         if(campClearingPixels==null)campClearingPixels=new byte[CampMaskSide*CampMaskSide];else Array.Clear(campClearingPixels,0,campClearingPixels.Length);
-        void Paint(double cx,double cz,double w,double d,double heading,double strength)
+        void Paint(double cx,double cz,double w,double d,double heading,double strength,BuildingFootprint polygon=null)
         {
             double radius=Math.Sqrt(w*w+d*d)*.5+1,a=heading*Math.PI/180,c=Math.Cos(a),s=Math.Sin(a);
             int x0=Math.Max(0,(int)Math.Floor(cx-radius-minX)),x1=Math.Min(CampMaskSide-1,(int)Math.Ceiling(cx+radius-minX));
@@ -51,11 +51,12 @@ public sealed partial class LocalTerrainExplorer
             {
                 double dx=minX+x+.5-cx,dz=minZ+z+.5-cz,lx=dx*c-dz*s,lz=dx*s+dz*c;
                 double ox=Math.Max(0,Math.Abs(lx)-w*.5),oz=Math.Max(0,Math.Abs(lz)-d*.5);
-                byte value=(byte)(255*strength*Math.Max(0,1-Math.Sqrt(ox*ox+oz*oz)/.9));int index=z*CampMaskSide+x;
+                double distance=polygon==null?Math.Sqrt(ox*ox+oz*oz):polygon.Contains(lx,lz)?0:(polygon.ClosestBoundaryPoint(new V(lx,0,lz))-new V(lx,0,lz)).Length;
+                byte value=(byte)(255*strength*Math.Max(0,1-distance/.9));int index=z*CampMaskSide+x;
                 if(value>campClearingPixels[index])campClearingPixels[index]=value;
             }
         }
-        foreach(var footprint in campFootprints)Paint(footprint.X,footprint.Z,footprint.W+.8,footprint.D+.8,footprint.Heading,footprint.Strength);
+        foreach(var footprint in campFootprints)Paint(footprint.X,footprint.Z,footprint.W+.8,footprint.D+.8,footprint.Heading,footprint.Strength,footprint.Source.Blueprint?.Footprint);
         foreach(var house in campFootprints)
         {
             if(house.Fire)continue;GroundFootprint nearest=null;double best=80*80;

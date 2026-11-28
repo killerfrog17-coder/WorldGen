@@ -27,6 +27,7 @@ public sealed partial class LocalTerrainExplorer
         public double LastPerception,ActionUntil,NextScan,AlertVoiceAt;public string BehaviourAction="";public Vector3 LastMove;public bool SeekingCover;
         public WildlifeBehaviourProfile Behaviour;public double CoverAt,VisualCover,DefendWarnUntil,CorneredUntil,HuntMemoryUntil,HuntX,HuntZ;public ulong HuntTargetId;public float AirPitch;
         public double AirWaterM=double.NaN,AirWaterAt;
+        public CompanionDog Dog;public double DogWarningAt;
     }
     FaunaPrototypePlanner animalPlanner;
     Task<List<FaunaPrototypeSpawn>> animalPlan;LocalTerrainFrame animalPlanFrame,animalFrame;
@@ -145,7 +146,7 @@ public sealed partial class LocalTerrainExplorer
                 // Regional records retain distant groups. Only visual candidates
                 // belong in the per-frame admission/model-loading list.
                 animalWanted.AddRange(animalPlan.Result.Where(s=>SpawnViewDistance(s)<=s.Profile.PreloadRadiusM*1.15).OrderBy(s=>SpawnViewDistance(s)/Math.Max(1,s.Profile.VisibleRadiusM)).ThenBy(s=>s.Id));animalCandidates=animalWanted.Count;
-                var ids=new HashSet<ulong>(animalWanted.Select(s=>s.Id));foreach(var animal in animals.Values)animal.Wanted=animal.Manual||ids.Contains(animal.Spawn.Id)||!animal.Dead&&animal.Bleeding?.Rate>1e-7;
+                var ids=new HashSet<ulong>(animalWanted.Select(s=>s.Id));foreach(var animal in animals.Values)animal.Wanted=animal.Dog!=null||animal.Manual||ids.Contains(animal.Spawn.Id)||!animal.Dead&&animal.Bleeding?.Rate>1e-7;
             }
             animalPlan=null;
         }
@@ -162,7 +163,7 @@ public sealed partial class LocalTerrainExplorer
         if(!localPopulation){animalWanted.Clear();animalManualWanted.Clear();animalManualRequests.Clear();foreach(var animal in animals.Values)animal.Wanted=false;}
         if(!stopped&&localPopulation)
         {
-            UpdateManualAnimalSpawns();
+            UpdateLocalDogs();UpdateManualAnimalSpawns();
             long admission=System.Diagnostics.Stopwatch.GetTimestamp();
             foreach(var spawn in animalWanted)
             {
@@ -298,7 +299,7 @@ public sealed partial class LocalTerrainExplorer
         var parts=options[option].parts;animal.Parts=record?.Parts?.Length==4?new Vector4(record.Parts[0],record.Parts[1],record.Parts[2],record.Parts[3]):new Vector4(parts[0],parts[1],parts[2],parts[3]);
         animal.Props.SetFloat("_Coat",coat);animal.Props.SetInt("_PaletteOffset",animal.Slot*AnimalBones);animal.Props.SetVector("_Parts",animal.Parts);
         RestoreAnimalBlood(animal);animals.Add(spawn.Id,animal);model.Users++;model.LastUse=Time.realtimeSinceStartupAsDouble;
-        DecideAnimal(animal);if(WildlifeBehaviourEnabled&&!spawn.Profile.tiny){animal.NextDecision=0;animal.TargetSpeed=0;AnimalRole(animal,"idle");}UpdateAnimal(animal,0);return true;
+        AttachLocalDog(animal);DecideAnimal(animal);if(WildlifeBehaviourEnabled&&!spawn.Profile.tiny){animal.NextDecision=0;animal.TargetSpeed=0;AnimalRole(animal,"idle");}UpdateAnimal(animal,0);return true;
     }
     static int ChooseAnimalCoat(WorldGenFaunaAsset asset,FaunaPrototypeSpawn spawn)
     {
@@ -338,7 +339,7 @@ public sealed partial class LocalTerrainExplorer
     {
         if(animal.Dead){animal.Renderer.enabled=true;UpdateAnimalCorpse(animal,dt);return;}
         long animalTrace=WorldGenPerformance.TraceBegin();
-        var profile=animal.Spawn.Profile;animal.Life+=dt;if(animal.Life>=animal.NextDecision&&!WildlifeBehaviourEnabled)DecideAnimal(animal);if(dt>0){UpdateAnimalBehaviour(animal);AvoidAnimalSolids(animal);}
+        var profile=animal.Spawn.Profile;animal.Life+=dt;if(animal.Dog==null&&animal.Life>=animal.NextDecision&&!WildlifeBehaviourEnabled)DecideAnimal(animal);if(dt>0){if(animal.Dog!=null)UpdateDogIntent(animal);else UpdateAnimalBehaviour(animal);AvoidAnimalSolids(animal);}
         float turn=profile.tiny?200:profile.medium=="air"?65:profile.medium=="water"?45:85;
         animal.Heading=Mathf.MoveTowardsAngle(animal.Heading,animal.TargetHeading,turn*dt);
         float wanted=animal.TargetSpeed;if(animal.Bleeding!=null)wanted*=(float)BleedingRules.Mobility(animal.Bleeding);
@@ -381,7 +382,7 @@ public sealed partial class LocalTerrainExplorer
         float pitch=profile.medium=="air"&&!animal.Perched&&animal.Speed>.2?Mathf.Clamp(-Mathf.Atan2(position.y-animal.Root.transform.localPosition.y,Mathf.Max(.01f,animal.Speed*dt))*Mathf.Rad2Deg,-40,40):0;
         animal.AirPitch=Mathf.MoveTowards(animal.AirPitch,pitch,dt*65);
         animal.Root.transform.localPosition=position;animal.Root.transform.localRotation=Quaternion.Euler(animal.AirPitch,animal.Heading,0);
-        if(dt>0)CheckMovingAnimalContact(animal);
+        if(dt>0&&animal.Dog==null)CheckMovingAnimalContact(animal);
         bool stationary=animal.Clip.role!="walk"&&animal.Clip.role!="trot"&&animal.Clip.role!="run"&&animal.Clip.role!="fly"&&animal.Clip.role!="glide"&&animal.Clip.role!="swim";
         double rate=stationary?1:Math.Max(.025,Math.Min(3.2,animal.Speed/animal.NominalSpeed));
         animal.Time+=dt*rate;animal.OldTime+=dt*rate;animal.BlendAge+=dt;
@@ -442,7 +443,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void RemoveAnimal(ulong id)
     {
-        var animal=animals[id];animal.Retired=true;if(animal.Dead||animal.Health<animal.MaximumHealth||animal.Awareness.Suspicion>.15||animal.HuntMemoryUntil>animal.Life||animal.Exertion.Burst<.95||animal.Exertion.Fatigue>.01||wildlifeRecords?.ContainsKey(id)==true)RememberAnimal(animal,true);if(animal.Ragdoll!=null)Destroy(animal.Ragdoll);ClearAnimalBlood(animal);Destroy(animal.Root);animal.Model.Users--;animal.Model.LastUse=Time.realtimeSinceStartupAsDouble;animalSlots.Push(animal.Slot);animals.Remove(id);
+        var animal=animals[id];animal.Retired=true;if(animal.Dead||animal.Health<animal.MaximumHealth||animal.Awareness.Suspicion>.15||animal.HuntMemoryUntil>animal.Life||animal.Exertion.Burst<.95||animal.Exertion.Fatigue>.01||wildlifeRecords?.ContainsKey(id)==true)RememberAnimal(animal,true);CaptureDog(animal);if(animal.Ragdoll!=null)Destroy(animal.Ragdoll);ClearAnimalBlood(animal);Destroy(animal.Root);animal.Model.Users--;animal.Model.LastUse=Time.realtimeSinceStartupAsDouble;animalSlots.Push(animal.Slot);animals.Remove(id);
     }
     void DisposeAnimalFauna()
     {

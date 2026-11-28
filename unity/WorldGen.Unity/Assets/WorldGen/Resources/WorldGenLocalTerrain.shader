@@ -81,6 +81,11 @@ Shader "WorldGen/LocalTerrain"
             TEXTURE2D(_ForestFloor);SAMPLER(sampler_ForestFloor);
             Texture2D<float4> _TerrainCoverage,_CoverageFadeTimes;
             Texture2D<float> _ResidentEdgeHeights;
+            Texture2D<float4> _WorldGenExcavationOutlines;
+            int _WorldGenExcavationCount;
+            float4 _WorldGenExcavationBounds[64];
+            float4 _WorldGenExcavationRegion;
+            float4x4 _WorldGenExcavationWorldToLocal;
             struct A { float4 positionOS:POSITION;float3 normalOS:NORMAL;float4 color:COLOR;float4 weights:TEXCOORD1;float4 groundB:TEXCOORD2;float2 morph:TEXCOORD0;float edgeIndex:TEXCOORD3;float4 rocks:TEXCOORD4;float2 rocksB:TEXCOORD5; };
             struct O { float4 positionCS:SV_POSITION;float3 normal:TEXCOORD0;float3 position:TEXCOORD1;float4 color:COLOR;float4 weights:TEXCOORD2;float4 groundB:TEXCOORD3;float4 rocks:TEXCOORD4;float2 rocksB:TEXCOORD5;float2 coverageUV:TEXCOORD6; };
             // Boundary vertices carry the coarse edge's interpolated normal.
@@ -111,6 +116,25 @@ Shader "WorldGen/LocalTerrain"
             #include "WorldGenTerrainSurface.hlsl"
             half4 frag(O i):SV_Target
             {
+                [branch] if(_Water<.5&&_WorldGenExcavationCount>0)
+                {
+                    float2 pitPosition=mul(_WorldGenExcavationWorldToLocal,float4(i.position,1)).xz;
+                    [branch] if(all(pitPosition>=_WorldGenExcavationRegion.xy)&&all(pitPosition<=_WorldGenExcavationRegion.zw))
+                    [loop] for(int row=0;row<_WorldGenExcavationCount;row++)
+                    {
+                        float4 bounds=_WorldGenExcavationBounds[row];
+                        if(pitPosition.x<bounds.x||pitPosition.y<bounds.y||pitPosition.x>bounds.z||pitPosition.y>bounds.w)continue;
+                        int count=(int)_WorldGenExcavationOutlines.Load(int3(0,row,0)).x;
+                        bool inside=false;float2 previous=_WorldGenExcavationOutlines.Load(int3(count,row,0)).xy;
+                        [loop] for(int v=0;v<count;v++)
+                        {
+                            float2 current=_WorldGenExcavationOutlines.Load(int3(v+1,row,0)).xy;
+                            if((previous.y>pitPosition.y)!=(current.y>pitPosition.y)&&pitPosition.x<(current.x-previous.x)*(pitPosition.y-previous.y)/(current.y-previous.y)+previous.x)inside=!inside;
+                            previous=current;
+                        }
+                        if(inside)clip(-1);
+                    }
+                }
                 float dither=WorldGenDither(i.positionCS.xy);
                 if(_CoverageEnabled>.5&&!TerrainTest(TD_COVERAGE))
                 {

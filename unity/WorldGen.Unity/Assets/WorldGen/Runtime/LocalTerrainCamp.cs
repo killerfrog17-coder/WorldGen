@@ -11,6 +11,7 @@ public sealed partial class LocalTerrainExplorer
     CampState Camp=>PlayerRules.Camp??(PlayerRules.Camp=new CampState());
     double CampFloor(double x,double z)
     {double visible=VisibleGround(x,z,double.NaN);return double.IsNaN(visible)?Ground(x,z):visible;}
+    double CampSurface(double x,double z)=>ExcavatedGround(x,z,CampFloor(x,z));
     CampObject campMenu;bool campGroundMenu,campSleepMenu;
     Possession campPlaceMaterial;CampKind campPlaceKind;LineRenderer campPreview;
     GameObject campGhost;Material campGhostMaterial;
@@ -31,10 +32,10 @@ public sealed partial class LocalTerrainExplorer
         if(ray.direction.y>-.015f)return false;float previous=0;
         for(float t=.2f;t<=4+(float)humanCamera.Distance;t+=.2f)
         {
-            var p=ray.GetPoint(t);double x=p.x+originX,z=p.z+originZ;double floor=CampFloor(x,z);
+            var p=ray.GetPoint(t);double x=p.x+originX,z=p.z+originZ;double floor=CampSurface(x,z);
             if(p.y>floor){previous=t;continue;}
-            float lo=previous,hi=t;for(int i=0;i<5;i++){float mid=(lo+hi)*.5f;var q=ray.GetPoint(mid);if(q.y>CampFloor(q.x+originX,q.z+originZ))lo=mid;else hi=mid;}
-            p=ray.GetPoint(hi);x=p.x+originX;z=p.z+originZ;p.y=(float)CampFloor(x,z);
+            float lo=previous,hi=t;for(int i=0;i<5;i++){float mid=(lo+hi)*.5f;var q=ray.GetPoint(mid);if(q.y>CampSurface(q.x+originX,q.z+originZ))lo=mid;else hi=mid;}
+            p=ray.GetPoint(hi);x=p.x+originX;z=p.z+originZ;p.y=(float)CampSurface(x,z);
             if(Vector3.Distance(PlayerFeet(),p)>3)return false;
             if(TraceCombatObstacle(new Ray(view.transform.position,view.transform.forward),Math.Max(0,hi-.06f),checkGround:false)!=null)return false;
             point=campGroundPoint=p;sample=campGroundSample=walkingPatch.Sample(frame.Position(x,z));campGroundHit=true;return true;
@@ -60,8 +61,9 @@ public sealed partial class LocalTerrainExplorer
                 if(FrameRaySegment(ray,FrameStart(c),FramePoint(c,1),(float)c.Materials[0].WidthM*.5f+.055f,out float contact,out _)&&contact<distance&&InventoryReach(ray.GetPoint(contact))){distance=contact;best=c;}
                 continue;
             }
-            TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);float floor=(float)CampFloor(x,z),height=c.Kind==CampKind.Stake?(float)(c.Materials[0].HeightM-c.EmbedM):c.Kind==CampKind.Bedding?(float)c.BeddingDepthM+.1f:.35f;
+            TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);float floor=(float)CampSurface(x,z),height=c.Kind==CampKind.Stake?(float)(c.Materials[0].HeightM-c.EmbedM):c.Kind==CampKind.Bedding?(float)c.BeddingDepthM+.1f:.35f;
             var center=new Vector3((float)(x-originX),floor+height*.5f,(float)(z-originZ));var bounds=new Bounds(center,c.Kind==CampKind.Stake?new Vector3(.2f,height+.08f,.2f):c.Kind==CampKind.Bedding?new Vector3(1,Mathf.Max(.1f,height),2):new Vector3(.95f,height,.95f));
+            if(c.Kind==CampKind.WildPlantPatch)bounds=new Bounds(new Vector3(center.x,floor+.3f,center.z),new Vector3((float)WildPlantPatches.RadiusM*2,.65f,(float)WildPlantPatches.RadiusM*2));
             if(c.Kind==CampKind.Bedding)
             {
                 var rotation=campVisuals.TryGetValue(c.Id,out var visual)?visual.SurfaceRotation:CampSurfaceRotation(c);
@@ -79,6 +81,7 @@ public sealed partial class LocalTerrainExplorer
         if(c!=null&&d<maximum)campPromptRestricted=(c.Kind==CampKind.Bedding||IsBlueprint(c))&&!PlayerMayUseCamp(c);
         if(IsBlueprint(c)&&d<maximum)return BlueprintPrompt(c);
         if(c?.Kind==CampKind.Deadfall&&d<maximum)return DeadfallPrompt(c);
+        if(c?.Kind==CampKind.WildPlantPatch&&d<maximum)return WildPatchPrompt(c);
         if(c!=null&&d<maximum)return c.Kind==CampKind.Fire?QuickFirePrompt(c):(c.Kind==CampKind.FrameWood?"Frame wood - "+FrameSummary(c):c.Kind==CampKind.Stake?(FrameRules.Fork(c.Materials[0])?"Forked post - ":"Planted stick - ")+c.EmbedM.ToString("0.00")+" m embedded":"Bedding - "+(c.BeddingDepthM*100).ToString("0")+" cm")+"  [E]";
         if(maximum<float.MaxValue||!CampGround(out var point,out var s)||!CampGrassAvailable(point,s))return null;
         if(AimedNature(out _)!=null||AimedCorpse(out _)!=null||AimedWater(maximum)!=null)return null;

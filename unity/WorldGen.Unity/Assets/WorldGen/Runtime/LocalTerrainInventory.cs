@@ -29,10 +29,10 @@ public sealed partial class LocalTerrainExplorer
         // Demo NPC humans are not restored with the session. Their numeric
         // IDs can be reused, so an old arrow must not bind to a new person.
         foreach(var item in Inventory.Items.Where(p=>p.AttachedHuman!=0))ReleaseProjectileAttachment(item);
-        foreach(var id in Inventory.CollectedNatural)inventoryCollected.Add(id);foreach(var job in Inventory.Crafts)PauseItemCraft(job);scatterDirty=true;
+        foreach(var id in Inventory.CollectedNatural)inventoryCollected.Add(id);RestoreFelledTrees();foreach(var job in Inventory.Crafts)PauseItemCraft(job);scatterDirty=true;
         if(Inventory.ToolWorkEquipment!=null){var borrowed=Inventory.ToolWorkEquipment;Inventory.ToolWorkEquipment=null;RestoreWorkHands(new ItemCraftJob{Equipment=borrowed});}
     }
-    bool CollectedRock(in ScatterInstance p)=>(p.Kind==ScatterKind.Stone||p.Kind==ScatterKind.Boulder||p.Kind==ScatterKind.Branch||p.Kind==ScatterKind.Fungus)&&inventoryCollected.Contains(p.Id);
+    bool CollectedRock(in ScatterInstance p)=>(p.Kind==ScatterKind.Stone||p.Kind==ScatterKind.Boulder||p.Kind==ScatterKind.Branch||p.Kind==ScatterKind.Fungus||p.Kind==ScatterKind.GeneratedTree)&&inventoryCollected.Contains(p.Id);
     static Possession RockPossession(ScatterInstance p)
     {
         if(p.Kind==ScatterKind.Branch)return WoodCrafting.Branch(p);
@@ -165,6 +165,7 @@ public sealed partial class LocalTerrainExplorer
         {
             var target=AimedPossession();
             float itemDistance=target!=null&&target.Bounds.IntersectRay(new Ray(view.transform.localPosition,view.transform.forward),out float hitDistance)?hitDistance:float.MaxValue;
+            if(TryDogInteract(itemDistance,k.shiftKey.isPressed))return true;
             if(TryNpcInteract(itemDistance))return true;
             if(TryCampInteract(itemDistance))return true;
             if(TryNatureInteract(itemDistance))return true;

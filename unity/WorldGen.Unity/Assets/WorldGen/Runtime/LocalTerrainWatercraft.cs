@@ -25,6 +25,45 @@ public sealed partial class LocalTerrainExplorer
         string why=HeavyLimbReason();if(why.Length>0){InventoryFeedback(why);return;}var tree=HeavyLimbTarget().Source;var record=ToolResource("tree-"+tree.Id.ToString("x16"));
         BeginWorldToolWork(axe,"Cutting a thick reachable limb",axe.Kind==PossessionKind.StoneAxe||axe.Kind==PossessionKind.StoneAdze?1800:7200,()=>{if(record.Branches>=3||(tree.Position-Position).Length*frame.RadiusM>4){InventoryFeedback("The reachable limb is no longer available.");return;}record.Branches++;var branch=WoodCrafting.Branch(new ScatterInstance{Kind=ScatterKind.Branch,Position=tree.Position,WidthM=Math.Min(2.2,Math.Max(1.6,tree.HeightM*.1)),HeightM=Math.Min(.14,.12+tree.HeightM*.001),Variant=0});branch.Id="heavy-limb-"+Guid.NewGuid().ToString("N");branch.NaturalId=0;branch.Position=Position;ReceiveToolMaterial(branch);});inventoryContext=null;
     }
+    string DugoutLogReason(Possession tool)
+    {
+        if(tool==null||(tool.Kind!=PossessionKind.StoneAxe&&tool.Kind!=PossessionKind.StoneAdze)||tool.UseDamage>=.8||tool.EdgeSharpness<.2)return "Use a sound, sharp stone axe or adze.";
+        var target=HeavyLimbTarget();
+        if(target==null||!target.Tree||target.Source.Kind!=ScatterKind.GeneratedTree||!InventoryReach(transform.InverseTransformPoint(target.Point)))return "Look at the reachable lower trunk of a mature generated tree.";
+        var tree=target.Source;var morphology=new TreeMorphology(tree.Variant);
+        if(morphology.Form!=TreeGrowthForm.BroadCrown&&morphology.Form!=TreeGrowthForm.NeedleCrown)return "Choose a solid timber tree rather than a cane, fern or succulent.";
+        double diameter=tree.WidthM*morphology.TrunkRadius*2,length=Math.Min(5.5,tree.HeightM*morphology.CrownBase*.85);
+        if(diameter<.65||length<3)return "A canoe log needs at least 65 cm of trunk diameter and three metres of clear timber.";
+        if(inventoryCollected.Contains(tree.Id))return "This timber has already been harvested.";
+        return "";
+    }
+    void CutDugoutLog(Possession tool)
+    {
+        string reason=DugoutLogReason(tool);if(reason.Length>0){InventoryFeedback(reason);return;}
+        var tree=HeavyLimbTarget().Source;var morphology=new TreeMorphology(tree.Variant);
+        double diameter=tree.WidthM*morphology.TrunkRadius*2,length=Math.Min(5.5,tree.HeightM*morphology.CrownBase*.85);
+        double work=14400*(diameter/.65)*(length/3)*(.7+.6*morphology.HardnessIndex);
+        BeginWorldToolWork(tool,"Felling and hewing a canoe log",work,()=>
+        {
+            if(inventoryCollected.Contains(tree.Id)||tool.UseDamage>=.8||HumanLocalLife.Angle(tree.Position,Position)*frame.RadiusM>tree.WidthM*morphology.TrunkRadius+4)
+            {InventoryFeedback("The timber is no longer available within reach.");return;}
+            var log=WoodCrafting.Branch(new ScatterInstance{Kind=ScatterKind.Branch,Position=Position,WidthM=length,HeightM=diameter,Variant=0});
+            log.Id="canoe-log-"+tree.Id.ToString("x16");log.NaturalId=tree.Id;log.WoodSoundness=.95;log.WoodStraightness=.9;
+            log.MassKg=Math.PI*diameter*diameter*.25*length*morphology.WoodDensityKgM3;log.Tint=morphology.Heartwood;
+            log.AppearanceSeed=tree.Variant;log.AppearanceSpecies="Generated timber";
+            var flora=terrain.FloraRegion(walkingPatch.CommunityCell(tree.Position));
+            foreach(var species in flora.Trees)if(species.MorphologyCode==(tree.Variant&~7)){log.AppearanceSpecies=species.Name;break;}
+            log.MaterialOrigins=new System.Collections.Generic.List<MaterialOrigin>{new MaterialOrigin{Species=log.AppearanceSpecies,Seed=tree.Variant}};
+            log.CellsWide=Math.Max(1,(int)Math.Ceiling(diameter/.1));log.CellsHigh=Math.Max(1,(int)Math.Ceiling(length/.1));
+            // Leave the actual heavy timber at the worksite. Never stow or hold
+            // it automatically; construction can draw from nearby ground stock.
+            log.Place=PossessionPlace.Ground;log.ContainerId="";SetCraftWorkArea(log);log.GroundOffsetM+=diameter*.5;log.GroundMoving=false;
+            Inventory.Items.Add(log);inventoryCollected.Add(tree.Id);Inventory.CollectedNatural.Add(tree.Id);
+            RememberFelledTree(tree.Id);QueueNaturalScatterRemoval(tree.Id);canopySourceRevision++;nextCanopyBuild=0;solidRefreshAt=0;natureRefreshAt=0;inventoryNearbyAt=0;
+            var record=ToolResource("tree-"+tree.Id.ToString("x16"));record.Branches=3;record.Bark=2;record.Harvests=1;
+            ApplyItemImpactWear(tool,48,false);InventoryFeedback("The "+length.ToString("0.0")+" m timber lies here ("+log.MassKg.ToString("0")+" kg). Use it as nearby construction stock.");
+        });inventoryContext=null;
+    }
     double WatercraftLoad=>70*Math.Pow((humanPlayer?.Definition.EyeHeight??1.65f)/1.65,3)+Inventory.CarriedMassKg;
     double WatercraftFloor(CampObject c,double x,double z)
     {var water=SampleMotionWater(x,z);double ground=CampFloor(x,z);return double.IsFinite(water.Surface)&&water.Surface>ground?Math.Max(ground,water.Surface-WatercraftDraft(c,activeWatercraft==c?WatercraftLoad:0)):ground;}

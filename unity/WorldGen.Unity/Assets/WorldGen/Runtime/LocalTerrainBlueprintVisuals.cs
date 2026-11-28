@@ -11,25 +11,52 @@ static partial class LocalScatterMeshes
         using var b=new Builder();var tags=new List<Vector2>();
         Vector3 P(V p)=>new Vector3((float)p.X,(float)p.Y,(float)p.Z);
         void Quad(Vector3 a,Vector3 c,Vector3 d,Vector3 e,Color color)
-        {int at=b.V.Count;float w=(c-a).magnitude,h=(e-a).magnitude;b.Add(a,color,new Vector2(0,0));b.Add(c,color,new Vector2(w,0));b.Add(d,color,new Vector2(w,h));b.Add(e,color,new Vector2(0,h));b.Triangle(at,at+1,at+2);b.Triangle(at,at+2,at+3);}
+        {int at=b.V.Count;float w=(c-a).magnitude,h=(e-a).magnitude;bool triangle=(d-e).sqrMagnitude<.000001f;b.Add(a,color,new Vector2(0,0));b.Add(c,color,new Vector2(w,0));b.Add(d,color,new Vector2(triangle?w*.5f:w,h));b.Add(e,color,new Vector2(0,h));b.Triangle(at,at+1,at+2);b.Triangle(at,at+2,at+3);}
         foreach(var c in CampBlueprints.Components(plan))
         {
             bool done=CampBlueprints.Done(plan,c);if(!preview&&done!=completed)continue;
             if(omitHide&&c.Kind==CampPartKind.Cover&&plan.Cover==CampCover.Hide)continue;
             int start=b.V.Count;int surface=1;var points=c.Points.Select(P).ToArray();float weather=(float)(CampBlueprints.State(plan,c)?.Weathering??0);
-            if(c.Kind==CampPartKind.Reedwork)
+            if(c.Kind==CampPartKind.Hull)
+            {
+                surface=2;var hull=MesolithicWaterworks.HullQuads(plan).Select(P).ToArray();
+                for(int face=0;face+3<hull.Length;face+=4)Quad(hull[face],hull[face+1],hull[face+2],hull[face+3],new Color(.56f,.4f,.25f,0));
+            }
+            else if(c.Kind==CampPartKind.Reedwork&&points.Length==4)
+            {
+                surface=7;Quad(points[0],points[1],points[2],points[3],new Color(.53f,.46f,.28f,0));
+                int reeds=Mathf.Max(2,Mathf.CeilToInt(Vector3.Distance(points[0],points[1])/.045f));
+                for(int reed=0;reed<=reeds;reed++){float t=reed/(float)reeds;b.Tube(Vector3.Lerp(points[0],points[1],t),Vector3.Lerp(points[3],points[2],t),.009f,.006f,4,new Color(.47f,.41f,.24f,0));}
+            }
+            else if(c.Kind==CampPartKind.Reedwork)
             {
                 surface=7;var a=points[0];var e=points[1];float radius=(float)c.WidthM*.49f;
                 for(int bundle=0;bundle<7;bundle++){float angle=bundle*Mathf.PI/3;var offset=bundle==0?Vector3.zero:new Vector3(Mathf.Cos(angle)*radius*.47f,Mathf.Sin(angle)*radius*.47f,0);b.Tube(a+offset,e+offset,radius*.38f,radius*.3f,10,new Color(.57f,.52f,.28f,0));}
             }
             else if(c.Kind==CampPartKind.Seal)continue;
+            else if(c.Kind==CampPartKind.Earthwork)
+            {
+                surface=0;for(int face=0;face+3<points.Length;face+=4)Quad(points[face],points[face+1],points[face+2],points[face+3],new Color(.42f,.35f,.24f,0));
+            }
+            else if(c.Kind==CampPartKind.Wall||c.Kind==CampPartKind.Floor)
+            {
+                var source=CampBlueprints.State(plan,c)?.Materials.FirstOrDefault();surface=source?.Kind==PossessionKind.BarkSheet?2:7;
+                var color=c.Kind==CampPartKind.Floor?new Color(.52f,.46f,.28f,0):new Color(.63f,.53f,.32f,0);
+                for(int face=0;face+3<points.Length;face+=4)Quad(points[face],points[face+1],points[face+2],points[face+3],color);
+                if(c.Kind==CampPartKind.Wall&&points.Length==4)
+                {
+                    int rails=Mathf.Clamp(Mathf.CeilToInt((points[3]-points[0]).magnitude/.22f),1,12);
+                    for(int i=0;i<=rails;i++){float t=i/(float)Math.Max(1,rails);b.Tube(Vector3.Lerp(points[0],points[3],t),Vector3.Lerp(points[1],points[2],t),.007f,.006f,4,new Color(.36f,.28f,.18f,0));}
+                }
+            }
             else if(c.Kind==CampPartKind.Cover)
             {
                 surface=plan.Cover==CampCover.Hide?4:plan.Cover==CampCover.Bark?2:7;
+                if(PermanentDwellings.Design(plan.Design)&&(plan.Cover==CampCover.Brush||plan.Cover==CampCover.Reed))surface=9;
                 var color=plan.Cover==CampCover.Hide?new Color(.55f,.4f,.27f,0):plan.Cover==CampCover.Bark?new Color(.42f,.32f,.22f,0):new Color(.54f,.46f,.24f,0);
                 color=Color.Lerp(color,new Color(.39f,.38f,.31f,0),weather*.65f);
                 for(int face=0;face<points.Length;face+=4)Quad(points[face],points[face+1],points[face+2],points[face+3],color);
-                if(plan.Cover==CampCover.Brush||plan.Cover==CampCover.Reed)
+                if((plan.Cover==CampCover.Brush||plan.Cover==CampCover.Reed)&&!PermanentDwellings.Design(plan.Design))
                 {
                     // Overlapping uneven bundles break up the roof edge and
                     // silhouette while sharing the existing plant surface atlas.

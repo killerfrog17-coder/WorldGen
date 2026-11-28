@@ -19,7 +19,7 @@ public sealed partial class LocalTerrainExplorer
         {
             string role=HumanEquipment.Role(actor.Resident,actor.Routine,actor.CurrentActivity,group.Residents.Techniques);
             V home=actor.Planet;
-            if(group.Grounded){TerrainHandoff.Coordinates(frame,group.Anchor,out double x,out double z);var offset=HumanCampLayout.HouseholdOffset(group.Residents,actor.Resident.Household,group.Situation.Camp.Id,sourceWorld.Recipe.Seed);home=frame.Position(x+offset.X,z+offset.Z);}
+            if(group.Grounded){TerrainHandoff.Coordinates(frame,group.Anchor,out double x,out double z);var offset=HumanCampLayout.HouseholdOffset(group.Residents,actor.Resident.Household,group.Situation.Camp,sourceWorld.Recipe.Seed);home=frame.Position(x+offset.X,z+offset.Z);}
             NpcBelongings.PrepareInitial(actor.Belongings,role,home);
         }
         PublishNpcGroundGoods(actor);

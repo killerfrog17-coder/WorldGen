@@ -19,7 +19,7 @@ public sealed partial class LocalTerrainExplorer
         {
             double t=k/5d,x=actor.Motor.X+(motion.X-actor.Motor.X)*t,z=actor.Motor.Z+(motion.Z-actor.Motor.Z)*t;
             double height=localEye.y+(motion.Y-localEye.y)*t;
-            if(VisibleGround(x,z,height-3)>height-.1){actor.SeesVisitor=false;break;}
+            if(ExcavatedGround(x,z,VisibleGround(x,z,height-3))>height-.1){actor.SeesVisitor=false;break;}
         }
         return actor.SeesVisitor;
     }
@@ -53,7 +53,7 @@ public sealed partial class LocalTerrainExplorer
                 foreach(int i in group.Indices)
                 {
                     var p=chunk.Source.Instances[i];bool tree=SolidTree(p.Kind);
-                    if(!tree&&(p.Kind!=ScatterKind.Boulder&&p.Kind!=ScatterKind.Outcrop&&p.Kind!=ScatterKind.Stone||p.HeightM<.18||CollectedRock(p)))continue;
+                    if(CollectedRock(p)||!tree&&(p.Kind!=ScatterKind.Boulder&&p.Kind!=ScatterKind.Outcrop&&p.Kind!=ScatterKind.Stone||p.HeightM<.18))continue;
                     var root=chunk.Roots[i];double radius=tree?p.WidthM*(p.Kind==ScatterKind.GeneratedTree?new TreeMorphology(p.Variant).TrunkRadius:.035):p.WidthM*.43;
                     double dx=root.x-center.x,dz=root.z-center.z;if(dx*dx+dz*dz>Math.Pow(3.5+radius,2))continue;
                     actor.NearbySolids.Add(new NpcSolid{X=root.x+originX,Z=root.z+originZ,Y=root.y,Radius=Math.Max(.025,radius),Height=p.HeightM*(tree?.88:1)});
@@ -69,7 +69,7 @@ public sealed partial class LocalTerrainExplorer
             double dx=actor.Motor.X-solid.X,dz=actor.Motor.Z-solid.Z,length=Math.Sqrt(dx*dx+dz*dz),radius=solid.Radius+.2;
             if(length>=radius)continue;if(length<.001){dx=Math.Sin(actor.Yaw*Math.PI/180);dz=Math.Cos(actor.Yaw*Math.PI/180);length=1;}
             actor.Motor.X=solid.X+dx/length*radius;actor.Motor.Z=solid.Z+dz/length*radius;
-            actor.Motor.Y=VisibleGround(actor.Motor.X,actor.Motor.Z,feet)+TerrainMotion.EyeHeightM;
+            actor.Motor.Y=ExcavatedGround(actor.Motor.X,actor.Motor.Z,VisibleGround(actor.Motor.X,actor.Motor.Z,feet))+TerrainMotion.EyeHeightM;
         }
     }
     void SteerLivingScatter(HumanActor actor,double targetX,double targetZ)
@@ -98,6 +98,7 @@ public sealed partial class LocalTerrainExplorer
         bool Inside(double px,double pz)
         {
             double dx=px-cx,dz=pz-cz,lx=dx*Math.Cos(a)-dz*Math.Sin(a),lz=dx*Math.Sin(a)+dz*Math.Cos(a);
+            if(plan.Footprint!=null)return plan.Footprint.Contains(lx,lz);
             if(plan.Design==CampDesign.BrushHut||plan.Design==CampDesign.ConicalTent)return lx*lx+lz*lz<Math.Pow(plan.WidthM*.5+.05,2);
             if(plan.Design==CampDesign.LongHut){double end=Math.Max(0,Math.Abs(lz)-Math.Max(0,plan.DepthM-plan.WidthM)*.5);return lx*lx+end*end<Math.Pow(plan.WidthM*.5+.05,2);}
             return Math.Abs(lx)<plan.WidthM*.5+.05&&Math.Abs(lz)<plan.DepthM*.5+.05;
@@ -111,6 +112,14 @@ public sealed partial class LocalTerrainExplorer
             return false;
         }
         if(from==to)return false;
+        if(plan.Footprint!=null)
+        {
+            var entry=PermanentDwellings.Entrance(plan);var outward=PermanentDwellings.EntranceOutward(plan);
+            double lx=(actor.Motor.X-cx)*Math.Cos(a)-(actor.Motor.Z-cz)*Math.Sin(a)-entry.X,lz=(actor.Motor.X-cx)*Math.Sin(a)+(actor.Motor.Z-cz)*Math.Cos(a)-entry.Z;
+            double across=lx*outward.Z-lz*outward.X,ahead=lx*outward.X+lz*outward.Z;
+            if(!from&&Math.Abs(across)<.3&&ahead>-.15)return false;
+            double ex=entry.X+outward.X*2.1,ez=entry.Z+outward.Z*2.1;x=cx+ex*Math.Cos(a)+ez*Math.Sin(a);z=cz+ez*Math.Cos(a)-ex*Math.Sin(a);return true;
+        }
         double entrySide=plan.Design==CampDesign.LeanTo?-1:1;
         double doorX=cx+Math.Sin(a)*(plan.DepthM*.5+.85)*entrySide,doorZ=cz+Math.Cos(a)*(plan.DepthM*.5+.85)*entrySide;
         double actorX=(actor.Motor.X-cx)*Math.Cos(a)-(actor.Motor.Z-cz)*Math.Sin(a),actorZ=(actor.Motor.X-cx)*Math.Sin(a)+(actor.Motor.Z-cz)*Math.Cos(a);
@@ -161,6 +170,6 @@ public sealed partial class LocalTerrainExplorer
             travel+=slide*length;
         }
         var local=transform.InverseTransformVector(travel);motor.X=oldX+local.x;motor.Z=oldZ+local.z;
-        if(motor.Grounded)motor.Y=VisibleGround(motor.X,motor.Z,oldY-TerrainMotion.EyeHeightM)+TerrainMotion.EyeHeightM;
+        if(motor.Grounded)motor.Y=ExcavatedGround(motor.X,motor.Z,VisibleGround(motor.X,motor.Z,oldY-TerrainMotion.EyeHeightM))+TerrainMotion.EyeHeightM;
     }
 }

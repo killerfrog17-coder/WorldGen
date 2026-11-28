@@ -274,8 +274,8 @@ public sealed partial class LocalTerrainExplorer
     double SurfaceGround(double x,double z)
     {
         double resident=VisibleGround(x,z,double.NaN);
-        if(!double.IsNaN(resident))return resident;
-        surfaceGroundFallbacks++;return Ground(x,z);
+        if(!double.IsNaN(resident))return ExcavatedGround(x,z,resident);
+        surfaceGroundFallbacks++;return ExcavatedGround(x,z,Ground(x,z));
     }
     int surfaceGroundFallbacks;
     readonly Dictionary<Vector2Int,KeyValuePair<TerrainTileKey,Tile>> visibleGroundOwners=new Dictionary<Vector2Int,KeyValuePair<TerrainTileKey,Tile>>();

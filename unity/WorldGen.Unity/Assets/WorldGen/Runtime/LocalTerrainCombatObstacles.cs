@@ -35,7 +35,7 @@ public sealed partial class LocalTerrainExplorer
                 {
                     var p=chunk.Source.Instances[index];bool tree=p.Kind==ScatterKind.GeneratedTree||p.Kind==ScatterKind.Broadleaf||p.Kind==ScatterKind.Conifer||p.Kind==ScatterKind.SavannaTree;
                     if(!tree&&p.Kind!=ScatterKind.Boulder&&p.Kind!=ScatterKind.Outcrop&&p.Kind!=ScatterKind.Stone)continue;
-                    if(!tree&&CollectedRock(p))continue;Vector3 normal;float distance;
+                    if(CollectedRock(p))continue;Vector3 normal;float distance;
                     // Nearby solids already supplied the actual surface hit.
                     // Do not replace it with the old oversized rock AABB.
                     if(scatterSolids.ContainsKey(p.Id))continue;

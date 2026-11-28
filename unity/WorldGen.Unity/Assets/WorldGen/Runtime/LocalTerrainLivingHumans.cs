@@ -147,7 +147,7 @@ public sealed partial class LocalTerrainExplorer
         {
             // Unloaded travellers carrying the roof must arrive with it before
             // their analytic outing starts. Never reposition a visible actor.
-            TerrainHandoff.Coordinates(frame,group.Anchor,out double ax,out double az);var offset=HumanCampLayout.HouseholdOffset(group.Residents,person.Household,group.Situation.Camp.Id,sourceWorld.Recipe.Seed);
+            TerrainHandoff.Coordinates(frame,group.Anchor,out double ax,out double az);var offset=HumanCampLayout.HouseholdOffset(group.Residents,person.Household,group.Situation.Camp,sourceWorld.Recipe.Seed);
             point=frame.Position(ax+offset.X,az+offset.Z);
         }
         if(HumanDistance(point,Position)>650)return false;
@@ -354,7 +354,7 @@ public sealed partial class LocalTerrainExplorer
     {
         if(!ResolveLivingDryPoint(point,group.Grounded?group.Anchor:group.Situation.Camp.Position,out point))return false;
         TerrainHandoff.Coordinates(frame,point,out double x,out double z);
-        double residentFloor=VisibleGround(x,z,double.NaN);if(double.IsNaN(residentFloor))return false;
+        double residentFloor=ExcavatedGround(x,z,VisibleGround(x,z,double.NaN));if(double.IsNaN(residentFloor))return false;
         if(memory?.Phenotype!=null){person.Phenotype=memory.Phenotype.Copy();person.Grooming=memory.Grooming?.Copy()??person.Grooming;}
         uint hash=HumanHash(person.Id);int variant=PlayerWorldEntry.Variant(person);
         int id=unchecked((int)(hash&0x3fffffffu))+100000;
@@ -369,7 +369,7 @@ public sealed partial class LocalTerrainExplorer
             BleedingRules.Advance(actor.Bleeding,elapsed,.15);actor.Health=Math.Min(actor.Health,BleedingRules.HealthLimit(actor.Bleeding,100));
             if(actor.Health<=0){memory.Dead=true;memory.Health=0;DestroyHuman(actor);return false;}
         }
-        actor.Motor=new TerrainMotion();actor.ResidentFloor=(px,pz)=>VisibleGround(px,pz,actor.Motor.Y-TerrainMotion.EyeHeightM);actor.Motor.Place(x,z,residentFloor);actor.Planet=point;
+        actor.Motor=new TerrainMotion();actor.ResidentFloor=(px,pz)=>ExcavatedGround(px,pz,VisibleGround(px,pz,actor.Motor.Y-TerrainMotion.EyeHeightM));actor.Motor.Place(x,z,residentFloor);actor.Planet=point;
         actor.Yaw=actor.TargetYaw=(float)(hash%360);actor.Root.transform.localPosition=new Vector3((float)(x-originX),(float)(actor.Motor.Y-TerrainMotion.EyeHeightM),(float)(z-originZ));
         actor.Root.transform.localRotation=Quaternion.Euler(0,actor.Yaw,0);
         if(ageModel!=null)
@@ -449,8 +449,8 @@ public sealed partial class LocalTerrainExplorer
                 if(moving)
                 {
                 CacheLivingSolids(actor);SteerLivingScatter(actor,tx,tz);
-                var next=walkingPatch.Sample(frame.Position(px,pz));double floor=VisibleGround(actor.Motor.X,actor.Motor.Z,actor.Motor.Y-TerrainMotion.EyeHeightM);
-                double nextFloor=VisibleGround(px,pz,double.NaN);
+                var next=walkingPatch.Sample(frame.Position(px,pz));double floor=ExcavatedGround(actor.Motor.X,actor.Motor.Z,VisibleGround(actor.Motor.X,actor.Motor.Z,actor.Motor.Y-TerrainMotion.EyeHeightM));
+                double nextFloor=ExcavatedGround(px,pz,VisibleGround(px,pz,double.NaN));
                 if(double.IsNaN(nextFloor)||next.Underwater||Math.Abs(nextFloor-floor)>.65){actor.Speed=0;actor.AvoidYaw=actor.Yaw+65;actor.AvoidUntil=actor.SimulationAge+1.2;}
                 var origin=transform.TransformPoint(new Vector3((float)(actor.Motor.X-originX),(float)floor+(actor.NpcCrawling?.3f:.8f),(float)(actor.Motor.Z-originZ)));
                 if(Physics.SphereCast(origin,actor.NpcCrawling?.12f:.23f,transform.TransformDirection(new Vector3((float)Math.Sin(a),0,(float)Math.Cos(a))),out var hit,1.3f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))
@@ -515,7 +515,7 @@ public sealed partial class LocalTerrainExplorer
             if(guardian==null)
             {
                 actor.Root.SetActive(true);if(actor.InfantCarrier!=null)actor.InfantCarrier.SetActive(false);actor.CurrentActivity=HumanActivity.Rest;actor.TaskDetail="without a nearby caregiver; waiting where last put down";
-                TerrainHandoff.Coordinates(frame,actor.Planet,out double x,out double z);double floor=VisibleGround(x,z,actor.Motor.Y-TerrainMotion.EyeHeightM);actor.Motor.Place(x,z,floor);
+                TerrainHandoff.Coordinates(frame,actor.Planet,out double x,out double z);double floor=ExcavatedGround(x,z,VisibleGround(x,z,actor.Motor.Y-TerrainMotion.EyeHeightM));actor.Motor.Place(x,z,floor);
                 actor.Root.transform.localPosition=new Vector3((float)(x-originX),(float)floor,(float)(z-originZ));actor.Shared?.Routine("SitGround",actor.SimulationAge,dt);actor.Graph.Evaluate(0);return;
             }
             record.Caregiver=guardian.ResidentId;
@@ -554,6 +554,13 @@ public sealed partial class LocalTerrainExplorer
             if(obj.NpcGroup!=actor.GroupId||obj.Blueprint==null||HumanDistance(actor.Planet,obj.Position)>7)continue;
             var plan=obj.Blueprint;TerrainHandoff.Coordinates(frame,obj.Position,out double cx,out double cz);
             double dx=px-cx,dz=pz-cz,a=obj.Heading*Math.PI/180,x=dx*Math.Cos(a)-dz*Math.Sin(a),z=dx*Math.Sin(a)+dz*Math.Cos(a);
+            if(PermanentDwellings.Design(plan.Design))
+            {
+                var entry=PermanentDwellings.Entrance(plan);double distance=Math.Sqrt(Math.Pow(x-entry.X,2)+Math.Pow(z-entry.Z,2));
+                if(distance<.85)headroom=Math.Min(headroom,1.63f);
+                else if(plan.Footprint.Contains(x,z))headroom=Math.Min(headroom,(float)(PermanentDwellings.Roof(plan,new V(x,0,z))-PermanentDwellings.Floor(plan)));
+                continue;
+            }
             if(Math.Abs(x)>plan.WidthM*.5||Math.Abs(z)>plan.DepthM*.5)continue;
             double height=CampBlueprints.Height(plan);
             if(plan.Design==CampDesign.RidgeTent)height*=1-Math.Abs(x)/(plan.WidthM*.5);
