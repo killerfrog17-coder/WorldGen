@@ -258,7 +258,7 @@ public sealed partial class LocalTerrainExplorer
         npcModel??=new NpcModelClient();if(option=="off"){npcModel.Dispose();npcModel=null;npcEvents.Clear();npcPlans.Clear();npcThinking=null;npcPending=null;npcModel=new NpcModelClient();npcModel.Config.Enabled=false;}
         if(option=="on"){DisposeNpcMinds();npcPending=null;npcModel=new NpcModelClient();npcModel.Config.Enabled=true;npcLastError="";}
         if(option!="status")NpcModelClient.SaveSettings(npcModel.Config);
-        return new PlayCommandResult(true,"NPC model: "+(npcModel.Config.Enabled?npcModel.Config.ModelName:"disabled")+" · "+npcModel.Status+" · "+npcModel.Requests+" requests · last "+npcModel.LastSeconds.ToString("0.0")+"s",NpcModelClient.ConfigPath,npcLastError.Length>0?npcLastError:"Thinking occurs only on special events; schedules run independently.");
+        return new PlayCommandResult(true,"NPC model: "+(npcModel.Config.Enabled?(npcModel.Config.UseOpenAi?npcModel.Config.OpenAiModel:npcModel.Config.ModelName):"disabled")+" · "+npcModel.Status+" · "+npcModel.Requests+" requests · last "+npcModel.LastSeconds.ToString("0.0")+"s",NpcModelClient.ConfigPath,npcLastError.Length>0?npcLastError:"Thinking occurs only on special events; schedules run independently.");
     }
     internal NpcModelClient NpcAiRuntime=>npcModel;
     internal NpcModelClient EnsureNpcAiRuntime()=>npcModel??(npcModel=new NpcModelClient());
