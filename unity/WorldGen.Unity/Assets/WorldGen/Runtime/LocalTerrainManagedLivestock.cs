@@ -285,11 +285,12 @@ public sealed partial class LocalTerrainExplorer
                 DamageAnimal(animal,animal.Health+1,animal.Renderer.bounds.center,view.transform.forward,0,true);CaptureManagedAnimal(animal,true);InventoryFeedback("Slaughter complete.");
             });return true;
         }
-        else
+        else if(breed)
         {
             herd.Contained=ManagedHerdContained(herd);bool begun=ManagedLivestock.BeginBreeding(herd,out int females,out reason);
             if(begun){InvalidateManagedLivestock();reason="Breeding begins for "+females+" eligible female(s). Gestation takes "+ManagedLivestock.Profile(herd.Species).GestationDays.ToString("0")+" calendar days of sustained care.";}
         }
+        else reason=PortableTechnology.SpeciesName(herd.Species)+" - "+herd.Head+" in this stock. Hold fodder or water to feed; Shift+E to keep a breeding pair together.";
         InventoryFeedback(reason);if(supplied){inventoryNearbyAt=0;RenderInventoryPreview();AnimalRole(animal,AvailableAnimalRole(animal,"eat","idle"));animal.TargetSpeed=0;animal.BehaviourAt=animal.Life+2;}
         return true;
     }

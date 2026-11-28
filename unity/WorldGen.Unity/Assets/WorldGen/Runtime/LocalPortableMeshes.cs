@@ -171,6 +171,15 @@ static partial class LocalScatterMeshes
                 break;
             }
             case PortableForm.Clay:
+                if(item.Kind==PossessionKind.UnfiredMudBrick||item.Kind==PossessionKind.DriedMudBrick)
+                {
+                    var dry=item.Kind==PossessionKind.DriedMudBrick;var earth=dry?new Color(.62f,.47f,.31f,0):new Color(.42f,.31f,.22f,0);
+                    var a=new Vector3(-.48f,.03f,-.47f);var c=new Vector3(.48f,.025f,-.48f);var e=new Vector3(.47f,.97f,-.46f);var f=new Vector3(-.46f,.95f,-.48f);
+                    var back=new Vector3(0,0,.94f);Quad(a,c,e,f,earth*.9f);Quad(c+back,a+back,f+back,e+back,earth);
+                    Quad(a+back,a,f,f+back,earth*.86f);Quad(c,c+back,e+back,e,earth*.94f);Quad(f,e,e+back,f+back,earth);Quad(a+back,c+back,c,a,earth*.8f);
+                    for(int i=0;i<6;i++){float x=(i%3-1)*.23f,z=(i/3-.5f)*.44f;Tube(new Vector3(x,.968f,z),new Vector3(x+.13f,.971f,z+.08f),.004f,new Color(.65f,.52f,.29f,0),3);}
+                    break;
+                }
                 b.Crown(new Vector3(0,.48f,0),new Vector3(.48f,.43f,.46f),20,8,item.Kind==PossessionKind.RawClay?new Color(.47f,.31f,.21f,0):new Color((float)item.Tint.X,(float)item.Tint.Y,(float)item.Tint.Z,0),57,.035f);break;
             case PortableForm.Pot:
             {
