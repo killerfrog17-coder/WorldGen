@@ -31,7 +31,7 @@ public sealed partial class WorldGenRuntime
             geographicFieldUpload=new Texture2D(side,side,TextureFormat.RGBAHalf,false,true);
             geographicColorUpload=new Texture2D(side,side,TextureFormat.RGBA32,false,true);
             geographicElevationLut=new Texture2D(256,1,TextureFormat.RGBA32,false,true){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
-            var elevationColors=new Color[256];for(int i=0;i<256;i++){var v=GlobeView.Elevation((int)(i/255d*22000-11000));var c=new Color((float)v.X,(float)v.Y,(float)v.Z);elevationColors[i]=QualitySettings.activeColorSpace==ColorSpace.Linear?c.linear:c;}
+            var elevationColors=new Color[256];for(int i=0;i<256;i++){var v=GlobeView.Elevation(Math.Max(0,(int)(i/255d*22000-11000)));var c=new Color((float)v.X,(float)v.Y,(float)v.Z);elevationColors[i]=QualitySettings.activeColorSpace==ColorSpace.Linear?c.linear:c;}
             geographicElevationLut.SetPixels(elevationColors);geographicElevationLut.Apply(false,true);
             geographicRiverMaterial=new Material(Resources.Load<Shader>("WorldGenMapRiver"));
             geographicRiverRoot=new GameObject("geography-rivers"){layer=SharedMapLayer};geographicRiverRoot.transform.SetParent(globe.transform,false);
