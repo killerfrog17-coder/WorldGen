@@ -13,6 +13,7 @@ namespace WorldGen.Core
             bool Unit(double x)=>Finite(x)&&x<=1.000001;
             bool Values(double[] values,int count,double maximum=1)=>values!=null&&values.Length==count&&values.All(x=>Finite(x)&&x<=maximum+.000001);
             bool Years(int[] values)=>values!=null&&values.Length==ForagerTechnology.Count&&values.All(x=>x>=-1&&x<=year);
+            Require(Enum.IsDefined(typeof(ForagerDevelopmentStage),f.DevelopmentCap),"development cap");
             Require(f.BoundarySeconds>=0&&f.PopulationAt.Length==f.Districts.Length&&f.ProcessAt.Length==f.Districts.Length*RegionalProcessCount,"regional process clocks");
             Require(f.PendingEvents!=null&&RegionalQueueNode.Entries(f.PendingEvents).All(e=>e.Due>f.Seconds&&e.Process>=0&&e.Process<RegionalProcessCount&&e.Entity>=0&&e.Entity<f.Districts.Length)&&f.PendingEvents.Event.Due==f.NextReviewSeconds,"independent pending regional events");
             Require(f.Biota?.Length==f.Districts.Length,"saved ecological districts");
@@ -27,6 +28,7 @@ namespace WorldGen.Core
                 Require(d.Cells.Length>0&&d.Cells.Contains(d.Cell)&&d.Cells.Distinct().Count()==d.Cells.Length&&d.Cells.All(cell=>cell>=0&&cell<f.CellDistrict.Length&&f.CellDistrict[cell]==d.Id),"district membership");
                 Require(d.Passages.All(p=>p.To>=0&&p.To<f.Districts.Length&&p.To!=d.Id&&p.DistanceM>0&&d.Cells.Contains(p.FromCell)&&f.Districts[p.To].Cells.Contains(p.ToCell)&&Finite(p.MountainBarrier)&&Finite(p.WaterCost)),"geographic passages");
                 Require(Values(d.Food,5,10)&&Values(d.Seasonality,5),"base ecological opportunities");
+                Require(Values(d.CropSuitability,6)&&new[]{d.HerdOpportunity,d.Clay,d.NativeCopper,d.CopperOre}.All(Unit)&&d.HerdTaxa!=null&&d.HerdTaxa.SequenceEqual(d.HerdTaxa.OrderBy(x=>x).Distinct())&&d.HerdTaxa.All(t=>t>=0&&t<World.Ecology.Taxa.Length),"food production and mineral opportunities");
                 var resource=f.Resources[d.Id];Require(resource.District==d.Id&&Values(resource.Stock,5)&&Finite(resource.HarvestPressure)&&Finite(resource.HumanDensity)&&resource.LastReviewYear<=year,"resource ledger");
                 var bio=f.Biota[d.Id];Require(bio.District==d.Id&&bio.ReviewedYear>=0&&bio.ReviewedYear<=year&&bio.Taxa.Length==bio.Abundance.Length&&Values(bio.Abundance,bio.Taxa.Length)&&Values(bio.FoodAvailability,5,1.6)&&Values(bio.BaselineFood,5,double.MaxValue)&&Unit(bio.ForestCover),"biota abundance/niche ledger");
                 Require(bio.Taxa.All(t=>t>=0&&t<World.Ecology.Taxa.Length)&&bio.Taxa.SequenceEqual(bio.Taxa.OrderBy(x=>x).Distinct()),"sorted local taxa");

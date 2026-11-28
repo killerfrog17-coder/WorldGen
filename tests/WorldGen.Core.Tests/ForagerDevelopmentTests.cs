@@ -9,7 +9,7 @@ static class ForagerDevelopmentTests
         var d=new ForagerDistrict{AreaKm2=10000,GrowingDays=240,MeanC=16,WinterC=6,SummerC=26,Water=.8,River=.8,Coast=.2,Canopy=.6,Wood=.8,Fiber=.8,Stone=.8,Aridity=1,Food=new[]{.8,.3,.2,.8,.4},Seasonality=new[]{.65,.3,.3,.1,.1}};
         ForagerEnvironment Environment(double water=.8,double summer=26,double ice=0)=>new ForagerEnvironment(0,6,summer,16,ice,1,700,.6,water,.1,0,1,(double[])d.Food.Clone(),new[]{.1,.6,.6,.8,.8});
         var e=Environment();var c=Community();
-        Check(ForagerTechnology.Count==48&&ForagerTechnology.ValidGraph(),"Mesolithic refinements append stable IDs to an acyclic toolkit");
+        Check(ForagerTechnology.Count>=48&&ForagerDevelopment.Microliths==43&&ForagerDevelopment.WildPlantTending==47&&ForagerTechnology.ValidGraph(),"Mesolithic refinements retain stable IDs in an acyclic toolkit");
         var path=new double[ForagerTechnology.Count];path[3]=path[7]=1;
         Check(ForagerTechnology.Prerequisites(path,ForagerDevelopment.FishWeirs)==1,"Stake-and-binding fish barriers do not require a net-making tradition");
         path[34]=path[33]=1;

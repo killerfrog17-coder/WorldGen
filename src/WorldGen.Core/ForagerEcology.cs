@@ -12,8 +12,9 @@ namespace WorldGen.Core
     {
         public readonly double Capacity,WinterSecurity,FoodSecurity,Health,AnnualReturn;
         public readonly double[] Diet;
-        public ForagerLivelihood(double capacity,double winter,double security,double health,double annual,double[] diet)
-        {Capacity=capacity;WinterSecurity=winter;FoodSecurity=security;Health=health;AnnualReturn=annual;Diet=diet;}
+        public readonly double CultivationShare,HerdingShare;
+        public ForagerLivelihood(double capacity,double winter,double security,double health,double annual,double[] diet,double cultivationShare=0,double herdingShare=0)
+        {Capacity=capacity;WinterSecurity=winter;FoodSecurity=security;Health=health;AnnualReturn=annual;Diet=diet;CultivationShare=cultivationShare;HerdingShare=herdingShare;}
     }
     public static class ForagerEcology
     {
@@ -103,15 +104,18 @@ namespace WorldGen.Core
             returns[0]*=1+.18*tending;
             returns[1]+=.014*.12*microliths;returns[2]+=.034*.06*microliths;
             returns[3]+=.075*(.22*weirs+.08*dugouts);returns[4]+=.13*.06*dugouts;
+            var managed=ForagerProduction.Evaluate(d,e,c);
             var diet=new double[5];double annual=0,lean=0;
             for(int k=0;k<5;k++)
             {
                 double stock=resources?.Stock[k]??1,preference=culture?.FoodPreference.Length>k?culture.FoodPreference[k]:.5;
-                diet[k]=e.Food[k]*returns[k]*stock*(.65+.7*preference);annual+=diet[k];
+                diet[k]=e.Food[k]*returns[k]*stock*(.65+.7*preference)*(1-managed.LaborFraction);annual+=diet[k];
                 double stored=D.Clamp(.28*preserve+.27*storage+.08*baskets);
                 double localReliability=k==0?.07*tending:k==3?.06*weirs:0;
                 lean+=diet[k]*D.Clamp(e.LeanSeason[k]+stored+localReliability,0,1);
             }
+            diet[0]+=managed.CropReturn;diet[2]+=managed.HerdReturn;annual+=managed.CropReturn+managed.HerdReturn;
+            lean+=managed.CropReturn*(.25+.7*Math.Max(preserve,storage))+managed.HerdReturn*(.55+.35*preserve);
             // Annual routine use is not the fraction of protection people wear
             // in winter. A trained community can prepare its known winter gear
             // before entering a colder district. Material access still matters;
@@ -135,7 +139,7 @@ namespace WorldGen.Core
             double population=c.Population,security=population>0?D.Clamp(capacity/Math.Max(1,population),0,1.5):1;
             for(int k=0;k<5;k++)diet[k]=annual>0?diet[k]/annual:0;
             double health=D.Clamp((.85-.3*e.Pathogens)*(.25+.75*D.Clamp(security))*(.5+.5*winter));
-            return new ForagerLivelihood(capacity,winter,security,health,annual,diet);
+            return new ForagerLivelihood(capacity,winter,security,health,annual,diet,annual>0?managed.CropReturn/annual:0,annual>0?managed.HerdReturn/annual:0);
         }
         public static void RecoverResources(ForagerResources r,double years,double population,double capacity,double[] diet)
         {

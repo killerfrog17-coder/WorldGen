@@ -65,7 +65,12 @@ public sealed partial class LocalTerrainExplorer
             ActionButton("Eat a portion",true,"",()=>EatPossession(p,false));
             ActionButton("Taste a small sample",true,"",()=>EatPossession(p,true));
         }
-        if(p.PropaguleViable)
+        if(p.PropaguleViable&&p.CropFamily>0)
+        {
+            string why=PlayerCropReason(p);
+            ActionButton("Prepare and sow a small grain plot",why.Length==0,why,()=>BeginCropPatch(p));
+        }
+        else if(p.PropaguleViable)
         {
             string why=PlayerWildPlantReason(p);
             ActionButton(p.Kind==PossessionKind.EdibleRoot?"Transplant a small wild-root patch":"Sow the seeds in a few whole berries",why.Length==0,why,()=>BeginWildPlantPatch(p));

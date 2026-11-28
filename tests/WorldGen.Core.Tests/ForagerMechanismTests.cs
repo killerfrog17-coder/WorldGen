@@ -10,7 +10,7 @@ static class ForagerMechanismTests
         Check(originalShare==splitShare,"Resource allocation is invariant to arbitrary record partitions");
         Check(Claim(100,.1)<Claim(100,.8)&&Claim(0,.8)==0,"Real dietary participation affects claims; absent people make none");
         Check(ForagerEcology.ResourceClaim(40,.6,true)+ForagerEcology.ResourceClaim(60,.6,true)>ForagerEcology.ResourceClaim(100,.6,true),"The diagnosed legacy subdivision subsidy remains reproducible for old checkpoints, not silently changed");
-        Check(ForagerTechnology.Count==48&&ForagerTechnology.ValidGraph(),"Expanded toolkit graph is acyclic, with stable original item IDs");
+        Check(ForagerTechnology.Count==58&&ForagerTechnology.ValidGraph(),"Expanded toolkit graph is acyclic, with stable original item IDs");
         Check(!ForagerTechnology.All[17].Prerequisites.Contains(16),"A bow is not incorrectly gated on a pressure-flaked stone arrowhead");
         var dugout=new double[ForagerTechnology.Count];dugout[3]=dugout[5]=dugout[38]=1;
         Check(ForagerTechnology.Prerequisites(dugout,30)==1,"A dugout-making pathway is not incorrectly forced through a raft or hide-container tradition");

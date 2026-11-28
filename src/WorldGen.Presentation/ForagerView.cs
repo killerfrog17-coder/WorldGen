@@ -15,7 +15,7 @@ namespace WorldGen.Presentation
             // for every resident on each UI repaint. Detailed cards still project
             // the selected community's practices at the exact requested date.
             var age=ForagerDevelopmentStage.MiddlePaleolithic;
-            foreach(var c in s.Foragers.Cohorts)if(c.Population>=1){var local=ForagerDevelopment.Classify(c);if(local>age)age=local;if(age==ForagerDevelopmentStage.Mesolithic)break;}
+            foreach(var c in s.Foragers.Cohorts)if(c.Population>=1){var local=ForagerDevelopment.Classify(c);if(local>age)age=local;if(age==ForagerDevelopmentStage.CopperAge)break;}
             return ForagerDevelopment.Name(age);
         }
         public static AtlasLink? Selection(PrehistoryState s,int cell,HistoryOverlay overlay)

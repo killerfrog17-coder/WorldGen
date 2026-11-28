@@ -1,0 +1,75 @@
+using System.Text.Json;
+using WorldGen.Core;
+using WorldGen.Serialization;
+
+static class NeolithicRegionalTests
+{
+    public static void Run(Action<bool,string> check)
+    {
+        check(ForagerTechnology.Count==58&&ForagerTechnology.ValidGraph(),"Ten food-production/building/copper methods append an acyclic graph below the64bit mask limit.");
+        check(ForagerDevelopment.Cultivation==48&&ForagerDevelopment.CopperCasting==57&&!ForagerTechnology.All.Any(t=>t.Name.Contains("Bronze")),"The supported frontier ends at copper, retaining earlier technique IDs.");
+        var d=new ForagerDistrict{AreaKm2=1000,GrowingDays=240,MeanC=18,WinterC=8,SummerC=28,Water=.8,River=.5,Canopy=.3,Wood=.8,Fiber=.8,Stone=.8,Aridity=.8,
+            Food=new[]{.7,.3,.4,.3,.1},Seasonality=new[]{.6,.3,.4,.3,.2},CropSuitability=new[]{.7,.5,0,0,.3,.4},HerdOpportunity=.6,HerdTaxa=new[]{1,3},Clay=.8,NativeCopper=.6,CopperOre=.7};
+        ForagerEnvironment Environment(double summer=28,double water=.8,double ice=0,double drought=0)=>new ForagerEnvironment(0,8,summer,18,ice,1,700,.3,water,.1,drought,1,(double[])d.Food.Clone(),new[]{.3,.6,.6,.6,.8});
+        var e=Environment();
+        ForagerCohort Community()=>new ForagerCohort{Adults=5000,Children=1500,Elders=500,FoodSecurity=.95,Admixture=new[]{1d},Knowledge=new double[58],Skill=new double[58],Use=new double[58],
+            FirstKnownYear=Enumerable.Repeat(-1,58).ToArray(),FirstSkilledYear=Enumerable.Repeat(-1,58).ToArray(),LastLossYear=Enumerable.Repeat(-1,58).ToArray()};
+        var c=Community();for(int k=0;k<48;k++)c.Knowledge[k]=c.Skill[k]=c.Use[k]=.8;
+        var culture=new ForagerCulture{FoodPreference=Enumerable.Repeat(.5,5).ToArray(),TechniquePreference=Enumerable.Repeat(.8,58).ToArray(),ExchangeOpenness=.8};
+        var lineage=new HomininLineage{CulturalLearning=1,SymbolicPotential=1};
+        var wild=ForagerEcology.Livelihood(d,e,lineage,c,culture,null);
+        check(wild.CultivationShare==0&&wild.HerdingShare==0&&ForagerProduction.Evaluate(d,e,c).LaborFraction==0,"Earlier forager food loops receive no invented managed food or labor cost.");
+        c.Use[ForagerDevelopment.Cultivation]=c.Use[ForagerDevelopment.SeedSelection]=.85;c.Use[ForagerDevelopment.HerdManagement]=c.Use[ForagerDevelopment.BreedingStock]=.75;
+        var farming=ForagerEcology.Livelihood(d,e,lineage,c,culture,null);
+        check(farming.CultivationShare>0&&farming.HerdingShare>0&&farming.CultivationShare+farming.HerdingShare<1&&Math.Abs(farming.Diet.Sum()-1)<1e-9,"Net managed food shares remain bounded alongside retained wild-food activity.");
+        check(farming.Capacity>wild.Capacity&&ForagerProduction.Evaluate(d,e,c).LaborFraction>0,"Suitable practiced production adds capacity while consuming labor rather than multiplying all wild resources.");
+        check(ForagerProduction.CropOpportunity(d,Environment(0))==0&&ForagerProduction.CropOpportunity(d,Environment(water:0))==0&&ForagerProduction.CropOpportunity(d,Environment(ice:1))==0,"Cold, waterless and ice-covered regions do not gain farming from knowledge alone.");
+        check(ForagerProduction.CropOpportunity(d,Environment(drought:1))<ForagerProduction.CropOpportunity(d,e),"Drought changes seasonal farming opportunity.");
+        var barren=d.Copy();barren.CropSuitability=new double[6];barren.HerdOpportunity=0;barren.NativeCopper=barren.CopperOre=0;
+        check(ForagerProduction.Evaluate(barren,e,c).CropReturn==0&&ForagerProduction.Evaluate(barren,e,c).HerdReturn==0&&ForagerProduction.Materials(barren,e,ForagerDevelopment.CopperSmelting)==0,"Unsuitable land/native stocks and absent ore retain genuine regional limits.");
+        check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.Neolithic,"Practiced food production and storage classify a Neolithic lifeway.");
+        c.Use[ForagerDevelopment.NativeCopper]=.5;check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.Neolithic,"Native copper objects alone do not claim an extractive/casting copper package.");
+        c.Use[ForagerDevelopment.CopperSmelting]=.4;check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.CopperAge,"Food production and practiced copper processing identify the bounded Copper Age frontier.");
+        var potter=Community();potter.Use[39]=1;check(ForagerDevelopment.Classify(potter)<ForagerDevelopmentStage.Neolithic,"Hunter-gatherer pottery is not relabelled as farming.");
+        check(d.Copy().CropSuitability!=d.CropSuitability&&d.Copy().HerdTaxa!=d.HerdTaxa,"District opportunity arrays copy independently.");
+        ForagerState State(ForagerDevelopmentStage cap)
+        {
+            var people=Community();for(int k=0;k<48;k++)people.Knowledge[k]=people.Skill[k]=people.Use[k]=1;
+            var language=ForagerLanguages.Create(42,0,0,0);language.TechnicalRegister=1;
+            return new ForagerState{DevelopmentCap=cap,Cohorts=new[]{people},Districts=new[]{d},Lineages=new[]{lineage},Languages=new[]{language},Adoption=new[]{ForagerAdoption.Seed(people)}};
+        }
+        ForagerCohort ContactAdvance(ForagerState state)
+        {
+            var people=state.Cohorts[0];
+            for(int year=1000;year<=20000;year+=1000){state.Seconds=year*SimulationTime.Year;state.Adoption[0]=ForagerAdoption.Review(42,state,people,d,e,culture,1000,Enumerable.Repeat(1d,58).ToArray(),out _);}
+            return ForagerAdoption.Project(state,people);
+        }
+        var meso=State(ForagerDevelopmentStage.Mesolithic);var limited=ContactAdvance(meso);
+        check(limited.Knowledge.Skip(48).All(x=>x==0),"A Mesolithic cap blocks later inventions and teaching despite available teachers.");
+        var neo=State(ForagerDevelopmentStage.Neolithic);var growing=ContactAdvance(neo);
+        check(growing.Use[ForagerDevelopment.Cultivation]>.3&&growing.Knowledge.Skip(54).All(x=>x==0),"Neolithic adoption is reachable through prerequisites and contacts without leaking copper beyond its cap.");
+        var copper=State(ForagerDevelopmentStage.CopperAge);var skilled=ContactAdvance(copper);
+        check(skilled.Use[ForagerDevelopment.CopperCasting]>.15&&skilled.Use[ForagerDevelopment.CopperSmelting]>.15,"Supported copper reduction/casting remain reachable through the actual adoption graph.");
+        var restored=WorldJson.Read<ForagerState>(WorldJson.Write(copper));
+        check(restored.DevelopmentCap==ForagerDevelopmentStage.CopperAge&&restored.Districts[0].CropSuitability[0]==d.CropSuitability[0]&&restored.Copy().DevelopmentCap==restored.DevelopmentCap,"Current JSON and copies retain the cap and material opportunities.");
+        check(StateHash.Compute(neo)!=StateHash.Compute(copper),"Development caps and later adoption affect authoritative state hashes.");
+    }
+
+    // Keeps accepted planet geometry/ecology; deliberately discards old regional
+    // archives rather than migrating a48-tech world into a58-tech schema.
+    public static void CreateFixture(string input,string output,int years=0)
+    {
+        if(years<0||years>500000)throw new ArgumentOutOfRangeException(nameof(years));
+        Directory.CreateDirectory(output);
+        var world=WorldFile.ReadPlanetaryFile(input);world.Prehistory=null;
+        var engine=new Prehistory(world);var state=engine.StartForagers(engine.PrepareForagers());engine.ValidateForagers(state);
+        world.Prehistory=state;File.WriteAllBytes(Path.Combine(output,"initial58.world"),WorldFile.Write(world));
+        if(years>0){var session=new SimulationSession(engine,state);state=session.AdvanceSeconds(years*SimulationTime.Year,int.MaxValue);engine.ValidateForagers(state);world.Prehistory=state;File.WriteAllBytes(Path.Combine(output,"regional58.world"),WorldFile.Write(world));}
+        var live=state.Foragers.Cohorts.Where(c=>c.Population>=1).Select(c=>ForagerAdoption.Project(state.Foragers,c)).ToArray();
+        var summary=new{input,year=state.Years,techniques=ForagerTechnology.Count,cap=state.Foragers.DevelopmentCap.ToString(),population=live.Sum(c=>c.Population),regions=live.Length,
+            stages=live.GroupBy(ForagerDevelopment.Classify).ToDictionary(g=>g.Key.ToString(),g=>g.Count()),
+            methods=Enumerable.Range(48,10).Select(k=>new{id=k,ForagerTechnology.All[k].Name,discoveries=state.Foragers.Discoveries.Count(x=>x.Technique==k),practiced=live.Count(c=>c.Use[k]>=.25),maxUse=live.Select(c=>c.Use[k]).DefaultIfEmpty(0).Max()})};
+        File.WriteAllText(Path.Combine(output,"regional58-summary.json"),JsonSerializer.Serialize(summary,new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine(JsonSerializer.Serialize(summary));
+    }
+}

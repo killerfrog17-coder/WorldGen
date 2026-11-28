@@ -29,12 +29,16 @@ namespace WorldGen.Core
                 var d=new ForagerDistrict{Id=id,Patch=patch.id,Province=World.Ecology.Province[seed],Realm=-1,Cell=seed,Cells=members.OrderBy(x=>x).ToArray(),AreaKm2=area};V center=new V();
                 foreach(int cell in d.Cells)center+=cells[cell].Position*LandArea(cell);d.Center=center.Unit;
                 d.Cell=d.Cells.OrderByDescending(c=>V.Dot(cells[c].Position,d.Center)).First();d.RadiusKm=Math.Sqrt(area/Math.PI);
-                var ground=GroundEnvironment.For(World);
+                var ground=GroundEnvironment.For(World);var herdTaxa=new HashSet<int>();
                 foreach(int cell in d.Cells)
                 {
                     double weight=LandArea(cell)/area;var h=World.Ecology.Habitat[cell];var soil=ground.Cell(cell);
                     double coast=cells[cell].Neighbors.Any(n=>World.Hydrology.OceanConnected[n])?1:0;
                     double river=D.Clamp(HistoricalRiverAccess(cell)*8+h.FloodFractionPermille/1000.0);
+                    for(int crop=0;crop<6;crop++)d.CropSuitability[crop]+=weight*ForagerProduction.NativeCropFit(h,soil,crop,World.Ecology.Province[cell],World.Recipe.Seed,river);
+                    d.Clay+=weight*D.Clamp(soil.Clay/.35)*D.Clamp(soil.DepthM/.25);
+                    ForagerProduction.CopperPotential(soil,cells[cell].Position,World.Recipe.Seed,out double nativeCopper,out double copperOre);
+                    d.NativeCopper=Math.Max(d.NativeCopper,nativeCopper);d.CopperOre=Math.Max(d.CopperOre,copperOre);
                     double canopy=AnimalEcotypes.Canopy(h)/1000.0,aridity=h.AridityMilli/1000.0;
                     d.Productivity+=weight*h.ProductivityGCM2Year;d.WinterC+=weight*h.ColdTenthsC/10.0;d.SummerC+=weight*h.WarmTenthsC/10.0;d.MeanC+=weight*h.MeanTenthsC/10.0;
                     d.Aridity+=weight*aridity;d.GrowingDays+=weight*h.GrowingDays;d.Canopy+=weight*canopy;d.Coast+=weight*coast;d.River+=weight*river;d.Relief+=weight*h.ReliefM;
@@ -44,11 +48,13 @@ namespace WorldGen.Core
                     int material=ToolStone.Encode(ToolStone.Source(soil,cells[cell].Position,World.Recipe.Seed,World.Recipe.RadiusKm*1000),0);
                     d.Stone+=weight*(.1+.9*ToolStone.Quality(material));d.Wood+=weight*D.Clamp(.06+.9*canopy+.18*D.Clamp(aridity));
                     d.Fiber+=weight*D.Clamp(.08+.45*canopy+.65*river+.15*D.Clamp(aridity));d.Resin+=weight*D.Clamp(.05+.6*canopy);
-                    double nativeSmall=0,nativeLarge=0,nativeFish=0;
+                    double nativeSmall=0,nativeLarge=0,nativeFish=0,herd=0;
                     int region=World.Ecology.Region[cell];
                     if(region>=0)foreach(var presence in World.Ecology.Regions[region].Species)
                     {
                         var taxon=World.Ecology.Taxa[presence.TaxonId];if(taxon.Producer||taxon.BasalResource||!Biogeography.Present(World.Ecology,cell,taxon.Id))continue;
+                        double domestic=NativeLifePack.Domesticability(taxon.Traits);
+                        if(taxon.MassKg>=3&&(taxon.Occupies&Stratum.Water)==0&&domestic>=.15){herd=Math.Max(herd,domestic);herdTaxa.Add(taxon.Id);}
                         if((taxon.Occupies&Stratum.Water)!=0)nativeFish+=.08;
                         else if(taxon.MassKg>=10&&(taxon.Eats&(Food.Grass|Food.Browse|Food.Fruit|Food.Seed))!=0)nativeLarge+=Math.Min(.2,.04+Math.Sqrt(taxon.MassKg)/150);
                         else if(taxon.MassKg>=.05&&taxon.MassKg<20)nativeSmall+=.035;
@@ -59,7 +65,9 @@ namespace WorldGen.Core
                     d.Food[2]+=weight*(.08+.6*productivity)*D.Clamp(.25+nativeLarge)*(1-.45*canopy);
                     d.Food[3]+=weight*river*(.15+.85*D.Clamp(nativeFish+.2));d.Food[4]+=weight*coast*(.25+.75*D.Clamp(nativeFish+.3));
                     d.Seasonality[0]+=weight*(.15+.75*season);d.Seasonality[1]+=weight*(.15+.35*season);d.Seasonality[2]+=weight*(.2+.6*season);d.Seasonality[3]+=weight*(.25+.6*season);d.Seasonality[4]+=weight*(.15+.35*season);
+                    d.HerdOpportunity+=weight*herd;
                 }
+                d.HerdTaxa=herdTaxa.OrderBy(x=>x).ToArray();
                 districts.Add(d);
             }
             var links=new Dictionary<(int,int),ForagerPassage>[districts.Count];for(int i=0;i<links.Length;i++)links[i]=new Dictionary<(int,int),ForagerPassage>();

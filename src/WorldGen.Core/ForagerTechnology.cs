@@ -66,7 +66,17 @@ namespace WorldGen.Core
             new ForagerTechnique(44,"Fish weirs",new[]{3},650000,240,220,1600,new[]{new[]{7},new[]{24},new[]{28}}),
             new ForagerTechnique(45,"Dugout canoes",new[]{3,5},950000,350,300,1400,new[]{new[]{38},new[]{33}}),
             new ForagerTechnique(46,"Durable timber dwellings",new[]{3,7,34},900000,320,280,2000,new[]{new[]{38},new[]{33}}),
-            new ForagerTechnique(47,"Wild-plant tending",new[]{27,28},1100000,300,220,1800)
+            new ForagerTechnique(47,"Wild-plant tending",new[]{27,28},1100000,300,220,1800),
+            new ForagerTechnique(48,"Seasonal seed cultivation",new[]{47,26,32},1200000,450,350,2500),
+            new ForagerTechnique(49,"Selecting and reserving sowing seed",new[]{48},1000000,450,350,3000),
+            new ForagerTechnique(50,"Animal feeding and containment",new[]{3,7,25},1400000,450,350,2200),
+            new ForagerTechnique(51,"Managed breeding stock",new[]{50,32},1200000,500,450,2800),
+            new ForagerTechnique(52,"Clay daub walls",new[]{3,7,34},850000,300,250,2500),
+            new ForagerTechnique(53,"Sun-dried mudbrick",new[]{52},1100000,400,350,2500),
+            new ForagerTechnique(54,"Native copper working and annealing",new[]{0,5,26},1600000,500,450,2500),
+            new ForagerTechnique(55,"Charcoal and reducing hearths",new[]{3,5},1250000,450,350,2300),
+            new ForagerTechnique(56,"Copper ore reduction",new[]{54,55,39},1800000,650,550,2200),
+            new ForagerTechnique(57,"Copper melting and casting",new[]{54,55,39},1400000,550,500,2200)
         };
         public static int Count=>All.Length;
         static readonly uint[] InventionStreams=Enumerable.Range(0,All.Length).Select(k=>Rng.StreamHash("forager-invention-"+k)).ToArray();
@@ -77,6 +87,7 @@ namespace WorldGen.Core
         {var t=All[technique];string common=string.Join(", ",t.Prerequisites.Select(k=>All[k].Name));string alternatives=string.Join(" OR ",t.AlternativePaths.Select(path=>"("+string.Join(" + ",path.Select(k=>All[k].Name))+")"));return common+(common.Length>0&&alternatives.Length>0?" + ":"")+alternatives;}
         public static double Materials(ForagerDistrict d,ForagerEnvironment e,int k)
         {
+            if(k>=ForagerDevelopment.Cultivation)return ForagerProduction.Materials(d,e,k);
             double wood=D.Clamp(Math.Max(d.Wood,e.Canopy*.85+.1*D.Clamp(e.Aridity/.6))*(.2+.8*D.Clamp((e.SummerC-2)/16))),fiber=D.Clamp(Math.Max(d.Fiber,.5*D.Clamp(e.Aridity/.8)+.3*d.River+.1*e.Canopy)*(.3+.7*e.Moisture)),stone=d.Stone;
             switch(k)
             {
@@ -100,6 +111,7 @@ namespace WorldGen.Core
         }
         public static double Demand(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,int k)
         {
+            if(k>=ForagerDevelopment.Cultivation)return ForagerProduction.Demand(d,e,c,k);
             double cold=D.Clamp((12-e.WinterC)/32),aquatic=D.Clamp(e.Food[3]+e.Food[4]),forest=D.Clamp(e.Canopy),season=D.Clamp(d.Seasonality[0]+e.Drought*.6);
             switch(k)
             {

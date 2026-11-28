@@ -282,6 +282,7 @@ public sealed partial class LocalTerrainExplorer
             if(obj.NpcNeedsInitialStock)npcInitialSupplyQueue.Enqueue(obj);
         }
         group.CampLoaded=true;ConfigureNpcWaterworks(group,memory==null,newStock);
+        ConfigureNpcAgriculture(group,memory==null,newStock);
     }
     void UpdateLivingCampConstruction(LivingGroup group)
     {

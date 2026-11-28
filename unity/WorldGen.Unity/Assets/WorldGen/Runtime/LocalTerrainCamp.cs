@@ -64,6 +64,7 @@ public sealed partial class LocalTerrainExplorer
             TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);float floor=(float)CampObjectFloor(c,x,z),height=c.Kind==CampKind.Stake?(float)(c.Materials[0].HeightM-c.EmbedM):c.Kind==CampKind.Bedding?(float)c.BeddingDepthM+.1f:.35f;
             var center=new Vector3((float)(x-originX),floor+height*.5f,(float)(z-originZ));var bounds=new Bounds(center,c.Kind==CampKind.Stake?new Vector3(.2f,height+.08f,.2f):c.Kind==CampKind.Bedding?new Vector3(1,Mathf.Max(.1f,height),2):new Vector3(.95f,height,.95f));
             if(c.Kind==CampKind.WildPlantPatch)bounds=new Bounds(new Vector3(center.x,floor+.3f,center.z),new Vector3((float)WildPlantPatches.RadiusM*2,.65f,(float)WildPlantPatches.RadiusM*2));
+            if(c.Kind==CampKind.CropPatch){var b=c.Crops.Outline.Bounds;bounds=new Bounds(new Vector3(center.x+(float)(b.minX+b.maxX)*.5f,floor+.5f,center.z+(float)(b.minZ+b.maxZ)*.5f),new Vector3((float)(b.maxX-b.minX),1.25f,(float)(b.maxZ-b.minZ)));}
             if(c.Kind==CampKind.Bedding)
             {
                 var rotation=campVisuals.TryGetValue(c.Id,out var visual)?visual.SurfaceRotation:CampSurfaceRotation(c);
@@ -82,6 +83,7 @@ public sealed partial class LocalTerrainExplorer
         if(IsBlueprint(c)&&d<maximum)return BlueprintPrompt(c);
         if(c?.Kind==CampKind.Deadfall&&d<maximum)return DeadfallPrompt(c);
         if(c?.Kind==CampKind.WildPlantPatch&&d<maximum)return WildPatchPrompt(c);
+        if(c?.Kind==CampKind.CropPatch&&d<maximum)return CropPrompt(c);
         if(c!=null&&d<maximum)return c.Kind==CampKind.Fire?QuickFirePrompt(c):(c.Kind==CampKind.FrameWood?"Frame wood - "+FrameSummary(c):c.Kind==CampKind.Stake?(FrameRules.Fork(c.Materials[0])?"Forked post - ":"Planted stick - ")+c.EmbedM.ToString("0.00")+" m embedded":"Bedding - "+(c.BeddingDepthM*100).ToString("0")+" cm")+"  [E]";
         if(maximum<float.MaxValue||!CampGround(out var point,out var s)||!CampGrassAvailable(point,s))return null;
         if(AimedNature(out _)!=null||AimedCorpse(out _)!=null||AimedWater(maximum)!=null)return null;

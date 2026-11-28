@@ -205,6 +205,8 @@ static partial class LocalScatterMeshes
                 Color food=item.Burnt?new Color(.09f,.065f,.045f,0):item.Cooked?new Color(.39f,.22f,.11f,0):new Color((float)item.Tint.X,(float)item.Tint.Y,(float)item.Tint.Z,0);
                 if(item.Kind==PossessionKind.PlantCake)
                     b.Crown(new Vector3(0,.48f,0),new Vector3(.48f,.35f,.48f),20,6,food,38,.03f);
+                else if(item.Kind==PossessionKind.CleanGrain)
+                {for(int i=0;i<28;i++)b.Crown(new Vector3(Mathf.Sin(i*2.4f)*.35f,.08f+(i%4)*.075f,Mathf.Cos(i*2.4f)*.35f),new Vector3(.07f,.045f,.12f),6,3,new Color(.66f,.47f,.24f,0),i+71,.02f);}
                 else if(item.Kind==PossessionKind.Mushroom)
                 {Tube(Vector3.zero,new Vector3(0,.62f,0),.11f,new Color(.78f,.72f,.58f,0));b.Crown(new Vector3(0,.67f,0),new Vector3(.5f,.22f,.5f),18,6,food,29,.015f);}
                 else if(item.Kind==PossessionKind.Berries||item.Kind==PossessionKind.Nuts)
@@ -239,6 +241,16 @@ static partial class LocalScatterMeshes
                 var outline=new[]{new Vector2(-.2f,0),new Vector2(-.48f,.08f),new Vector2(-.35f,.3f),new Vector2(-.48f,.48f),new Vector2(-.35f,.7f),new Vector2(-.5f,.94f),new Vector2(-.3f,1),new Vector2(-.15f,.83f),new Vector2(.15f,.83f),new Vector2(.3f,1),new Vector2(.5f,.94f),new Vector2(.35f,.7f),new Vector2(.48f,.48f),new Vector2(.35f,.3f),new Vector2(.48f,.08f),new Vector2(.2f,0)};
                 for(int i=0;i<outline.Length;i++){var a=outline[i];var c=outline[(i+1)%outline.Length];int v=b.Add(new Vector3(0,.5f,0),fur,new Vector2(.5f,.5f)),e=b.Add(new Vector3(a.x,a.y,Mathf.Sin(i)*.035f),fur,new Vector2(a.x+.5f,a.y)),f=b.Add(new Vector3(c.x,c.y,Mathf.Sin(i+1)*.035f),fur,new Vector2(c.x+.5f,c.y));b.Triangle(v,e,f);}break;
             case PortableForm.Fibre:case PortableForm.Reed:
+                if(item.Kind==PossessionKind.GrainHeads||item.Kind==PossessionKind.Straw)
+                {
+                    for(int i=0;i<14;i++)
+                    {
+                        float x=(i%4-1.5f)*.13f,z=(i/4-1.5f)*.11f,y=.73f+(i%3)*.07f;var dry=new Color(.62f,.46f,.22f,0);
+                        Tube(new Vector3(x,0,z),new Vector3(x+.06f,y,z),.012f,dry,4);
+                        if(item.Kind==PossessionKind.GrainHeads)b.Crown(new Vector3(x+.06f,y+.055f,z),new Vector3(.045f,.12f,.04f),5,4,dry,71+i,.04f);
+                    }
+                    break;
+                }
                 for(int i=0;i<12;i++){float x=(i%4-1.5f)*.15f,z=(i/4-1)*.15f;Tube(new Vector3(x,0,z),new Vector3(x+.1f*Mathf.Sin(i),.65f+(i%4)*.1f,z),.025f,d.Form==PortableForm.Reed?new Color(.57f,.56f,.28f,0):cord,5);}Wrap(.3f,.34f,2);break;
             case PortableForm.Cord:
                 for(int j=0;j<4;j++)Arc(Vector3.zero,.28f+j*.04f,.28f+j*.04f,.16f+j*.08f,cord,.035f,24);Tube(new Vector3(.3f,.2f,0),new Vector3(.48f,.7f,.1f),.03f,cord);break;

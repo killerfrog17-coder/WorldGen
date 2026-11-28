@@ -9,6 +9,7 @@ namespace WorldGen.Core
     public sealed class ForageProduct
     {
         public string Key,Species;public PossessionKind Kind;public double MassKg,KcalPerKg,WaterPerKg,Toxicity,DelayHours,SeasonCentre,SeasonWidth;public V Tint;
+        public string CropId;public int CropFamily;
         public bool Available(double year,double latitude,double temperature)
         {
             if(Kind==PossessionKind.ReedBundle||Kind==PossessionKind.RawFibre||Kind==PossessionKind.LeafLitter||Kind==PossessionKind.PlantGum||Kind==PossessionKind.PlantResin)return true;
@@ -20,12 +21,12 @@ namespace WorldGen.Core
     }
     public static class Foraging
     {
-        public static bool Food(Possession p)=>p!=null&&(p.Kind>=PossessionKind.Berries&&p.Kind<=PossessionKind.AnimalFat||p.Kind==PossessionKind.PlantMeal||p.Kind==PossessionKind.PlantCake);
+        public static bool Food(Possession p)=>p!=null&&(p.Kind>=PossessionKind.Berries&&p.Kind<=PossessionKind.AnimalFat||p.Kind==PossessionKind.PlantMeal||p.Kind==PossessionKind.PlantCake||p.Kind==PossessionKind.CleanGrain);
         public static string Name(Possession p)
         {
             if(!Food(p))return null;
             string name=PortableTechnology.Item(p.Kind)?.Name??p.Kind.ToString();
-            if(p.Kind==PossessionKind.PlantMeal)name=p.FoodSourceKind==PossessionKind.Nuts?"Ground nuts":p.FoodSourceKind==PossessionKind.EdibleRoot?"Pounded roots":name;
+            if(p.Kind==PossessionKind.PlantMeal)name=p.FoodSourceKind==PossessionKind.Nuts?"Ground nuts":p.FoodSourceKind==PossessionKind.EdibleRoot?"Pounded roots":!string.IsNullOrEmpty(p.CropId)?"Grain meal":name;
             if(p.Cooked)name=name.Replace("Raw ","").Replace("raw ","").Replace("Uncooked ","");
             string prefix=p.Burnt?"Charred ":p.Dried?(p.Smoked?"Smoke-dried ":"Dried "):p.Cooked?"Cooked ":"";
             if(p.Dried)name=name.Replace("Raw ","").Replace("raw ","");
@@ -70,13 +71,15 @@ namespace WorldGen.Core
                 return new[]{Product(s.Name,s.MorphologyCode,PossessionKind.Mushroom,.035+.065*r.Unit(),220+120*r.Unit(),.89,r.Unit()<.55?0:.2+.8*r.Unit(),s.Morphology.Blossom)};
             if(s.Form==SpecialistForm.Rosette)
                 return new[]{Product(s.Name,s.MorphologyCode,PossessionKind.RawFibre,.018+s.HeightM*.025,0,0,0,s.Morphology.Leaf,"fibre"),Product(s.Name,s.MorphologyCode,PossessionKind.EdibleRoot,.12+.12*r.Unit(),650+450*r.Unit(),.73,r.Unit()<.65?0:.15+.75*r.Unit(),new V(.64,.49,.29),"root")};
-            if(s.Form==SpecialistForm.Spike)return new[]{Product(s.Name,s.MorphologyCode,PossessionKind.RawFibre,.018+s.HeightM*.025,0,0,0,s.Morphology.Leaf,"fibre")};
+            if(s.Form==SpecialistForm.Spike)
+            {var fibre=Product(s.Name,s.MorphologyCode,PossessionKind.RawFibre,.018+s.HeightM*.025,0,0,0,s.Morphology.Leaf,"fibre");var grain=NeolithicAgriculture.Source(s);return grain==null?new[]{fibre}:new[]{fibre,grain};}
             return Array.Empty<ForageProduct>();
         }
         public static Possession Gather(ForageProduct product,V position,double fraction=1)
         {
             var p=PortableTechnology.Create(product.Kind,position);p.FoodSpecies=product.Species;p.FoodKcalPerKg=product.KcalPerKg;p.FoodWaterPerKg=product.WaterPerKg;p.FoodToxicity=product.Toxicity;p.FoodDelayHours=product.DelayHours;p.Tint=product.Tint;
             WildPlantPatches.MarkPropagule(p,product);
+            NeolithicAgriculture.MarkSeed(p,product);
             Resize(p,product.MassKg*fraction);return p;
         }
         public static void Resize(Possession p,double mass)
@@ -115,6 +118,7 @@ namespace WorldGen.Core
         }
         public static void ValidateFood(Possession p)
         {
+            NeolithicAgriculture.ValidateItem(p);
             if(!double.IsFinite(p.FoodWaterContamination)||p.FoodWaterContamination<0||p.FoodWaterContamination>1||!Enum.IsDefined(typeof(PossessionKind),p.FoodSourceKind))throw new ArgumentException("Invalid processed food source.");
             if(!ItemUseRules.Finite(p.CookingSeconds)||p.CookingSeconds<0||p.CookingSeconds>1e9)throw new ArgumentException("Invalid cooking state.");
             if(p.FoodSpecies!=null&&p.FoodSpecies.Length>160||!ItemUseRules.Finite(p.FoodKcalPerKg)||p.FoodKcalPerKg<0||p.FoodKcalPerKg>10000||!ItemUseRules.Finite(p.FoodWaterPerKg)||p.FoodWaterPerKg<0||p.FoodWaterPerKg>1||!ItemUseRules.Finite(p.FoodToxicity)||p.FoodToxicity<0||p.FoodToxicity>1||!ItemUseRules.Finite(p.FoodDelayHours)||p.FoodDelayHours<0||p.FoodDelayHours>72)throw new ArgumentException("Invalid food state.");

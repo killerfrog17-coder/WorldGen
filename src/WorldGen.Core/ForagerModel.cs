@@ -3,7 +3,7 @@ using System.Linq;
 namespace WorldGen.Core
 {
     public enum ForagerFood { Plant,SmallGame,LargeGame,Freshwater,Marine }
-    public enum ForagerResidence { ResidentialMobility,SeasonalBaseCamps,CollectorCamps,AquaticResidence }
+    public enum ForagerResidence { ResidentialMobility,SeasonalBaseCamps,CollectorCamps,AquaticResidence,SettledVillage }
     public enum ForagerEventKind { Settlement,Departure,Refuge,Decline,Recovery,Extinction,Contact,Innovation,KnowledgeLoss,LanguageBranch,BeliefBranch,Outbreak,Conflict,Admixture }
 
     // New-world rules live in a separate ledger. The rejected Paleolithic v1/v2
@@ -15,6 +15,7 @@ namespace WorldGen.Core
         [NonSerialized] public string DomainHash="";
         public ForagerState ClockCopy()=>(ForagerState)MemberwiseClone();
         public double InitialPopulation;
+        public ForagerDevelopmentStage DevelopmentCap=ForagerDevelopmentStage.CopperAge;
         public long Seconds,BoundarySeconds,NextReviewSeconds;
         public RegionalQueueNode PendingEvents;
         public long ProcessedEvents;
@@ -44,7 +45,7 @@ namespace WorldGen.Core
             f.Cohorts=(ForagerCohort[])Cohorts.Clone();f.Resources=(ForagerResources[])Resources.Clone();f.Biota=(ForagerBiotaDistrict[])Biota.Clone();
             f.Cultures=(ForagerCulture[])Cultures.Clone();f.Languages=(ForagerLanguage[])Languages.Clone();f.Beliefs=(ForagerBelief[])Beliefs.Clone();f.LanguageFamilies=(ForagerLanguageFamily[])LanguageFamilies.Clone();return f;
         }
-        public ForagerState Copy()=>new ForagerState{Adoption=(ForagerAdoptionPlan[])Adoption.Clone(),Version=Version,DomainHash=DomainHash,PendingEvents=PendingEvents,ProcessedEvents=ProcessedEvents,RegionResidents=(int[])RegionResidents.Clone(),PopulationAt=(long[])PopulationAt.Clone(),ProcessAt=(long[])ProcessAt.Clone(),InitialPopulation=InitialPopulation,Seconds=Seconds,BoundarySeconds=BoundarySeconds,NextReviewSeconds=NextReviewSeconds,NextCohort=NextCohort,NextCulture=NextCulture,NextLanguage=NextLanguage,NextBelief=NextBelief,NextFamily=NextFamily,NextPeople=NextPeople,Discoveries=Discoveries.Select(x=>x.Copy()).ToArray(),
+        public ForagerState Copy()=>new ForagerState{DevelopmentCap=DevelopmentCap,Adoption=(ForagerAdoptionPlan[])Adoption.Clone(),Version=Version,DomainHash=DomainHash,PendingEvents=PendingEvents,ProcessedEvents=ProcessedEvents,RegionResidents=(int[])RegionResidents.Clone(),PopulationAt=(long[])PopulationAt.Clone(),ProcessAt=(long[])ProcessAt.Clone(),InitialPopulation=InitialPopulation,Seconds=Seconds,BoundarySeconds=BoundarySeconds,NextReviewSeconds=NextReviewSeconds,NextCohort=NextCohort,NextCulture=NextCulture,NextLanguage=NextLanguage,NextBelief=NextBelief,NextFamily=NextFamily,NextPeople=NextPeople,Discoveries=Discoveries.Select(x=>x.Copy()).ToArray(),
             CellDistrict=CellDistrict,Districts=Districts,SpeciesShares=(double[])SpeciesShares.Clone(),Resources=Resources.Select(x=>x.Copy()).ToArray(),Biota=Biota.Select(x=>x.Copy()).ToArray(),Lineages=Lineages,Cohorts=Cohorts.Select(x=>x.Copy()).ToArray(),Cultures=Cultures.Select(x=>x.Copy()).ToArray(),Peoples=Peoples.Select(x=>x.Copy()).ToArray(),Languages=Languages.Select(x=>x.Copy()).ToArray(),LanguageFamilies=LanguageFamilies.Select(x=>x.Copy()).ToArray(),Beliefs=Beliefs.Select(x=>x.Copy()).ToArray(),Exchanges=Exchanges.Select(x=>x.Copy()).ToArray(),Events=Events.Select(x=>x.Copy()).ToArray()};
         public double SpeciesShare(ForagerCohort c,int lineage)=>SpeciesShares[c.District*Lineages.Length+lineage];
     }
@@ -78,8 +79,11 @@ namespace WorldGen.Core
         public V Center;
         public double AreaKm2,RadiusKm,Productivity,WinterC,SummerC,MeanC,Aridity,GrowingDays,Water,Coast,River,Relief,Canopy,Stone,Fiber,Wood,Resin,Pathogens;
         public double PetMm,AnnualRainMm,OceanMoistureAccess;
+        public double[] CropSuitability=new double[6];
+        public double HerdOpportunity,Clay,NativeCopper,CopperOre;
+        public int[] HerdTaxa=Array.Empty<int>();
         public double[] Food=new double[5],Seasonality=new double[5];
-        public ForagerDistrict Copy(){var c=(ForagerDistrict)MemberwiseClone();c.Cells=(int[])Cells.Clone();c.Passages=Passages.Select(x=>x.Copy()).ToArray();c.Food=(double[])Food.Clone();c.Seasonality=(double[])Seasonality.Clone();return c;}
+        public ForagerDistrict Copy(){var c=(ForagerDistrict)MemberwiseClone();c.CropSuitability=(double[])CropSuitability.Clone();c.HerdTaxa=(int[])HerdTaxa.Clone();c.Cells=(int[])Cells.Clone();c.Passages=Passages.Select(x=>x.Copy()).ToArray();c.Food=(double[])Food.Clone();c.Seasonality=(double[])Seasonality.Clone();return c;}
     }
     [Serializable] public sealed class ForagerPassage
     {
@@ -198,6 +202,7 @@ namespace WorldGen.Core
         public long Id;public int Cohort,District,Lineage,Culture,Language,Belief,PeopleIdentity=-1;
         public string Name="";public V Home,Position;public int People;
         public double HomeRangeKm,MoveFrequencyPerYear,Aggregation,FoodSecurity,Hospitality;
+        public double CultivationShare,HerdingShare,CropOpportunity,HerdOpportunity,ClayOpportunity,NativeCopperOpportunity,CopperOreOpportunity;
         public ForagerResidence Residence;
         public bool[] Techniques=Array.Empty<bool>();
         // Capability, ordinary practice and prepared winter equipment are distinct.

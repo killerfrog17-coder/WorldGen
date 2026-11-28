@@ -87,6 +87,10 @@ public sealed partial class LocalTerrainExplorer
             {
                 DrawBlueprintDetails(c);GUILayout.EndScrollView();GUILayout.FlexibleSpace();if(GUILayout.Button("Close",GUILayout.Height(32))){campMenu=null;CaptureMouse();}GUILayout.EndArea();return;
             }
+            if(c.Kind==CampKind.CropPatch)
+            {
+                DrawCropActions(c);GUILayout.EndScrollView();GUILayout.FlexibleSpace();if(GUILayout.Button("Close",GUILayout.Height(32))){campMenu=null;CaptureMouse();}GUILayout.EndArea();return;
+            }
             if(c.Kind==CampKind.WildPlantPatch)
             {
                 DrawWildPatchActions(c);GUILayout.EndScrollView();GUILayout.FlexibleSpace();if(GUILayout.Button("Close",GUILayout.Height(32))){campMenu=null;CaptureMouse();}GUILayout.EndArea();return;

@@ -81,9 +81,10 @@ namespace WorldGen.Core
             for(int k=0;k<ForagerTechnology.Count;k++)
             {
                 var t=ForagerTechnology.All[k];double known=current.Knowledge[k],access=Access(current,k),use=current.Use[k];
+                if(!ForagerProduction.Allowed(f,k))continue;
                 double materials=ForagerTechnology.Materials(d,e,k),demand=ForagerTechnology.Demand(d,e,current,k),foundation=ForagerTechnology.Prerequisites(current.Knowledge,k);
                 bool invented=false;
-                if(known==0&&c.Adults>=2&&foundation>0)
+                if(known==0&&c.Adults>=2&&foundation>0&&(k<ForagerDevelopment.Cultivation||materials>.01))
                 {double complexity=D.Clamp((t.InnovationYears-60000)/640000d),innovationCapacity=(1-complexity)+complexity*(.25+.75*D.Clamp(symbolicPotential));double hazard=1-Math.Exp(-elapsed/t.InnovationYears*Math.Min(12,Math.Max(0,c.Adults)/2500)*foundation*(.2+.8*materials)*(.15+.85*demand)*innovationCapacity);invented=Rng.ValueFromStreamHash(seed,InventionStreams[k],unchecked(c.Id*104729+(int)year))<hazard;}
                 bool contact=teachers!=null&&teachers[k]>.001&&foundation>.01;
                 if((invented||contact||known>0)&&old.Knowledge[k].To<1&&year>=old.Knowledge[k].End)

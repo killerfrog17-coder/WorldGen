@@ -12,6 +12,7 @@ public sealed partial class LocalTerrainExplorer
 {
     public IEnumerator CheckPortableFlow(string output,List<string> report)
     {
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-neolithic-crops-review")){yield return CheckNeolithicCropsFlow(output,report);yield break;}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-hunting-evidence-review")){yield return CheckHuntingEvidenceFlow(output,report);yield break;}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-cave-review")){yield return CheckCaveFlow(output,report);yield break;}
         if(Environment.GetCommandLineArgs().Any(a=>a.StartsWith("--worldgen-mesolithic-",StringComparison.Ordinal)&&a.EndsWith("-review",StringComparison.Ordinal))){yield return CheckMesolithicFlow(output,report);yield break;}
@@ -70,6 +71,8 @@ public sealed partial class WorldGenRuntime
         double deadline=Time.realtimeSinceStartupAsDouble+180;while((Busy||!worldReady||humans==null)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         if(!worldReady||Busy||humans==null)throw new InvalidOperationException("Portable crafting fixture unavailable");
         var fixturePoint=TerrainMapViewport.FromDegrees(50,10);
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-neolithic-crops-review"))
+        {fixturePoint=TerrainMapViewport.FromDegrees(-32.84032546206008,-7.858271039651513);play=new PlaySession{Settings=new PlaySettings{HorizontalScale=.1}};}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-hunting-evidence-review"))
         {fixturePoint=TerrainMapViewport.FromDegrees(-32.84032546206008,-7.858271039651513);play=new PlaySession{Settings=new PlaySettings{HorizontalScale=.1}};}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-cave-review"))

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace WorldGen.Core
 {
-    public enum CampKind { Fire,Bedding,Stake,FrameWood,Blueprint,Deadfall,WildPlantPatch }
+    public enum CampKind { Fire,Bedding,Stake,FrameWood,Blueprint,Deadfall,WildPlantPatch,CropPatch }
     [Serializable] public sealed class CampObject
     {
         public string Id="camp-"+Guid.NewGuid().ToString("N");public CampKind Kind;public V Position;
@@ -28,6 +28,7 @@ namespace WorldGen.Core
         [System.Runtime.Serialization.OptionalField] public List<FrameJoint> FrameJoints=new List<FrameJoint>();
         [System.Runtime.Serialization.OptionalField] public CampBlueprint Blueprint;
         [System.Runtime.Serialization.OptionalField] public WildPlantPatch WildPlants;
+        [System.Runtime.Serialization.OptionalField] public CropPatch Crops;
         public double MassKg=>Materials.Sum(p=>p.MassKg)+(FrameJoints??new List<FrameJoint>()).Sum(j=>(j.Bindings??new List<Possession>()).Sum(p=>p.MassKg))+(Blueprint?.Parts?.Sum(s=>s.Materials.Sum(p=>p.MassKg))??0);
         public double FuelKg=>Materials.Where(CampRules.Fuel).Sum(p=>p.MassKg);
         public double BeddingDepthM=>Kind==CampKind.Bedding?Math.Min(.4,Materials.Sum(p=>p.MassKg/(p.Kind==PossessionKind.LeafLitter?45:p.Kind==PossessionKind.ReedBundle?40:p.Kind==PossessionKind.WovenMat?75:CampRules.Hide(p)?650:32))/1.8):0;
@@ -35,7 +36,7 @@ namespace WorldGen.Core
         public double FuelEnergyKg {get{double sum=0;foreach(var p in Materials)if(CampRules.Fuel(p))sum+=p.MassKg*CampRules.FuelEnergy(p);return sum;}}
         public double FirePowerKw=>!Burning?EmberSeconds>0?.8*D.Clamp(EmberSeconds/1800):0:8*(1-Math.Exp(-FuelEnergyKg/2))*(1-Wetness*.7);
         public IEnumerable<Possession> OwnedMaterials()=>Materials.Concat(CookingItems??Enumerable.Empty<Possession>()).Concat((FrameJoints??new List<FrameJoint>()).SelectMany(j=>j.Bindings??new List<Possession>())).Concat(Blueprint?.Parts.SelectMany(p=>p.Materials)??Enumerable.Empty<Possession>());
-        public CampObject Copy(){var c=(CampObject)MemberwiseClone();c.Materials=Materials.Select(p=>p.Copy()).ToList();c.CookingItems=(CookingItems??new List<Possession>()).Select(p=>p.Copy()).ToList();c.FrameJoints=(FrameJoints??new List<FrameJoint>()).Select(j=>j.Copy()).ToList();c.Blueprint=Blueprint?.Copy();c.WildPlants=WildPlants?.Copy();return c;}
+        public CampObject Copy(){var c=(CampObject)MemberwiseClone();c.Materials=Materials.Select(p=>p.Copy()).ToList();c.CookingItems=(CookingItems??new List<Possession>()).Select(p=>p.Copy()).ToList();c.FrameJoints=(FrameJoints??new List<FrameJoint>()).Select(j=>j.Copy()).ToList();c.Blueprint=Blueprint?.Copy();c.WildPlants=WildPlants?.Copy();c.Crops=Crops?.Copy();return c;}
     }
     [Serializable] public sealed class CampState
     {
@@ -56,6 +57,7 @@ namespace WorldGen.Core
                 if(c.FrameJoints.Any(j=>j==null||j.Bindings==null))throw new ArgumentException("Invalid frame joint.");
                 CampBlueprints.Validate(c);Deadfalls.Validate(c);
                 WildPlantPatches.Validate(c);
+                NeolithicAgriculture.Validate(c);
                 if(!Finite(c.BoatVelocityEast)||!Finite(c.BoatVelocityNorth)||Math.Abs(c.BoatVelocityEast)>30||Math.Abs(c.BoatVelocityNorth)>30)throw new ArgumentException("Invalid watercraft velocity.");
                 foreach(var p in c.OwnedMaterials())if(p==null||string.IsNullOrEmpty(p.Id)||!materials.Add(p.Id)||!Finite(p.MassKg)||p.MassKg<=0||!Finite(p.HeightM)||p.HeightM<=0||!Finite(p.WidthM)||p.WidthM<=0)throw new ArgumentException("Invalid camp material.");
                 foreach(var p in c.CookingItems)PaleolithicWater.Validate(p);
@@ -70,7 +72,7 @@ namespace WorldGen.Core
         public static bool FireStone(Possession p)=>StoneCrafting.Rock(p)&&p.MassKg>=.1&&p.MassKg<=12;
         // The same dry materials can make a fire lay or catch from hot coals.
         // Wetness is checked on the actual fire, not inferred from the item name.
-        public static bool Tinder(Possession p)=>p!=null&&(p.Kind==PossessionKind.TinderBundle||p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.PreparedFibre||p.Kind==PossessionKind.RawFibre||p.Kind==PossessionKind.BarkStrips||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle);
+        public static bool Tinder(Possession p)=>p!=null&&(p.Kind==PossessionKind.TinderBundle||p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.Straw||p.Kind==PossessionKind.PreparedFibre||p.Kind==PossessionKind.RawFibre||p.Kind==PossessionKind.BarkStrips||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle);
         public static bool Kindling(Possession p)=>p!=null&&(p.Kind==PossessionKind.KindlingBundle||WoodCrafting.Wood(p)&&p.WidthM<=.025);
         public static bool Fuel(Possession p)=>p!=null&&(Tinder(p)||Kindling(p)||WoodCrafting.Wood(p)||p.Kind==PossessionKind.BarkSheet||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle);
         public static double FuelEnergy(Possession p)=>WoodCrafting.Wood(p)||p.Kind==PossessionKind.KindlingBundle?1:p.Kind==PossessionKind.BarkSheet?.85:p.Kind==PossessionKind.ReedBundle?.4:.22;
@@ -80,7 +82,7 @@ namespace WorldGen.Core
         public static bool NeedsHeat(Possession p)=>p?.Kind==PossessionKind.AdhesiveMixture?true:PaleolithicClay.Green(p)?p.Dried:CampWaterHeating.DirectVessel(p)?p.WaterLitres>0&&!p.WaterBoiled:Cookable(p)&&!p.Cooked&&!p.Burnt;
         public static string HeatLabel(Possession p)=>p?.Kind==PossessionKind.AdhesiveMixture?"Warm ":PaleolithicClay.Green(p)?"Fire ":CampWaterHeating.DirectVessel(p)?"Boil water in ":"Cook ";
         public static double HeatProgress(Possession p)=>p?.Kind==PossessionKind.AdhesiveMixture?p.CookingSeconds/900:p?.Kind==PossessionKind.CompoundAdhesive?1:PaleolithicClay.Green(p)?p.CookingSeconds/PaleolithicClay.FiringSeconds:CampWaterHeating.DirectVessel(p)?p.WaterBoiled?1:p.CookingSeconds/(120+240*p.WaterLitres):p.CookingSeconds/CookingDuration(p);
-        public static bool Bedding(Possession p)=>p!=null&&(p.Kind==PossessionKind.WovenMat||p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle||p.Kind==PossessionKind.RawHide||p.Kind==PossessionKind.ScrapedHide||p.Kind==PossessionKind.WorkedHide);
+        public static bool Bedding(Possession p)=>p!=null&&(p.Kind==PossessionKind.WovenMat||p.Kind==PossessionKind.DryGrass||p.Kind==PossessionKind.Straw||p.Kind==PossessionKind.LeafLitter||p.Kind==PossessionKind.ReedBundle||p.Kind==PossessionKind.RawHide||p.Kind==PossessionKind.ScrapedHide||p.Kind==PossessionKind.WorkedHide);
         public static bool Hide(Possession p)=>p!=null&&(p.Kind==PossessionKind.RawHide||p.Kind==PossessionKind.ScrapedHide||p.Kind==PossessionKind.WorkedHide);
         public static bool Plantable(Possession p)=>WoodCrafting.Wood(p)&&p.HeightM>=.35&&p.WidthM<=.09&&p.WoodSoundness>=.35;
         public static string IgniteReason(CampObject fire,bool drillAvailable)
@@ -116,7 +118,7 @@ namespace WorldGen.Core
         public static void Advance(CampObject c,double seconds,double rain,double humidity,double wind,double sun)
         {
             if(!double.IsFinite(seconds)||seconds<0||seconds>1e12)throw new ArgumentOutOfRangeException(nameof(seconds));
-            if(c.Kind==CampKind.Deadfall||c.Kind==CampKind.WildPlantPatch||c.Kind==CampKind.Stake||c.Kind==CampKind.FrameWood||c.Kind==CampKind.Blueprint&&c.Blueprint?.Design!=CampDesign.RaisedBed)return;
+            if(c.Kind==CampKind.Deadfall||c.Kind==CampKind.WildPlantPatch||c.Kind==CampKind.CropPatch||c.Kind==CampKind.Stake||c.Kind==CampKind.FrameWood||c.Kind==CampKind.Blueprint&&c.Blueprint?.Design!=CampDesign.RaisedBed)return;
             // Analytic environmental relaxation; streaming catch-up is O(materials),
             // not a replay of every elapsed simulation frame.
             double wetTarget=rain>.1?D.Clamp(.35+rain*.12):D.Clamp(humidity*.25-sun*.2);

@@ -135,6 +135,10 @@ namespace WorldGen.Core
             if(adults.Length>0)for(int k=0;k<band.Techniques.Length;k++)if(band.Techniques[k]&&!band.Members.Any(p=>p.Skills[k]>=.35)){var teacher=adults[(int)(Rng.Value(World.Recipe.Seed,"band-specialist-"+k,key)*adults.Length)];teacher.Skills[k]=.7;teacher.Knowledge[k]=.9;}
             int homeCell=ForagerBandHome(f,c,ordinal).cell;
             var environment=ForagerEcology.At(World.Recipe.Seed,d,years,World.ElevationM[homeCell]);
+            var production=ForagerEcology.Livelihood(d,environment,f.Lineages[c.Lineage],c,f.Cultures[c.Culture],f.Resources[d.Id],true);
+            band.CultivationShare=production.CultivationShare;band.HerdingShare=production.HerdingShare;
+            band.CropOpportunity=ForagerProduction.CropOpportunity(d,environment);band.HerdOpportunity=ForagerProduction.HerdOpportunity(d,environment);
+            band.ClayOpportunity=d.Clay;band.NativeCopperOpportunity=d.NativeCopper;band.CopperOreOpportunity=d.CopperOre;
             band.RoutineTechniques=new bool[ForagerTechnology.Count];band.WinterTechniques=new bool[ForagerTechnology.Count];
             for(int k=0;k<band.Techniques.Length;k++)
             {
@@ -165,6 +169,7 @@ namespace WorldGen.Core
                 (6+7*d.Seasonality[0]+6*(1-D.Clamp(c.FoodSecurity)))*(.55+1.15*moveRank);
             if(culture.Residence==ForagerResidence.ResidentialMobility&&d.MeanC>18&&d.Canopy>.55&&moveRank>.7)moves+=20*(moveRank-.7)/.3;
             moves=Math.Max(2,Math.Min(40,Math.Round(moves)));
+            if(culture.Residence==ForagerResidence.SettledVillage)moves=0;
             var band=new ForagerBandSample{Id=id,Cohort=c.Id,District=d.Id,Lineage=c.Lineage,Culture=c.Culture,Language=c.Language,Belief=c.Belief,PeopleIdentity=c.Identity,Home=home.position,People=people,
                 Name=culture.Name+" · "+LanguageGenerator.WordWithRootSeed(f.Languages[c.Language].Sounds,"home",key).Text,
                 HomeRangeKm=range,MoveFrequencyPerYear=moves,
@@ -180,6 +185,7 @@ namespace WorldGen.Core
         }
         ForagerCampSample[] ForagerSeasonalCamps(PrehistoryState state,ForagerCohort c,ForagerBandSample band,int homeCell,int key)
         {
+            if(band.Residence==ForagerResidence.SettledVillage)return new[]{new ForagerCampSample{Id=PersonId(band.Id,0,0,47),Position=band.Home,Cell=homeCell,Purpose="Food-producing village with seasonal work trips",DurationDays=365,WaterAccess=state.Foragers.Districts[c.District].Water,FoodOpportunity=state.Foragers.Districts[c.District].Food[0]}};
             var f=state.Foragers;var dated=ForagerHabitat.For(World,state);
             var d=f.Districts[c.District];int count=Math.Max(2,Math.Min(40,(int)Math.Round(band.MoveFrequencyPerYear)));var result=new ForagerCampSample[count];
             for(int stop=0;stop<count;stop++)
