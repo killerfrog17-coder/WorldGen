@@ -1,0 +1,9 @@
+{
+  "approach": "Retained GPU cell palettes plus a bounded fixed geographic tile pyramid for canonical terrain/water and vector rivers. Shared simulation/gameplay scene; camera changes do not invalidate geography.",
+  "primarySources": [
+    "https://openmaptiles.org/docs/terminology/raster-tiles/",
+    "https://maplibre.org/maplibre-style-spec/sources/",
+    "https://www.chunkbase.com/apps/seed-map"
+  ],
+  "limits": "Representative functional/shared-PC reviews capped60, not an isolated FPS benchmark. Starting map is prepared during ordinary terrain entry; uncached locations/zoom levels refine in the background. Fixed cache ceiling32MiB. No metre-perfect cartography claim."
+}

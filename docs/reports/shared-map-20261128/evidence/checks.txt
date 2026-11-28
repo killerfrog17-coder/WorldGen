@@ -1,0 +1,17 @@
+PASS Saved world and retained simulation geometry are ready
+PASS Actual explorer opens in spectator mode without adopting an NPC
+PASS Gameplay M-map uses the retained world camera and scene immediately
+PASS First map frame contains rendered geography rather than a loading panel or empty camera
+PASS Map opening renders a resident base within 500 ms (functional/shared-PC ceiling)
+PASS Player location projects inside the actual shared gameplay map
+PASS All visible fine geographic tiles finish publishing to the real map renderer
+PASS All visible fine geographic tiles finish publishing to the real map renderer
+PASS Scalar layers retain ocean values with a fine geographic coastline instead of terrain shading
+PASS Small pan and zoom preserve cached geographic detail instead of rebuilding the view
+PASS Closing the map restores the explorer camera and hides the map scene
+PASS Reopening retains GPU geography without re-uploading the complete view
+PASS Opening/reopening does not advance broad history or fast-forward time
+PASS Changing to climate immediately removes terrain shading and uses its cell palette
+PASS The gameplay map binds the same history overlay as the simulation map
+PASS Gameplay retains real generated settlement markers from regional history
+PASS No runtime or shader errors during map entry, layer changes, pan/zoom and reopen

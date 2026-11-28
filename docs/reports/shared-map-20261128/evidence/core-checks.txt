@@ -1,0 +1,12 @@
+PASS A small pan reuses fixed geographic addresses
+PASS A small zoom reuses the same discrete detail level
+PASS Dateline requests wrap valid tile addresses
+PASS Visible fine coverage fits the publication budget from 1K through 4K views
+PASS Canonical geographic tiles produce finite height/water and colour grids
+PASS Regional tiles use actual local height/water sampling rather than macro source previews
+PASS Neighbouring tiles agree at their shared geographic edge
+PASS A new map session reuses persistent tiles without terrain evaluation
+PASS Disk cache reproduces identical geography, colour and canonical river data
+PASS Indexed canonical river sampling produces bounded, finite visible geometry
+PASS Canonical river geometry clips to its geographic tile and retains positive physical widths
+PASS Persistent cache remains within its bounded disk budget

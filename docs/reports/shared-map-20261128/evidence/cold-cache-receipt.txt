@@ -1,0 +1,5 @@
+Entry prewarm: 24 / 24 starting tiles; Resident world map; visible=0; uploads=0; built=24; disk=0
+Open-to-rendered-base: 24.24 ms; capped60/shared workload, not isolated FPS.
+Geographic detail cached; visible=24; uploads=24; built=32; disk=0; fine coverage complete in 0.170s
+Geographic detail cached; visible=16; uploads=38; built=46; disk=0; fine coverage complete in 4.530s
+Fixture cell 15082 at -58.1153145256668,-67.9573334135124; world year 200000

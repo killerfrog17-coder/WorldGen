@@ -1,0 +1,81 @@
+{
+  "runtimeSource": "1da13397",
+  "finalCase": "native-v7",
+  "resolution": [
+    1440,
+    900
+  ],
+  "review": "functional/shared-PC, capped60; no isolated FPS claim",
+  "coldCachePrewarm": {
+    "case": "native-v3",
+    "source": "1ddc510e",
+    "cacheInitiallyEmpty": true,
+    "startingTilesBuilt": 24
+  },
+  "reload": {
+    "case": "native-v6",
+    "source": "b7454cf4",
+    "normalSavedWorldReload": true
+  },
+  "portableGeography": {
+    "case": "core-v5",
+    "checks": 12,
+    "dataVersion": 3
+  },
+  "images": [
+    {
+      "name": "01-simulation-map.png",
+      "sha256": "ba2c3f0850912748e308c53d168fb7d0f8285530111bc9dd679ab802d2ebddda",
+      "source": "1da13397"
+    },
+    {
+      "name": "02-gameplay-map-first-frame.png",
+      "sha256": "453bddb9c8370fc81deb8985181bd63063a2388ca2a443e6ce2aaf8b5b947847",
+      "source": "1da13397"
+    },
+    {
+      "name": "03-gameplay-satellite.png",
+      "sha256": "738a46e77a9d6d153d50b457f3287102bfed5f9dcc3e14f239a985a502820c23",
+      "source": "1da13397"
+    },
+    {
+      "name": "04-coast-detail.png",
+      "sha256": "8ac1207ff5ae9e472d3e41ea1fb63a9648416af52109715363255ef714c61308",
+      "source": "1da13397"
+    },
+    {
+      "name": "04b-terrain-detail.png",
+      "sha256": "4acfc04175430178a80eddf9f64cc925374561cf8a644ed50e5d816b86699eb1",
+      "source": "1da13397"
+    },
+    {
+      "name": "04c-temperature-coast.png",
+      "sha256": "3b8ca1a4af0e619f1a7f6f077fef7660443f9aa510c00a26b94e26737521f865",
+      "source": "1da13397"
+    },
+    {
+      "name": "05-climate-cells.png",
+      "sha256": "153fbaaf54ba5e19caaf6546ecdd066bc6ff2a26a8d43412541bacfc88748b8f",
+      "source": "1da13397"
+    },
+    {
+      "name": "06-gameplay-technology.png",
+      "sha256": "25edf39bc7a059bcbf6fbf0d6644aa2ed220faf519228713b256966590ca03d0",
+      "source": "1da13397"
+    }
+  ],
+  "inspectedImages": [
+    "03-gameplay-satellite.png",
+    "04b-terrain-detail.png",
+    "04c-temperature-coast.png",
+    "06-gameplay-technology.png"
+  ],
+  "reportPagesInspected": [
+    1,
+    2,
+    3
+  ],
+  "reportOpenedChromeLeftmost": true,
+  "selectedSlot": "slot-b",
+  "nativeChecks": 17
+}
