@@ -41,7 +41,7 @@ public sealed partial class LocalTerrainExplorer
     double NpcSightRange(HumanActor actor)
     {
         double light=SkyFrame?.Daylight??1,range=8+70*Math.Sqrt(Math.Max(0,light));
-        if(light<.1)foreach(var fire in Camp.Objects)if(fire.Kind==CampKind.Fire&&fire.Burning&&HumanDistance(actor.Planet,fire.Position)<9){range=Math.Max(range,15);break;}
+        if(light<.1)foreach(var fire in Camp.Objects)if(fire.Kind==CampKind.Fire&&fire.CaveSystemId==0&&fire.Burning&&HumanDistance(actor.Planet,fire.Position)<9){range=Math.Max(range,15);break;}
         return Math.Min(range,CurrentWeather.VisibilityM*.7);
     }
     IEnumerable<Animal> NpcAnimalCandidates(HumanActor actor)

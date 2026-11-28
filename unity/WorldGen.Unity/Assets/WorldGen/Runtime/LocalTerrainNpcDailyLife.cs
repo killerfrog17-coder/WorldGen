@@ -214,7 +214,7 @@ public sealed partial class LocalTerrainExplorer
         if(length<.01)return target;
         foreach(var fire in Camp.Objects)
         {
-            if(fire.Kind!=CampKind.Fire||!fire.Burning||HumanDistance(actor.Planet,fire.Position)>15)continue;
+            if(fire.Kind!=CampKind.Fire||fire.CaveSystemId!=0||!fire.Burning||HumanDistance(actor.Planet,fire.Position)>15)continue;
             TerrainHandoff.Coordinates(frame,fire.Position,out double fx,out double fz);double t=Math.Max(0,Math.Min(1,((fx-actor.Motor.X)*dx+(fz-actor.Motor.Z)*dz)/length));
             if(Math.Pow(actor.Motor.X+dx*t-fx,2)+Math.Pow(actor.Motor.Z+dz*t-fz,2)>2.6*2.6)continue;
             double angle=Math.Atan2(actor.Motor.Z-fz,actor.Motor.X-fx)+.55*(HumanHash(actor.ResidentId)%2==0?1:-1);return frame.Position(fx+Math.Cos(angle)*3.2,fz+Math.Sin(angle)*3.2);

@@ -31,7 +31,7 @@ public sealed partial class LocalTerrainExplorer
         var background=InputSystem.settings.backgroundBehavior;InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
         bool previousPaused=paused;SetInventoryOpen(false);humanCamera.Restore(0,false);WeatherControl.Set("clear");PlayerRules.SetLocalSolarHour(11,Math.Atan2(Position.Y,Position.X)*180/Math.PI);SetDaylight(LocalSolarHour,skyYear);debugOpen=false;
         IEnumerator Shot(string name)
-        {UpdateCamera();for(int i=0;i<18;i++)yield return null;yield return new WaitForEndOfFrame();var shot=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),shot.EncodeToPNG());Destroy(shot);}
+        {bool held=paused;paused=false;UpdateCamera();for(int i=0;i<18;i++)yield return null;yield return new WaitForEndOfFrame();var shot=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),shot.EncodeToPNG());Destroy(shot);paused=held;}
         Vector3 Point(V p,double elevation){TerrainHandoff.Coordinates(frame,p,out double x,out double z);return new Vector3((float)(x-originX),(float)frame.SurfaceY(p,elevation),(float)(z-originZ));}
         IEnumerator Walk(V destination,string label)
         {
@@ -64,7 +64,7 @@ public sealed partial class LocalTerrainExplorer
                 Check(TryCaveFloor(motion.X,motion.Z,motion.Y-TerrainMotion.EyeHeightM,out var floor,out _,out _)&&Math.Abs(motion.Y-TerrainMotion.EyeHeightM-floor)<.12,"Physical movement agrees with the shared cave floor");
                 paused=true;yield return Shot("cave-unlit");
                 foreach(var held in Inventory.Items.Where(p=>p.Place==PossessionPlace.LeftHand||p.Place==PossessionPlace.RightHand).ToArray())MovePossession(held.Id,PossessionPlace.Ground);
-                var torch=PortableTechnology.Create(PossessionKind.Torch,Position);torch.Id="cave-review-torch";PortableFire.Initialise(torch);Inventory.Items.Add(torch);ClaimPlayerItem(torch);
+                var torch=PortableTechnology.Create(PossessionKind.Torch,Position);torch.Id="cave-review-torch";PortableFire.Initialise(torch);SetCraftWorkArea(torch);Inventory.Items.Add(torch);ClaimPlayerItem(torch);
                 Check(MovePossession(torch.Id,PossessionPlace.LeftHand),"A finite controlled torch fixture can be held in the cave");
                 Check(PortableFire.Light(torch,true,PlayerRules.SolarDays),"The ordinary portable-fire state lights the held torch");
                 paused=false;yield return Shot("cave-torch");Check(PortableFire.Burning(torch),"The actual torch remains alight underground");

@@ -108,7 +108,7 @@ public sealed partial class LocalTerrainExplorer
         BindCaveCuts();
         if(caveRestorePending&&caveResidents.TryGetValue(caveRestoreId,out var saved)&&saved.Published)
         {
-            motion.Y=frame.SurfaceY(Position,caveRestoreEye);activeCaveId=caveRestoreId;caveRestorePending=false;UpdateCamera();
+            motion.Y=frame.SurfaceY(Position,caveRestoreEye);activeCaveId=caveRestoreId;caveRestoreId=0;caveRestorePending=false;UpdateCamera();
         }
         if(!caveRestorePending)
             activeCaveId=TryCaveFloor(motion.X,motion.Z,motion.Y-TerrainMotion.EyeHeightM,out _,out _,out var current)?current.Id:0;
@@ -165,7 +165,7 @@ public sealed partial class LocalTerrainExplorer
         Shader.SetGlobalVector("_WorldGenCaveCutWorldMin",worldBounds.min);Shader.SetGlobalVector("_WorldGenCaveCutWorldMax",worldBounds.max);
     }
     void DestroyCave(CaveResident cave)
-    {if(cave.Root!=null)Destroy(cave.Root);foreach(var mesh in cave.Meshes)if(mesh!=null)Destroy(mesh);cave.Meshes.Clear();}
+    {if(cave.Root!=null){cave.Root.SetActive(false);Destroy(cave.Root);}foreach(var mesh in cave.Meshes)if(mesh!=null)Destroy(mesh);cave.Meshes.Clear();}
     void ResetCavesForTeleport()
     {
         foreach(var cave in caveResidents.Values)DestroyCave(cave);caveResidents.Clear();caveDescriptors.Clear();
