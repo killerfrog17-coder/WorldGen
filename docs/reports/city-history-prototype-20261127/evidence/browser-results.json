@@ -1,0 +1,100 @@
+{
+  "passed": true,
+  "scenes": [
+    {
+      "year": 35,
+      "name": "founding",
+      "occupied": 8,
+      "construction": 0,
+      "ruin": 0,
+      "demolition": 0,
+      "unbuilt": 1954,
+      "vacant": 0,
+      "disaster": 0,
+      "queried": 1962,
+      "queryMs": 0.4000000059604645,
+      "renderMs": 3.300000011920929
+    },
+    {
+      "year": 480,
+      "name": "city",
+      "occupied": 452,
+      "construction": 11,
+      "ruin": 0,
+      "demolition": 1,
+      "unbuilt": 1493,
+      "vacant": 5,
+      "disaster": 0,
+      "queried": 1962,
+      "queryMs": 0.5,
+      "renderMs": 6.4000000059604645
+    },
+    {
+      "year": 540.25,
+      "name": "fire",
+      "occupied": 464,
+      "construction": 7,
+      "ruin": 81,
+      "demolition": 1,
+      "unbuilt": 1401,
+      "vacant": 8,
+      "disaster": 0,
+      "queried": 1962,
+      "queryMs": 0.5,
+      "renderMs": 5.4000000059604645
+    },
+    {
+      "year": 551,
+      "name": "rebuilding",
+      "occupied": 531,
+      "construction": 45,
+      "ruin": 0,
+      "demolition": 1,
+      "unbuilt": 1379,
+      "vacant": 6,
+      "disaster": 0,
+      "queried": 1962,
+      "queryMs": 0.4000000059604645,
+      "renderMs": 4.5999999940395355
+    },
+    {
+      "year": 920.01,
+      "name": "abandoned",
+      "occupied": 0,
+      "construction": 0,
+      "ruin": 1314,
+      "demolition": 0,
+      "unbuilt": 629,
+      "vacant": 19,
+      "disaster": 0,
+      "queried": 1962,
+      "queryMs": 1,
+      "renderMs": 13.600000023841858
+    },
+    {
+      "year": 1420,
+      "name": "ruins",
+      "occupied": 0,
+      "construction": 0,
+      "ruin": 1314,
+      "demolition": 0,
+      "unbuilt": 629,
+      "vacant": 19,
+      "disaster": 0,
+      "queried": 1962,
+      "queryMs": 0.5,
+      "renderMs": 10.400000005960464
+    }
+  ],
+  "errors": [],
+  "checks": [
+    "time presets",
+    "day controls",
+    "parcel inspector",
+    "local fire",
+    "past unchanged by new event",
+    "saved scenario reload",
+    "seed regeneration",
+    "restricted host"
+  ]
+}
