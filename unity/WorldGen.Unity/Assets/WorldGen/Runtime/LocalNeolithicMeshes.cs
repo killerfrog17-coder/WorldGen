@@ -48,7 +48,7 @@ static partial class LocalScatterMeshes
             float ripe=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.7f,1,growth));
             var green=new Color(.25f,.39f,.105f,0);var straw=new Color(.64f,.48f,.22f,0);
             var leaf=Color.Lerp(green,straw,ripe);
-            int count=Math.Min(750,Math.Max(1,(int)Math.Ceiling(outline.Area*15)));
+            int count=Math.Min(750,Math.Max(1,(int)Math.Ceiling(outline.Area*50)));
             for(int i=0;i<count;i++)
             {
                 double x=bounds.minX+rng.Unit()*(bounds.maxX-bounds.minX),z=bounds.minZ+rng.Unit()*(bounds.maxZ-bounds.minZ);
@@ -58,7 +58,7 @@ static partial class LocalScatterMeshes
                 var bottom=new Vector3((float)x,(float)ground(x,z)+.012f,(float)z);
                 var bend=new Vector3((float)Math.Cos(angle)*h*.1f,0,(float)Math.Sin(angle)*h*.1f);
                 var top=bottom+Vector3.up*h+bend;
-                b.Tube(bottom,top,.006f,.003f,3,leaf);
+                b.Tube(bottom,top,.0035f,.0018f,3,leaf);
                 if(!kept||growth<.06f)continue;
                 for(int j=0;j<3;j++)
                 {
@@ -82,7 +82,7 @@ static partial class LocalScatterMeshes
                     }
                 }
             }
-            var mesh=b.Finish(false);mesh.name="Camp Cultivated grain stand";return mesh;
+            var mesh=b.Finish(false);mesh.name="Camp Cultivated grain stand";var tags=new System.Collections.Generic.List<Vector2>(mesh.vertexCount);for(int i=0;i<mesh.vertexCount;i++)tags.Add(new Vector2(8,0));mesh.SetUVs(1,tags);return mesh;
         }
     }
 }

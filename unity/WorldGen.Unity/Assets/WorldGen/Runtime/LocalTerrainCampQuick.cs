@@ -17,6 +17,7 @@ public sealed partial class LocalTerrainExplorer
         campChoicesAt=Time.unscaledTimeAsDouble+.2;bool changed=campChoiceTarget!=fire.Id;campChoiceTarget=fire.Id;campChoices.Clear();RefreshInventoryNearby();
         foreach(var food in fire.CookingItems??Enumerable.Empty<Possession>())campChoices.Add(new CampChoice{Item=food,Label="Take "+food.Name.ToLowerInvariant(),Action=1});
         if(!fire.Burning&&fire.AshKg>=.03)campChoices.Add(new CampChoice{Label="Gather charcoal scraps",Action=4});
+        campChoices.Add(new CampChoice{Label="Manage hearth / workshop",Action=5});
         if(!fire.Burning)campChoices.Add(new CampChoice{Label=fire.EmberSeconds>0?"Revive fire":"Light fire",Action=2});
         var held=Inventory.QuickHeld;
         foreach(var item in CraftAccessible().Where(p=>CampRules.Fuel(p)||CampRules.FireStone(p)&&fire.Materials.Count(CampRules.FireStone)<12||CampRules.NeedsHeat(p)).OrderBy(p=>p==held?0:1).GroupBy(p=>p.Kind).Select(g=>g.First()))
@@ -36,6 +37,7 @@ public sealed partial class LocalTerrainExplorer
         RefreshCampChoices(fire,true);if(campChoices.Count==0)return true;var choice=campChoices[campChoiceIndex];
         if(choice.Action==1)
         {if(fire.CookingItems.Remove(choice.Item)){choice.Item.Position=Position;choice.Item.Place=PossessionPlace.Ground;ReceiveToolMaterial(choice.Item);InvalidateCampVisual(fire);}}
+        else if(choice.Action==5){campMenu=fire;CaptureMouse();}
         else if(choice.Action==4)GatherFireCharcoal(fire);
         else if(choice.Action==2)LightCamp(fire);
         else if(choice.Action==3){fire.Burning=false;fire.EmberSeconds=0;InvalidateCampVisual(fire);}
@@ -50,7 +52,7 @@ public sealed partial class LocalTerrainExplorer
     }
     string QuickFirePrompt(CampObject fire)
     {
-        RefreshCampChoices(fire);return campChoices.Count==0?"Campfire":campChoices[campChoiceIndex].Label+"  [E]";
+        RefreshCampChoices(fire);return campChoices.Count==0?"Campfire":campChoices[campChoiceIndex].Label+"  [E]  [Shift+E manage]";
     }
     void DrawQuickFire()
     {

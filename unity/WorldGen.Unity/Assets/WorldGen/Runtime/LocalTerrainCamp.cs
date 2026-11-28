@@ -42,9 +42,9 @@ public sealed partial class LocalTerrainExplorer
         }
         return false;
     }
-    bool CampGrassAvailable(Vector3 point,LocalTerrainSample sample)
+    bool CampGrassAvailable(Vector3 point,LocalTerrainSample sample,bool npc=false)
     {
-        if(PlayerInCave()||sample.Underwater||sample.Cover.Grasses.Length<=.08)return false;
+        if(!npc&&PlayerInCave()||sample.Underwater||sample.Cover.Grasses.Length<=.08)return false;
         double x=point.x+originX,z=point.z+originZ;if(CampGroundClearing(x,z)>.6)return false;double gx=CampFloor(x+.5,z)-CampFloor(x-.5,z),gz=CampFloor(x,z+.5)-CampFloor(x,z-.5);
         return sample.Cover.Grasses.Length*GroundFlora.GrassSlopeAdmission(1/Math.Sqrt(1+gx*gx+gz*gz))>.08;
     }
@@ -92,7 +92,7 @@ public sealed partial class LocalTerrainExplorer
     }
     bool TryCampInteract(float maximum)
     {
-        var c=AimedCamp(out float d);if(c!=null&&d<maximum){if(IsBlueprint(c))return BlueprintInteract(c);if(c.Kind==CampKind.Deadfall)return InteractDeadfall(c);if(c.Kind==CampKind.Fire)return QuickFireAction(c);if(c.Kind==CampKind.Bedding&&CampRules.Bedding(Inventory.QuickHeld)){AddCampMaterial(c,Inventory.QuickHeld);return true;}campMenu=c;CaptureMouse();return true;}
+        var c=AimedCamp(out float d);if(c!=null&&d<maximum){if(IsBlueprint(c))return BlueprintInteract(c);if(c.Kind==CampKind.Deadfall)return InteractDeadfall(c);if(c.Kind==CampKind.Fire){if(ActiveKeyboard?.shiftKey.isPressed==true){campMenu=c;CaptureMouse();return true;}return QuickFireAction(c);}if(c.Kind==CampKind.Bedding&&CampRules.Bedding(Inventory.QuickHeld)){AddCampMaterial(c,Inventory.QuickHeld);return true;}campMenu=c;CaptureMouse();return true;}
         if(AimedNature(out _)!=null||AimedCorpse(out _)!=null||AimedWater(maximum)!=null)return false;
         if(maximum<float.MaxValue||!CampGround(out var point,out var sample,true)||!CampGrassAvailable(point,sample))return false;
         campGroundMenu=true;CaptureMouse();return true;

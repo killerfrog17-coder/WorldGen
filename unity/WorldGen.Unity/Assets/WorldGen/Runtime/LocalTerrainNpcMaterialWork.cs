@@ -78,11 +78,11 @@ public sealed partial class LocalTerrainExplorer
         if(purpose=="tinder"||purpose=="bedding")
         {
             var ground=walkingPatch.Sample(actor.Planet);var used=ToolResource("grass-"+GroundWorkKey(actor.Planet));
-            if(CampGrassAvailable(here,ground)&&(used.HarvestYear!=ForageYear||used.Harvests<3)){task.Grass=true;task.Point=actor.Planet;task.Needed=40;return true;}
+            if(CampGrassAvailable(here,ground,true)&&(used.HarvestYear!=ForageYear||used.Harvests<3)){task.Grass=true;task.Point=actor.Planet;task.Needed=40;return true;}
             for(int k=0;k<8;k++)
             {
                 double angle=HumanHash(actor.ResidentId)%628*.01+(k%4)*Math.PI/2,range=k<4?8:16,x=actor.Motor.X+Math.Cos(angle)*range,z=actor.Motor.Z+Math.Sin(angle)*range;var point=frame.Position(x,z);var sample=walkingPatch.Sample(point);var record=ToolResource("grass-"+GroundWorkKey(point));
-                if((record.HarvestYear!=ForageYear||record.Harvests<3)&&CampGrassAvailable(new Vector3((float)(x-originX),(float)CampFloor(x,z),(float)(z-originZ)),sample)){task.Grass=true;task.Point=point;task.Needed=40;return true;}
+                if((record.HarvestYear!=ForageYear||record.Harvests<3)&&CampGrassAvailable(new Vector3((float)(x-originX),(float)CampFloor(x,z),(float)(z-originZ)),sample,true)){task.Grass=true;task.Point=point;task.Needed=40;return true;}
             }
         }
         double best=47*47;int considered=0;
@@ -103,7 +103,7 @@ public sealed partial class LocalTerrainExplorer
                     }
                     if(purpose=="fuel"||component!=null&&component.Kg==0)
                     {
-                        if(component!=null&&PermanentDwellings.Design(construction.Design)&&plant.Kind==ScatterKind.GeneratedTree&&canCut&&!NpcMaterialClaimed(actor,plant.Id))
+                        if(component!=null&&(PermanentDwellings.Design(construction.Design)||construction.Design==CampDesign.LivestockPen)&&plant.Kind==ScatterKind.GeneratedTree&&canCut&&!NpcMaterialClaimed(actor,plant.Id))
                         {
                             var pole=PermanentDwellings.SaplingPole(plant,component);
                             if(pole!=null&&pole.MassKg<=24&&Match(pole)){task.Plant=plant;task.Product=null;task.Point=NpcPlantWorkPoint(actor,plant);task.Natural=true;task.Needed=actor.Belongings.Items.Any(p=>actor.Belongings.Carried(p)&&(PortableTechnology.Capabilities(p)&CraftCapability.Chop)!=0)?900:5400;best=distance;}
@@ -125,12 +125,12 @@ public sealed partial class LocalTerrainExplorer
         if(purpose=="tinder"||purpose=="bedding"||component?.Kind==CampPartKind.Floor||(component?.Kind==CampPartKind.Cover||component?.Kind==CampPartKind.Wall)&&construction.Cover==CampCover.Brush)
         {
             var sample=walkingPatch.Sample(actor.Planet);var record=ToolResource("grass-"+GroundWorkKey(actor.Planet));
-            if(CampGrassAvailable(here,sample)&&(record.HarvestYear!=ForageYear||record.Harvests<3)){task.Grass=true;task.Point=actor.Planet;task.Needed=40;return true;}
+            if(CampGrassAvailable(here,sample,true)&&(record.HarvestYear!=ForageYear||record.Harvests<3)){task.Grass=true;task.Point=actor.Planet;task.Needed=40;return true;}
             if(component!=null||purpose=="bedding")for(int k=0;k<6;k++)
             {
                 double angle=(HumanHash(actor.ResidentId)%628)*.01+k*Math.PI/3,x=actor.Motor.X+Math.Cos(angle)*18,z=actor.Motor.Z+Math.Sin(angle)*18;var point=frame.Position(x,z);var ground=walkingPatch.Sample(point);var used=ToolResource("grass-"+GroundWorkKey(point));
                 var local=new Vector3((float)(x-originX),(float)(CampFloor(x,z)),(float)(z-originZ));
-                if((used.HarvestYear!=ForageYear||used.Harvests<3)&&CampGrassAvailable(local,ground)){task.Grass=true;task.Point=point;task.Needed=40;return true;}
+                if((used.HarvestYear!=ForageYear||used.Harvests<3)&&CampGrassAvailable(local,ground,true)){task.Grass=true;task.Point=point;task.Needed=40;return true;}
             }
         }
         return false;
@@ -188,7 +188,7 @@ public sealed partial class LocalTerrainExplorer
         else if(task.Grass)
         {
             var record=ToolResource("grass-"+GroundWorkKey(task.Point));if(record.HarvestYear!=ForageYear){record.HarvestYear=ForageYear;record.Harvests=0;}
-            if(record.Harvests<3&&CampGrassAvailable(actor.Root.transform.localPosition,walkingPatch.Sample(task.Point)))
+            if(record.Harvests<3&&CampGrassAvailable(actor.Root.transform.localPosition,walkingPatch.Sample(task.Point),true))
             {gathered=NpcCarryProduced(actor,PortableTechnology.Create(PossessionKind.DryGrass,actor.Planet));if(gathered)record.Harvests++;}
         }
         if(gathered){if(task.Loose!=null)NpcMemoryFor(actor.ResidentId).Did(NpcDeedKind.Gathered,task.Loose.Id,task.Loose.Name,PlayerRules.SolarDays);npcMaterialHarvests++;if(task.Purpose=="fuel"||task.Purpose=="food"&&actor.Belongings.Items.Where(p=>actor.Belongings.Carried(p)&&NpcFoodStock(p)).Sum(p=>p.MassKg)>=.4)task.Delivering=true;}
@@ -199,7 +199,7 @@ public sealed partial class LocalTerrainExplorer
     {
         if(dt<=0||actor.Resident.AgeYears<7)return false;
         actor.MaterialTask??=new NpcMaterialTask();
-        if(TryNpcGrainWork(actor,group,routine,dt,ref target))return true;
+        if(TryNpcLivestockCare(actor,group,routine,dt,ref target)||TryNpcGrainWork(actor,group,routine,dt,ref target))return true;
         if(routine.Activity!=HumanActivity.GatherFuel&&routine.Activity!=HumanActivity.GatherPlants&&!(routine.Activity==HumanActivity.TendFire&&group.TenderDuty?.Person==actor.ResidentId))return false;
         return AdvanceNpcMaterialTask(actor,group,routine,dt,ref target);
     }
@@ -304,7 +304,7 @@ public sealed partial class LocalTerrainExplorer
         if(routine.Activity==HumanActivity.PrepareFood&&PlayerRules.SolarDays<record.NextMealSolarDay){actor.TaskWaiting=true;actor.TaskDetail="resting after the last meal";return;}
         if(routine.Activity==HumanActivity.PrepareFood&&PlayerRules.SolarDays>=record.NextMealSolarDay)
         {
-            var food=stock.Items.FirstOrDefault(p=>stock.Carried(p)&&Foraging.Food(p));if(food==null)return;
+            var food=stock.Items.FirstOrDefault(p=>stock.Carried(p)&&Foraging.Food(p)&&!NpcSeedReserve(p));if(food==null)return;
             actor.NpcWorkDone+=NpcWorkSeconds(dt);if(actor.NpcWorkDone<90)return;actor.NpcWorkDone=0;
             record.Nutrition??=new PlayerSurvival();double mass=NpcMaterialUse.Eat(stock,record.Nutrition,food);
             if(mass>0){npcMaterialMeals++;NpcMemoryFor(actor.ResidentId).Did(NpcDeedKind.Ate,food.Id,food.Name,PlayerRules.SolarDays);record.NextMealSolarDay=PlayerRules.SolarDays+(2+HumanHash(actor.ResidentId)%30*.1)/24;actor.TaskDetail="ate an actual portion of "+food.Name;}

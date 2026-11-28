@@ -47,9 +47,9 @@ public sealed partial class LocalTerrainExplorer
         CampObject Build(CampBlueprint plan,CampObject other=null)
         {
             bool found=false;Vector3 point=default;string last="";
-            for(int i=0;i<96&&!found;i++)
+            for(int i=0;i<160&&!found;i++)
             {
-                double a=i*2.399963229728653,r=8+Math.Sqrt(i)*4,x=motion.X+Math.Sin(a)*r,z=motion.Z+Math.Cos(a)*r;
+                double a=i*2.399963229728653,r=12+Math.Sqrt(i)*18,x=motion.X+Math.Sin(a)*r,z=motion.Z+Math.Cos(a)*r;
                 if(other!=null&&HumanDistance(other.Position,frame.Position(x,z))<12)continue;
                 point=new Vector3((float)(x-originX),(float)CampFloor(x,z),(float)(z-originZ));found=BlueprintSite(plan,point,0,out last);
             }

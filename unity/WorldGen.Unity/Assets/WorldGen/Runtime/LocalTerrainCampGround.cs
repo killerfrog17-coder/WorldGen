@@ -13,7 +13,7 @@ public sealed partial class LocalTerrainExplorer
     readonly List<GroundFootprint> campFootprints=new List<GroundFootprint>();
     static bool NpcCampHasGroundWear(CampObject obj)
     {
-        if(obj.NpcSite==0)return true;
+        if(obj.NpcSite==0||obj.Kind==CampKind.CropPatch)return true;
         if(obj.Blueprint!=null){if(PermanentDwellings.Design(obj.Blueprint.Design)&&PermanentDwellings.GroundPrepared(obj.Blueprint))return true;foreach(var part in obj.Blueprint.Parts)if(part.Materials.Count>0)return true;return false;}
         return obj.Materials.Count>0||obj.Kind==CampKind.Fire&&obj.AshKg>0;
     }
@@ -24,7 +24,7 @@ public sealed partial class LocalTerrainExplorer
         int signature=17;campFootprints.Clear();double today=LivingClock.CalendarDay;
         foreach(var obj in Camp.Objects)
         {
-            if(obj.CaveSystemId!=0||obj.Kind!=CampKind.Blueprint&&obj.Kind!=CampKind.Fire&&obj.Kind!=CampKind.Bedding||HumanDistance(obj.Position,Position)>800)continue;
+            if(obj.CaveSystemId!=0||obj.Kind!=CampKind.Blueprint&&obj.Kind!=CampKind.Fire&&obj.Kind!=CampKind.Bedding&&obj.Kind!=CampKind.CropPatch||HumanDistance(obj.Position,Position)>800)continue;
             // An observed arrival only lays out empty intentions. Vegetation
             // wears down after material-backed work, not on a calendar phase.
             if(!NpcCampHasGroundWear(obj))continue;
@@ -58,7 +58,7 @@ public sealed partial class LocalTerrainExplorer
                 if(value>campClearingPixels[index])campClearingPixels[index]=value;
             }
         }
-        foreach(var footprint in campFootprints)Paint(footprint.X,footprint.Z,footprint.W+.8,footprint.D+.8,footprint.Heading,footprint.Strength,footprint.Source.Blueprint?.Footprint);
+        foreach(var footprint in campFootprints)Paint(footprint.X,footprint.Z,footprint.W+.8,footprint.D+.8,footprint.Heading,footprint.Strength,footprint.Source.Crops?.Outline??footprint.Source.Blueprint?.Footprint);
         foreach(var house in campFootprints)
         {
             if(house.Fire)continue;GroundFootprint nearest=null;double best=80*80;

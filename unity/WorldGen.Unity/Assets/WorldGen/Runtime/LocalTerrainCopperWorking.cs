@@ -175,10 +175,11 @@ public sealed partial class LocalTerrainExplorer
         CopperWork(c,"Digging and banking a covered wood charcoal burn",600,()=>
         {
             if(CopperCharcoalReason(c).Length>0)return;
-            var wood=CopperAvailable().Where(p=>WoodCrafting.Wood(p)&&p.WoodSoundness>.3).OrderByDescending(p=>p.MassKg).FirstOrDefault(p=>p.MassKg>=2);
-            if(wood==null){InventoryFeedback("Use one sound wood stock of at least two kilograms for this small batch.");return;}
-            var deposited=CopperTakeMass(wood,Math.Min(5,wood.MassKg));if(deposited==null)return;
-            if(!CopperWorking.StartCharcoal(c.Copper,deposited.MassKg)){GiveCopperOutput(c,deposited);return;}
+            var wood=CopperAvailable().Where(p=>WoodCrafting.Wood(p)&&p.WoodSoundness>.3).OrderByDescending(p=>p.MassKg).ToArray();
+            double wanted=Math.Min(5,wood.Sum(p=>p.MassKg));if(wanted<2)return;
+            var deposited=new List<Possession>();double total=0;
+            foreach(var piece in wood){var part=CopperTakeMass(piece,Math.Min(wanted-total,piece.MassKg));if(part!=null){deposited.Add(part);total+=part.MassKg;}if(total>=wanted-1e-8)break;}
+            if(total<2||!CopperWorking.StartCharcoal(c.Copper,total)){foreach(var part in deposited)GiveCopperOutput(c,part);return;}
             c.Copper.CharcoalLit=true;c.Copper.LastCampSeconds=Camp.SimulatedSeconds;InventoryFeedback("A real covered wood batch is lit. It takes six hot process hours, then cooling, to finish.");
         });
     }
@@ -240,7 +241,7 @@ public sealed partial class LocalTerrainExplorer
         }
     }
     string CopperWorkshopPrompt(CampObject c)
-    {var s=c?.Copper;return s==null?null:"Copper hearth - "+s.TemperatureC.ToString("0")+" C, "+(s.MoldCopperKg>0?"casting cooling":s.MetalKg>.00001?s.MetalKg.ToString("0.###")+" kg metal":"finite ore / charcoal charge")+"  [E]";}
+    {var s=c?.Copper;return s==null?null:"Copper hearth - "+s.TemperatureC.ToString("0")+" C, "+(s.MoldCopperKg>0?"casting cooling":s.MetalKg>.00001?s.MetalKg.ToString("0.###")+" kg metal":"finite ore / charcoal charge")+"  [E quick action / Shift+E workshop]";}
     string CopperDismantleReason(CampObject c)
     {
         var s=c?.Copper;if(s==null)return "";

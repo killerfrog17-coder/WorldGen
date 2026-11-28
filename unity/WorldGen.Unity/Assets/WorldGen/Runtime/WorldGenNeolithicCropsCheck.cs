@@ -86,6 +86,25 @@ public sealed partial class LocalTerrainExplorer
             RefreshCampChoices(fire,true);campChoiceIndex=campChoices.FindIndex(c=>c.Item==heads&&c.Action==1);Check(campChoiceIndex>=0,"The cooked cake can be retrieved");RememberCampChoice();QuickFireAction(fire);
             Check(Inventory.Find(heads.Id)==heads&&!fire.CookingItems.Contains(heads),"Retrieval returns the same cooked item once");
             SetInventoryOpen(true);inventoryContext=new NearbyPossession{Item=heads};inventoryMenuAt=new Vector2(Screen.width*.62f,Screen.height*.2f);yield return Shot("grain-cooked-food");inventoryContext=null;SetInventoryOpen(false);
+            // Same finite crop kernel, larger scene geometry. The food action
+            // chain above already used ordinary player controls; this explicit
+            // second finite seed fixture isolates prepared GPU field rendering.
+            var fieldSeed=NeolithicAgriculture.CreateSeed(seed.CropFamily,Position,2,species:seed.FoodSpecies,cropId:seed.CropId);
+            var fieldOutline=BuildingFootprint.RoundedRectangle(12,16,1,2);CampObject field=null;double fieldNow=LivingClock.CalendarDay;
+            for(int i=0;i<96&&field==null;i++)
+            {
+                double a=i*2.399963229728653,r=30+Math.Sqrt(i)*5;var at=frame.Position(x+Math.Sin(a)*r,z+Math.Cos(a)*r);var site=WildSite(at);
+                for(int day=0;day<365;day+=7)
+                {
+                    Calendar(fieldNow+day);if(CropSiteReason(fieldSeed,at,fieldOutline).Length>0)continue;
+                    field=NeolithicAgriculture.Plant(Camp,fieldSeed,at,site,LivingClock.CalendarDay,out _,fieldOutline);break;
+                }
+            }
+            Check(field!=null,"An admitted 192 m2 field consumes a second explicit finite seed fixture");
+            field.ClearedWidthM=12;field.ClearedDepthM=16;Calendar(field.Crops.MaturityCalendarDay+.1);campUpdateAt=0;UpdateCamp();
+            Check(campVisuals[field.Id].Root.GetComponentInChildren<LocalTerrainCropRendering>()!=null,"Larger fields publish the retained instanced cereal renderer, not individual plant objects");
+            var fieldPoint=campVisuals[field.Id].Root.transform.localPosition;landscapeReviewCamera=fieldPoint+new Vector3(11,4,13);landscapeReviewRotation=Quaternion.LookRotation(fieldPoint+Vector3.up*.7f-landscapeReviewCamera.Value,Vector3.up);
+            yield return Shot("grain-household-field");landscapeReviewCamera=null;
             var saved=PlayerRules.Copy();StorePlayer(saved);var loaded=WorldJson.Read<PlaySession>(WorldJson.Write(saved));loaded.Validate();
             Check(loaded.Camp.Objects.Single(c=>c.Id==crop.Id).Crops.TotalHarvestedHeadsKg==crop.Crops.TotalHarvestedHeadsKg&&loaded.Inventory.Find(heads.Id)?.Cooked==true,"Full current-version session round-trip retains the actual crop depletion, provenance and cooked food");
             File.WriteAllText(Path.Combine(output,"grain-session.json"),WorldJson.Write(saved));

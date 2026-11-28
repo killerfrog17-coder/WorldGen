@@ -148,7 +148,8 @@ public sealed partial class LocalTerrainExplorer
                 ManagedLivestock.ReturnToStock(herd,lot.Snapshot,out _);
             if(!paused&&!mapOpen&&!ecologyOpen&&!CommandChatStopped)
             {
-                var result=ManagedLivestock.Advance(Livestock,herd,Math.Max(herd.LastCalendarDay,LivingClock.CalendarDay));
+                double targetDay=Math.Max(herd.LastCalendarDay,LivingClock.CalendarDay);if(AdvanceNpcLivestockCare(herd,targetDay))continue;
+                var result=ManagedLivestock.Advance(Livestock,herd,targetDay);
                 if(result.Born>0||result.Lost>0){managedIndexDirty=true;EnsureManagedLivestockIndex();}
                 foreach(var loss in result.MaterializedDeaths)SaveManagedCareDeath(loss);
             }
@@ -239,7 +240,7 @@ public sealed partial class LocalTerrainExplorer
     {
         var animal=AimedManagedLivestock(maximum,out _);if(animal==null)return null;EnsureManagedLivestockIndex();
         if(!managedAnimalIndex.TryGetValue(animal.Spawn.Id,out var binding))return Inventory.QuickHeld!=null||CapturePenFor(animal)==null?null:"Enclosed wild animal · Secure as managed stock [E]";
-        var held=Inventory.QuickHeld;string action=PaleolithicWater.Vessel(held)&&held.WaterLitres>0?"Water":ManagedFodder(held)?"Feed":ManagedSlaughterTool(held)?"Slaughter":"Begin breeding";
+        var held=Inventory.QuickHeld;string action=PaleolithicWater.Vessel(held)&&held.WaterLitres>0?"Water":ManagedFodder(held)?"Feed":ManagedSlaughterTool(held)?"Slaughter":"Inspect stock";
         campPromptRestricted=!MayManageHerd(binding.Herd);return animal.Spawn.Profile.name+" · "+binding.Lot.Sex.ToString().ToLowerInvariant()+" · "+action+" [E] · Breed [Shift+E]";
     }
     bool CaptureEnclosedFounder(Animal animal)

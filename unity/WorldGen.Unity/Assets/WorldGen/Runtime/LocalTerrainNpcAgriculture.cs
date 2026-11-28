@@ -9,6 +9,21 @@ public sealed partial class LocalTerrainExplorer
 {
     static bool NpcSeedReserve(Possession p)=>p?.Id?.StartsWith("npc-grain-stock-",StringComparison.Ordinal)==true&&p.Id.EndsWith("-seed",StringComparison.Ordinal);
     static bool NpcFoodStock(Possession p)=>!NpcSeedReserve(p)&&(Foraging.Food(p)||p?.Kind==PossessionKind.GrainHeads);
+    string NpcProductionContext(HumanActor actor,LivingGroup group)
+    {
+        string text="";
+        if(NpcCultivates(group))
+        {
+            text=" Our household cultivates seasonal grain, keeping actual whole seed for sowing and threshing and grinding the harvest for food.";
+            var plot=Camp.Objects.FirstOrDefault(c=>c.Kind==CampKind.CropPatch&&c.NpcGroup==actor.GroupId&&c.NpcHousehold==actor.Resident.Household&&c.NpcSite==group.Situation.Camp.Id);
+            if(plot!=null){NeolithicAgriculture.Advance(plot,LivingClock.CalendarDay);text+=NeolithicAgriculture.Growth(plot)<1?" Our planted grain is growing; harvest is roughly "+Math.Max(1,Math.Ceiling(plot.Crops.MaturityCalendarDay-LivingClock.CalendarDay)).ToString("0")+" calendar days away.":NeolithicAgriculture.AvailableHeadsKg(plot)>.01?" Our household grain is ripe and needs harvesting.":" Our previous grain stand is spent; another crop needs real reserved seed and the right season.";}
+        }
+        var herd=Livestock.Herds.FirstOrDefault(h=>h.Settlement==actor.GroupId&&h.Head>0);
+        if(herd!=null)text+=" Our settlement keeps "+herd.Head+" "+herd.Species.Replace("wild-","")+"; they require real fodder, fresh water and secure containment.";
+        if(group.BandHas(ForagerDevelopment.NativeCopper))text+=" Familiar craft knowledge includes working native copper.";
+        if(group.BandHas(ForagerDevelopment.CopperSmelting))text+=" Our craft knowledge includes extracting copper from suitable ore with charcoal and sustained air.";
+        return text;
+    }
     sealed class InitialNpcCrop { public LivingGroup Group;public CampObject House;public string Seed;public BuildingFootprint Outline;public int Probe; }
     readonly Queue<InitialNpcCrop> initialNpcCrops=new Queue<InitialNpcCrop>();double npcCropSurveyAt;
     static bool NpcCultivates(LivingGroup group)=>group.Residents?.RoutineTechniques?.Length>ForagerDevelopment.Cultivation&&group.Residents.RoutineTechniques[ForagerDevelopment.Cultivation];
@@ -23,7 +38,7 @@ public sealed partial class LocalTerrainExplorer
         if(!unvisited||!initialStock||group.Residents==null||!NpcCultivates(group)||!group.Situation.PermanentBase)return;
         var site=WildSite(group.Anchor);if(site.MeanTemperatureC<2||site.MeanTemperatureC>34||site.Moisture<.2)return;
         int family=site.MeanTemperatureC>20?(site.Moisture>.8?3:2):1;
-        foreach(var house in Camp.Objects.Where(c=>c.NpcGroup==group.Situation.Band.Id&&c.NpcSite==group.Situation.Camp.Id&&c.Blueprint!=null).ToArray())
+        foreach(var house in Camp.Objects.Where(c=>c.NpcGroup==group.Situation.Band.Id&&c.NpcSite==group.Situation.Camp.Id&&c.Blueprint!=null&&PermanentDwellings.Design(c.Blueprint.Design)).ToArray())
         {
             string id="npc-grain-stock-"+house.Id;var record=ToolResource(id);if(record.Harvests>0)continue;
             var outline=NpcCropOutline(group,house.NpcHousehold);

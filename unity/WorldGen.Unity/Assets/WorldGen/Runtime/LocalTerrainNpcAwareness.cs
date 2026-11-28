@@ -125,7 +125,7 @@ public sealed partial class LocalTerrainExplorer
             perception.Environment=NpcLocalKnowledge.Environment(sample.Biome,district,culture,biota,sourceWorld.Ecology?.Taxa)+" "+NpcLocalKnowledge.Beliefs(belief,sample.Biome,perception.Personality.Devotion);
             perception.EnvironmentAt=Time.unscaledTimeAsDouble+12;
         }
-        var text=new StringBuilder(" Current time: "+NpcLocalKnowledge.Daypart(LocalSolarHour,group.Situation.DaylightHours)+". Weather you feel and see: "+NpcLocalKnowledge.Weather(CurrentWeather)+". "+perception.Environment+" "+perception.Personality.Describe());
+        var text=new StringBuilder(" Current time: "+NpcLocalKnowledge.Daypart(LocalSolarHour,group.Situation.DaylightHours)+". Weather you feel and see: "+NpcLocalKnowledge.Weather(CurrentWeather)+". "+perception.Environment+NpcProductionContext(actor,group)+" "+perception.Personality.Describe());
         var social=NpcMemoryFor(actor.ResidentId).Social;social.Advance(PlayerRules.SolarDays);text.Append(" Current mood: ").Append(social.Mood).Append('.');
         var visible=perception.Visible.Where(s=>actor.SimulationAge-s.At<2&&!s.Animal.Retired).OrderBy(s=>s.Distance).Take(4).ToArray();
         if(visible.Length>0)text.Append(" Animals actually seen recently: ").Append(string.Join("; ",visible.Select(s=>s.Name+(s.Animal.Dead?" (dead)":s.Distance<15?" (close)":" (farther away)")))).Append('.');
