@@ -1,0 +1,29 @@
+PASS Corrected-world freshwater fixture and nearby interactive vegetation load
+PASS An actual mature timber tree has a gentle carving bank and shallow launch within six metres; suitable local timber candidates=100
+PASS Actual axe work starts on a thick limb before felling the same source tree
+PASS Timed source-tree work produces a real broad paddle blank
+PASS The real limb, axe and blade enter ordinary paddle crafting
+PASS Timed crafting yields the same physical blank as a usable paddle
+PASS Actual mature-tree felling and hewing begins with the ordinary axe action
+PASS Actual work leaves substantial timber on the ground rather than in the player's pocket
+PASS The exact source tree is depleted and its collision is removed immediately
+PASS The ground log retains its source-tree identity and wood provenance
+PASS The acquired timber worksite admits a dry-bank canoe plan: 
+PASS Survival construction hollows the actually harvested source log without replacing it
+PASS Carving removes real wood waste and the finished hull supports rider load
+PASS The actual carved open hull has a native visual
+PASS The actual hewn paddle is held for launching and propulsion
+PASS This actual carving bank has a fully verified launch corridor: 
+PASS The held paddle starts ordinary timed lever-and-slide work
+PASS The same hull slides gradually along the bank rather than teleporting to water
+PASS The launched full footprint supports the loaded hull in actual calm water
+PASS Ordinary boarding uses the harvested, carved and launched canoe
+PASS The launch connects to a short real navigable corridor
+PASS Actual W input and the real held paddle propel this source hull
+PASS The actual corrected fixture has a shallow freshwater footprint for a small weir: 
+PASS The real stakes, reeds and binding are consumed by ordinary timed survival construction
+PASS An empty completed weir does not create free food
+PASS An actual fish model loads for the controlled wildlife encounter
+PASS The completed real weir intercepts this existing actor inside its woven pocket
+PASS Retrieval lands and records the same whole fish without spawning replacement food or an extra animal
+PASS Full session capture/reload retains timber depletion, original hull, constructed weir and exact caught fish

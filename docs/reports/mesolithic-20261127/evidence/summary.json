@@ -1,0 +1,276 @@
+{
+  "fixture": "C:\\Users\\kille\\Desktop\\WorldGen\\artifacts\\mesolithic-20261127\\world-corrected\\mesolithic.world",
+  "sourceGeometry": "C:\\Users\\kille\\Desktop\\WorldGen\\world\\.trash\\6322ddf05ff74f619af02d3b88c8426c-943147b5a5e44d04a492a0a4875581a9\\snapshot.world",
+  "year": 200000,
+  "hash": "2607801712347cb369ed6619f9f76466133fc55ffb890f0ecdd986f4490f4bdb",
+  "checks": 13,
+  "elapsedSeconds": 118.8185714,
+  "districts": 1763,
+  "inhabitedRegions": 1054,
+  "population": 2261388.071461242,
+  "processedEvents": 2910855,
+  "stages": {
+    "Mesolithic": 74,
+    "Epipaleolithic": 663,
+    "MiddlePaleolithic": 317
+  },
+  "residenceTypes": {
+    "AquaticResidence": 528,
+    "ResidentialMobility": 402,
+    "SeasonalBaseCamps": 103,
+    "CollectorCamps": 21
+  },
+  "permanentSupported": 0,
+  "maximumResidencePotential": 0.44103992483821725,
+  "strongestResidence": [
+    {
+      "Id": 792,
+      "District": 348,
+      "latitude": -32.5001683194721,
+      "longitude": -152.1482757006043,
+      "residencePotential": 0.44103992483821725,
+      "FoodSecurity": 1.05,
+      "WinterSecurity": 0.9994867734102632,
+      "food": [
+        0.2428593682723961,
+        0.07835709734394262,
+        0.07454679826533948,
+        0.2536199471577116,
+        0.8681516368916843
+      ],
+      "seasonality": [
+        0.30000000000000004,
+        0.21999999999999997,
+        0.32,
+        0.37,
+        0.21999999999999997
+      ],
+      "Water": 0.513919584450292,
+      "Coast": 1,
+      "River": 0.408,
+      "GrowingDays": 273,
+      "preservation": 0.4721565676577305,
+      "storage": 0.4712676660902373,
+      "grinding": 0.2244104297112039,
+      "plantProcessing": 0.08318954440474109,
+      "weirs": 0.019504905498203128,
+      "durableDwellings": 0.20214709817079526
+    },
+    {
+      "Id": 129,
+      "District": 775,
+      "latitude": -16.46187561387794,
+      "longitude": -77.29119410925081,
+      "residencePotential": 0.42778021376956715,
+      "FoodSecurity": 0.982153644900797,
+      "WinterSecurity": 0.9999275959161864,
+      "food": [
+        0.8633342572238418,
+        0.15738867138868368,
+        0.11901603022388937,
+        0.6405477345324512,
+        1.0654488602170777
+      ],
+      "seasonality": [
+        0.22412094507402633,
+        0.18458977436787896,
+        0.2592967560592211,
+        0.3092967560592211,
+        0.18458977436787896
+      ],
+      "Water": 0.9990021647262923,
+      "Coast": 1,
+      "River": 0.580669692975719,
+      "GrowingDays": 364,
+      "preservation": 0.4201848518560501,
+      "storage": 0.41475227824067074,
+      "grinding": 0.39755147425893,
+      "plantProcessing": 0.6913346256782058,
+      "weirs": 0.0834041007128739,
+      "durableDwellings": 0.20179275417363823
+    },
+    {
+      "Id": 120,
+      "District": 709,
+      "latitude": -18.625277890431242,
+      "longitude": -77.70390900691051,
+      "residencePotential": 0.4114212218553834,
+      "FoodSecurity": 1.0231199476490782,
+      "WinterSecurity": 0.9999423989486107,
+      "food": [
+        0.62038610633814,
+        0.11597838540028803,
+        0.08946863193635494,
+        0.36627334434178943,
+        0.7841675821520488
+      ],
+      "seasonality": [
+        0.1992857142857143,
+        0.173,
+        0.23942857142857144,
+        0.2894285714285714,
+        0.173
+      ],
+      "Water": 0.8703595037867619,
+      "Coast": 1,
+      "River": 0.408,
+      "GrowingDays": 364,
+      "preservation": 0.3132156027841171,
+      "storage": 0.28270039805504055,
+      "grinding": 0.5291751043222782,
+      "plantProcessing": 0.24411983352645694,
+      "weirs": 0.0522582391015848,
+      "durableDwellings": 0.18616292032531054
+    },
+    {
+      "Id": 234,
+      "District": 1056,
+      "latitude": -5.2133618951381235,
+      "longitude": -155.00186261139743,
+      "residencePotential": 0.411268567546571,
+      "FoodSecurity": 0.9543930529084942,
+      "WinterSecurity": 0.9999509251203694,
+      "food": [
+        0.29597505729936197,
+        0.09359259140281545,
+        0.08596857922382775,
+        0.35949595485400143,
+        0.8026170580980747
+      ],
+      "seasonality": [
+        0.1992857142857143,
+        0.173,
+        0.23942857142857144,
+        0.2894285714285714,
+        0.173
+      ],
+      "Water": 0.8722368933211317,
+      "Coast": 1,
+      "River": 0.432,
+      "GrowingDays": 273,
+      "preservation": 0.27128315308269835,
+      "storage": 0.3556350000571183,
+      "grinding": 0.3293850454202816,
+      "plantProcessing": 0.13663313151327217,
+      "weirs": 0.028930692368905303,
+      "durableDwellings": 0.20977053087736738
+    },
+    {
+      "Id": 245,
+      "District": 1082,
+      "latitude": -4.175325005542252,
+      "longitude": -153.73143882911714,
+      "residencePotential": 0.40620247642781476,
+      "FoodSecurity": 1.05,
+      "WinterSecurity": 0.9999539484017209,
+      "food": [
+        0.4058627696206771,
+        0.10843707741135732,
+        0.09652705759368735,
+        0.3644516625928812,
+        0.872125893427828
+      ],
+      "seasonality": [
+        0.18540739293679825,
+        0.1665234500371725,
+        0.22832591434943864,
+        0.27832591434943865,
+        0.1665234500371725
+      ],
+      "Water": 0.8831798132292691,
+      "Coast": 1,
+      "River": 0.43032057144680114,
+      "GrowingDays": 363.99999999999994,
+      "preservation": 0.28611073999620906,
+      "storage": 0.20455290107095186,
+      "grinding": 0.3294084828182015,
+      "plantProcessing": 0.14839982343244087,
+      "weirs": 0.02892940072759693,
+      "durableDwellings": 0.20975751228294875
+    },
+    {
+      "Id": 256,
+      "District": 1104,
+      "latitude": -3.214804470774024,
+      "longitude": -163.83840729485613,
+      "residencePotential": 0.40552923951695413,
+      "FoodSecurity": 1.0272624979669371,
+      "WinterSecurity": 0.9999701937490397,
+      "food": [
+        0.8311222397607679,
+        0.14544639195813439,
+        0.10669620792151176,
+        0.3316298783548436,
+        0.7701983649598325
+      ],
+      "seasonality": [
+        0.17247722472348814,
+        0.16048937153762782,
+        0.21798177977879052,
+        0.26798177977879056,
+        0.16048937153762782
+      ],
+      "Water": 1,
+      "Coast": 1,
+      "River": 0.4473160802601268,
+      "GrowingDays": 364,
+      "preservation": 0.19999201752879306,
+      "storage": 0.25958271077141526,
+      "grinding": 0.6543540427235105,
+      "plantProcessing": 0.8543476906514839,
+      "weirs": 0.02531041878701365,
+      "durableDwellings": 0.16064687121330734
+    }
+  ],
+  "newTech": [
+    {
+      "Id": 43,
+      "Name": "Microlith composite tools",
+      "firstDiscovery": 4785,
+      "discoveryCount": 2,
+      "known": 1054,
+      "practised": 299,
+      "maximumUse": 0.623139191879688
+    },
+    {
+      "Id": 44,
+      "Name": "Fish weirs",
+      "firstDiscovery": 20947,
+      "discoveryCount": 1,
+      "known": 1053,
+      "practised": 44,
+      "maximumUse": 0.5972071392254417
+    },
+    {
+      "Id": 45,
+      "Name": "Dugout canoes",
+      "firstDiscovery": 3782,
+      "discoveryCount": 1,
+      "known": 1054,
+      "practised": 344,
+      "maximumUse": 0.95209920207735
+    },
+    {
+      "Id": 46,
+      "Name": "Durable timber dwellings",
+      "firstDiscovery": 20352,
+      "discoveryCount": 2,
+      "known": 1053,
+      "practised": 6,
+      "maximumUse": 0.39545966520264864
+    },
+    {
+      "Id": 47,
+      "Name": "Wild-plant tending",
+      "firstDiscovery": 12582,
+      "discoveryCount": 2,
+      "known": 1054,
+      "practised": 367,
+      "maximumUse": 0.47756035315026096
+    }
+  ],
+  "nativeCandidates": 3,
+  "permanentSamples": 1,
+  "longStaySamples": 1,
+  "durableSamples": 3
+}

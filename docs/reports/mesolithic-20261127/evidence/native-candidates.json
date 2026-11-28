@@ -1,0 +1,80 @@
+[
+  {
+    "region": "populated-region-1056",
+    "band": 1009317314563,
+    "Cohort": 234,
+    "District": 1056,
+    "Name": "Tu ni \u00B7 ferva",
+    "DistanceToPlayerM": 358.2060609662511,
+    "PermanentBase": true,
+    "LongStay": true,
+    "latitude": -5.234911774066132,
+    "longitude": -154.9274693138915,
+    "design": "TimberRoundhouse",
+    "cover": "Reed",
+    "ShelterAvailable": true,
+    "WaterAccess": 0.7144519242300492,
+    "Underwater": false,
+    "soilDepthM": 1.9262770428172629,
+    "groundElevationM": 7.457,
+    "newTech": [
+      43,
+      44,
+      45,
+      46,
+      47
+    ]
+  },
+  {
+    "region": "populated-region-1056",
+    "band": 803158884435,
+    "Cohort": 186,
+    "District": 931,
+    "Name": "Cha cutsa \u00B7 letsekhe",
+    "DistanceToPlayerM": 17522.246927091193,
+    "PermanentBase": false,
+    "LongStay": false,
+    "latitude": -6.62788018086899,
+    "longitude": -155.63815774797249,
+    "design": "LeanTo",
+    "cover": "Hide",
+    "ShelterAvailable": true,
+    "WaterAccess": 0.3367709245880461,
+    "Underwater": false,
+    "soilDepthM": 2,
+    "groundElevationM": 40.855,
+    "newTech": [
+      43,
+      44,
+      45,
+      46,
+      47
+    ]
+  },
+  {
+    "region": "populated-region-1056",
+    "band": 803158884387,
+    "Cohort": 186,
+    "District": 931,
+    "Name": "Cha cutsa \u00B7 ruteme",
+    "DistanceToPlayerM": 27971.356473573473,
+    "PermanentBase": false,
+    "LongStay": false,
+    "latitude": -7.304880240255665,
+    "longitude": -156.3480673887851,
+    "design": "LeanTo",
+    "cover": "Hide",
+    "ShelterAvailable": true,
+    "WaterAccess": 0.3107768975544963,
+    "Underwater": false,
+    "soilDepthM": 2,
+    "groundElevationM": 43.97,
+    "newTech": [
+      43,
+      44,
+      45,
+      46,
+      47
+    ]
+  }
+]

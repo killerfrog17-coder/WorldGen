@@ -1,0 +1,35 @@
+{
+  "checkpoint": "Mesolithic playable update",
+  "testedPlayer": "builds/slot-b",
+  "build": "Mono non-development; full art e4980803, scripts-only 64a89514",
+  "shortcut": "Normal root shortcut selects slot-b; target, working directory, empty arguments and icon verified in evidence/shortcut.json.",
+  "core": {
+    "mesolithicCore": "Passed after stone supports, cache invalidation and material-backed weir generation changes (33004e14).",
+    "existingPortableCrafting": "Passed affected recipes, provenance and storage checks.",
+    "existingForagerMechanisms": "Passed affected climate, capacity, clothing demand and adoption checks.",
+    "naturalHistory": "Fresh current-rule aggregate history generated all five additional practices without manual prefill; current snapshot round-trip and one-year continuation matched. Summary attribution predates the separately noted derived residence adjustment."
+  },
+  "native": {
+    "houses": "complete-v4 / 33004e14: round, oval, sunken and actual drawn concave construction; floor, unused notch, donor-hide batch, additive stone supports and current session capture/load passed. Images inspected.",
+    "plants": "complete-v4 / 33004e14: actual local edible root gathering, consumed propagules, timed work, rendering, E interaction, current session and stand re-admission passed. Stand intentionally photographed newly planted.",
+    "dogs": "complete-v4 / 33004e14: real food consumption, trust, E feeding/follow/stay, actor movement and current session/re-admission passed. Photo waits for ordinary admission fade.",
+    "water": "water-v8 / 64a89514: real tree/limb work, paddle, source depletion, log/carved mass and identity, gradual bank launch, boarding, actual W propulsion, material-built weir, same fish interception/retrieval and current session capture/load passed. Driver completed normally with exit 0. Photos inspected."
+  },
+  "controlledFixtures": [
+    "Four house trials use ordinary creative construction beside a natural generated village.",
+    "Donor-hide coat is a controlled supplied-material appearance fixture, not a recorded hunt.",
+    "Planting receives one controlled digging stick; propagules come from an actual placed harvestable plant, with no pre-grown stand or date advance.",
+    "Dog is an explicitly controlled socialized settlement record admitted through normal fauna loading; repeated portions consume finite supplied meat. This does not establish natural dog density.",
+    "Weir raw inputs and fish encounter are controlled native fixtures. Empty weir creates no food; interception and retrieval operate on the same live actor."
+  ],
+  "limits": [
+    "Native captures are paced at 60 FPS for functional review, not performance measurements. Owner video/PC activity continues; isolated frame-time checks deferred until the owner says the PC is idle.",
+    "Autonomous NPC weir surveying, material gathering and retrieval are implemented; this checkpoint does not claim a complete native observed-arrival construction-to-catch demonstration.",
+    "Dog warning audio is implemented but not asserted by this native companion scenario.",
+    "Old 43-tech worlds may require regeneration. No old-schema compatibility work was requested.",
+    "Caves, hunting vision, Neolithic farming/livestock and Copper Age content are separately authorized subsequent work, in that order. They are not part of this tested checkpoint.",
+    "Historical blocked cleanup targets remain untouched."
+  ],
+  "art": "Generated thatch source and exact prompt/tool provenance: assets-source/structures/materials/reed-thatch-v1.png and reed-thatch-v1.generation.json. Existing approved animal coats drive donor hides.",
+  "scratch": "Failed/corrected check iterations remain disposable under artifacts; curated successful evidence is preserved beside this report."
+}

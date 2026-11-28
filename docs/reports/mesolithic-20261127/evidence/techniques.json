@@ -1,0 +1,434 @@
+[
+  {
+    "Id": 0,
+    "Name": "Flake cutting",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 1054,
+    "maximumUse": 0.98292131294965
+  },
+  {
+    "Id": 1,
+    "Name": "Prepared cores",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 929,
+    "maximumUse": 0.8590255433524998
+  },
+  {
+    "Id": 2,
+    "Name": "Scraping",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 1018,
+    "maximumUse": 0.9611293034474814
+  },
+  {
+    "Id": 3,
+    "Name": "Woodworking and wooden spears",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 953,
+    "maximumUse": 0.9524766188126538
+  },
+  {
+    "Id": 4,
+    "Name": "Spearhead hafting",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 1054,
+    "maximumUse": 0.9647438371728582
+  },
+  {
+    "Id": 5,
+    "Name": "Fire tending",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 1054,
+    "maximumUse": 0.8795393356598323
+  },
+  {
+    "Id": 6,
+    "Name": "Hide working",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 365,
+    "maximumUse": 0.44977729499999997
+  },
+  {
+    "Id": 7,
+    "Name": "Binding and cordage",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 1046,
+    "maximumUse": 0.8458240499999999
+  },
+  {
+    "Id": 8,
+    "Name": "Hide wraps",
+    "firstDiscovery": 6128,
+    "discoveryCount": 1,
+    "known": 1054,
+    "practised": 1,
+    "maximumUse": 0.28104252530497265
+  },
+  {
+    "Id": 9,
+    "Name": "Fire making",
+    "firstDiscovery": 2439,
+    "discoveryCount": 4,
+    "known": 1054,
+    "practised": 1023,
+    "maximumUse": 0.9919159563861252
+  },
+  {
+    "Id": 10,
+    "Name": "Compound adhesives",
+    "firstDiscovery": 4578,
+    "discoveryCount": 5,
+    "known": 1054,
+    "practised": 708,
+    "maximumUse": 0.5155083329011957
+  },
+  {
+    "Id": 11,
+    "Name": "Piercing tools and bone awls",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 122,
+    "maximumUse": 0.39133736
+  },
+  {
+    "Id": 12,
+    "Name": "Sewing",
+    "firstDiscovery": 8455,
+    "discoveryCount": 1,
+    "known": 1054,
+    "practised": 0,
+    "maximumUse": 0.24329507927940408
+  },
+  {
+    "Id": 13,
+    "Name": "Fitted clothing",
+    "firstDiscovery": 45756,
+    "discoveryCount": 1,
+    "known": 1053,
+    "practised": 0,
+    "maximumUse": 0.04967681386003625
+  },
+  {
+    "Id": 14,
+    "Name": "Insulated clothing",
+    "firstDiscovery": 48636,
+    "discoveryCount": 1,
+    "known": 1053,
+    "practised": 0,
+    "maximumUse": 0.05709896953182115
+  },
+  {
+    "Id": 15,
+    "Name": "Bone points",
+    "firstDiscovery": 4294,
+    "discoveryCount": 5,
+    "known": 1054,
+    "practised": 483,
+    "maximumUse": 0.76010977
+  },
+  {
+    "Id": 16,
+    "Name": "Pressure flaking",
+    "firstDiscovery": 4613,
+    "discoveryCount": 2,
+    "known": 1054,
+    "practised": 234,
+    "maximumUse": 0.6948837607120001
+  },
+  {
+    "Id": 17,
+    "Name": "Bows",
+    "firstDiscovery": 21016,
+    "discoveryCount": 3,
+    "known": 1053,
+    "practised": 539,
+    "maximumUse": 0.7397293179425152
+  },
+  {
+    "Id": 18,
+    "Name": "Barbed points",
+    "firstDiscovery": 12046,
+    "discoveryCount": 2,
+    "known": 1054,
+    "practised": 539,
+    "maximumUse": 0.9763173879461247
+  },
+  {
+    "Id": 19,
+    "Name": "Fishing lines and gorges",
+    "firstDiscovery": 4278,
+    "discoveryCount": 3,
+    "known": 1054,
+    "practised": 600,
+    "maximumUse": 0.9470983178886602
+  },
+  {
+    "Id": 20,
+    "Name": "Rafts",
+    "firstDiscovery": 4923,
+    "discoveryCount": 3,
+    "known": 1054,
+    "practised": 671,
+    "maximumUse": 1
+  },
+  {
+    "Id": 21,
+    "Name": "Eyed needles",
+    "firstDiscovery": 22139,
+    "discoveryCount": 1,
+    "known": 1054,
+    "practised": 0,
+    "maximumUse": 0.06290041305019373
+  },
+  {
+    "Id": 22,
+    "Name": "Spear throwers",
+    "firstDiscovery": 20372,
+    "discoveryCount": 1,
+    "known": 1053,
+    "practised": 17,
+    "maximumUse": 0.3938052397653453
+  },
+  {
+    "Id": 23,
+    "Name": "Food preservation",
+    "firstDiscovery": 1676,
+    "discoveryCount": 3,
+    "known": 1054,
+    "practised": 558,
+    "maximumUse": 0.5700469546973077
+  },
+  {
+    "Id": 24,
+    "Name": "Fishing nets",
+    "firstDiscovery": 26473,
+    "discoveryCount": 2,
+    "known": 1054,
+    "practised": 604,
+    "maximumUse": 1
+  },
+  {
+    "Id": 25,
+    "Name": "Snares and traps",
+    "firstDiscovery": 7253,
+    "discoveryCount": 4,
+    "known": 1054,
+    "practised": 287,
+    "maximumUse": 0.5311966801426117
+  },
+  {
+    "Id": 26,
+    "Name": "Grinding tools",
+    "firstDiscovery": 1508,
+    "discoveryCount": 5,
+    "known": 1054,
+    "practised": 991,
+    "maximumUse": 0.9594866053800001
+  },
+  {
+    "Id": 27,
+    "Name": "Plant processing",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 771,
+    "maximumUse": 0.9882762423108422
+  },
+  {
+    "Id": 28,
+    "Name": "Baskets and woven carriers",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 989,
+    "maximumUse": 0.9640201144418167
+  },
+  {
+    "Id": 29,
+    "Name": "Water containers",
+    "firstDiscovery": 189,
+    "discoveryCount": 6,
+    "known": 1054,
+    "practised": 524,
+    "maximumUse": 0.5546617183067749
+  },
+  {
+    "Id": 30,
+    "Name": "Boats",
+    "firstDiscovery": 37787,
+    "discoveryCount": 2,
+    "known": 1053,
+    "practised": 508,
+    "maximumUse": 1
+  },
+  {
+    "Id": 31,
+    "Name": "Cold-weather shelters",
+    "firstDiscovery": 10227,
+    "discoveryCount": 1,
+    "known": 1054,
+    "practised": 0,
+    "maximumUse": 0.20531802544846628
+  },
+  {
+    "Id": 32,
+    "Name": "Food storage",
+    "firstDiscovery": 18312,
+    "discoveryCount": 2,
+    "known": 1054,
+    "practised": 511,
+    "maximumUse": 0.5660841923243689
+  },
+  {
+    "Id": 33,
+    "Name": "Bifacial hand tools",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 801,
+    "maximumUse": 0.8046811805999999
+  },
+  {
+    "Id": 34,
+    "Name": "Shelter frames",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 37,
+    "maximumUse": 0.43569069876203637
+  },
+  {
+    "Id": 35,
+    "Name": "Hide coverings",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 0,
+    "maximumUse": 0.19559093685521142
+  },
+  {
+    "Id": 36,
+    "Name": "Woven mats",
+    "firstDiscovery": 5747,
+    "discoveryCount": 5,
+    "known": 1054,
+    "practised": 938,
+    "maximumUse": 0.7353995363710504
+  },
+  {
+    "Id": 37,
+    "Name": "Fishhooks",
+    "firstDiscovery": 14749,
+    "discoveryCount": 3,
+    "known": 1054,
+    "practised": 550,
+    "maximumUse": 0.9832994991923356
+  },
+  {
+    "Id": 38,
+    "Name": "Ground-edge axes",
+    "firstDiscovery": 16172,
+    "discoveryCount": 4,
+    "known": 1054,
+    "practised": 331,
+    "maximumUse": 0.7366748298187499
+  },
+  {
+    "Id": 39,
+    "Name": "Fired clay vessels",
+    "firstDiscovery": 32971,
+    "discoveryCount": 1,
+    "known": 1053,
+    "practised": 90,
+    "maximumUse": 0.44204275765609113
+  },
+  {
+    "Id": 40,
+    "Name": "Slings",
+    "firstDiscovery": 5454,
+    "discoveryCount": 1,
+    "known": 1054,
+    "practised": 317,
+    "maximumUse": 0.5591650452378245
+  },
+  {
+    "Id": 41,
+    "Name": "Personal adornment",
+    "firstDiscovery": 10958,
+    "discoveryCount": 4,
+    "known": 1054,
+    "practised": 814,
+    "maximumUse": 0.7013843460871426
+  },
+  {
+    "Id": 42,
+    "Name": "Pigment preparation",
+    "firstDiscovery": null,
+    "discoveryCount": 0,
+    "known": 1054,
+    "practised": 323,
+    "maximumUse": 0.650029421925
+  },
+  {
+    "Id": 43,
+    "Name": "Microlith composite tools",
+    "firstDiscovery": 4785,
+    "discoveryCount": 2,
+    "known": 1054,
+    "practised": 299,
+    "maximumUse": 0.623139191879688
+  },
+  {
+    "Id": 44,
+    "Name": "Fish weirs",
+    "firstDiscovery": 20947,
+    "discoveryCount": 1,
+    "known": 1053,
+    "practised": 44,
+    "maximumUse": 0.5972071392254417
+  },
+  {
+    "Id": 45,
+    "Name": "Dugout canoes",
+    "firstDiscovery": 3782,
+    "discoveryCount": 1,
+    "known": 1054,
+    "practised": 344,
+    "maximumUse": 0.95209920207735
+  },
+  {
+    "Id": 46,
+    "Name": "Durable timber dwellings",
+    "firstDiscovery": 20352,
+    "discoveryCount": 2,
+    "known": 1053,
+    "practised": 6,
+    "maximumUse": 0.39545966520264864
+  },
+  {
+    "Id": 47,
+    "Name": "Wild-plant tending",
+    "firstDiscovery": 12582,
+    "discoveryCount": 2,
+    "known": 1054,
+    "practised": 367,
+    "maximumUse": 0.47756035315026096
+  }
+]

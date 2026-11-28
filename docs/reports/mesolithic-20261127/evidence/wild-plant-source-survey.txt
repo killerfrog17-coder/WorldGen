@@ -1,0 +1,5 @@
+nearbyRaw=6000 rootBerryProducts=102 viableProducts=80 inSeasonSources=80 sites=1 admittedSites=1 skyYear=200000.00000 weatherC=19.3 rejected={placed species has no roots or seeded berries=541; food is nonviable or toxic=22}
+FOOD Corora irmoris kind=EdibleRoot toxin=0.000 morphology=29974456 season=0.625 +/-0.360
+FOOD Dorvala dorilis kind=Berries toxin=0.383 morphology=512053265 season=0.591 +/-0.178
+FOOD Hirnora galalis kind=Berries toxin=0.294 morphology=67184898 season=0.599 +/-0.184
+SELECTED naturalId=1247267335220363807 species=Corora irmoris position=WorldGen.Core.V planting=(2.75, -0.09, -2.00)

@@ -44,5 +44,5 @@
       "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6077754/"
     }
   ],
-  "status": "Implementation in progress; native visuals and final integration not yet accepted."
+  "status": "Mesolithic playable checkpoint delivered in slot-b. Native gameplay/current-save checks and representative photos accepted; isolated performance measurement deferred to owner idle-PC signal. See verification.json for scope, controlled fixtures and limits."
 }

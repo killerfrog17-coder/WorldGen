@@ -1,0 +1,35 @@
+﻿{
+    "BuiltUtc":  "2026-11-28T05:07:37.0658069Z",
+    "SourceCommit":  "64a895140debe6f25b1a42d3f059e25aba11f2a6",
+    "SourceChanges":  [
+                          " M unity/WorldGen.Unity/Assets/Settings/UniversalRenderPipelineGlobalSettings.asset",
+                          " M unity/WorldGen.Unity/Assets/WorldGen/Resources/GroundFoliageAtlasV1.png.meta",
+                          " M unity/WorldGen.Unity/ProjectSettings/ProjectSettings.asset"
+                      ],
+    "Backend":  "Mono",
+    "Development":  false,
+    "ScriptsOnly":  true,
+    "Inputs":  [
+                   {
+                       "Assembly":  "WorldGen.Core",
+                       "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Core.dll",
+                       "Sha256":  "b9df32f9b0ca7425051fe9b32592df108ef8db37f11fca82c335ea10885b3590"
+                   },
+                   {
+                       "Assembly":  "WorldGen.Serialization",
+                       "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Serialization.dll",
+                       "Sha256":  "a1648351db76cab177744242d73d2b6833a3c4425b77f41c032e6f9dc3dba0bf"
+                   },
+                   {
+                       "Assembly":  "WorldGen.Presentation",
+                       "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Presentation.dll",
+                       "Sha256":  "f9cf435b2492f1e980725dfd304928092d86b8646e070c465da4ca025b44ae6f"
+                   },
+                   {
+                       "Assembly":  "DelaunatorSharp",
+                       "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\DelaunatorSharp.dll",
+                       "Sha256":  "7ec621c554d7dc696dd7638b5eed835ea973548f18e478961d3692563689389e"
+                   }
+               ],
+    "TerrainWorkerSha256":  "f1c31969e11ee065842122e7c5a44a1cd5a1cd87d63d539ff5966ce394132fb9"
+}

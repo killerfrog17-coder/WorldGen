@@ -1,0 +1,20 @@
+PASS Dry, unobstructed surveyed site for TimberRoundhouse
+PASS Ordinary creative construction completes TimberRoundhouse
+PASS Actual fitted geometry resident for TimberRoundhouse
+PASS Dry, unobstructed surveyed site for TimberOvalHouse
+PASS Ordinary creative construction completes TimberOvalHouse
+PASS Actual fitted geometry resident for TimberOvalHouse
+PASS Dry, unobstructed surveyed site for SunkenHouse
+PASS Ordinary creative construction completes SunkenHouse
+PASS Actual fitted geometry resident for SunkenHouse
+PASS The actual walking surface matches the prepared sunken floor
+PASS Dry, unobstructed surveyed site for FreeformHouse
+PASS The ordinary drawn-house finishing action places the concave player outline
+PASS Ordinary creative construction completes FreeformHouse
+PASS Actual fitted geometry resident for FreeformHouse
+PASS An L-shaped house leaves its notch available for another structure
+PASS Controlled donor-hide material fixture loads the original approved deer coat
+PASS Walls and roof preserve the supplied hide coat in one batched donor draw
+PASS Adding stone footings exposes real unfinished work without discarding the existing house
+PASS Low stone footings complete with all original supplied wall and roof materials intact
+PASS Full current-version session capture/load accepts fitted polygon houses
