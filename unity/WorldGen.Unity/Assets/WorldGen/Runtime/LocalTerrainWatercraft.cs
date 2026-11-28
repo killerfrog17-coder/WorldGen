@@ -50,10 +50,10 @@ public sealed partial class LocalTerrainExplorer
             var log=WoodCrafting.Branch(new ScatterInstance{Kind=ScatterKind.Branch,Position=Position,WidthM=length,HeightM=diameter,Variant=0});
             log.Id="canoe-log-"+tree.Id.ToString("x16");log.NaturalId=tree.Id;log.WoodSoundness=.95;log.WoodStraightness=.9;
             log.MassKg=Math.PI*diameter*diameter*.25*length*morphology.WoodDensityKgM3;log.Tint=morphology.Heartwood;
-            log.AppearanceSeed=tree.Variant;log.AppearanceSpecies="Generated timber";
+            log.AppearanceSeed=tree.Variant;log.AppearanceSpecies="";string timberSpecies="Generated timber";
             var flora=terrain.FloraRegion(walkingPatch.CommunityCell(tree.Position));
-            foreach(var species in flora.Trees)if(species.MorphologyCode==(tree.Variant&~7)){log.AppearanceSpecies=species.Name;break;}
-            log.MaterialOrigins=new System.Collections.Generic.List<MaterialOrigin>{new MaterialOrigin{Species=log.AppearanceSpecies,Seed=tree.Variant}};
+            foreach(var species in flora.Trees)if(species.MorphologyCode==(tree.Variant&~7)){timberSpecies=species.Name;break;}
+            log.MaterialOrigins=new System.Collections.Generic.List<MaterialOrigin>{new MaterialOrigin{Species=timberSpecies,Seed=tree.Variant}};
             log.CellsWide=Math.Max(1,(int)Math.Ceiling(diameter/.1));log.CellsHigh=Math.Max(1,(int)Math.Ceiling(length/.1));
             // Leave the actual heavy timber at the worksite. Never stow or hold
             // it automatically; construction can draw from nearby ground stock.

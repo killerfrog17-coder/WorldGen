@@ -126,7 +126,8 @@ public sealed partial class LocalTerrainExplorer
             Check(HumanLocalLife.Angle(frame.Position(cx,cz),canoe.Position)*frame.RadiusM>.5&&activeWatercraft==canoe,"Actual W input and the real held paddle propel this source hull");
         }
         finally{TestKeyboard(null);InputSystem.settings.backgroundBehavior=background;InputSystem.RemoveDevice(keyboard);oldKeyboard?.MakeCurrent();}
-        yield return Shot("mesolithic-canoe-afloat");LeaveWatercraft();PlayerRules.Settings.ItemCraftingTimeMultiplier=.002;
+        var canoeOrigin=BlueprintOrigin(canoe);landscapeReviewCamera=canoeOrigin+new Vector3(3,2.4f,4);landscapeReviewRotation=Quaternion.LookRotation(canoeOrigin+Vector3.up*.2f-landscapeReviewCamera.Value,Vector3.up);
+        yield return Shot("mesolithic-canoe-afloat");landscapeReviewCamera=null;LeaveWatercraft();PlayerRules.Settings.ItemCraftingTimeMultiplier=.002;
         var weirPlan=CampBlueprints.Create(CampDesign.FishWeir,2,1.5);bool shallow=false;double wxSite=0,wzSite=0;string weirReason="";
         for(int ring=0;ring<75&&!shallow;ring++)for(int i=0;i<16&&!shallow;i++)
         {double a=i*Math.PI/8,x=cx+Math.Sin(a)*ring*2,z=cz+Math.Cos(a)*ring*2;var water=SampleMotionWater(x,z);if(!double.IsFinite(water.Surface)||!MesolithicWaterworks.WeirWater(walkingPatch.Sample(frame.Position(x,z)).WaterKind,water.Surface-CampFloor(x,z)))continue;if(!WaterworksSite(weirPlan,new Vector3((float)(x-originX),(float)CampFloor(x,z),(float)(z-originZ)),0,out weirReason))continue;wxSite=x;wzSite=z;shallow=true;}
@@ -151,7 +152,7 @@ public sealed partial class LocalTerrainExplorer
         Check(weirFish.TryGetValue(weir.Id,out var heldFish)&&heldFish==fish&&fish.FishingTethered&&!fish.Dead,"The completed real weir intercepts this existing actor inside its woven pocket");
         int population=animals.Count;LandWeirFish(weir);
         Check(fish.Dead&&fish.Ragdoll!=null&&!fish.FishingTethered&&animals.Count==population&&Wildlife.Individuals.Any(p=>p.Id==spawn.Id&&p.Health==0),"Retrieval lands and records the same whole fish without spawning replacement food or an extra animal");
-        campUpdateAt=0;UpdateCamp();yield return Shot("mesolithic-fish-weir");CaptureWildlife();var saved=new PlaySession();StorePlayer(saved);var restored=WorldJson.Read<PlaySession>(WorldJson.Write(saved));restored.Validate();
+        campUpdateAt=0;UpdateCamp();var weirOrigin=BlueprintOrigin(weir);landscapeReviewCamera=weirOrigin+new Vector3(3,2.5f,3);landscapeReviewRotation=Quaternion.LookRotation(weirOrigin+Vector3.up*.3f-landscapeReviewCamera.Value,Vector3.up);yield return Shot("mesolithic-fish-weir");landscapeReviewCamera=null;CaptureWildlife();var saved=new PlaySession();StorePlayer(saved);var restored=WorldJson.Read<PlaySession>(WorldJson.Write(saved));restored.Validate();
         Check(restored.Inventory.CollectedNatural.Contains(timber.Id)&&restored.Camp.Objects.Any(c=>c.Id==canoe.Id&&c.Blueprint.Parts.Single().Materials.Single().Id==log.Id)&&restored.Camp.Objects.Any(c=>c.Id==weir.Id)&&restored.Wildlife.Individuals.Any(p=>p.Id==spawn.Id&&p.Health==0),"Full session capture/reload retains timber depletion, original hull, constructed weir and exact caught fish");
         File.WriteAllLines(Path.Combine(output,"mesolithic-water-checks.txt"),report);paused=false;
     }
