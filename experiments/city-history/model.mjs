@@ -1,4 +1,5 @@
 import Delaunator from 'delaunator';
+import {trajectory,growthDate} from './trajectory.mjs';
 
 export const W=2800,H=2200,DAY=1/365;
 export const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
@@ -21,7 +22,7 @@ export class City{
  constructor(seed=90731){
   const start=performance.now();this.seed=seed|0;this.roads=[];this.lots=[];this.landmarks=[];this.lotIndex=new SpatialIndex();this.roadIndex=new SpatialIndex();this.events=[];
   const names=['Narah','Veyra','Orlan','Sera','Tareth','Halven','Ruvan','Meren'];this.name=names[Math.floor(hash(seed,9)*names.length)]+"’s Crossing";
-  this.generate();this.setEvents(this.exampleEvents());this.prepareMs=performance.now()-start;
+  this.generate();this.setEvents([]);this.prepareMs=performance.now()-start;
  }
  riverX(y){return 1520+160*Math.sin(y/590+this.seed*.00013)+65*Math.sin(y/230+.7);}
  riverHalf(y){return 27+8*Math.sin(y/330+.8)**2;}
@@ -87,6 +88,13 @@ export class City{
   if(firstStreet){firstStreet.birth=0;for(const endpoint of[firstStreet.a,firstStreet.b]){let n=endpoint;while(n.parent){n.parent.birth=0;n=n.parent.a===n?n.parent.b:n.parent.a;}}for(const p of this.lots)if(p.road===firstStreet)p.birth=3+hash(seed,p.number,188)*20;}
   for(const l of this.landmarks){l.corners=corners(l);this.lotIndex.put(l,box(l.x,l.y,50));}
   this.lots.sort((a,b)=>a.number-b.number);this.allLots=[...this.lots,...this.landmarks];
+  for(const p of[...this.roads,...this.allLots])p.growthBirth=p.birth;
+ }
+ configureTrajectory(startId,endId){
+  this.trajectory=trajectory(startId,endId);const start=this.trajectory.startYear;
+  for(const road of this.roads)road.birth=growthDate(road.growthBirth,start);
+  for(const p of this.allLots){p.birth=p.growthBirth<30&&!p.landmark?p.growthBirth:growthDate(p.growthBirth,start);if(p.landmark)p.birth=Math.max(p.birth,[-4500,-3500,-3000,-300][p.style]-start);}
+  this.setEvents(this.events);
  }
  exampleEvents(){const o=this.origin;return[
   {id:1,type:'fire',name:'The great riverside fire',year:540,x:o.x-95,y:o.y+30,radius:310},
@@ -110,8 +118,8 @@ export class City{
   const cycle=p.landmark?0:Math.floor((time-anchor)/p.period),start=anchor+cycle*p.period,age=time-start,end=p.landmark?Infinity:start+p.period;
   const r=n=>hash(this.seed,p.number,cycle+version*313,n),vacant=1+r(20)*4.5,demolition=.35+r(21)*.6;
   let phase='occupied',progress=1;if(age<p.buildYears){phase='construction';progress=clamp(age/p.buildYears);}else if(time>end-vacant){phase='vacant';progress=0;}else if(time>end-vacant-demolition){phase='demolition';progress=clamp((end-vacant-time)/demolition);}
-  const material=p.landmark||start>260?'stone':'timber';
-  return{p,phase,progress,start,end,cycle,version,material,ruinAge:0,style:Math.floor(start/280),height:p.landmark?12+3*p.style:3+r(24)*2+(start>350?Math.floor(r(25)*3)*2.4:0),identity:p.id+':'+version+':'+cycle,reason:cycle?'Scheduled replacement on the same parcel':'Original construction'};
+  const reference=this.trajectory?this.trajectory.startYear+start:null,material=p.landmark||(reference===null?start>260:reference>-3500&&r(26)>.3)?'stone':'timber',style=reference===null?Math.floor(start/280):reference< -3500?0:reference<500?1:reference<1500?2:reference<1800?3:reference<1950?4:5;
+  return{p,phase,progress,start,end,cycle,version,material,ruinAge:0,style,height:p.landmark?12+3*p.style:3+r(24)*2+((reference===null?start>350:reference> -500)?Math.floor(r(25)*3)*2.4:0),identity:p.id+':'+version+':'+cycle,reason:cycle?'Scheduled replacement on the same parcel':'Original construction'};
  }
  liveState(p,time){
   const index=upperBound(p.events,time);if(!index)return this.naturalState(p,time);
