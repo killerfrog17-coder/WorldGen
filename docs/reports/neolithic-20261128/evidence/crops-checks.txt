@@ -1,0 +1,27 @@
+PASS The real terrain and local interaction gate are ready
+FIXTURE Finite 0.5 kg seed, digging stick, quern, hammer, hand drill, filled vessel and steady22C dry weather are controlled fixtures. Actual terrain admission, timed planting, harvest, processing and cooking are exercised. Calendar advances to sowing and maturity are explicit test time skips; this does not verify natural weather over a season. Capped60 functional review, not FPS evidence.
+PASS A natural unsalted, gently sloped and open soil plot is admitted: 
+PASS The ordinary inventory sowing action admits the aimed site: 
+PASS Sowing starts actual digging-stick work
+PASS Timed sowing creates one real cultivated stand: Grain sown. Keep seed for another season; harvest the ripe heads, thresh and grind before cooking. work=finished/interrupted
+PASS Sowing consumes exactly the saved founding seed mass
+PASS The same annual crop matures analytically after the explicit calendar skip
+PASS Real timed harvest depletes this plot and yields separate heads and straw
+PASS Ordinary item action starts thresh-winnow-grain
+PASS Timed item work completes thresh-winnow-grain
+PASS Threshing produces actual sowable grain with the same crop provenance
+PASS Ordinary item action starts grind-grain
+PASS Timed item work completes grind-grain
+PASS The real quern and hammer produce nutritious meal, which cannot be replanted
+PASS Ordinary item action starts plant-cake
+PASS Timed item work completes plant-cake
+PASS Cake mixing consumes exactly 80 ml from the existing vessel
+PASS An actual fueled hearth is ignited through timed hand-drill work: The tinder catches. Feed the fire with dry wood.
+PASS The grain cake is offered by ordinary fire cooking controls
+PASS The finite physical grain cake cooks in the fueled hearth
+PASS The cooked cake can be retrieved
+PASS Retrieval returns the same cooked item once
+PASS An admitted 192 m2 field consumes a second explicit finite seed fixture
+PASS Larger fields publish the retained instanced cereal renderer, not individual plant objects
+PASS Full current-version session round-trip retains the actual crop depletion, provenance and cooked food
+PASS no runtime errors or exceptions

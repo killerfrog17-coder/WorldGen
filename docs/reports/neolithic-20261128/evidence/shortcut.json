@@ -1,0 +1,11 @@
+{
+    "Shortcut":  "C:\\Users\\kille\\Desktop\\WorldGen\\WorldGen.exe - Shortcut.lnk",
+    "TargetPath":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-a\\WorldGen.exe",
+    "WorkingDirectory":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-a",
+    "Arguments":  "",
+    "IconLocation":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-a\\WorldGen.exe,0",
+    "SourceCommit":  "118040318c0f890d35d872f684e4860740218d6e",
+    "Backend":  "Mono",
+    "Development":  false,
+    "VerifiedUtc":  "2026-11-28T11:29:03.7269921Z"
+}

@@ -1,0 +1,87 @@
+{
+  "input": "artifacts/mesolithic-20261127/world-corrected/mesolithic.world",
+  "year": 200000,
+  "techniques": 58,
+  "cap": "CopperAge",
+  "population": 5719456.344431917,
+  "regions": 1145,
+  "stages": {
+    "Mesolithic": 48,
+    "Neolithic": 258,
+    "Epipaleolithic": 548,
+    "MiddlePaleolithic": 282,
+    "CopperAge": 9
+  },
+  "methods": [
+    {
+      "id": 48,
+      "Name": "Seasonal seed cultivation",
+      "discoveries": 2,
+      "practiced": 596,
+      "maxUse": 0.5182992883228444
+    },
+    {
+      "id": 49,
+      "Name": "Selecting and reserving sowing seed",
+      "discoveries": 3,
+      "practiced": 590,
+      "maxUse": 0.6725244236742879
+    },
+    {
+      "id": 50,
+      "Name": "Animal feeding and containment",
+      "discoveries": 2,
+      "practiced": 265,
+      "maxUse": 0.3766729622751171
+    },
+    {
+      "id": 51,
+      "Name": "Managed breeding stock",
+      "discoveries": 4,
+      "practiced": 316,
+      "maxUse": 0.4987189771054577
+    },
+    {
+      "id": 52,
+      "Name": "Clay daub walls",
+      "discoveries": 3,
+      "practiced": 25,
+      "maxUse": 0.4396409575530579
+    },
+    {
+      "id": 53,
+      "Name": "Sun-dried mudbrick",
+      "discoveries": 3,
+      "practiced": 170,
+      "maxUse": 0.5855026328870799
+    },
+    {
+      "id": 54,
+      "Name": "Native copper working and annealing",
+      "discoveries": 1,
+      "practiced": 37,
+      "maxUse": 0.6211736306249968
+    },
+    {
+      "id": 55,
+      "Name": "Charcoal and reducing hearths",
+      "discoveries": 2,
+      "practiced": 10,
+      "maxUse": 0.33431542633154493
+    },
+    {
+      "id": 56,
+      "Name": "Copper ore reduction",
+      "discoveries": 2,
+      "practiced": 31,
+      "maxUse": 0.6118516363594347
+    },
+    {
+      "id": 57,
+      "Name": "Copper melting and casting",
+      "discoveries": 1,
+      "practiced": 29,
+      "maxUse": 0.5636999130124614
+    }
+  ]
+}

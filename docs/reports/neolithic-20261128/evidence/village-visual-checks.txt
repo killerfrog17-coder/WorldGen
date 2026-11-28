@@ -1,0 +1,36 @@
+PASS An admitted real simulated community exists
+PASS Actual local terrain and centre tiles are ready
+PASS Natural residents stream from world history, without a spawn command
+PASS Natural camp passes local ground validation and is loaded
+PASS The supplied world-driven settled cultivation village is loaded
+FIXTURE World-generated community and original material-backed household stock; controlled dry 22C/day11 weather and one named adult work schedule. No farms, herds, tools or food are added by this check. Captures capped60; no FPS claim.
+PASS The observer and complete ordinary terrain reveal follow the validated village before visual review
+PASS The natural village has an actual household home to frame
+PASS The ordinary initial terrain reveal has enabled the exploration camera before 01-natural-village
+PASS The real observer's ordinary terrain and fog reveal cover the subject and surrounding 64m before 01-natural-village
+PASS A rendered generated household home lies inside the actual review camera frustum
+PASS Permanent household homes have stable identities and complete actual construction parts
+PASS Existing bounded natural site surveys produce at least one actual household field
+PASS The actual fields retain household ownership and consumed finite sowing stock
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-899872107448142029 (14/14)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-1011615066394165066 (37/37)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-1268973824529426636 (13/13)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-2302028300158541858 (37/37)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-2905722584695925175 (32/32)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-3266667732689420970 (28/28)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-6815548696257070079 (11/11)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-9171062776873934266 (32/32)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-6127838786769489736 (10/10)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-8609109583260768608 (12/12)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-3893995374808859880 (24/24)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-4415419510509712708 (26/26)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-2285254325520096133 (7/7)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-5740324694026867962 (7/7)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-2991331195880546561 (20/20)
+PASS The historical field's actual canonical trees are saved as removed: npc-crop-npc-f00000097-f9f63447633770c6-house-957504578149193751 (12/12)
+FIXTURE Historical occupied-field clearance accounted for 322 canonical source trees through the ordinary saved felling/removal path.
+PASS The village retains actual reserved sowing seed and household querns
+FIXTURE Optional herd absent: herd management is not routinely practised
+PASS The ordinary initial terrain reveal has enabled the exploration camera before 02-household-fields
+PASS The real observer's ordinary terrain and fog reveal cover the subject and surrounding 64m before 02-household-fields
+FIXTURE Visual-only review of the changed crop representation; grain processing, parcel delivery and save contracts are evidenced separately by the full functional village check.

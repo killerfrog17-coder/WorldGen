@@ -1,0 +1,48 @@
+{
+  "buildSource": "11804031",
+  "backend": "Mono",
+  "development": false,
+  "measurements": "Capped60 functional native reviews on a shared PC; no isolated FPS claim",
+  "nativeChecks": {
+    "crops": {
+      "case": "crops-v7",
+      "source": "74a8e2d4",
+      "checks": 27,
+      "extent": "Seed-to-cooked-food, finite192m2 field, current-session save"
+    },
+    "livestockAndHousing": {
+      "case": "settlement-v5",
+      "source": "e9109593",
+      "checks": 55,
+      "exitCode": 0,
+      "extent": "Real E ladders/stock care/breeding/timed slaughter/corpse and normal disk save"
+    },
+    "copper": {
+      "case": "copper-v4",
+      "source": "7de6303d",
+      "checks": 73,
+      "extent": "Finite cold-work/refractory gear/charcoal/reduction/cast .5kg axe/haft/closed Cu ledger/disk save"
+    },
+    "villageFunctional": {
+      "case": "village-v6",
+      "source": "889c47e9",
+      "checks": 53,
+      "exitCode": 0,
+      "extent": "World-driven homes/fields/actual tree removals/named grainworker/2kg physical seed transport/retained labor and normal disk save"
+    },
+    "villageVisual": {
+      "case": "village-v7-visual",
+      "source": "11804031",
+      "checks": 36,
+      "exitCode": 0,
+      "visualOnly": true,
+      "extent": "Changed shared bounded crop geometry and actual mature field, not repeated gameplay proof"
+    }
+  },
+  "limits": [
+    "Controlled native weather and explicit process/calendar skips are identified in receipts.",
+    "First establishment of new woodland farms by an observed NPC crew is not implemented.",
+    "Milk, wool, livestock genetics and advanced herding travel remain future work."
+  ],
+  "references": "../neolithic-20261127/research.json"
+}

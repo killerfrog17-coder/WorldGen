@@ -1,0 +1,55 @@
+PASS Initial local terrain is ready
+FIXTURE One mudbrick house and pen use ordinary creative construction actions with supplied materials. Two real command-admitted goats receive controlled initial positions inside the completed pen; sex/age/adult mass metadata is an explicit finite adult-pair fixture. Straw, a filled waterskin and knife are finite supplied test stock. Steady22C dry weather/day11 and ordinary calendar compression1 are controlled fixtures. No accelerated birth or unaided capture claim; capped60 functional review only.
+PASS An actual dry unobstructed site admits FreeformHouse: 
+PASS Ordinary creative BuildBlueprintPart actions complete FreeformHouse
+PASS Actual visible geometry and physical collider publish for FreeformHouse
+PASS The actual built walls contain dry mudbrick material
+PASS The built flat roof has an admitted hatch
+PASS Actual house collision leaves the hatch open while adjacent roof remains solid
+PASS The exterior ladder has a usable actual route
+PASS Player aim exposes the actual exterior ladder ascent
+PASS Actual E input starts the ladder movement
+PASS Normal ladder updates carry the player onto the real roof
+PASS The real roof continues supporting the player after ladder completion
+PASS The same reachable ladder offers actual descent
+PASS Actual E input starts the ladder descent
+PASS Normal ladder updates return the player to the actual floor
+PASS The interior hatch ladder has a usable actual route
+PASS Player aim exposes the actual interior ladder ascent
+PASS Actual E input starts the ladder movement
+PASS Normal ladder updates carry the player onto the real roof
+PASS The real roof continues supporting the player after ladder completion
+PASS The same reachable ladder offers actual descent
+PASS Actual E input starts the ladder descent
+PASS Normal ladder updates return the player to the actual floor
+PASS An actual dry unobstructed site admits LivestockPen: 
+PASS Ordinary creative BuildBlueprintPart actions complete LivestockPen
+PASS Actual visible geometry and physical collider publish for LivestockPen
+PASS The completed closed gate has actual solid geometry
+PASS Opening the gate removes the actual gate obstruction
+PASS Closing the same saved gate restores its physical barrier
+PASS Two original goats enter through ordinary command admission
+PASS Two actual approved goat skins and poses are resident
+PASS Actual empty-hand E captures the physically enclosed original goat
+PASS Actual empty-hand E captures the physically enclosed original goat
+PASS The real pen holds exactly the two acquired source identities
+PASS Finite straw can be held for the normal feeding action
+PASS Actual E feeding debits the held straw and credits only its finite dry fodder
+PASS An actually filled vessel can be held beside the stock
+PASS Actual E watering removes the vessel's real contents
+PASS Actual supplied care clears the brief initial deficits before breeding
+PASS Actual Shift+E begins one eligible pregnancy without an immediate new animal: Breeding begins for 1 eligible female(s). Gestation takes 150 calendar days of sustained care.
+PASS Full player copy, capture and JSON retain the actual pen, care, pregnancy and founder identities
+PASS Local retirement returns the same two animals to saved stock once
+PASS Local scene re-admission restores the same IDs without duplicate managed or wild stock
+FIXTURE Retirement/re-admission is process-local; this is not a cold executable restart claim.
+PASS The finite cutting tool is held normally
+PASS Actual E begins timed slaughter work with the held tool
+PASS Timed work kills the actual selected goat through the normal health/ragdoll path and debits stock
+PASS The settled actual corpse has visible posed skin vertices
+PASS The actual settled carcass is reachable and skin-ray targeted without a nearer loose item, live goat or camp interaction
+PASS Actual carcass interaction exposes normal same-ID meat/hide/bone contents
+PASS The ordinary corpse ledger prevents duplicated loot and limits output to real animal mass
+PASS Full current-version save keeps one survivor and the original slaughtered founder's corpse without regeneration
+PASS The normal binary save-library path cold-reads the exact current materials, structures and local stock
+PASS no runtime errors or exceptions

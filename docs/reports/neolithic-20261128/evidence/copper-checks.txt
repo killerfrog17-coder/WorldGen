@@ -1,0 +1,73 @@
+PASS The ordinary local terrain and interaction gate are ready
+PASS An actual dry bank admits the player's metalworking area
+FIXTURE Finite fixtures: 3 kg 35%-Cu ore, 0.04 kg native copper, real clay/silicate stone/water, dedicated tools, 15 kg hearth fuel and 5 kg charcoal wood. No ready furnace, fired refractory gear, charcoal, casting or ledger values are supplied. Dry weather and long-process clock skips are explicit; cap60 is functional evidence, not FPS.
+PASS The ordinary recipe starts crush-copper-ore: 
+PASS Actual timed recipe produces CrushedCopperOre: Crushed copper ore finished.
+PASS Crushing retains finite copper and gangue without creating metal
+PASS The ordinary recipe starts cold-work-copper-awl: Crushed copper ore finished.
+PASS Actual timed recipe produces CopperAwl: Copper awl finished.
+PASS Cold hammering produces a usable, work-hardened awl from the actual native copper
+PASS The ordinary recipe starts crush-stone-temper: Copper awl finished.
+PASS Actual timed recipe produces StoneTemper: Crushed stone temper finished.
+PASS The ordinary recipe starts shape-tempered-crucible: Crushed stone temper finished.
+PASS Actual timed recipe produces UnfiredCrucible: Unfired tempered crucible finished.
+PASS The dedicated crucible consumes actual crushed temper and 150 ml water
+PASS The ordinary recipe starts crush-stone-temper: Unfired tempered crucible finished.
+PASS Actual timed recipe produces StoneTemper: Crushed stone temper finished.
+PASS The ordinary recipe starts shape-clay-tuyere: Crushed stone temper finished.
+PASS Actual timed recipe produces UnfiredTuyere: Unfired clay air nozzle finished.
+PASS The ordinary recipe starts peck-open-copper-mold: Unfired clay air nozzle finished.
+PASS Actual timed recipe produces StoneCastingMold: Open stone casting mold finished.
+FIXTURE Explicit 172800 physical-second skip: dedicated clay gear and open stone mold dry before firing/pouring
+PASS Actual process-clock drying readies green gear and the stone mold
+PASS The fixture hearth stands beside the player on dry ordinary terrain
+PASS Hand-drill ignition starts actual tool work
+PASS Timed player work finishes: igniting finite hearth fuel (The tinder catches. Feed the fire with dry wood.)
+PASS The physically fueled hearth reaches the ordinary hot-pit firing power
+PASS Ordinary fire controls offer heating Unfired tempered crucible
+PASS Ordinary fire controls offer heating Unfired clay air nozzle
+PASS Ordinary fire controls offer heating Copper awl
+FIXTURE Explicit 9000 physical-second skip: real fueled pit firing and copper annealing
+PASS The actual fire matures refractory gear and softens existing metal without smelting ore
+PASS Ordinary fire controls offer retrieving Fired tempered crucible
+PASS Ordinary fire controls offer retrieving Fired clay air nozzle
+PASS Ordinary fire controls offer retrieving Copper awl
+PASS Finite clay, stone and a usable digging stick admit lining: 
+PASS Timed player work finishes: lining the hearth (The clay-lined hearth is ready for owned gear, charcoal and a real copper charge.)
+PASS The lining action deposits real stone/clay into the workshop
+PASS Installed refractory gear is owned once by camp and removed from inventory
+PASS Timed player work finishes: banking the real clay cover (The charcoal-rich charge is covered; air can enter through the nozzle.)
+PASS Actual cover stock supports reduction and covered charcoal making
+PASS Actual wood, cover, digging tool and live ignition admit a charcoal batch: 
+PASS Timed player work finishes: banking the wood charcoal batch (A real covered wood batch is lit. It takes six hot process hours, then cooling, to finish.)
+PASS Starting the batch debits the actual five-kilogram wood stock once
+FIXTURE Explicit 40000 physical-second skip: finite six-hot-hour covered wood burn followed by cooling
+PASS The finite covered batch completes, cools and yields exactly one quarter of its real wood mass
+PASS Collection transfers the actual cooled bulk charcoal to one portable stock
+PASS Loading debits actual crushed ore and finite charcoal while preserving ore grade
+PASS Actual live hearth ignition, dry installed gear and a real reed admit blowing and pouring
+PASS The combined action starts actual reed blowpipe work
+PASS Timed player work finishes: blowing the reducing charge and pouring a flat axe head (The blowing and pour attempt is complete; let the actual casting cool.)
+PASS Actual sustained air consumes charcoal, reduces ore and pours molten copper above 1084 C
+PASS Completed player work stops air instead of saving an indefinite offscreen blast
+PASS Current-session save preserves real hot metal, thermal state and exclusive gear ownership
+PASS The actual rendered workshop remains an ordinary aimable campfire
+PASS Ordinary fire controls expose the manage workshop entry
+PASS The ordinary aimed E path opens this exact workshop menu
+FIXTURE Explicit 9000 physical-second skip: the saved charge and actual mold cool without continued air
+PASS Cooled mold recovery creates one physical tool with the actual poured copper mass
+PASS The emptied mold cannot yield a duplicate casting
+PASS Cold residual metal recovery transfers actual remaining prills
+PASS Cold residual metal recovery transfers actual remaining prills
+PASS Cold residual metal recovery transfers actual remaining prills
+PASS Cold residual metal recovery transfers actual remaining prills
+PASS Cold residual metal recovery transfers actual remaining prills
+PASS Cold residual metal recovery transfers actual remaining prills
+PASS Cold residual metal recovery transfers actual remaining prills
+PASS Inventory, remaining ore, actual products and oxidation losses close the original finite copper mass ledger
+PASS The ordinary recipe starts haft-copper-axe: Collected copper metal.
+PASS Actual timed recipe produces CopperAxe: Hafted copper axe finished.
+PASS The cast head and actual handle/binding make a functional copper axe without changing its copper mass
+PASS Full current-version save round-trip preserves finished tools, depleted mold, recovered ledger and process clock
+PASS The normal binary save-library path cold-reads the exact current materials, structures and local stock
+PASS no runtime errors or exceptions
