@@ -56,6 +56,7 @@ public sealed partial class WorldGenRuntime
         yield return Shot("02-gameplay-map-first-frame");
         yield return Detail();yield return Shot("03-gameplay-satellite");
         mapZoom=.012f;centerLongitude=(float)(Math.Atan2(coastPoint.Y,coastPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(coastPoint.Z)*2/Math.PI);yield return Detail();yield return Shot("04-coast-detail");
+        layer=preferredLayer=Layer.Terrain;Refresh();yield return null;yield return Shot("04b-terrain-detail");
         int resident=geographicSlots.Count;var before=geographicWanted;mapZoom*=.98f;centerLongitude+=.01f;yield return null;
         Check(before.Intersect(geographicWanted).Count()>=before.Length*.7&&geographicSlots.Count>=resident,"Small pan and zoom preserve cached geographic detail instead of rebuilding the view");
         int uploads=geographicUploads;double clock=PlayCalendar.Seconds(play,SimulationTime.Seconds(world.Prehistory));
@@ -68,7 +69,7 @@ public sealed partial class WorldGenRuntime
         historyOverlay=HistoryOverlay.Technology;humanOverlayOpacity=.8f;UpdateHumanPalette();ApplyCachedDisplay();
         deadline=Time.realtimeSinceStartupAsDouble+30;while((humanPaletteJob!=null||humanPaletteReady!=null||humanPalettePending)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         Check(surfaceMaterial.GetFloat("_Simulation")>.5&&surfaceMaterial.GetFloat("_OverlayOpacity")>.5,"The gameplay map binds the same history overlay as the simulation map");
-        var societyPoint=cachedSettlementMarkers[1].First().Site.Position;centerLongitude=(float)(Math.Atan2(societyPoint.Y,societyPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(societyPoint.Z)*2/Math.PI);mapZoom=.16f;settlementMarkerMode=SettlementMarkerMode.All;yield return null;yield return Shot("06-gameplay-technology");
+        var societyPoint=cachedSettlementMarkers[1].First().Site.Position;centerLongitude=(float)(Math.Atan2(societyPoint.Y,societyPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(societyPoint.Z)*2/Math.PI);mapZoom=.16f;settlementMarkerMode=SettlementMarkerMode.CapitalsOnly;yield return null;yield return Shot("06-gameplay-technology");
         Check(cachedSettlementMarkers.Length==5&&cachedSettlementMarkers[2].Length>0,"Gameplay retains real generated settlement markers from regional history");
         Check(errors.Count==0,"No runtime or shader errors during map entry, layer changes, pan/zoom and reopen");
         TerrainMapViewport.Degrees(point,out double latitude,out double longitude);receipts.Add("Fixture cell "+selectedCell+" at "+latitude+","+longitude+"; world year "+world.Prehistory.Years);
