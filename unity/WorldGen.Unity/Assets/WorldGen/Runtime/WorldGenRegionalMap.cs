@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEngine;
 using WorldGen.Core;
 using WorldGen.Presentation;
@@ -13,6 +14,26 @@ public sealed partial class WorldGenRuntime
         public HistoryLegendEntry[] Legend,Labels;public double Updated;
     }
     World regionalMapWorld;Texture2D regionalCells;
+    Task<(World World,PrehistoryState State,SettlementMarker[][] Marks)> regionalSettlementTask;
+    PrehistoryState regionalSettlementState;double regionalSettlementsAt;
+    void PollRegionalSettlements(PrehistoryState state,double time)
+    {
+        if(regionalSettlementTask?.IsCompleted==true)
+        {
+            var task=regionalSettlementTask;regionalSettlementTask=null;
+            if(task.IsFaulted)Debug.LogError("Regional settlement map: "+task.Exception.GetBaseException().Message);
+            else if(task.Result.World==world)
+            {
+                regionalSettlementState=task.Result.State;cachedSettlementMarkers=task.Result.Marks;
+                if(selectedSettlement?.Site!=null)selectedSettlement=cachedSettlementMarkers[2].FirstOrDefault(m=>m.Site.Band==selectedSettlement.Site.Band);
+            }
+        }
+        if(regionalSettlementTask==null&&time>=regionalSettlementsAt&&!SameHumanDomain(regionalSettlementState,state))
+        {
+            var geography=world;var engine=humans;regionalSettlementsAt=time+.5;
+            regionalSettlementTask=Task.Run(()=>(geography,state,SettlementMarkers.Build(state,engine)));
+        }
+    }
     readonly Dictionary<HistoryOverlay,RegionalMapLayer> regionalLayers=new Dictionary<HistoryOverlay,RegionalMapLayer>();
     readonly Dictionary<Layer,RegionalMapLayer> regionalBackgrounds=new Dictionary<Layer,RegionalMapLayer>();
     Texture2D RegionalTexture(int count)=>new Texture2D(2048,Math.Max(1,(count+2047)/2048),TextureFormat.RGBA32,false,true){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
@@ -29,6 +50,7 @@ public sealed partial class WorldGenRuntime
         {
             if(regionalCells!=null)Destroy(regionalCells);foreach(var item in regionalLayers.Values)Destroy(item.Texture);foreach(var item in regionalBackgrounds.Values)Destroy(item.Texture);
             regionalLayers.Clear();regionalBackgrounds.Clear();regionalMapWorld=world;regionalCells=RegionalTexture(world.Surface.Cells.Length);
+            regionalSettlementState=null;cachedSettlementMarkers=Array.Empty<SettlementMarker[]>();selectedSettlement=null;
             var pixels=new Color32[regionalCells.width*regionalCells.height];
             for(int i=0;i<world.Surface.Cells.Length;i++)
             {
@@ -70,6 +92,6 @@ public sealed partial class WorldGenRuntime
         }
         BindRegional(surfaceMaterial,cache.Texture,background,cellBackground);BindRegional(naturalMaterial,cache.Texture,background,cellBackground);BindRegional(smallFeatureMaterial,cache.Texture,background,cellBackground);
         legendState=cache.State;legendEngine=humans;legendOverlay=historyOverlay;legendSort=societySort;cachedHistoryLegend=cache.Legend;cachedMapLabels=cache.Labels;cachedHeadlines=f.Events.Select(e=>new ChronicleEvent{Year=(int)(e.Seconds/SimulationTime.Year),Category=ChronicleCategory.Society,Text=e.Text}).ToArray();
-        cachedSettlementMarkers=Array.Empty<SettlementMarker[]>();lastHumanSelection=selectedCell;humanPalettePending=false;return true;
+        PollRegionalSettlements(state,time);lastHumanSelection=selectedCell;humanPalettePending=false;return true;
     }
 }

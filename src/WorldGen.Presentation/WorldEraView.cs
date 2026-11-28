@@ -21,6 +21,12 @@ namespace WorldGen.Presentation
             9=>"electricity, combustion engines and supporting public-health/communication systems",
             10=>"electronics, computing and digital telecommunications",_=>"before an established agricultural package"
         })+". The world's technological frontier, not a calendar date or universal adoption.";
+        public static string Label(PrehistoryState? state)
+        {
+            if(!Prehistory.Foraging(state))return Name(Of(state));
+            return ForagerMaps.For(state!).Frontier switch
+            {ForagerDevelopmentStage.Neolithic=>"Neolithic",ForagerDevelopmentStage.CopperAge=>"Copper Age",ForagerDevelopmentStage.Mesolithic=>"Mesolithic",ForagerDevelopmentStage.Epipaleolithic=>"Epipaleolithic",_=>"Paleolithic"};
+        }
         public static int[] FirstYears(PrehistoryState state)
         {
             var first=new int[11];for(int k=0;k<first.Length;k++)first[k]=-1;first[2]=0;
@@ -81,6 +87,7 @@ namespace WorldGen.Presentation
         public static int Of(PrehistoryState? state)
         {
             if(state==null)return 1;
+            if(Prehistory.Foraging(state))return ForagerMaps.For(state).Frontier>=ForagerDevelopmentStage.Neolithic?3:2;
             int era=2;
             if(state.History==null)return era;
             var regional=state.History.RegionalTraditions;

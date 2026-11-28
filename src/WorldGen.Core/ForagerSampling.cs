@@ -122,6 +122,42 @@ namespace WorldGen.Core
             return population<12?0:Math.Max(1,(int)Math.Round(population/typical));
         }
         static long ForagerBandId(int cohort,int ordinal)=>((long)(cohort+1)<<32)|(uint)(ordinal+1);
+        public sealed class SettlementSite
+        {
+            public long Band;public int Cohort,Ordinal,Cell,Population;public V Position;public string Name="";
+        }
+        string ForagerHomeName(ForagerState f,ForagerCohort c,int ordinal)
+        {
+            int key=unchecked(c.Id*104729+ordinal*7919);
+            return f.Cultures[c.Culture].Name+" · "+LanguageGenerator.Capitalize(LanguageGenerator.WordWithRootSeed(f.Languages[c.Language].Sounds,"home",key).Text);
+        }
+        IEnumerable<(V position,int cell,int ordinal)> SettledHomes(ForagerState f,ForagerCohort c,int count)
+        {
+            var d=f.Districts[c.District];var cells=World.Surface.Cells;int first=Math.Max(0,Array.IndexOf(d.Cells,c.HomeCell)),ordinal=0;
+            for(int slot=0;ordinal<count;slot++)for(int i=0;i<d.Cells.Length&&ordinal<count;i++)
+            {
+                int at=d.Cells[(first+i)%d.Cells.Length];var ground=cells[at];
+                double clearance=ground.DistanceM.Length>0?ground.DistanceM.Min()/1000d*.35:5;
+                double radius=Math.Min(clearance,Math.Max(1,Math.Sqrt(ground.AreaM2/1e6/Math.PI)*.7));
+                if(slot>=SettledHomeCapacity(radius))continue;
+                var offset=SettledHomeOffset(World.Recipe.Seed,c.Id,at,slot);
+                yield return(ForagerOffset(ground.Position,offset.Length,Math.Atan2(offset.Z,offset.X)),at,ordinal++);
+            }
+        }
+        // Observer projection of permanent homes, not saved per-band history.
+        // One linear pass over home slots; no people, households or itineraries.
+        public IEnumerable<SettlementSite> ForagerSettlementSites(PrehistoryState s)
+        {
+            if(!Foraging(s))yield break;var f=s.Foragers;
+            foreach(var source in f.Cohorts)
+            {
+                if(source.Population<1||f.Cultures[source.Culture].Residence!=ForagerResidence.SettledVillage)continue;
+                var c=ForagerAdoption.Project(f,source);int count=ForagerBandCount(s,c);double population=ForagerDemography.Present(f,c);
+                foreach(var home in SettledHomes(f,c,count))
+                    yield return new SettlementSite{Band=ForagerBandId(c.Id,home.ordinal),Cohort=c.Id,Ordinal=home.ordinal,Cell=home.cell,Position=home.position,
+                        Population=SettledCommunityPeople(World.Recipe.Seed,c.Id,population,count,home.ordinal),Name=ForagerHomeName(f,c,home.ordinal)};
+            }
+        }
         // Quantized V.Dot plus acos has a ~200m numerical floor at Earth
         // radius, even for the same point. Use raw atan2 for local admission;
         // historical migration/contact arithmetic deliberately stays unchanged.
@@ -146,17 +182,7 @@ namespace WorldGen.Core
             var d=f.Districts[c.District];var cells=World.Surface.Cells;int key=unchecked(c.Id*104729+ordinal*7919);
             if(f.Cultures[c.Culture].Residence==ForagerResidence.SettledVillage)
             {
-                int remaining=ordinal,first=Math.Max(0,Array.IndexOf(d.Cells,c.HomeCell));
-                for(int slot=0;;slot++)for(int i=0;i<d.Cells.Length;i++)
-                {
-                    int at=d.Cells[(first+i)%d.Cells.Length];var ground=cells[at];
-                    double homeClearance=ground.DistanceM.Length>0?ground.DistanceM.Min()/1000d*.35:5;
-                    double homeRadius=Math.Min(homeClearance,Math.Max(1,Math.Sqrt(ground.AreaM2/1e6/Math.PI)*.7));
-                    if(slot>=SettledHomeCapacity(homeRadius))continue;
-                    if(remaining-->0)continue;
-                    var offset=SettledHomeOffset(World.Recipe.Seed,c.Id,at,slot);
-                    return(ForagerOffset(ground.Position,offset.Length,Math.Atan2(offset.Z,offset.X)),at);
-                }
+                var home=SettledHomes(f,c,ordinal+1).Last();return(home.position,home.cell);
             }
             // A fixed spiral of potential homes expands from the entry place.
             // New ordinal bands reach farther; changing population/frontier
@@ -228,7 +254,7 @@ namespace WorldGen.Core
             moves=Math.Max(2,Math.Min(40,Math.Round(moves)));
             if(culture.Residence==ForagerResidence.SettledVillage)moves=0;
             var band=new ForagerBandSample{Id=id,Cohort=c.Id,District=d.Id,Lineage=c.Lineage,Culture=c.Culture,Language=c.Language,Belief=c.Belief,PeopleIdentity=c.Identity,Home=home.position,People=people,
-                Name=culture.Name+" · "+LanguageGenerator.WordWithRootSeed(f.Languages[c.Language].Sounds,"home",key).Text,
+                Name=ForagerHomeName(f,c,ordinal),
                 HomeRangeKm=range,MoveFrequencyPerYear=moves,
                 Aggregation=D.Clamp(.2+.35*(d.Coast+d.River)+.25*c.Connectivity),FoodSecurity=c.FoodSecurity,Hospitality=culture.GuestAccess,Residence=culture.Residence,Techniques=new bool[ForagerTechnology.Count]};
             band.SeasonalCamps=ForagerSeasonalCamps(s,c,band,home.cell,key);

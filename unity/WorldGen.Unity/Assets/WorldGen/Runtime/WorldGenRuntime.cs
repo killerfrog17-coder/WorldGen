@@ -112,6 +112,7 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
         if(Environment.GetCommandLineArgs().Contains("--worldgen-generation-profile"))StartCoroutine(CheckGenerationProfile());
         if(Environment.GetCommandLineArgs().Contains("--worldgen-forager-view")){screen="Setup";BeginWork(false,Argument("--worldgen-forager-view",""));StartCoroutine(CheckForagerView());}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-map-marks-check")){screen="Setup";BeginWork(false,Argument("--worldgen-map-marks-check",""));StartCoroutine(CheckMapMarks());}
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-settlement-map-check")){screen="Setup";BeginWork(false,Argument("--worldgen-settlement-map-check",""));StartCoroutine(CheckRegionalSettlementMap());}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-religion-check")){screen="Setup";BeginWork(false,Argument("--worldgen-religion-check",""));StartCoroutine(CheckReligiousView());}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-era-review")){screen="Setup";BeginWork(false,Argument("--worldgen-era-review",""));StartCoroutine(CheckHistoricalEras());}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-overnight-review")){screen="Setup";BeginWork(false,Argument("--worldgen-overnight-review",""));StartCoroutine(CheckOvernightHistory());}
@@ -483,7 +484,7 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
             float b = Vector3.Dot(ray.origin, ray.direction), c = ray.origin.sqrMagnitude - 1, d = b * b - c; if (d < 0) return;
             var p = globe.transform.InverseTransformPoint(ray.GetPoint(-b - Mathf.Sqrt(d))).normalized; point = new V(p.x, -p.z, p.y);
         }
-        selectedCell = Erosion.Nearest(world.Surface, point);
+        selectedSettlement=null;selectedCell = Erosion.Nearest(world.Surface, point);
         terrainPickedPosition=point;terrainPickedCell=selectedCell;terrainPickedWorld=world;
         inspectionScroll=Vector2.zero;
     }

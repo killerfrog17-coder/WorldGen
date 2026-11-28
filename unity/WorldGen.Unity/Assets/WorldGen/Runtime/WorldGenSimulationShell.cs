@@ -100,10 +100,10 @@ public sealed partial class WorldGenRuntime
         GUI.enabled=!atlasOpen;GUILayout.EndHorizontal();GUILayout.EndArea();
         GUI.Box(new Rect(0,Screen.height-DockHeight,Screen.width,DockHeight),"");
         if(GUI.Button(new Rect(5,Screen.height-32,Screen.width*.26f-10,28),(peoplesOpen?"▾  ":"▴  ")+historyOverlay.ToString()))peoplesOpen=!peoplesOpen;
-        if(GUI.Button(new Rect(Screen.width*.26f+5,Screen.height-32,Screen.width*.48f-10,28),new GUIContent((chronicleOpen?"▾  ":"▴  ")+WorldEraView.Name(CurrentMusicEra())+"  ·  "+SocietyView.Population(state).ToString("N0")+" people",WorldEraView.Description(CurrentMusicEra()))))chronicleOpen=!chronicleOpen;
+        if(GUI.Button(new Rect(Screen.width*.26f+5,Screen.height-32,Screen.width*.48f-10,28),new GUIContent((chronicleOpen?"▾  ":"▴  ")+WorldEraView.Label(state)+"  ·  "+SocietyView.Population(state).ToString("N0")+" people",(Prehistory.Foraging(state)?WorldEraView.Label(state)+": leading regional lifeway; adoption varies between communities.":WorldEraView.Description(CurrentMusicEra())))))chronicleOpen=!chronicleOpen;
         if(GUI.Button(new Rect(Screen.width*.74f+5,Screen.height-32,Screen.width*.26f-10,28),(detailsOpen?"▾  ":"▴  ")+SelectionCaption()))detailsOpen=!detailsOpen;
         if(peoplesOpen)DrawHistoryLegendPanel();
-        if(chronicleOpen){BeginSocietyPanel(1);chronicleScroll=GUILayout.BeginScrollView(chronicleScroll);GUILayout.BeginHorizontal();float columnWidth=Mathf.Max(60,(Screen.width*.48f-54)/4);GUILayout.BeginVertical(GUILayout.Width(columnWidth));GUILayout.Label("Global population",new GUIStyle(GUI.skin.label){fontSize=12,wordWrap=true,fontStyle=FontStyle.Bold});GUILayout.Space(10);GUILayout.Label(SocietyView.Population(state).ToString("N0"),new GUIStyle(GUI.skin.label){fontSize=18});GUILayout.Label(WorldEraView.Name(CurrentMusicEra()),new GUIStyle(GUI.skin.label){fontSize=12,wordWrap=true});GUILayout.EndVertical();
+        if(chronicleOpen){BeginSocietyPanel(1);chronicleScroll=GUILayout.BeginScrollView(chronicleScroll);GUILayout.BeginHorizontal();float columnWidth=Mathf.Max(60,(Screen.width*.48f-54)/4);GUILayout.BeginVertical(GUILayout.Width(columnWidth));GUILayout.Label("Global population",new GUIStyle(GUI.skin.label){fontSize=12,wordWrap=true,fontStyle=FontStyle.Bold});GUILayout.Space(10);GUILayout.Label(SocietyView.Population(state).ToString("N0"),new GUIStyle(GUI.skin.label){fontSize=18});GUILayout.Label(WorldEraView.Label(state),new GUIStyle(GUI.skin.label){fontSize=12,wordWrap=true});GUILayout.EndVertical();
             foreach(var category in new[]{ChronicleCategory.Politics,ChronicleCategory.Society,ChronicleCategory.Discoveries}){GUILayout.BeginVertical(GUILayout.Width(columnWidth));GUILayout.Label(category==ChronicleCategory.Politics?"Politics & diplomacy":category==ChronicleCategory.Society?"Society & culture":"Inventions & discoveries",new GUIStyle(GUI.skin.label){fontSize=12,wordWrap=true,fontStyle=FontStyle.Bold});foreach(var e in cachedHeadlines.Where(e=>e.Category==category))if(GUILayout.Button(new GUIContent(SimulationClockView.Year(world?.Prehistory,e.Year)+"\n"+e.Text,e.Text),new GUIStyle(GUI.skin.button){fontSize=12,wordWrap=true,alignment=TextAnchor.UpperLeft,padding=new RectOffset(4,4,3,3)})){selectedEvent=e;selectedNews=HistoryAtlas.NewsDetail(state,e.Year,e.CultureId,e.Cell,e.Category);eventScroll=Vector2.zero;}GUILayout.EndVertical();}
             GUILayout.EndHorizontal();GUILayout.EndScrollView();GUILayout.EndArea();}
         if(detailsOpen){BeginSocietyPanel(2);GUILayout.BeginHorizontal();if(GUILayout.Toggle(!mapSettings,"Selection",GUI.skin.button))mapSettings=false;if(GUILayout.Toggle(mapSettings,"Map settings",GUI.skin.button))mapSettings=true;GUILayout.EndHorizontal();detailsScroll=GUILayout.BeginScrollView(detailsScroll);
@@ -124,7 +124,13 @@ public sealed partial class WorldGenRuntime
     PrehistoryState cardState;int cardCell=-2;HistoryOverlay cardOverlay;SelectionCard selectionCard=new SelectionCard();
     World baseCardWorld;int baseCardCell=-2;Layer baseCardLayer;SelectionCard baseSelectionCard=new SelectionCard();
     SelectionCard CurrentBaseCard(){if(baseCardWorld!=displayedWorld||baseCardCell!=selectedCell||baseCardLayer!=layer){baseCardWorld=displayedWorld;baseCardCell=selectedCell;baseCardLayer=layer;baseSelectionCard=MapSelection.Read(displayedWorld,selectedCell,layer);}return baseSelectionCard;}
-    SelectionCard CurrentSelectionCard(){if(!SameHumanDomain(cardState,world?.Prehistory)||cardCell!=selectedCell||cardOverlay!=historyOverlay){cardState=world?.Prehistory;cardCell=selectedCell;cardOverlay=historyOverlay;selectionCard=HistoryAtlas.Card(cardState,selectedCell,historyOverlay,humans);}return selectionCard;}
+    SettlementMarker selectedSettlement,cardSettlement;
+    void SelectMapSettlement(SettlementMarker mark)
+    {
+        selectedCell=mark.Cell;selectedSettlement=mark;detailsOpen=true;mapSettings=false;
+        terrainPickedPosition=mark.Site.Position;terrainPickedCell=mark.Cell;terrainPickedWorld=world;
+    }
+    SelectionCard CurrentSelectionCard(){if(!SameHumanDomain(cardState,world?.Prehistory)||cardCell!=selectedCell||cardOverlay!=historyOverlay||cardSettlement!=selectedSettlement){cardState=world?.Prehistory;cardCell=selectedCell;cardOverlay=historyOverlay;cardSettlement=selectedSettlement;selectionCard=Prehistory.Foraging(cardState)&&selectedSettlement?.Site!=null&&selectedSettlement.Cell==selectedCell?SettlementMarkers.RegionalCard(cardState,selectedSettlement):HistoryAtlas.Card(cardState,selectedCell,historyOverlay,humans);}return selectionCard;}
     void DrawSelectionCard(SelectionCard card)
     {
         AtlasParagraph(card.Title,20);AtlasParagraph(card.Subtitle,12);
@@ -139,7 +145,7 @@ public sealed partial class WorldGenRuntime
     void DrawSocietyMapSettings()
     {
         AtlasParagraph(MapShortcuts.Help,11);
-        if(GUILayout.Button("City markers: "+SettlementMarkers.Name(settlementMarkerMode)+" [C]"))settlementMarkerMode=SettlementMarkers.Next(settlementMarkerMode);
+        if(GUILayout.Button("Settlement markers: "+SettlementMarkers.Name(settlementMarkerMode,Prehistory.Foraging(world?.Prehistory))+" [C]"))settlementMarkerMode=SettlementMarkers.Next(settlementMarkerMode);
         GUILayout.Label("HISTORICAL OVERLAY");foreach(HistoryOverlay mode in Enum.GetValues(typeof(HistoryOverlay)))if(GUILayout.Toggle(historyOverlay==mode,mode==HistoryOverlay.ReligiousInstitutions?"Religious institutions":mode==HistoryOverlay.HumanSpecies?"Human species":mode.ToString(),GUI.skin.button)&&historyOverlay!=mode){historyOverlay=mode;UpdateHumanPalette();}
         DrawTechnologyCeiling();
         if(world?.Prehistory?.History!=null){bool enabled=GUI.enabled;GUI.enabled=enabled&&exportJob==null;if(GUILayout.Button(exportJob==null?"Export campaign chronicle":"Export in progress…"))ExportCampaignChronicle();GUI.enabled=enabled;}
@@ -163,14 +169,19 @@ public sealed partial class WorldGenRuntime
     }
     bool SocietyPosition(int cell,out Vector2 point)
     {
-        point=default;if(globe==null||world==null)return false;var p=SocietyView.Location(world,cell);Vector3 position;
+        point=default;if(world==null)return false;
+        return SocietyPosition(SocietyView.Location(world,cell),out point);
+    }
+    bool SocietyPosition(V p,out Vector2 point)
+    {
+        point=default;if(globe==null||world==null)return false;Vector3 position;
         if(VisibleProjection==Projection.Map){float x=(float)(Math.Atan2(p.Y,p.X)*2/Math.PI)-centerLongitude/90;x=Mathf.Repeat(x+2,4)-2;position=new Vector3(x,(float)(Math.Asin(p.Z)*2/Math.PI),0);}
         else {position=globe.transform.TransformPoint(new Vector3((float)p.X,(float)p.Z,(float)-p.Y)*1.003f);if(Vector3.Dot(position.normalized,(cameraView.transform.position-position).normalized)<=0)return false;}
         var screenPoint=cameraView.WorldToScreenPoint(position);if(screenPoint.z<0||!cameraView.pixelRect.Contains(new Vector2(screenPoint.x,screenPoint.y)))return false;point=new Vector2(screenPoint.x,Screen.height-screenPoint.y);return true;
     }
     void DrawSocietyMarks()
     {
-        var s=world?.Prehistory?.Society;if(s==null||humanOverlayOpacity<=0||simulationPaused)return;var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=12,fontStyle=FontStyle.Normal};style.normal.textColor=new Color(.07f,.09f,.11f);GUI.color=new Color(1,1,1,humanOverlayOpacity);
+        var s=world?.Prehistory?.Society;if(s==null||humanOverlayOpacity<=0)return;var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=12,fontStyle=FontStyle.Normal};style.normal.textColor=new Color(.07f,.09f,.11f);GUI.color=new Color(1,1,1,humanOverlayOpacity);
         var labelRects=new System.Collections.Generic.List<Rect>();
         foreach(var c in cachedMapLabels.Take(80))if(SocietyPosition(c.LabelCell>=0?c.LabelCell:c.Cell,out var p)){string name=c.LabelName.Length>0?c.LabelName:c.Name;float width=style.CalcSize(new GUIContent(name)).x+8;var r=new Rect(p.x-width/2,p.y-11,width,22);if(labelRects.Any(previous=>previous.Overlaps(r)))continue;labelRects.Add(r);var shadow=new Rect(r.x+1,r.y+1,r.width,r.height);style.normal.textColor=Color.white;GUI.Label(shadow,name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(r,name,style);}
         if(cachedSettlementMarkers.Length==5&&settlementMarkerMode!=SettlementMarkerMode.Off)
@@ -178,10 +189,13 @@ public sealed partial class WorldGenRuntime
             if(settlementDot==null){settlementDot=new Texture2D(16,16,TextureFormat.RGBA32,false);var pixels=new Color[256];for(int y=0;y<16;y++)for(int x=0;x<16;x++){float distance=Vector2.Distance(new Vector2(x+.5f,y+.5f),new Vector2(8,8));pixels[y*16+x]=new Color(1,1,1,Mathf.Clamp01(7.5f-distance));}settlementDot.SetPixels(pixels);settlementDot.Apply(false,true);}
             foreach(var t in cachedSettlementMarkers[(int)settlementMarkerMode])
             {
-                bool visible=VisibleProjection==Projection.Map?mapZoom<(t.Capital?.9f:t.City?.5f:.18f):globeDistance<(t.Capital?4f:t.City?2.5f:1.7f);
-                if(!visible||!SocietyPosition(t.Cell,out var p))continue;
+                bool major=t.Capital||t.Prominent;
+                bool visible=VisibleProjection==Projection.Map?mapZoom<(major?2f:t.City?.5f:.18f):globeDistance<(major?6f:t.City?2.5f:1.7f);
+                if(!visible)continue;Vector2 p;
+                if(!(t.Site!=null?SocietyPosition(t.Site.Position,out p):SocietyPosition(t.Cell,out p)))continue;
                 float radius=t.Capital?4:t.City?3:2;GUI.color=new Color(.07f,.12f,.16f,humanOverlayOpacity);GUI.DrawTexture(new Rect(p.x-radius-1,p.y-radius-1,2*radius+2,2*radius+2),settlementDot);
                 GUI.color=t.Capital?new Color(1,.84f,.39f,humanOverlayOpacity):new Color(.95f,.95f,.91f,humanOverlayOpacity);GUI.DrawTexture(new Rect(p.x-radius,p.y-radius,2*radius,2*radius),settlementDot);
+                if(t.Site!=null&&GUI.Button(new Rect(p.x-6,p.y-6,12,12),new GUIContent("",t.Name+" · "+t.Population.ToString("N0")+" people"),GUIStyle.none))SelectMapSettlement(t);
                 bool names=VisibleProjection==Projection.Map?mapZoom<(t.Capital?.32f:.16f):globeDistance<(t.Capital?1.9f:1.55f);if(!names)continue;
                 float width=style.CalcSize(new GUIContent(t.Name)).x+8;var label=new Rect(p.x-width/2,p.y+radius+2,width,18);if(labelRects.Any(r=>r.Overlaps(label)))continue;labelRects.Add(label);
                 GUI.color=new Color(1,1,1,humanOverlayOpacity);style.normal.textColor=Color.white;GUI.Label(new Rect(label.x+1,label.y+1,label.width,label.height),t.Name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(label,t.Name,style);

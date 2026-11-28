@@ -15,12 +15,14 @@ namespace WorldGen.Presentation
         readonly int[] speech;
         public double Population(ForagerCohort c)=>population[c.Id];
         public long TotalPopulation=>(long)Math.Round(population.Values.Sum());
+        public ForagerDevelopmentStage Frontier {get;private set;}
         public ForagerCohort[] Residents(int cell)=>cell>=0&&cell<state.Foragers.CellDistrict.Length&&state.Foragers.CellDistrict[cell]>=0?residents[state.Foragers.CellDistrict[cell]]:Array.Empty<ForagerCohort>();
         public ForagerCohort? Dominant(int cell)=>Residents(cell).FirstOrDefault();
         ForagerMaps(PrehistoryState s)
         {
             state=s;population=s.Foragers.Cohorts.ToDictionary(c=>c.Id,c=>ForagerDemography.Present(s.Foragers,c));var byDistrict=s.Foragers.Cohorts.Where(c=>Population(c)>=1).Select(c=>ForagerAdoption.Project(s.Foragers,c)).GroupBy(c=>c.District).ToDictionary(g=>g.Key,g=>g.OrderByDescending(c=>Population(c)).ThenBy(c=>c.Id).ToArray());
             residents=s.Foragers.Districts.Select(d=>byDistrict.TryGetValue(d.Id,out var c)?c:Array.Empty<ForagerCohort>()).ToArray();
+            foreach(var group in residents)foreach(var c in group){var stage=ForagerDevelopment.Classify(c);if(stage>Frontier)Frontier=stage;}
             speech=residents.Select(c=>c.Length>0?Majority(c,true):-1).ToArray();
         }
         public static int Toolkit(ForagerCohort c)
@@ -30,14 +32,17 @@ namespace WorldGen.Presentation
             if(c.Use[17]+c.Use[22]>.45)key|=4;
             if(c.Use[4]+c.Use[10]>.8)key|=8;
             if(c.Use[26]+c.Use[27]+c.Use[28]>1.25)key|=16;
-            if(c.Use[23]+c.Use[32]>.65)key|=32;if(c.Use[1]>.45)key|=64;if(c.Use.Length>33&&c.Use[33]>.4)key|=128;return key;
+            if(c.Use[23]+c.Use[32]>.65)key|=32;if(c.Use[1]>.45)key|=64;if(c.Use.Length>33&&c.Use[33]>.4)key|=128;
+            var stage=ForagerDevelopment.Classify(c);if(stage>=ForagerDevelopmentStage.Neolithic)key|=256;if(stage==ForagerDevelopmentStage.CopperAge)key|=512;return key;
         }
         public int Id(int cell,HistoryOverlay overlay)
         {
             var local=Residents(cell);if(local.Length==0)return -1;var c=local[0];
             switch(overlay)
             {
-                case HistoryOverlay.Civilizations:return local.Any(p=>state.Foragers.Lineages.Any(l=>l.PlayerSpecies&&state.Foragers.SpeciesShare(p,l.Id)*Population(p)>=1))?1:0;
+                case HistoryOverlay.Civilizations:
+                    if(!local.Any(p=>state.Foragers.Lineages.Any(l=>l.PlayerSpecies&&state.Foragers.SpeciesShare(p,l.Id)*Population(p)>=1)))return 0;
+                    var stage=local.Select(ForagerDevelopment.Classify).Max();return stage==ForagerDevelopmentStage.CopperAge?3:stage>=ForagerDevelopmentStage.Neolithic?2:1;
                 case HistoryOverlay.Cultures:return c.Culture;
                 case HistoryOverlay.Ethnicities:return c.Identity;
                 case HistoryOverlay.Languages:return speech[c.District];
@@ -56,19 +61,19 @@ namespace WorldGen.Presentation
             var f=state.Foragers;if(id<0)return "";
             switch(overlay)
             {
-                case HistoryOverlay.Civilizations:return id==1?"Homo sapiens present":"Other human species present";
+                case HistoryOverlay.Civilizations:return id==3?"Copper Age communities present":id==2?"Neolithic communities present":id==1?"Homo sapiens present":"Other human species present";
                 case HistoryOverlay.Cultures:return f.Cultures[id].Name;
                 case HistoryOverlay.Ethnicities:return f.Peoples[id].Name;
                 case HistoryOverlay.Languages:var l=f.Languages[id];return l.Name+(l.Parent>=0&&ForagerLanguages.Intelligibility(l,f.Languages[l.Parent])>.72?" dialect":" language")+" · "+f.LanguageFamilies[l.Family].Name;
                 case HistoryOverlay.Religions:return f.Beliefs[id].Name;
                 case HistoryOverlay.HumanSpecies:return string.Join(" / ",f.Lineages.Where(l=>(id&(1<<l.Id))!=0).Select(l=>l.Name));
-                case HistoryOverlay.Technology:var names=new List<string>();if((id&1)!=0)names.Add("cold-weather");if((id&2)!=0)names.Add("aquatic");if((id&4)!=0)names.Add("projectile");if((id&8)!=0)names.Add("composite tools");if((id&16)!=0)names.Add("plant-processing");if((id&32)!=0)names.Add("preservation");if((id&64)!=0)names.Add("prepared-core");if((id&128)!=0)names.Add("bifacial");return names.Count==0?"Generalist foraging toolkit":string.Join(" + ",names);
+                case HistoryOverlay.Technology:var names=new List<string>();if((id&512)!=0)names.Add("copper metallurgy");if((id&256)!=0)names.Add("food production");if((id&1)!=0)names.Add("cold-weather");if((id&2)!=0)names.Add("aquatic");if((id&4)!=0)names.Add("projectile");if((id&8)!=0)names.Add("composite tools");if((id&16)!=0)names.Add("plant-processing");if((id&32)!=0)names.Add("preservation");if((id&64)!=0)names.Add("prepared-core");if((id&128)!=0)names.Add("bifacial");return names.Count==0?"Generalist foraging toolkit":string.Join(" + ",names);
                 default:return "";
             }
         }
         public V Color(int id,HistoryOverlay overlay)
         {
-            if(overlay==HistoryOverlay.Civilizations)return id==1?new V(.49,.49,.49):new V(.78,.78,.78);
+            if(overlay==HistoryOverlay.Civilizations)return id==3?new V(.22,.22,.22):id==2?new V(.33,.33,.33):id==1?new V(.49,.49,.49):new V(.78,.78,.78);
             if(overlay==HistoryOverlay.HumanSpecies)
             {V sum=new V();int n=0;foreach(var l in state.Foragers.Lineages)if((id&(1<<l.Id))!=0){sum+=SocietyView.CivilizationColor(l.Id+3);n++;}return n>0?sum/n:new V();}
             if(overlay==HistoryOverlay.Languages)
