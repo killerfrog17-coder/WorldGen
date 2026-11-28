@@ -89,7 +89,7 @@ public sealed partial class LocalTerrainExplorer
             // Same finite crop kernel, larger scene geometry. The food action
             // chain above already used ordinary player controls; this explicit
             // second finite seed fixture isolates prepared GPU field rendering.
-            var fieldSeed=NeolithicAgriculture.CreateSeed(seed.CropFamily,Position,2,species:seed.FoodSpecies,cropId:seed.CropId);
+            var fieldSeed=NeolithicAgriculture.CreateSeed(seed.CropFamily,Position,4,species:seed.FoodSpecies,cropId:seed.CropId);
             var fieldOutline=BuildingFootprint.RoundedRectangle(12,16,1,2);CampObject field=null;double fieldNow=LivingClock.CalendarDay;
             for(int i=0;i<96&&field==null;i++)
             {

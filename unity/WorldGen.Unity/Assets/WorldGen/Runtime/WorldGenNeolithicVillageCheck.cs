@@ -24,20 +24,24 @@ public sealed partial class LocalTerrainExplorer
         IEnumerator Shot(string name,Vector3 camera,Vector3 focus)
         {
             bool held=paused,freeze=livingBenchmarkFreeze;paused=false;livingBenchmarkFreeze=true;landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);UpdateCamera();
-            for(int i=0;i<12;i++)yield return null;yield return NpcLifeImage(output,name);paused=held;livingBenchmarkFreeze=freeze;Debug.Log("NEOLITHIC VILLAGE IMAGE "+name);
+            for(int i=0;i<12;i++)yield return null;yield return NpcLifeImage(output,name);File.WriteAllText(Path.Combine(output,name+"-camera.txt"),"camera="+view.transform.localPosition+" target="+focus+" anchor="+group.Anchor+" motion="+motion.X+","+motion.Y+","+motion.Z+" tiles="+TileCount+" camp visuals="+campVisuals.Count);paused=held;livingBenchmarkFreeze=freeze;Debug.Log("NEOLITHIC VILLAGE IMAGE "+name);
         }
         try
         {
             paused=false;TestWeatherOverride=new WeatherFrame(22,.45,0,0,.15,0,1500,500,10000,1,1,2,0);
             TerrainMapViewport.Degrees(Position,out _,out double longitude);PlayerRules.SetLocalSolarHour(11,longitude);nextDaylightAt=0;SetDaylight(LocalSolarHour,skyYear);
             Note("World-generated community and original material-backed household stock; controlled dry 22C/day11 weather and one named adult work schedule. No farms, herds, tools or food are added by this check. Captures capped60; no FPS claim.");
+            TerrainHandoff.Coordinates(frame,group.Anchor,out double campX,out double campZ);motion.Place(campX,campZ,CampFloor(campX,campZ));UpdateCamera();
+            for(int i=0;i<4;i++)yield return null;
+            double groundUntil=Time.unscaledTimeAsDouble+120;while(!CenterReady&&Time.unscaledTimeAsDouble<groundUntil)yield return null;
+            Check(CenterReady,"The observer and terrain stream follow the actual validated village anchor before visual review");
             var focus=At(group.Anchor,1);
             yield return Shot("01-natural-village",focus+new Vector3(26,13,31),focus);
             paused=false;
             double until=Time.unscaledTimeAsDouble+30,nextStatus=0;
             while((initialNpcCrops.Any(p=>p.Group==group)||npcLivestockPlans.Any(p=>p.Group==group))&&Time.unscaledTimeAsDouble<until)
             {
-                if(Time.unscaledTimeAsDouble>=nextStatus){nextStatus=Time.unscaledTimeAsDouble+3;File.WriteAllText(Path.Combine(output,"village-survey-status.txt"),"crop candidates="+initialNpcCrops.Count(p=>p.Group==group)+"; pen candidates="+npcLivestockPlans.Count(p=>p.Group==group)+"; objects="+Objects().Length+"; water="+group.Resources?.HasWater);}
+                if(Time.unscaledTimeAsDouble>=nextStatus){nextStatus=Time.unscaledTimeAsDouble+3;File.WriteAllText(Path.Combine(output,"village-survey-status.txt"),"crop candidates="+initialNpcCrops.Count(p=>p.Group==group)+"; pen candidates="+npcLivestockPlans.Count(p=>p.Group==group)+"; objects="+Objects().Length+"; water="+group.Resources?.HasWater+"\n"+string.Join("\n",initialNpcCrops.Where(p=>p.Group==group).Select(p=>p.House.Id+" probe="+p.Probe+" reason="+p.Reason)));}
                 yield return null;
             }
             var houses=Objects().Where(c=>c.Blueprint!=null&&PermanentDwellings.Design(c.Blueprint.Design)).ToArray();

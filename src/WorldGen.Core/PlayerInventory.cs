@@ -23,6 +23,7 @@ namespace WorldGen.Core
         [System.Runtime.Serialization.OptionalField] public string OwnerName;
         [System.Runtime.Serialization.OptionalField] public string BoundContainerId;
         public CopperPiece Copper;
+        public CopperProduct CopperMoldShape;
         public PossessionKind Kind;
         public PossessionPlace Place;
         public int X,Y,CellsWide=1,CellsHigh=1,Variant;

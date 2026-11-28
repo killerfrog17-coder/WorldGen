@@ -133,7 +133,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void BindHumanCamera(ScriptableRenderContext context,Camera camera)
     {
-        float id=camera==view&&(humanReviewBodyMask<0?humanHideBody:humanReviewBodyMask==1)?1:0;
+        float id=camera==view&&!landscapeReviewCamera.HasValue&&(humanReviewBodyMask<0?humanHideBody:humanReviewBodyMask==1)?1:0;
         Shader.SetGlobalFloat("_WorldGenFirstPersonHumanId",id);
         Shader.SetGlobalFloat("_WorldGenFirstPersonBodyVisible",SharedHumanMotion?1:0);
         var commands=CommandBufferPool.Get("Human camera visibility");commands.SetGlobalFloat("_WorldGenFirstPersonHumanId",id);commands.SetGlobalFloat("_WorldGenFirstPersonBodyVisible",SharedHumanMotion?1:0);

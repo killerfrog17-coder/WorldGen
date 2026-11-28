@@ -210,6 +210,15 @@ static partial class LocalScatterMeshes
                 break;
             }
             case PortableForm.GrindingStone:
+                if(item.Kind==PossessionKind.StoneCastingMold)
+                {
+                    var outer=new[]{new Vector3(-.49f,.96f,-.49f),new Vector3(.49f,.96f,-.49f),new Vector3(.49f,.96f,.49f),new Vector3(-.49f,.96f,.49f)};
+                    float low=item.CopperMoldShape==CopperProduct.FlatAxe?.1f:.035f,wide=item.CopperMoldShape==CopperProduct.FlatAxe?.32f:.012f;
+                    var cavity=new[]{new Vector3(-low,.96f,-.38f),new Vector3(low,.96f,-.38f),new Vector3(wide,.96f,.38f),new Vector3(-wide,.96f,.38f)};
+                    for(int i=0;i<4;i++){int j=(i+1)%4;var a=outer[i];var c=outer[j];Quad(a,c,cavity[j],cavity[i],stone);Quad(c,a,new Vector3(a.x,.03f,a.z),new Vector3(c.x,.03f,c.z),stone*.87f);var u=cavity[i];var v=cavity[j];Quad(u,v,new Vector3(v.x,.58f,v.z),new Vector3(u.x,.58f,u.z),stone*.68f);}
+                    Quad(new Vector3(cavity[0].x,.58f,cavity[0].z),new Vector3(cavity[1].x,.58f,cavity[1].z),new Vector3(cavity[2].x,.58f,cavity[2].z),new Vector3(cavity[3].x,.58f,cavity[3].z),stone*.72f);
+                    Quad(new Vector3(-.49f,.03f,-.49f),new Vector3(-.49f,.03f,.49f),new Vector3(.49f,.03f,.49f),new Vector3(.49f,.03f,-.49f),stone*.8f);break;
+                }
                 const int segments=28;int first=b.V.Count;
                 for(int ring=0;ring<=4;ring++)for(int side=0;side<=segments;side++)
                 {float r=ring/4f,a=side*Mathf.PI*2/segments;float irregular=1+.025f*Mathf.Sin(a*5+item.Variant);b.Add(new Vector3(Mathf.Cos(a)*r*.49f*irregular,.55f+.25f*r*r,Mathf.Sin(a)*r*.49f*irregular),stone,new Vector2(.5f+Mathf.Cos(a)*r*.5f,.5f+Mathf.Sin(a)*r*.5f));}

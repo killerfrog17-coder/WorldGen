@@ -119,7 +119,7 @@ public sealed partial class LocalTerrainExplorer
         if(!c.Copper.Burning||c.Copper.CharcoalKg<=0)return "Ignite a real charcoal charge first.";
         if(!CopperCrafting.NozzleReady(CopperGear(c,PossessionKind.FiredTuyere)))return "Install a dry, fired clay nozzle.";
         if(CopperPipe()==null)return "Hold a real reed stem bundle to use as the blowpipe.";
-        if(product.HasValue&&(!CopperCrafting.CrucibleReady(CopperGear(c,PossessionKind.FiredCrucible))||!CopperCrafting.MoldReady(CopperGear(c,PossessionKind.StoneCastingMold))))return "Install a dry fired crucible and dry stone mold before the combined pour.";
+        if(product.HasValue&&(!CopperCrafting.CrucibleReady(CopperGear(c,PossessionKind.FiredCrucible))||!CopperCrafting.MoldReady(CopperGear(c,PossessionKind.StoneCastingMold),product.Value)))return "Install a dry fired crucible and a dry stone mold with the matching cavity before the combined pour.";
         if(product.HasValue&&c.Copper.MoldCopperKg>0)return "Remove the previous casting first.";
         return "";
     }
@@ -140,8 +140,8 @@ public sealed partial class LocalTerrainExplorer
     {
         if(!CopperReach(c)||c.Copper==null)return;var mold=CopperGear(c,PossessionKind.StoneCastingMold);var crucible=CopperGear(c,PossessionKind.FiredCrucible);
         double request=product==CopperProduct.Awl?.05:.5;
-        string why=CopperWorking.PourReason(c.Copper,mold?.Id,product,CopperCrafting.MoldReady(mold),CopperCrafting.CrucibleReady(crucible),request);
-        double kg=CopperWorking.Pour(c.Copper,mold?.Id,product,CopperCrafting.MoldReady(mold),CopperCrafting.CrucibleReady(crucible),request);
+        string why=CopperWorking.PourReason(c.Copper,mold?.Id,product,CopperCrafting.MoldReady(mold,product),CopperCrafting.CrucibleReady(crucible),request);
+        double kg=CopperWorking.Pour(c.Copper,mold?.Id,product,CopperCrafting.MoldReady(mold,product),CopperCrafting.CrucibleReady(crucible),request);
         InventoryFeedback(kg>0?"Poured "+kg.ToString("0.###")+" kg into the actual stone mold. Let it cool.":why);campUpdateAt=0;RefreshCopperVisual(c,true);
     }
     void GiveCopperOutput(CampObject c,Possession output)
@@ -274,7 +274,7 @@ public sealed partial class LocalTerrainExplorer
             Button("Blow and pour "+(product==CopperProduct.Awl?"an awl":"a flat axe head"),permission.Length>0?permission:CopperBlowReason(c,product),()=>BeginCopperBlowing(c,product));
         var mold=CopperGear(c,PossessionKind.StoneCastingMold);var crucible=CopperGear(c,PossessionKind.FiredCrucible);
         foreach(var product in new[]{CopperProduct.Awl,CopperProduct.FlatAxe})
-            Button("Pour molten copper: "+(product==CopperProduct.Awl?"awl":"flat axe head"),permission.Length>0?permission:CopperWorking.PourReason(s,mold?.Id,product,CopperCrafting.MoldReady(mold),CopperCrafting.CrucibleReady(crucible),product==CopperProduct.Awl?.05:.5),()=>PourCopper(c,product));
+            Button("Pour molten copper: "+(product==CopperProduct.Awl?"awl":"flat axe head"),permission.Length>0?permission:CopperWorking.PourReason(s,mold?.Id,product,CopperCrafting.MoldReady(mold,product),CopperCrafting.CrucibleReady(crucible),product==CopperProduct.Awl?.05:.5),()=>PourCopper(c,product));
         Button("Take cooled casting",permission.Length>0?permission:s.MoldCopperKg<=0?"There is no casting.":s.MoldTemperatureC>80?"The casting is still hot.":"",()=>TakeCopperCasting(c));
         Button("Recover a cooled metal workpiece",permission.Length>0?permission:s.MetalKg<.00001?"No metal remains.":s.TemperatureC>80?"The charge is still hot.":"",()=>TakeCopperMetal(c));
         Button("Make a covered wood charcoal batch",permission.Length>0?permission:CopperCharcoalReason(c),()=>BeginCopperCharcoal(c));
@@ -282,16 +282,29 @@ public sealed partial class LocalTerrainExplorer
         Button("Collect cooled bulk charcoal",permission.Length>0?permission:s.Charcoal==null||s.Charcoal.CharcoalProducedKg<=s.Charcoal.CollectedKg?"No produced charcoal remains.":s.Charcoal.TemperatureC>80?"The charcoal is still hot.":"",()=>TakeCopperCharcoal(c));
         Button("Empty cooled ore residue",permission.Length>0?permission:s.TemperatureC>80||s.MetalKg>=.001||s.MoldCopperKg>0?"Recover and cool the metal first.":"",()=>{if(CopperWorking.EmptyResidue(s)){InventoryFeedback("The spent residue is emptied; its copper loss stays recorded.");campUpdateAt=0;}});
     }
+    void RetireCopperScene(CopperScene scene)
+    {
+        if(scene?.Root==null)return;scene.Root.SetActive(false);
+        foreach(var filter in scene.Root.GetComponentsInChildren<MeshFilter>(true))if(filter.sharedMesh!=null&&filter.sharedMesh.name.StartsWith("Camp ",StringComparison.Ordinal))Destroy(filter.sharedMesh);
+        foreach(var child in scene.Root.GetComponentsInChildren<Transform>(true).Where(t=>inventoryCraftMeshes.ContainsKey(t.gameObject)||portableRoots.ContainsKey(t.gameObject)).ToArray())DestroyInventoryVisual(child.gameObject);
+        Destroy(scene.Root);
+    }
     void RefreshCopperVisual(CampObject c,bool force=false)
     {
         if(c.Copper==null||!campVisuals.TryGetValue(c.Id,out var camp)||camp.Root==null)return;
-        int signature=17;foreach(var p in c.Copper.Gear)signature=unchecked(signature*31+p.Id.GetHashCode()+(int)p.Kind);
+        int signature=c.Copper.Covered?31:17;foreach(var p in c.Copper.Gear)signature=unchecked(signature*31+p.Id.GetHashCode()+(int)p.Kind);
         signature=unchecked(signature*31+(int)(c.Copper.MoldCopperKg*10000));
         if(copperScenes.TryGetValue(c.Id,out var old)&&!force&&old.Root!=null&&old.Parent==camp.Root&&old.Signature==signature)return;
-        if(old?.Root!=null)Destroy(old.Root);
+        RetireCopperScene(old);
         var root=new GameObject("Owned copper workshop gear");root.layer=30;root.transform.SetParent(camp.Root.transform,false);int stone=0;
+        if(c.Copper.Lined)
+        {
+            var lining=new GameObject("Owned clay lining",typeof(MeshFilter),typeof(MeshRenderer));lining.layer=30;lining.transform.SetParent(root.transform,false);
+            lining.GetComponent<MeshFilter>().sharedMesh=LocalScatterMeshes.BuildCopperHearth(c.Copper.Covered);lining.GetComponent<MeshRenderer>().sharedMaterial=PortableMaterial();
+        }
         foreach(var p in c.Copper.Gear)
         {
+            if(p.Kind==PossessionKind.RawClay)continue;
             var part=CreatePossessionVisual(p,30);part.transform.SetParent(root.transform,false);
             if(p.Kind==PossessionKind.FiredCrucible)part.transform.localPosition=new Vector3(.02f,.08f,0);
             else if(p.Kind==PossessionKind.FiredTuyere){part.transform.localPosition=new Vector3(-.27f,.08f,0);part.transform.localRotation=Quaternion.Euler(0,0,80);}

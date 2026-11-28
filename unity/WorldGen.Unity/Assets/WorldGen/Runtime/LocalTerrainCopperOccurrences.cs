@@ -4,6 +4,22 @@ using WorldGen.Core;
 
 static partial class LocalScatterMeshes
 {
+    public static Mesh BuildCopperHearth(bool covered)
+    {
+        using var b=new Builder();const int sides=32;int rings=covered?6:3;
+        for(int y=0;y<=rings;y++)for(int i=0;i<=sides;i++)
+        {
+            float a=i*Mathf.PI*2/sides,t=y/(float)rings;
+            // A thin actual clay lining, plus the separately supplied banked
+            // cover. Leave a real top opening and space for the air nozzle.
+            float radius=covered?Mathf.Lerp(.24f,.045f,t):t<.5f?.29f:.255f;
+            float height=covered?.055f+Mathf.Sin(t*Mathf.PI*.5f)*.19f:Mathf.Sin(t*Mathf.PI)*.065f;
+            float rough=1+.018f*Mathf.Sin(a*7)+.01f*Mathf.Sin(a*13);
+            b.Add(new Vector3(Mathf.Cos(a)*radius*rough,height,Mathf.Sin(a)*radius*rough),new Color(.43f,.255f,.125f,0),new Vector2(i/(float)sides,t));
+        }
+        for(int y=0;y<rings;y++)for(int i=0;i<sides;i++){int a=y*(sides+1)+i;b.Triangle(a,a+sides+1,a+1);b.Triangle(a+1,a+sides+1,a+sides+2);}
+        var mesh=b.Finish(false);mesh.name="Camp owned clay hearth lining";var tags=new System.Collections.Generic.List<Vector2>(mesh.vertexCount);for(int i=0;i<mesh.vertexCount;i++)tags.Add(new Vector2(8,0));mesh.SetUVs(1,tags);return mesh;
+    }
     // A continuous mineralized seam, with secondary patches, is sampled only
     // while preparing the existing rock model. All LODs use the same function;
     // no glow, shader, per-rock material or scene object is introduced.

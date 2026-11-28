@@ -67,13 +67,13 @@ public sealed partial class LocalTerrainExplorer
         double initialCopper=AllCopper();CampObject fire=null;
         try
         {
-            Note("Finite fixtures: 0.5 kg 35%-Cu ore, 0.04 kg native copper, real clay/silicate stone/water, dedicated tools, 15 kg hearth fuel and 5 kg charcoal wood. No ready furnace, fired refractory gear, charcoal, casting or ledger values are supplied. Dry weather and long-process clock skips are explicit; cap60 is functional evidence, not FPS.");
+            Note("Finite fixtures: 3 kg 35%-Cu ore, 0.04 kg native copper, real clay/silicate stone/water, dedicated tools, 15 kg hearth fuel and 5 kg charcoal wood. No ready furnace, fired refractory gear, charcoal, casting or ledger values are supplied. Dry weather and long-process clock skips are explicit; cap60 is functional evidence, not FPS.");
             var dig=Stock(PossessionKind.DiggingStick,.5);var drill=Stock(PossessionKind.HandDrillSet,.4);var hammer=Stock(PossessionKind.SmallRock,.7);hammer.Variant=ToolStone.Encode(ToolStoneMaterial.FineBasalt,0);
             var reed=Stock(PossessionKind.ReedBundle,.15);var water=Stock(PossessionKind.Waterskin,.2);PaleolithicWater.Fill(water,new WaterQuality(LocalWaterKind.River,.01,0,0),.7);
-            var ore=Stock(PossessionKind.CopperOre,.5);var native=Stock(PossessionKind.CopperMetal,.04);initialCopper+=ore.Copper.CopperKg+native.Copper.CopperKg;
+            var ore=Stock(PossessionKind.CopperOre,3);var native=Stock(PossessionKind.CopperMetal,.04);initialCopper+=ore.Copper.CopperKg+native.Copper.CopperKg;
             double oreCu=ore.Copper.CopperKg,nativeCu=native.Copper.CopperKg;
             yield return Recipe(CopperCrafting.CrushOreRecipe,ore,PossessionKind.CrushedCopperOre);
-            Check(Math.Abs(ore.Copper.CopperKg-oreCu)<1e-10&&Math.Abs(ore.MassKg-.5)<1e-10&&ore.Copper.Crushed,"Crushing retains finite copper and gangue without creating metal");
+            Check(Math.Abs(ore.Copper.CopperKg-oreCu)<1e-10&&Math.Abs(ore.MassKg-3)<1e-10&&ore.Copper.Crushed,"Crushing retains finite copper and gangue without creating metal");
             yield return Recipe(CopperCrafting.AwlRecipe,native,PossessionKind.CopperAwl);
             Check(Math.Abs(native.Copper.CopperKg-nativeCu)<1e-10&&native.Copper.Hardness>.45&&(PortableTechnology.Capabilities(native)&CraftCapability.Pierce)!=0,"Cold hammering produces a usable, work-hardened awl from the actual native copper");
             var temperA=Stock(PossessionKind.SmallRock,.6);temperA.Variant=ToolStone.Encode(ToolStoneMaterial.SilicifiedSandstone,0);
@@ -114,11 +114,11 @@ public sealed partial class LocalTerrainExplorer
             Check(!fire.Copper.CharcoalLit&&fire.Copper.Charcoal.WoodKg<1e-8&&fire.Copper.Charcoal.TemperatureC<80&&Math.Abs(fire.Copper.Charcoal.CharcoalProducedKg-woodKg*.25)<1e-8,"The finite covered batch completes, cools and yields exactly one quarter of its real wood mass");
             var preCharcoal=new HashSet<string>(Inventory.Items.Select(p=>p.Id));TakeCopperCharcoal(fire);var charcoal=Inventory.Items.SingleOrDefault(p=>!preCharcoal.Contains(p.Id)&&p.Kind==PossessionKind.Charcoal);
             Check(charcoal!=null&&Math.Abs(charcoal.MassKg-woodKg*.25)<1e-8,"Collection transfers the actual cooled bulk charcoal to one portable stock");
-            LoadCopperStock(fire,PossessionKind.CrushedCopperOre);while(CopperAvailable().Any(p=>p.Kind==PossessionKind.Charcoal))LoadCopperStock(fire,PossessionKind.Charcoal);
+            while(CopperAvailable().Any(p=>p.Kind==PossessionKind.CrushedCopperOre))LoadCopperStock(fire,PossessionKind.CrushedCopperOre);while(CopperAvailable().Any(p=>p.Kind==PossessionKind.Charcoal))LoadCopperStock(fire,PossessionKind.Charcoal);
             Check(Inventory.Find(ore.Id)==null&&Math.Abs(fire.Copper.ChargedCopperKg-oreCu)<1e-8&&Math.Abs(fire.Copper.CharcoalKg-woodKg*.25)<1e-8,"Loading debits actual crushed ore and finite charcoal while preserving ore grade");
-            IgniteCopperCharge(fire);Check(fire.Copper.Burning&&CopperBlowReason(fire,CopperProduct.Awl).Length==0,"Actual live hearth ignition, dry installed gear and a real reed admit blowing and pouring");
-            BeginCopperBlowing(fire,CopperProduct.Awl);Check(worldToolWork!=null&&worldToolWork.Tool==reed,"The combined action starts actual reed blowpipe work");yield return WorkDone("blowing the reducing charge and pouring a small awl");
-            Check(fire.Copper.MoldCopperKg>=.025&&fire.Copper.MoldTemperatureC>=CopperWorking.MeltingC&&fire.Copper.OreCopperKg<oreCu&&fire.Copper.CharcoalBurnedKg>0,"Actual sustained air consumes charcoal, reduces ore and pours molten copper above 1084 C");
+            IgniteCopperCharge(fire);Check(fire.Copper.Burning&&CopperBlowReason(fire,CopperProduct.FlatAxe).Length==0,"Actual live hearth ignition, dry installed gear and a real reed admit blowing and pouring");
+            BeginCopperBlowing(fire,CopperProduct.FlatAxe);Check(worldToolWork!=null&&worldToolWork.Tool==reed,"The combined action starts actual reed blowpipe work");yield return WorkDone("blowing the reducing charge and pouring a flat axe head");
+            Check(fire.Copper.MoldCopperKg>=.25&&fire.Copper.MoldTemperatureC>=CopperWorking.MeltingC&&fire.Copper.OreCopperKg<oreCu&&fire.Copper.CharcoalBurnedKg>0,"Actual sustained air consumes charcoal, reduces ore and pours molten copper above 1084 C");
             Check(fire.Copper.AirUntilCampSeconds<=Camp.SimulatedSeconds&&copperCareCamp==null,"Completed player work stops air instead of saving an indefinite offscreen blast");
             var hot=PlayerRules.Copy();StorePlayer(hot);var hotLoaded=WorldJson.Read<PlaySession>(WorldJson.Write(hot));hotLoaded.Validate();var hotHearth=hotLoaded.Camp.Objects.Single(c=>c.Id==fire.Id);
             Check(Math.Abs(hotHearth.Copper.MoldCopperKg-fire.Copper.MoldCopperKg)<1e-10&&gearIds.All(id=>hotHearth.OwnedMaterials().Count(p=>p.Id==id)==1&&hotLoaded.Inventory.Find(id)==null),"Current-session save preserves real hot metal, thermal state and exclusive gear ownership");
@@ -129,18 +129,26 @@ public sealed partial class LocalTerrainExplorer
             Check(TryCampInteract(float.MaxValue)&&campMenu==fire,"The ordinary aimed E path opens this exact workshop menu");yield return Shot("copper-workshop-menu");campMenu=null;CaptureMouse();
             landscapeReviewCamera=visual+new Vector3(2.5f,1.7f,3);landscapeReviewRotation=Quaternion.LookRotation(visual+Vector3.up*.3f-landscapeReviewCamera.Value,Vector3.up);yield return Shot("copper-workshop-hot");landscapeReviewCamera=null;
             double castKg=fire.Copper.MoldCopperKg;Skip(9000,"the saved charge and actual mold cool without continued air");
-            var beforeCast=new HashSet<string>(Inventory.Items.Select(p=>p.Id));TakeCopperCasting(fire);var casting=Inventory.Items.SingleOrDefault(p=>!beforeCast.Contains(p.Id)&&p.Kind==PossessionKind.CopperAwl);
+            var beforeCast=new HashSet<string>(Inventory.Items.Select(p=>p.Id));TakeCopperCasting(fire);var casting=Inventory.Items.SingleOrDefault(p=>!beforeCast.Contains(p.Id)&&p.Kind==PossessionKind.CopperAxeHead);
             Check(casting!=null&&Math.Abs(casting.MassKg-castKg)<1e-10&&Math.Abs(casting.Copper.CopperKg-castKg)<1e-10,"Cooled mold recovery creates one physical tool with the actual poured copper mass");
             int count=Inventory.Items.Count;TakeCopperCasting(fire);Check(Inventory.Items.Count==count,"The emptied mold cannot yield a duplicate casting");
             while(fire.Copper.MetalKg>=.00001){double previous=fire.Copper.MetalKg;TakeCopperMetal(fire);Check(fire.Copper.MetalKg<previous,"Cold residual metal recovery transfers actual remaining prills");}
             Check(Math.Abs(AllCopper()-initialCopper)<1e-7,"Inventory, remaining ore, actual products and oxidation losses close the original finite copper mass ledger");
-            yield return Recipe(CopperCrafting.AwlRecipe,casting,PossessionKind.CopperAwl);
-            Check((PortableTechnology.Capabilities(casting)&CraftCapability.Pierce)!=0,"The actual cast-and-finished copper awl has functional piercing capability");
-            SetInventoryOpen(true);inventoryContext=new NearbyPossession{Item=casting};inventoryMenuAt=new Vector2(Screen.width*.62f,Screen.height*.18f);yield return Shot("copper-finished-awl");inventoryContext=null;SetInventoryOpen(false);
+            Stock(PossessionKind.WoodHandle,.3);Stock(PossessionKind.Cordage,.03);Stock(PossessionKind.StoneBlade,.08);
+            yield return Recipe(CopperCrafting.AxeRecipe,casting,PossessionKind.CopperAxe);
+            Check((PortableTechnology.Capabilities(casting)&CraftCapability.Chop)!=0&&ItemUseRules.Profile(casting).Primary==ItemPrimaryUse.Edge&&Math.Abs(casting.Copper.CopperKg-castKg)<1e-10,"The cast head and actual handle/binding make a functional copper axe without changing its copper mass");
+            SetInventoryOpen(true);inventoryContext=new NearbyPossession{Item=casting};inventoryMenuAt=new Vector2(Screen.width*.62f,Screen.height*.18f);yield return Shot("copper-finished-axe");inventoryContext=null;SetInventoryOpen(false);
             var saved=PlayerRules.Copy();StorePlayer(saved);var loaded=WorldJson.Read<PlaySession>(WorldJson.Write(saved));loaded.Validate();var restored=loaded.Camp.Objects.Single(c=>c.Id==fire.Id);
-            Check(loaded.Inventory.Find(casting.Id)?.Kind==PossessionKind.CopperAwl&&restored.Copper.MoldCopperKg==0&&Math.Abs(restored.Copper.RecoveredCopperKg-fire.Copper.RecoveredCopperKg)<1e-10&&restored.Copper.LastCampSeconds==fire.Copper.LastCampSeconds,"Full current-version save round-trip preserves finished tools, depleted mold, recovered ledger and process clock");
+            Check(loaded.Inventory.Find(casting.Id)?.Kind==PossessionKind.CopperAxe&&restored.Copper.MoldCopperKg==0&&Math.Abs(restored.Copper.RecoveredCopperKg-fire.Copper.RecoveredCopperKg)<1e-10&&restored.Copper.LastCampSeconds==fire.Copper.LastCampSeconds,"Full current-version save round-trip preserves finished tools, depleted mold, recovered ledger and process clock");
             File.WriteAllText(Path.Combine(output,"copper-session.json"),WorldJson.Write(saved));
-            var summary=new{InitialCopperKg=initialCopper,NativeCopperKg=nativeCu,OreCopperKg=oreCu,CastCopperKg=castKg,RemainingOreCopperKg=fire.Copper.OreCopperKg,LostCopperKg=fire.Copper.LostCopperKg,CharcoalWoodKg=woodKg,CharcoalProducedKg=fire.Copper.Charcoal.CharcoalProducedKg,CharcoalBurnedKg=fire.Copper.CharcoalBurnedKg,FinalCopperLedgerKg=AllCopper()};
+            paused=true;
+            var diskSave=System.Threading.Tasks.Task.Run(()=>new WorldLibrary(Path.GetFullPath(Path.Combine(output,"..","player-save-library"))).SaveNew("Copper workshop",sourceWorld,play:saved));
+            while(!diskSave.IsCompleted)yield return null;var entry=diskSave.GetAwaiter().GetResult();
+            var diskRead=System.Threading.Tasks.Task.Run(()=>WorldLibrary.ReadPlaySession(entry.SnapshotPath));while(!diskRead.IsCompleted)yield return null;
+            var diskLoaded=diskRead.GetAwaiter().GetResult();diskLoaded.Validate();
+            Check(diskLoaded.Inventory.Find(casting.Id)?.Copper?.CopperKg==casting.Copper.CopperKg&&diskLoaded.Camp.Objects.Single(c=>c.Id==fire.Id).Copper.RecoveredCopperKg==fire.Copper.RecoveredCopperKg,"The normal binary save-library path cold-reads the exact current materials, structures and local stock");
+
+            var summary=new Dictionary<string,double>{{"InitialCopperKg",initialCopper},{"NativeCopperKg",nativeCu},{"OreCopperKg",oreCu},{"CastCopperKg",castKg},{"RemainingOreCopperKg",fire.Copper.OreCopperKg},{"LostCopperKg",fire.Copper.LostCopperKg},{"CharcoalWoodKg",woodKg},{"CharcoalProducedKg",fire.Copper.Charcoal.CharcoalProducedKg},{"CharcoalBurnedKg",fire.Copper.CharcoalBurnedKg},{"FinalCopperLedgerKg",AllCopper()}};
             File.WriteAllText(Path.Combine(output,"copper-material-ledger.json"),WorldJson.Write(summary));
         }
         finally{CancelWorldToolWork();if(fire!=null)StopCopperCare(fire);campMenu=null;inventoryContext=null;SetInventoryOpen(false);PlayerRules.Settings.ItemCraftingTimeMultiplier=oldMultiplier;PlayerRules.Mode=oldMode;TestWeatherOverride=oldWeather;ApplyPlayerMode();paused=oldPaused;landscapeReviewCamera=null;UpdateCamera();}

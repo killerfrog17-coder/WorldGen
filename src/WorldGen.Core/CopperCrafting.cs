@@ -12,7 +12,7 @@ namespace WorldGen.Core
     }
     public static class CopperCrafting
     {
-        public const string CrushOreRecipe="crush-copper-ore",TemperRecipe="crush-stone-temper",CrucibleRecipe="shape-tempered-crucible",TuyereRecipe="shape-clay-tuyere",MoldRecipe="peck-open-copper-mold",AwlRecipe="cold-work-copper-awl",AxeRecipe="haft-copper-axe";
+        public const string CrushOreRecipe="crush-copper-ore",TemperRecipe="crush-stone-temper",CrucibleRecipe="shape-tempered-crucible",TuyereRecipe="shape-clay-tuyere",MoldRecipe="peck-open-copper-mold",AwlMoldRecipe="peck-awl-mold",AwlRecipe="cold-work-copper-awl",AxeRecipe="haft-copper-axe";
         public const double DrySeconds=86400,FiringSeconds=14400,MoldDrySeconds=3600;
         public static readonly PortableItem[] Items={
             new PortableItem{Kind=PossessionKind.CopperOre,Name="Green copper-bearing ore",Form=PortableForm.Clay,Width=.08,Height=.07,Depth=.065,Mass=.5,Aliases="copper ore|malachite"},
@@ -26,14 +26,15 @@ namespace WorldGen.Core
             new PortableItem{Kind=PossessionKind.FiredCrucible,Name="Fired tempered crucible",Form=PortableForm.Pot,Width=.17,Height=.12,Depth=.17,Mass=1.1,Aliases="crucible|fired crucible"},
             new PortableItem{Kind=PossessionKind.UnfiredTuyere,Name="Unfired clay air nozzle",Form=PortableForm.Shaft,Width=.04,Height=.27,Depth=.04,Mass=.35,Aliases="green nozzle|unfired tuyere"},
             new PortableItem{Kind=PossessionKind.FiredTuyere,Name="Fired clay air nozzle",Form=PortableForm.Shaft,Width=.04,Height=.27,Depth=.04,Mass=.3,Aliases="tuyere|air nozzle|fired nozzle"},
-            new PortableItem{Kind=PossessionKind.StoneCastingMold,Name="Open stone casting mold",Form=PortableForm.GrindingStone,Width=.28,Height=.065,Depth=.16,Mass=3,Aliases="casting mold|copper mold|stone mold"}
+            new PortableItem{Kind=PossessionKind.StoneCastingMold,Name="Open stone casting mold",Form=PortableForm.GrindingStone,Width=.28,Height=.065,Depth=.24,Mass=3,Aliases="casting mold|copper mold|stone mold"}
         };
         public static readonly PortableRecipe[] Recipes={
             new PortableRecipe{Id=CrushOreRecipe,Name="Crush and sort copper ore",Output=PossessionKind.CrushedCopperOre,Primary=new[]{PossessionKind.CopperOre},Materials=Array.Empty<CraftMaterialNeed>(),Tools=new[]{CraftCapability.Strike},WorkSeconds=420,Yield=1,MinMassKg=.05},
             new PortableRecipe{Id=TemperRecipe,Name="Crush suitable stone for clay temper",Output=PossessionKind.StoneTemper,Primary=new[]{PossessionKind.SmallRock,PossessionKind.LargeRock},Materials=Array.Empty<CraftMaterialNeed>(),Tools=new[]{CraftCapability.Strike},WorkSeconds=600,Yield=.85,MinMassKg=.45,PreserveTint=true},
             new PortableRecipe{Id=CrucibleRecipe,Name="Form a thick tempered-clay crucible",Output=PossessionKind.UnfiredCrucible,Primary=new[]{PossessionKind.RawClay},Materials=new[]{new CraftMaterialNeed(1,PossessionKind.StoneTemper)},Tools=Array.Empty<CraftCapability>(),WorkSeconds=1200,Yield=.95,WaterLitres=.15,MinMassKg=1},
             new PortableRecipe{Id=TuyereRecipe,Name="Form a tempered-clay air nozzle",Output=PossessionKind.UnfiredTuyere,Primary=new[]{PossessionKind.RawClay},Materials=new[]{new CraftMaterialNeed(1,PossessionKind.StoneTemper)},Tools=Array.Empty<CraftCapability>(),WorkSeconds=900,Yield=.95,WaterLitres=.08,MinMassKg=.3},
-            new PortableRecipe{Id=MoldRecipe,Name="Peck an open casting cavity in stone",Output=PossessionKind.StoneCastingMold,Primary=new[]{PossessionKind.SmallRock,PossessionKind.LargeRock},Materials=Array.Empty<CraftMaterialNeed>(),Tools=new[]{CraftCapability.Strike},WorkSeconds=1800,Yield=.9,WholeStone=true,MinMassKg=1.5,MinWidthM=.16,PreserveTint=true},
+            new PortableRecipe{Id=MoldRecipe,Name="Peck a flat axe casting cavity in stone",Output=PossessionKind.StoneCastingMold,Primary=new[]{PossessionKind.SmallRock,PossessionKind.LargeRock},Materials=Array.Empty<CraftMaterialNeed>(),Tools=new[]{CraftCapability.Strike},WorkSeconds=1800,Yield=.9,WholeStone=true,MinMassKg=1.5,MinWidthM=.16,PreserveTint=true},
+            new PortableRecipe{Id=AwlMoldRecipe,Name="Peck an awl casting cavity in stone",Output=PossessionKind.StoneCastingMold,Primary=new[]{PossessionKind.SmallRock,PossessionKind.LargeRock},Materials=Array.Empty<CraftMaterialNeed>(),Tools=new[]{CraftCapability.Strike},WorkSeconds=1800,Yield=.9,WholeStone=true,MinMassKg=1.5,MinWidthM=.16,PreserveTint=true},
             new PortableRecipe{Id=AwlRecipe,Name="Cold-work or finish a copper awl",Output=PossessionKind.CopperAwl,Primary=new[]{PossessionKind.CopperMetal,PossessionKind.CopperAwl},Materials=Array.Empty<CraftMaterialNeed>(),Tools=new[]{CraftCapability.Strike},WorkSeconds=600,Yield=1,MinMassKg=.025},
             new PortableRecipe{Id=AxeRecipe,Name="Finish and secure a copper axe head to its handle",Output=PossessionKind.CopperAxe,Primary=new[]{PossessionKind.CopperAxeHead},Materials=new[]{new CraftMaterialNeed(1,PossessionKind.WoodHandle),new CraftMaterialNeed(1,PossessionKind.Cordage,PossessionKind.RawhideStrips,PossessionKind.SinewCord,PossessionKind.CompoundAdhesive)},Tools=new[]{CraftCapability.Cut,CraftCapability.Strike},WorkSeconds=900,Yield=1,MinMassKg=.25}
         };
@@ -43,6 +44,7 @@ namespace WorldGen.Core
         public static bool CrucibleReady(Possession p)=>p?.Kind==PossessionKind.FiredCrucible&&p.Dried&&p.UseDamage<.8&&p.WaterLitres<=0;
         public static bool NozzleReady(Possession p)=>p?.Kind==PossessionKind.FiredTuyere&&p.Dried&&p.UseDamage<.8;
         public static bool MoldReady(Possession p)=>p?.Kind==PossessionKind.StoneCastingMold&&p.Dried&&p.UseDamage<.8&&p.WaterLitres<=0;
+        public static bool MoldReady(Possession p,CopperProduct product)=>MoldReady(p)&&p.CopperMoldShape==product;
         public static int Technique(PossessionKind kind)
             =>kind==PossessionKind.CopperAxe||kind==PossessionKind.CopperAxeHead||kind==PossessionKind.StoneCastingMold?ForagerDevelopment.CopperCasting:
               kind==PossessionKind.CopperOre||kind==PossessionKind.CrushedCopperOre?ForagerDevelopment.CopperSmelting:
@@ -78,15 +80,16 @@ namespace WorldGen.Core
                 p.Tint=ore?new V(.13,.44,.29):new V(.76,.36,.18);
             }
             if(p.Kind==PossessionKind.FiredCrucible||p.Kind==PossessionKind.FiredTuyere){p.Dried=true;p.DryingSeconds=DrySeconds;p.CookingSeconds=FiringSeconds;}
+            if(p.Kind==PossessionKind.StoneCastingMold)p.CopperMoldShape=CopperProduct.FlatAxe;
         }
         public static string RecipeReason(Possession primary,IEnumerable<Possession> ingredients,string recipe)
         {
             if(primary==null)return "Choose actual copper or equipment materials.";
-            if(recipe==TemperRecipe||recipe==MoldRecipe)
+            if(recipe==TemperRecipe||recipe==MoldRecipe||recipe==AwlMoldRecipe)
             {
                 var family=ToolStone.Family(primary.Variant);
                 if(recipe==TemperRecipe&&family!=RockFamily.Granite&&family!=RockFamily.Sandstone)return "Use a sound silicate stone for refractory temper.";
-                if(recipe==MoldRecipe&&family!=RockFamily.Sandstone&&family!=RockFamily.Metamorphic)return "Use suitable sandstone or fine-grained metamorphic stone for the mold.";
+                if((recipe==MoldRecipe||recipe==AwlMoldRecipe)&&family!=RockFamily.Sandstone&&family!=RockFamily.Metamorphic)return "Use suitable sandstone or fine-grained metamorphic stone for the mold.";
             }
             if(recipe==CrucibleRecipe||recipe==TuyereRecipe)
             {
@@ -131,7 +134,11 @@ namespace WorldGen.Core
                 output.WidthM*=scale;output.HeightM*=scale;output.DepthM*=scale;
                 output.CellsWide=Math.Max(1,(int)Math.Ceiling(output.WidthM/.1));output.CellsHigh=Math.Max(1,(int)Math.Ceiling(output.HeightM/.1));
             }
-            else if(recipe==CrucibleRecipe||recipe==TuyereRecipe||recipe==MoldRecipe){output.Copper=null;output.Dried=false;output.DryingSeconds=output.CookingSeconds=0;}
+            else if(recipe==CrucibleRecipe||recipe==TuyereRecipe||recipe==MoldRecipe||recipe==AwlMoldRecipe)
+            {
+                output.Copper=null;output.Dried=false;output.DryingSeconds=output.CookingSeconds=0;
+                if(output.Kind==PossessionKind.StoneCastingMold)output.CopperMoldShape=recipe==AwlMoldRecipe?CopperProduct.Awl:CopperProduct.FlatAxe;
+            }
         }
         public static void DryGear(Possession p,double seconds,double rain,double humidity)
         {
@@ -164,6 +171,7 @@ namespace WorldGen.Core
         public static void ValidateItem(Possession p)
         {
             if(p==null)return;
+            if(p.Kind==PossessionKind.StoneCastingMold&&!Enum.IsDefined(typeof(CopperProduct),p.CopperMoldShape))throw new ArgumentException("Invalid prepared copper mold shape.");
             if(Bearing(p.Kind))
             {
                 if(p.Copper==null)throw new ArgumentException("Copper-bearing material has no metal ledger.");p.Copper.Validate(p.MassKg);

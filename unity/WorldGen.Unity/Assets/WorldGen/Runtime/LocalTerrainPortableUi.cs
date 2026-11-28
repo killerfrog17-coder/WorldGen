@@ -86,6 +86,7 @@ public sealed partial class LocalTerrainExplorer
             ActionButton("Pour out water",p.WaterLitres>0,"The vessel is empty.",()=>{EmptyWaterVessel(p);inventoryContext=null;});
         }
         if(CopperCrafting.GreenGear(p)||p.Kind==PossessionKind.StoneCastingMold)GUILayout.Label(p.Dried?"Dry; ready for firing or casting.":"Drying "+Math.Round(p.DryingSeconds/(p.Kind==PossessionKind.StoneCastingMold?CopperCrafting.MoldDrySeconds:CopperCrafting.DrySeconds)*100)+"%",label);
+        if(p.Kind==PossessionKind.StoneCastingMold)GUILayout.Label("Prepared cavity: "+(p.CopperMoldShape==CopperProduct.FlatAxe?"flat axe head":"awl"),label);
         if(p.Copper!=null)GUILayout.Label(p.Copper.CopperKg.ToString("0.###")+" kg copper | "+p.Copper.TemperatureC.ToString("0")+" C"+(p.Copper.Ore?" in ore":p.Copper.Cracked?" | cracked":" | work hardness "+Math.Round(p.Copper.Hardness*100)+"%"),label);
         if(PaleolithicClay.Green(p))GUILayout.Label(p.Dried?"Air-dried; ready for a well-fueled fire.":"Drying "+Math.Round(p.DryingSeconds/PaleolithicClay.DrySeconds*100)+"%",label);
         if(PortableFire.Item(p))

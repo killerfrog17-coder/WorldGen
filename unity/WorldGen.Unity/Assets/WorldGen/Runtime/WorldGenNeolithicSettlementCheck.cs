@@ -144,6 +144,13 @@ public sealed partial class LocalTerrainExplorer
             packet=PlayerRules.Copy();StorePlayer(packet);loaded=WorldJson.Read<PlaySession>(WorldJson.Write(packet));loaded.Validate();
             Check(loaded.Livestock.Herds.Single(h=>h.Id==herd.Id).Head==1&&loaded.Wildlife.Individuals.Single(a=>a.Id==selectedGoat.Spawn.Id).Dead&&loaded.Livestock.AcquiredFounders.Contains(selectedGoat.Spawn.Id),"Full current-version save keeps one survivor and the original slaughtered founder's corpse without regeneration");
             File.WriteAllText(Path.Combine(output,"settlement-session.json"),WorldJson.Write(packet));
+            paused=true;
+            var diskSave=System.Threading.Tasks.Task.Run(()=>new WorldLibrary(Path.GetFullPath(Path.Combine(output,"..","player-save-library"))).SaveNew("Neolithic house and stock",sourceWorld,play:packet));
+            while(!diskSave.IsCompleted)yield return null;var entry=diskSave.GetAwaiter().GetResult();
+            var diskRead=System.Threading.Tasks.Task.Run(()=>WorldLibrary.ReadPlaySession(entry.SnapshotPath));while(!diskRead.IsCompleted)yield return null;
+            var diskLoaded=diskRead.GetAwaiter().GetResult();diskLoaded.Validate();
+            Check(diskLoaded.Livestock.Herds.Single(h=>h.Id==herd.Id).Head==1&&diskLoaded.Camp.Objects.Single(c=>c.Id==house.Id).Blueprint.RoofEntry&&diskLoaded.Wildlife.Individuals.Single(a=>a.Id==selectedGoat.Spawn.Id).Dead,"The normal binary save-library path cold-reads the exact current materials, structures and local stock");
+
         }
         finally
         {

@@ -59,7 +59,7 @@ public sealed partial class LocalTerrainExplorer
     void RemoveCampVisual(string id)
     {
         if(!campVisuals.TryGetValue(id,out var v))return;
-        v.Root.SetActive(false);
+        copperScenes.Remove(id);v.Root.SetActive(false);
         // The root is inactive during retirement. Include its children so a
         // rebuild/dismantle cannot leak old roof, collision and donor-hide meshes.
         foreach(var filter in v.Root.GetComponentsInChildren<MeshFilter>(true))if(filter.sharedMesh!=null&&filter.sharedMesh.name.StartsWith("Camp ",StringComparison.Ordinal))Destroy(filter.sharedMesh);

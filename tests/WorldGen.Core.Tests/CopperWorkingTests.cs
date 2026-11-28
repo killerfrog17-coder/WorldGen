@@ -64,6 +64,24 @@ static class CopperWorkingTests
         check(green.Kind==PossessionKind.UnfiredCrucible,"Wet tempered gear cannot skip its drying stage.");CopperCrafting.DryGear(green,CopperCrafting.DrySeconds,0,0);CopperCrafting.FireGear(green,CopperCrafting.FiringSeconds);CopperCrafting.ValidateItem(green);
         check(CopperCrafting.CrucibleReady(green)&&!CopperCrafting.CrucibleReady(PortableTechnology.Create(PossessionKind.FiredClayPot,position)),"Only specifically prepared fired tempered gear counts as a copper crucible.");
         var mold=PortableTechnology.Create(PossessionKind.StoneCastingMold,position);check(!CopperCrafting.MoldReady(mold),"A newly worked stone mold must dry before use.");CopperCrafting.DryGear(mold,CopperCrafting.MoldDrySeconds,0,0);check(CopperCrafting.MoldReady(mold),"A dried prepared stone mold is usable.");
+        check(mold.CopperMoldShape==CopperProduct.FlatAxe&&CopperCrafting.MoldReady(mold,CopperProduct.FlatAxe)&&!CopperCrafting.MoldReady(mold,CopperProduct.Awl),"A factory stone mold has a prepared flat-axe cavity and cannot cast an awl.");
+        foreach(var shape in new[]{CopperProduct.FlatAxe,CopperProduct.Awl})
+        {
+            var recipe=PortableCrafting.Recipe(shape==CopperProduct.Awl?CopperCrafting.AwlMoldRecipe:CopperCrafting.MoldRecipe);
+            var stone=new Possession{Id="mold-stock-"+shape,Kind=PossessionKind.LargeRock,MassKg=3,WidthM=.28,HeightM=.09,DepthM=.18,Variant=ToolStone.Encode(ToolStoneMaterial.Sandstone,0),Position=position};
+            var hammer=new Possession{Id="mold-hammer-"+shape,Kind=PossessionKind.SmallRock,MassKg=.6,WidthM=.09,HeightM=.09,DepthM=.08,Variant=ToolStone.Encode(ToolStoneMaterial.FineBasalt,0),Position=position};
+            var inventory=new PlayerInventory{Items={stone,hammer}};
+            check(PortableCrafting.Plan(inventory,inventory.Items,recipe,stone.Id,out var plan,out _),"Actual suitable raw stone and a reusable hammer admit timed "+shape+" mold preparation.");
+            var job=PortableCrafting.Start(inventory,plan);StoneCrafting.Advance(inventory,job,.05,new PlaySettings());
+            check(job.Fraction>0&&job.Fraction<1&&stone.Kind==PossessionKind.LargeRock,"The "+shape+" cavity requires real unfinished pecking work.");
+            var prepared=StoneCrafting.Advance(inventory,job,100000,new PlaySettings());inventory.Validate();
+            check(prepared.Kind==PossessionKind.StoneCastingMold&&prepared.CopperMoldShape==shape&&!prepared.Dried&&inventory.Find(hammer.Id)==hammer&&prepared.MassKg<3,"Timed "+shape+" mold preparation consumes actual stone work and retains its reusable hammer.");
+            CopperCrafting.DryGear(prepared,CopperCrafting.MoldDrySeconds,0,0);
+            var restored=WorldJson.Read<Possession>(WorldJson.Write(prepared));CopperCrafting.ValidateItem(restored);
+            check(CopperCrafting.MoldReady(restored,shape)&&!CopperCrafting.MoldReady(restored,shape==CopperProduct.Awl?CopperProduct.FlatAxe:CopperProduct.Awl)&&restored.Copy().CopperMoldShape==shape,"Copy/save retain the prepared "+shape+" cavity and reject the other casting shape.");
+            check(!PortableCrafting.Plan(inventory,inventory.Items,PortableCrafting.Recipe(CopperCrafting.AwlMoldRecipe),prepared.Id,out _,out _)&&!PortableCrafting.Plan(inventory,inventory.Items,PortableCrafting.Recipe(CopperCrafting.MoldRecipe),prepared.Id,out _,out _),"A prepared cavity cannot be switched into another shape by reusing either raw-stone recipe.");
+        }
+        var invalidMold=mold.Copy();invalidMold.CopperMoldShape=(CopperProduct)99;try{CopperCrafting.ValidateItem(invalidMold);check(false,"Invalid mold shape must reject.");}catch(ArgumentException){check(true,"Save validation rejects an undefined prepared mold shape.");}
         var clay=PortableTechnology.Create(PossessionKind.RawClay,position);var temper=PortableTechnology.Create(PossessionKind.StoneTemper,position);temper.MassKg=.01;
         check(CopperCrafting.RecipeReason(clay,new[]{clay,temper},CopperCrafting.CrucibleRecipe).Length>0,"A token pinch of temper cannot back a full refractory-clay batch.");
         var limestone=new Possession{Kind=PossessionKind.LargeRock,Variant=ToolStone.Encode(ToolStoneMaterial.Limestone,0)};

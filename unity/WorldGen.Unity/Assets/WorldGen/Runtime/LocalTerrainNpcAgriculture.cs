@@ -24,8 +24,9 @@ public sealed partial class LocalTerrainExplorer
         if(group.BandHas(ForagerDevelopment.CopperSmelting))text+=" Our craft knowledge includes extracting copper from suitable ore with charcoal and sustained air.";
         return text;
     }
-    sealed class InitialNpcCrop { public LivingGroup Group;public CampObject House;public string Seed;public BuildingFootprint Outline;public int Probe; }
-    readonly Queue<InitialNpcCrop> initialNpcCrops=new Queue<InitialNpcCrop>();double npcCropSurveyAt;
+    sealed class InitialNpcCrop { public LivingGroup Group;public CampObject House;public string Seed;public BuildingFootprint Outline;public int Probe;public string Reason=""; }
+    readonly Queue<InitialNpcCrop> initialNpcCrops=new Queue<InitialNpcCrop>();
+    readonly HashSet<string> npcInitialSeedPending=new HashSet<string>();
     static bool NpcCultivates(LivingGroup group)=>group.Residents?.RoutineTechniques?.Length>ForagerDevelopment.Cultivation&&group.Residents.RoutineTechniques[ForagerDevelopment.Cultivation];
     BuildingFootprint NpcCropOutline(LivingGroup group,long household)
     {
@@ -53,15 +54,15 @@ public sealed partial class LocalTerrainExplorer
                 item.Place=PossessionPlace.Ground;item.GroundOffsetM=.04;Inventory.Items.Add(item);
             }
             record.Harvests=1;
-            initialNpcCrops.Enqueue(new InitialNpcCrop{Group=group,House=house,Seed=seed.Id,Outline=outline});
+            npcInitialSeedPending.Add(seed.Id);initialNpcCrops.Enqueue(new InitialNpcCrop{Group=group,House=house,Seed=seed.Id,Outline=outline});
         }
         inventoryNearbyAt=0;
     }
     void UpdateNpcAgriculture()
     {
-        if(initialNpcCrops.Count==0||Time.unscaledTimeAsDouble<npcCropSurveyAt)return;npcCropSurveyAt=Time.unscaledTimeAsDouble+.1;
+        if(initialNpcCrops.Count==0)return;
         var pending=initialNpcCrops.Dequeue();var group=pending.Group;var house=pending.House;var seed=Inventory.Find(pending.Seed);
-        if(seed==null||!Camp.Objects.Contains(house)||!group.CampLoaded||group.Situation.Camp.Id!=house.NpcSite)return;
+        if(seed==null||!Camp.Objects.Contains(house)||!group.CampLoaded||group.Situation.Camp.Id!=house.NpcSite){npcInitialSeedPending.Remove(pending.Seed);return;}
         int index=pending.Probe++;double angle=(HumanHash(house.NpcHousehold)%628)*.01+index*2.399963229728653;
         double width=pending.Outline.Bounds.maxX-pending.Outline.Bounds.minX,depth=pending.Outline.Bounds.maxZ-pending.Outline.Bounds.minZ;
         double homeRadius=HumanCampLayout.Radius(group.Residents,group.Situation.Camp,sourceWorld.Recipe.Seed);
@@ -77,7 +78,7 @@ public sealed partial class LocalTerrainExplorer
         {
             int back=(desiredAge-i*14+378)%378;
             double day=Math.Floor(now)-back;if(day<0)break;
-            if(NeolithicAgriculture.PlantReason(seed,site,day,pending.Outline).Length>0)continue;
+            pending.Reason=NeolithicAgriculture.PlantReason(seed,site,day,pending.Outline);if(pending.Reason.Length>0)continue;
             var temporary=new CampState{SimulatedSeconds=Camp.SimulatedSeconds};
             selected=NeolithicAgriculture.Plant(temporary,seed.Copy(),at,site,day,out _,pending.Outline);
         }
@@ -85,13 +86,13 @@ public sealed partial class LocalTerrainExplorer
         if(suitable)
         {
             foreach(var corner in pending.Outline.Vertices)
-            {var p=frame.Position(cx+Math.Sin(angle)*range+corner.X,cz+Math.Cos(angle)*range+corner.Z);if(NeolithicAgriculture.PlantReason(seed,SowingSite(WildSite(p)),selected.Crops.PlantedCalendarDay,pending.Outline).Length>0){suitable=false;break;}}
+            {var p=frame.Position(cx+Math.Sin(angle)*range+corner.X,cz+Math.Cos(angle)*range+corner.Z);pending.Reason=NeolithicAgriculture.PlantReason(seed,SowingSite(WildSite(p)),selected.Crops.PlantedCalendarDay,pending.Outline);if(pending.Reason.Length>0){suitable=false;break;}}
             double radius=Math.Sqrt(pending.Outline.Area)*.6;
             if(suitable)foreach(var c in Camp.Objects)
-            {double other=c.Kind==CampKind.CropPatch?Math.Sqrt(c.Crops.Outline.Area)*.6:IsBlueprint(c)?Math.Sqrt(c.Blueprint.WidthM*c.Blueprint.WidthM+c.Blueprint.DepthM*c.Blueprint.DepthM)*.5:1;if(HumanDistance(c.Position,at)<radius+other+1){suitable=false;break;}}
+            {double other=c.Kind==CampKind.CropPatch?Math.Sqrt(c.Crops.Outline.Area)*.6:IsBlueprint(c)?Math.Sqrt(c.Blueprint.WidthM*c.Blueprint.WidthM+c.Blueprint.DepthM*c.Blueprint.DepthM)*.5:1;if(HumanDistance(c.Position,at)<radius+other+1){pending.Reason="Overlaps existing camp or planted ground";suitable=false;break;}}
         }
-        if(!suitable){if(pending.Probe<24)initialNpcCrops.Enqueue(pending);return;}
-        double consumed=selected.Crops.Founder.MassKg;if(seed.MassKg+1e-8<consumed)return;
+        if(!suitable){if(pending.Probe<24)initialNpcCrops.Enqueue(pending);else{npcInitialSeedPending.Remove(pending.Seed);if(Environment.GetCommandLineArgs().Contains("--worldgen-npc-check"))Debug.Log("NPC CROP SITE REJECTED "+house.Id+" / "+pending.Reason);}return;}
+        double consumed=selected.Crops.Founder.MassKg;npcInitialSeedPending.Remove(pending.Seed);if(seed.MassKg+1e-8<consumed)return;
         if(seed.MassKg-consumed<1e-8)Inventory.Items.Remove(seed);else Foraging.Resize(seed,seed.MassKg-consumed);
         selected.Id="npc-crop-"+house.Id;selected.Crops.Founder.Id=selected.Id+"-sown-seed";selected.NpcGroup=house.NpcGroup;selected.NpcSite=house.NpcSite;selected.NpcHousehold=house.NpcHousehold;
         selected.ClearedWidthM=width;selected.ClearedDepthM=depth;NeolithicAgriculture.Advance(selected,now);Camp.Objects.Add(selected);StoreLivingCamp(group);campUpdateAt=0;inventoryNearbyAt=0;
