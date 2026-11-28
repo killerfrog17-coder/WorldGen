@@ -6,19 +6,34 @@ static partial class LocalScatterMeshes
 {
     // Prepared cereal clumps share stem roots across both geometric details.
     // Instances carry area/terrain placement; these models contain no stocks.
-    public static Mesh BuildCropClump(float growth,int family,int detail)
+    public static Mesh BuildCropClump(float growth,int family,int detail,float span=1.2f,int sideCount=7,Func<float,float,bool> include=null)
     {
         using var b=new Builder();var rng=new Rng(719+family*101,"cultivated-clump");
         float ripe=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.7f,1,growth));var straw=new Color(.64f,.48f,.22f,0);var leaf=Color.Lerp(new Color(.25f,.39f,.105f,0),straw,ripe);
-        bool stubble=detail==2;int stems=48;
+        bool stubble=detail==2;int stems=sideCount*sideCount;
         void Quad(Vector3 a,Vector3 c,Vector3 d,Vector3 e,Color color)
         {int at=b.V.Count;b.Add(a,color,Vector2.zero);b.Add(c,color,Vector2.right);b.Add(d,color,Vector2.one);b.Add(e,color,Vector2.up);b.Triangle(at,at+1,at+2);b.Triangle(at,at+2,at+3);}
         for(int i=0;i<stems;i++)
         {
-            float radius=(float)Math.Sqrt(rng.Unit())*.58f,angle=(float)(rng.Unit()*Math.PI*2),height=(float)(.72+.45*rng.Unit())*Mathf.Max(.04f,growth);
-            var bottom=new Vector3(Mathf.Cos(angle)*radius,.012f,Mathf.Sin(angle)*radius);var bend=new Vector3(Mathf.Cos(angle+1.3f),0,Mathf.Sin(angle+1.3f))*height*.1f;
+            float x=((i%sideCount+.15f+.7f*(float)rng.Unit())/sideCount-.5f)*span,z=((i/sideCount+.15f+.7f*(float)rng.Unit())/sideCount-.5f)*span;
+            float angle=(float)(rng.Unit()*Math.PI*2),height=(float)(.72+.45*rng.Unit())*Mathf.Max(.04f,growth);
+            if(include!=null&&!include(x,z))continue;
+            var bottom=new Vector3(x,.012f,z);var bend=new Vector3(Mathf.Cos(angle+1.3f),0,Mathf.Sin(angle+1.3f))*height*.1f;
             if(stubble)height=.08f;
             var top=bottom+Vector3.up*height+bend*(stubble?.09f:1);var across=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+            if(detail==1)
+            {
+                // Three triangles per far stalk: a narrow upright silhouette
+                // including its head, plus one real-sized leaf. No opaque deck.
+                var farTip=top+Vector3.up*(growth>=.58f?height*.14f:0);float width=growth>=.58f?.012f:.004f;
+                Quad(bottom-across*.0025f,bottom+across*.0025f,farTip+across*width,farTip-across*width,leaf);
+                if(growth>=.06f)
+                {
+                    var start=Vector3.Lerp(bottom,top,.45f);var end=start+across*height*.23f+Vector3.up*height*.08f;var side=Vector3.Cross(across,Vector3.up)*height*.035f;
+                    int a=b.Add(start,leaf,Vector2.zero),c=b.Add(end,leaf,Vector2.one),d=b.Add(start+side+Vector3.up*height*.13f,leaf,Vector2.up);b.Triangle(a,c,d);
+                }
+                continue;
+            }
             if(detail==0)b.Tube(bottom,top,.0035f,.0018f,3,leaf);
             else Quad(bottom-across*.004f,bottom+across*.004f,top+across*.002f,top-across*.002f,stubble?straw:leaf);
             if(stubble||growth<.06f)continue;

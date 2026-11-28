@@ -111,8 +111,14 @@ public sealed partial class LocalTerrainExplorer
             foreach(var herd in herds)
                 Check(herd.Head<=4&&herd.Head>0&&FindManagedPen(herd)!=null&&CampBlueprints.Complete(FindManagedPen(herd).Blueprint),"Initial finite native livestock occupy their real complete material-backed pen: "+herd.Species);
             if(herds.Length==0)Note("Optional herd absent: "+(!NpcStockTechnique(group,ForagerDevelopment.HerdManagement)?"herd management is not routinely practised":native==null?"no matching approved native species":npcLivestockPlans.Any(p=>p.Group==group)?"bounded pen survey still pending":"natural pen, pasture, labor or fresh-water support did not admit initial stock"));
-            yield return Shot("02-household-fields",At(plots[0].Position,1)+new Vector3(14,9,18),At(plots[0].Position,.3f));
+            var framedField=plots.OrderByDescending(f=>NeolithicAgriculture.AvailableHeadsKg(f)>0?2:NeolithicAgriculture.Growth(f)<1?1:0).ThenByDescending(f=>NeolithicAgriculture.AvailableHeadsKg(f)).First();
+            File.WriteAllText(Path.Combine(output,"framed-field.txt"),"id="+framedField.Id+" growth="+NeolithicAgriculture.Growth(framedField)+" availableHeadsKg="+NeolithicAgriculture.AvailableHeadsKg(framedField)+" harvestedHeadsKg="+framedField.Crops.TotalHarvestedHeadsKg+" calendarDay="+LivingClock.CalendarDay+" planted="+framedField.Crops.PlantedCalendarDay+" maturity="+framedField.Crops.MaturityCalendarDay+" area="+framedField.Crops.Outline.Area);
+            yield return Shot("02-household-fields",At(framedField.Position,1)+new Vector3(14,9,18),At(framedField.Position,.3f));
+            var spentField=plots.FirstOrDefault(f=>NeolithicAgriculture.Growth(f)>=1&&NeolithicAgriculture.AvailableHeadsKg(f)<=.01);
+            if(spentField!=null)yield return Shot("03-spent-field",At(spentField.Position,1)+new Vector3(14,9,18),At(spentField.Position,.3f));
             if(herds.Length>0)yield return Shot("03-native-livestock-pen",At(herds[0].Home,1)+new Vector3(8,4,10),At(herds[0].Home,.5f));
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-npc-village-visual-only"))
+            {Note("Visual-only review of the changed crop representation; grain processing, parcel delivery and save contracts are evidenced separately by the full functional village check.");yield break;}
             paused=true;livingQueryAt=Time.unscaledTimeAsDouble+300;while(livingWork!=null)yield return null;
             var pair=livingPeople.Values.Where(a=>a.GroupId==band&&a.Resident.AgeYears>=18&&a.Health>=50)
                 .Select(a=>new{Actor=a,Heads=Inventory.Items.FirstOrDefault(p=>p.Kind==PossessionKind.GrainHeads&&!NpcSeedReserve(p)&&p.OwnerGroup==band&&p.OwnerHousehold==a.Resident.Household&&NpcCanUseWorldItem(a,p)&&p.MassKg>.05)})
