@@ -12,6 +12,7 @@ public sealed partial class LocalTerrainExplorer
 {
     public IEnumerator CheckPortableFlow(string output,List<string> report)
     {
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-hunting-evidence-review")){yield return CheckHuntingEvidenceFlow(output,report);yield break;}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-cave-review")){yield return CheckCaveFlow(output,report);yield break;}
         if(Environment.GetCommandLineArgs().Any(a=>a.StartsWith("--worldgen-mesolithic-",StringComparison.Ordinal)&&a.EndsWith("-review",StringComparison.Ordinal))){yield return CheckMesolithicFlow(output,report);yield break;}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-paleo-fishing-review")){yield return CheckPaleolithicFishingFlow(output,report);yield break;}
@@ -69,6 +70,8 @@ public sealed partial class WorldGenRuntime
         double deadline=Time.realtimeSinceStartupAsDouble+180;while((Busy||!worldReady||humans==null)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         if(!worldReady||Busy||humans==null)throw new InvalidOperationException("Portable crafting fixture unavailable");
         var fixturePoint=TerrainMapViewport.FromDegrees(50,10);
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-hunting-evidence-review"))
+        {fixturePoint=TerrainMapViewport.FromDegrees(-5.234911774066132,-154.9274693138915);play=new PlaySession{Settings=new PlaySettings{HorizontalScale=.1}};}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-cave-review"))
         {fixturePoint=TerrainMapViewport.FromDegrees(-24.23558995609706,-94.6940535825102);string caveSession=Argument("--worldgen-cave-resume","");play=caveSession.Length>0?WorldJson.Read<PlaySession>(File.ReadAllText(caveSession)):new PlaySession{Settings=new PlaySettings{HorizontalScale=.1}};}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-review")||Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-houses-review"))fixturePoint=TerrainMapViewport.FromDegrees(-5.234911774066132,-154.9274693138915);

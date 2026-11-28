@@ -289,7 +289,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         long playerTrace=WorldGenPerformance.TraceBegin();UpdateCamera();WorldGenPerformance.TraceEnd(40,playerTrace);
         playerTrace=WorldGenPerformance.TraceBegin();UpdatePlayerWater();WorldGenPerformance.TraceEnd(41,playerTrace);
         playerTrace=WorldGenPerformance.TraceBegin();UpdateItemCombat();WorldGenPerformance.TraceEnd(42,playerTrace);
-        playerTrace=WorldGenPerformance.TraceBegin();UpdateBloodSigns();WorldGenPerformance.TraceEnd(43,playerTrace);
+        playerTrace=WorldGenPerformance.TraceBegin();UpdateBloodSigns();UpdateHuntingEvidence();WorldGenPerformance.TraceEnd(43,playerTrace);
         playerTrace=WorldGenPerformance.TraceBegin();UpdateFootsteps();WorldGenPerformance.TraceEnd(44,playerTrace);
         playerTrace=WorldGenPerformance.TraceBegin();UpdateBodyFeedback();WorldGenPerformance.TraceEnd(45,playerTrace);
         playerTrace=WorldGenPerformance.TraceBegin();UpdateSurvivalHud();WorldGenPerformance.TraceEnd(46,playerTrace);

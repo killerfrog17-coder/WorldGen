@@ -24,6 +24,7 @@ Shader "WorldGen/AnimatedFauna"
         #include "WorldGenVegetationScene.hlsl"
         #include "WorldGenCanopyShadows.hlsl"
         StructuredBuffer<float4x4> _FaunaBones;
+        float _WorldGenHuntingVision;
         TEXTURE2D_ARRAY(_Coats);SAMPLER(sampler_Coats);
         TEXTURE2D(_Mask);SAMPLER(sampler_Mask);
         TEXTURE2D(_Normals);SAMPLER(sampler_Normals);
@@ -94,7 +95,12 @@ Shader "WorldGen/AnimatedFauna"
                 surface.smoothness=1-clamp(mask.r,.08,.97);surface.normalTS=half3(0,0,1);
                 half3 color=WorldGenCanopyPbr(UniversalFragmentPBR(input,surface).rgb,albedo,input.bakedGI,1,WorldGenCanopyShadow(1,i.world))+SecondaryCelestialLight(n,albedo);
                 color+=albedo*mask.b*_Glow+CampDiffuseLight(i.world,n,albedo);
-                return half4(ApplyPlanetAir(color,i.world,_WorldSpaceCameraPos,VegetationFogLinear(SRGBToLinear(float3(.57,.69,.76))),VegetationFogDistance(60000)),1);
+                color=ApplyPlanetAir(color,i.world,_WorldSpaceCameraPos,VegetationFogLinear(SRGBToLinear(float3(.57,.69,.76))),VegetationFogDistance(60000));
+                // Enhance only ordinary visible fragments; retain depth, coat
+                // alpha, foliage occlusion, part masks and distance fading.
+                half rim=.25+.75*pow(1-saturate(dot(n,input.viewDirectionWS)),2);
+                color=lerp(color,color*.6+half3(.66,.37,.065)*rim,_WorldGenHuntingVision);
+                return half4(color,1);
             }
             ENDHLSL
         }

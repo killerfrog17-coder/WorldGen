@@ -40,13 +40,17 @@ namespace WorldGen.Core
         [System.Runtime.Serialization.OptionalField] public List<BloodSign> BloodSigns=new List<BloodSign>();
         [System.Runtime.Serialization.OptionalField] public int PopulationVersion;
         [System.Runtime.Serialization.OptionalField] public List<WildlifeGroup> Groups=new List<WildlifeGroup>();
-        public WildlifeState Copy()=>new WildlifeState{PopulationVersion=PopulationVersion,Individuals=Individuals.Select(p=>p.Copy()).ToList(),BloodSigns=(BloodSigns??new List<BloodSign>()).Select(p=>p.Copy()).ToList(),Groups=(Groups??new List<WildlifeGroup>()).Select(g=>g.Copy()).ToList()};
+        public ulong TrackSequence;
+        public int TrackWriteIndex;
+        public List<TrackSign> Tracks=new List<TrackSign>();
+        public WildlifeState Copy()=>new WildlifeState{PopulationVersion=PopulationVersion,TrackSequence=TrackSequence,TrackWriteIndex=TrackWriteIndex,Individuals=Individuals.Select(p=>p.Copy()).ToList(),BloodSigns=(BloodSigns??new List<BloodSign>()).Select(p=>p.Copy()).ToList(),Groups=(Groups??new List<WildlifeGroup>()).Select(g=>g.Copy()).ToList(),Tracks=(Tracks??new List<TrackSign>()).Select(t=>t.Copy()).ToList()};
         public void Validate()
         {
             if(Individuals==null||Individuals.Any(p=>p==null)||Individuals.Select(p=>p.Id).Distinct().Count()!=Individuals.Count)throw new ArgumentException("Invalid wildlife records.");
             foreach(var p in Individuals)p.Validate();
-            BloodSigns=BloodSigns??new List<BloodSign>();foreach(var sign in BloodSigns){if(sign==null)throw new ArgumentException("Missing blood sign.");sign.Validate();}
+            BloodSigns=BloodSigns??new List<BloodSign>();if(BloodSigns.Count>HuntingEvidence.BloodCapacity)throw new ArgumentException("Too many retained blood signs.");foreach(var sign in BloodSigns){if(sign==null)throw new ArgumentException("Missing blood sign.");sign.Validate();}
             Groups=Groups??new List<WildlifeGroup>();if(Groups.Any(g=>g==null)||Groups.Select(g=>g.Id).Distinct().Count()!=Groups.Count)throw new ArgumentException("Invalid wildlife groups.");foreach(var g in Groups)g.Validate();
+            Tracks=Tracks??new List<TrackSign>();if(TrackWriteIndex<0||TrackWriteIndex>=HuntingEvidence.TrackCapacity||Tracks.Count>HuntingEvidence.TrackCapacity||Tracks.Any(t=>t==null)||Tracks.Select(t=>t.Id).Distinct().Count()!=Tracks.Count)throw new ArgumentException("Invalid retained wildlife tracks.");foreach(var sign in Tracks)sign.Validate();
         }
     }
 }

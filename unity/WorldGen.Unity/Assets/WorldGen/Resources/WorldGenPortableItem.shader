@@ -3,6 +3,7 @@ Shader "WorldGen/PortableItem"
     Properties
     {
         _SkyExposure("Interior daylight exposure",Range(0,1))=1
+        _HuntingClue("Physical hunting evidence",Float)=0
         _SourceCoats("Original animal coats",2DArray)=""{}
         _ItemSurfaces("Shared craft surface atlas",2D)="white"{}
         _CampThatch("Reed thatch albedo",2D)="white"{}
@@ -26,7 +27,7 @@ Shader "WorldGen/PortableItem"
         TEXTURE2D_ARRAY(_SourceCoats);SAMPLER(sampler_SourceCoats);
         TEXTURE2D(_ItemSurfaces);SAMPLER(sampler_ItemSurfaces);
         TEXTURE2D(_CampThatch);SAMPLER(sampler_CampThatch);
-        float _SkyExposure;float _HasFur,_Coat,_Preview,_Wearer,_FogDistance,_MarkCoverage;float4 _FurRect,_MarkColour;float _WorldGenFirstPersonHumanId;
+        float _SkyExposure,_HuntingClue,_WorldGenHuntingVision;float _HasFur,_Coat,_Preview,_Wearer,_FogDistance,_MarkCoverage;float4 _FurRect,_MarkColour;float _WorldGenFirstPersonHumanId;
         struct A{float4 position:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;float2 surface:TEXCOORD1;half4 color:COLOR;};
         struct O{float4 position:SV_POSITION;float3 world:TEXCOORD0;float3 normal:TEXCOORD1;float2 uv:TEXCOORD2;half4 color:COLOR;nointerpolation float surface:TEXCOORD3;};
         O vert(A a){O o;o.position=TransformObjectToHClip(a.position.xyz);o.world=TransformObjectToWorld(a.position.xyz);o.normal=TransformObjectToWorldNormal(a.normal);o.uv=a.uv;o.color=a.color;o.surface=a.surface.x;return o;}
@@ -63,7 +64,8 @@ Shader "WorldGen/PortableItem"
                 if(_HasFur>.5&&i.color.a>.5)material.smoothness=.04;
                 color=WorldGenCanopyPbr(UniversalFragmentPBR(input,material).rgb,material.albedo,input.bakedGI,1,WorldGenCanopyShadow(1,i.world))+SecondaryCelestialLight(n,material.albedo);
                 color=color*_SkyExposure+CampDiffuseLight(i.world,n,material.albedo);
-                return half4(lerp(color,ApplyPlanetAir(color,i.world,_WorldSpaceCameraPos,VegetationFogLinear(SRGBToLinear(float3(.57,.69,.76))),VegetationFogDistance(_FogDistance)),_SkyExposure),1);
+                color=lerp(color,ApplyPlanetAir(color,i.world,_WorldSpaceCameraPos,VegetationFogLinear(SRGBToLinear(float3(.57,.69,.76))),VegetationFogDistance(_FogDistance)),_SkyExposure);
+                color=lerp(color,color*.6+half3(.65,.39,.07),_HuntingClue*_WorldGenHuntingVision);return half4(color,1);
             }
             ENDHLSL
         }

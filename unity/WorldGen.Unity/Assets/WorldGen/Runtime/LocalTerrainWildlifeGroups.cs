@@ -102,6 +102,7 @@ public sealed partial class LocalTerrainExplorer
             double gap=(group.Goal-group.Position).Length*radius;if(gap<1)return;V next=(group.Position+(group.Goal-group.Position)*Math.Min(1,speed*dt/gap)).Unit;
             if(!TryWildlifeGround(next,out var sample))return;bool wet=sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM+.05;
             if(profile.medium=="ground"&&wet||profile.medium=="water"&&!wet){group.NextDecisionDays=current;return;}
+            if(profile.medium=="ground")RecordGroupPassage(group,group.Position,next,current-dt/(PlayerRules.Settings.RealMinutesPerDay*60),current);
             var oldKey=GroupIndexKey(group.Position);group.Position=next;var newKey=GroupIndexKey(next);if(!oldKey.Equals(newKey)){wildlifeGroupIndex[oldKey].Remove(group.Id);if(wildlifeGroupIndex[oldKey].Count==0)wildlifeGroupIndex.Remove(oldKey);IndexWildlifeGroup(group);}
     }
     void ChooseGroupGoal(WildlifeGroup group,FaunaPrototypeProfile profile,WildlifeBehaviourProfile behaviour)

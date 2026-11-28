@@ -77,7 +77,7 @@ public sealed partial class LocalTerrainExplorer
         {
             AdvanceWound(Vitals.Bleeding,dt,huntingSpeed/6);Vitals.Health=Math.Min(Vitals.Health,BleedingRules.HealthLimit(Vitals.Bleeding,100));
             if(Vitals.Dead)Vitals.DeathCause=PlayerDeathCause.Combat;
-            DropBloodSign(ulong.MaxValue,Vitals.Bleeding,Position,0,now);
+            DropBloodSign(ulong.MaxValue,Vitals.Bleeding,Position,0,now,"human",heading);
         }
         foreach(var animal in animals.Values)
         {
@@ -85,7 +85,7 @@ public sealed partial class LocalTerrainExplorer
             AdvanceWound(animal.Bleeding,dt,animal.Speed/Math.Max(.1,animal.Spawn.Profile.runMps));
             double health=BleedingRules.HealthLimit(animal.Bleeding,animal.MaximumHealth);
             if(health<=0)DamageAnimal(animal,animal.Health+.001,animal.Renderer.bounds.center,Vector3.up,0,false);else animal.Health=Math.Min(animal.Health,health);
-            DropBloodSign(animal.Spawn.Id,animal.Bleeding,animal.Planet,(int)FaunaBlood.Kind(animal.Spawn.Profile.slug),now);
+            DropBloodSign(animal.Spawn.Id,animal.Bleeding,animal.Planet,(int)FaunaBlood.Kind(animal.Spawn.Profile.slug),now,animal.Spawn.Profile.slug,animal.Heading);
         }
         foreach(var human in humanNpcs)
         {
@@ -93,7 +93,7 @@ public sealed partial class LocalTerrainExplorer
             AdvanceWound(human.Bleeding,dt,human.Speed/6);double health=BleedingRules.HealthLimit(human.Bleeding,100);
             if(health<=0)DamageHuman(human,human.Health+.001,null,Vector3.up,woundOnly:true);else human.Health=Math.Min(human.Health,health);
             human.TargetSpeed=Math.Min(human.TargetSpeed,6*(float)BleedingRules.Mobility(human.Bleeding));
-            DropBloodSign((ulong)(0xf000000000000000UL+(uint)human.Id),human.Bleeding,human.Planet,0,now);
+            DropBloodSign((ulong)(0xf000000000000000UL+(uint)human.Id),human.Bleeding,human.Planet,0,now,"human",human.Root.transform.localEulerAngles.y);
         }
         if(now>=remoteBleedingAt&&wildlifeRecords!=null)
         {
@@ -106,45 +106,79 @@ public sealed partial class LocalTerrainExplorer
             }
         }
     }
-    void DropBloodSign(ulong id,BleedingState wound,V at,int kind,double now)
+    void DropBloodSign(ulong id,BleedingState wound,V at,int kind,double now,string species,double localHeading)
     {
         if(wound.Rate<.000025||bloodDropAt.TryGetValue(id,out double due)&&now<due)return;
         bloodDropAt[id]=now+Math.Max(.6,Math.Min(3,.003/Math.Max(.0001,wound.Rate)));
         Wildlife.BloodSigns=Wildlife.BloodSigns??new List<BloodSign>();
-        var sign=new BloodSign{Position=at,SizeM=Math.Max(.035,Math.Min(.22,.025+Math.Sqrt(wound.Rate)*1.6)),CreatedDays=PlayerRules.SolarDays,Kind=kind};
+        double angle=localHeading*Math.PI/180;
+        var sign=new BloodSign{Position=at,Direction=V.Tangent(at,frame.East*Math.Sin(angle)+frame.North*Math.Cos(angle)),SourceId=id,Species=species,
+            SizeM=Math.Max(.035,Math.Min(.22,.025+Math.Sqrt(wound.Rate)*1.6)),CreatedDays=PlayerRules.SolarDays,WeatherDays=weatherDays,Kind=kind};
+        if(id==ulong.MaxValue&&TryCaveFloor(motion.X,motion.Z,motion.Y-TerrainMotion.EyeHeightM,out double caveFloor,out _,out var cave))
+        {sign.CaveSystemId=cave.Id;sign.CaveFloorElevationM=CaveAbsoluteFloor(motion.X,motion.Z,caveFloor);}
         // Stationary bleeding pools into the last spot rather than accumulating
         // thousands of identical overlapping decals.
         var prior=Wildlife.BloodSigns.LastOrDefault();
-        if(prior!=null&&(prior.Position-at).Length*frame.RadiusM<.15&&prior.Kind==kind){prior.SizeM=Math.Max(prior.SizeM,sign.SizeM);prior.CreatedDays=sign.CreatedDays;}
-        else Wildlife.BloodSigns.Add(sign);bloodMeshDirty=true;
+        if(HuntingEvidence.CanPool(prior,sign,frame.RadiusM)){prior.SizeM=Math.Max(prior.SizeM,sign.SizeM);prior.CreatedDays=sign.CreatedDays;prior.WeatherDays=sign.WeatherDays;}
+        else {if(Wildlife.BloodSigns.Count>=HuntingEvidence.BloodCapacity)Wildlife.BloodSigns.RemoveAt(0);Wildlife.BloodSigns.Add(sign);}bloodMeshDirty=true;
     }
+    readonly List<BloodSign> bloodVisible=new List<BloodSign>(1024);
+    readonly List<Vector3> bloodVertices=new List<Vector3>(4096);
+    readonly List<Vector2> bloodUvs=new List<Vector2>(4096),bloodExposure=new List<Vector2>(4096);
+    readonly List<Color> bloodColours=new List<Color>(4096);
+    readonly List<int> bloodTriangles=new List<int>(6144);
+    int bloodBuildCursor=-1;
     void UpdateBloodSigns()
     {
         if(!Ready)return;double now=Time.unscaledTimeAsDouble;
         bool moved=!ReferenceEquals(bloodMeshFrame,frame)||bloodMeshOriginX!=originX||bloodMeshOriginZ!=originZ;
-        if(!moved&&!bloodMeshDirty&&bloodGroundRevision==scatterGroundRevision&&(Position-bloodMeshObserver).Length*frame.RadiusM<8&&now<bloodMeshExpiryAt)return;
-        if(!moved&&now<bloodMeshAt)return;bloodMeshAt=now+.5;bloodMeshExpiryAt=now+20;
-        var signs=Wildlife.BloodSigns;if(signs==null||signs.Count==0){bloodTraceMesh?.Clear();return;}
-        signs.RemoveAll(s=>PlayerRules.SolarDays-s.CreatedDays>3);
-        // Keep the logical trail; only nearby display geometry has a budget.
-        var visible=signs.Where(s=>(s.Position-Position).Length*frame.RadiusM<65).OrderBy(s=>(s.Position-Position).Length).Take(1024).ToArray();
+        if(bloodBuildCursor<0)
+        {
+            if(!moved&&!bloodMeshDirty&&bloodGroundRevision==scatterGroundRevision&&(Position-bloodMeshObserver).Length*frame.RadiusM<8&&now<bloodMeshExpiryAt)return;
+            if(!moved&&now<bloodMeshAt)return;bloodMeshAt=now+.5;bloodMeshExpiryAt=now+10;
+            var signs=Wildlife.BloodSigns;if(signs==null||signs.Count==0){bloodTraceMesh?.Clear();return;}
+            signs.RemoveAll(s=>PlayerRules.SolarDays-s.CreatedDays>HuntingEvidence.MaximumBloodAgeDays);
+            bloodVisible.Clear();foreach(var sign in signs)if((sign.Position-Position).Length*frame.RadiusM<65)bloodVisible.Add(sign);
+            V observer=Position;bloodVisible.Sort((a,b)=>(a.Position-observer).Length.CompareTo((b.Position-observer).Length));
+            if(bloodVisible.Count>1024)bloodVisible.RemoveRange(1024,bloodVisible.Count-1024);
+            bloodVertices.Clear();bloodUvs.Clear();bloodExposure.Clear();bloodColours.Clear();bloodTriangles.Clear();bloodBuildCursor=0;bloodMeshDirty=false;
+            if(bloodTraceRoot!=null){if(bloodMeshFrame!=frame)bloodTraceRoot.SetActive(false);else bloodTraceRoot.transform.localPosition=new Vector3((float)(bloodMeshOriginX-originX),0,(float)(bloodMeshOriginZ-originZ));}
+            bloodMeshFrame=frame;bloodMeshOriginX=originX;bloodMeshOriginZ=originZ;
+        }
+        if(bloodMeshFrame!=frame||bloodMeshOriginX!=originX||bloodMeshOriginZ!=originZ){bloodBuildCursor=-1;bloodMeshDirty=true;return;}
+        long started=System.Diagnostics.Stopwatch.GetTimestamp();
+        while(bloodBuildCursor<bloodVisible.Count)
+        {
+            var sign=bloodVisible[bloodBuildCursor++];
+            ulong key=HuntingEvidence.SampleId(sign.SourceId==0?1:sign.SourceId,1+(ulong)(sign.CreatedDays*864000),0)^0x96a79b3541817a61UL;
+            double wind=0;var water=sign.CaveSystemId==0?HuntingWeather(key,sign.Position,sign.WeatherDays,out wind):default;
+            float alpha=(float)HuntingEvidence.Visibility(sign,PlayerRules.SolarDays,water.RainMm,water.SnowWaterMm,wind);
+            if(alpha>.01f)
+            {
+                TerrainHandoff.Coordinates(frame,sign.Position,out double x,out double z);
+                double floor=sign.CaveSystemId==0?VisibleGround(x,z,Ground(x,z)):SavedCaveFloor(sign.CaveSystemId,sign.CaveFloorElevationM,x,z);
+                var center=new Vector3((float)(x-originX),(float)floor+.012f,(float)(z-originZ));
+                var pigment=BloodPigment(sign.Kind==0?"human":sign.Kind==1?"bees-guild":"orb-weaving-spiders-guild");pigment.a=alpha;
+                int first=bloodVertices.Count;
+                for(int k=0;k<4;k++)
+                {
+                    var point=center+new Vector3((k%2==0?-1:1)*(float)sign.SizeM,0,(k<2?-1:1)*(float)sign.SizeM);
+                    double y=sign.CaveSystemId==0?VisibleGround(point.x+originX,point.z+originZ,floor):SavedCaveFloor(sign.CaveSystemId,sign.CaveFloorElevationM,point.x+originX,point.z+originZ);
+                    point.y=(float)y+.012f;bloodVertices.Add(point);bloodUvs.Add(new Vector2(k%2,k/2));bloodExposure.Add(new Vector2(CaveSky(sign.CaveSystemId,sign.Position),0));bloodColours.Add(pigment);
+                }
+                bloodTriangles.Add(first);bloodTriangles.Add(first+2);bloodTriangles.Add(first+1);bloodTriangles.Add(first+1);bloodTriangles.Add(first+2);bloodTriangles.Add(first+3);
+            }
+            if((System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000d/System.Diagnostics.Stopwatch.Frequency>.65)break;
+        }
+        if(bloodBuildCursor!=bloodVisible.Count)return;
         if(bloodTraceRoot==null)
         {
             bloodTraceRoot=new GameObject("Ground blood signs",typeof(MeshFilter),typeof(MeshRenderer));bloodTraceRoot.layer=30;bloodTraceRoot.transform.SetParent(transform,false);
-            bloodTraceMesh=new Mesh{name="Nearby blood trail"};bloodTraceRoot.GetComponent<MeshFilter>().sharedMesh=bloodTraceMesh;
+            bloodTraceMesh=new Mesh{name="Nearby blood trail"};bloodTraceMesh.MarkDynamic();bloodTraceRoot.GetComponent<MeshFilter>().sharedMesh=bloodTraceMesh;
             bloodTraceMaterial=new Material(Resources.Load<Shader>("WorldGenBloodTrace"));var renderer=bloodTraceRoot.GetComponent<MeshRenderer>();renderer.sharedMaterial=bloodTraceMaterial;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         }
-        var vertices=new Vector3[visible.Length*4];var uv=new Vector2[vertices.Length];var colors=new Color[vertices.Length];var triangles=new int[visible.Length*6];
-        for(int i=0;i<visible.Length;i++)
-        {
-            var sign=visible[i];TerrainHandoff.Coordinates(frame,sign.Position,out double x,out double z);double floor=VisibleGround(x,z,Ground(x,z));
-            double gx=VisibleGround(x+.1,z,floor)-VisibleGround(x-.1,z,floor),gz=VisibleGround(x,z+.1,floor)-VisibleGround(x,z-.1,floor);
-            var normal=new Vector3((float)-gx,.2f,(float)-gz).normalized;var right=Vector3.Cross(Vector3.forward,normal).normalized* (float)sign.SizeM;var forward=Vector3.Cross(normal,right).normalized*(float)sign.SizeM;
-            var center=new Vector3((float)(x-originX),(float)floor+.012f,(float)(z-originZ));var pigment=BloodPigment(sign.Kind==0?"human":sign.Kind==1?"bees-guild":"orb-weaving-spiders-guild");
-            for(int k=0;k<4;k++){vertices[i*4+k]=center+right*(k%2==0?-1:1)+forward*(k<2?-1:1);uv[i*4+k]=new Vector2(k%2,k/2);colors[i*4+k]=pigment;}
-            int a=i*4,t=i*6;triangles[t]=a;triangles[t+1]=a+2;triangles[t+2]=a+1;triangles[t+3]=a+1;triangles[t+4]=a+2;triangles[t+5]=a+3;
-        }
-        bloodTraceMesh.Clear();bloodTraceMesh.vertices=vertices;bloodTraceMesh.uv=uv;bloodTraceMesh.colors=colors;bloodTraceMesh.triangles=triangles;bloodTraceMesh.RecalculateBounds();bloodMeshDirty=false;bloodMeshFrame=frame;bloodMeshOriginX=originX;bloodMeshOriginZ=originZ;bloodMeshObserver=Position;bloodGroundRevision=scatterGroundRevision;
+        bloodTraceMesh.Clear();bloodTraceMesh.SetVertices(bloodVertices);bloodTraceMesh.SetUVs(0,bloodUvs);bloodTraceMesh.SetUVs(1,bloodExposure);bloodTraceMesh.SetColors(bloodColours);bloodTraceMesh.SetTriangles(bloodTriangles,0);bloodTraceMesh.RecalculateBounds();
+        bloodTraceRoot.transform.localPosition=Vector3.zero;bloodTraceRoot.SetActive(true);bloodBuildCursor=-1;bloodMeshObserver=Position;bloodGroundRevision=scatterGroundRevision;
     }
     void DisposeBloodSigns()
     {if(bloodTraceRoot!=null)Destroy(bloodTraceRoot);if(bloodTraceMesh!=null)Destroy(bloodTraceMesh);if(bloodTraceMaterial!=null)Destroy(bloodTraceMaterial);bloodTraceRoot=null;bloodTraceMesh=null;bloodTraceMaterial=null;bloodDropAt.Clear();}

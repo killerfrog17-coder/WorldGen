@@ -134,6 +134,7 @@ public sealed partial class LocalTerrainExplorer
             if(previousPlace!=PossessionPlace.Ground)ReleasePossession(item,previousPlace==PossessionPlace.Container);
         }
         if(item.Place!=PossessionPlace.Ground){RemoveDroppedBody(item.Id);item.GroundMoving=false;item.CaveSystemId=0;item.CaveFloorElevationM=0;}
+        if(inventoryVisuals.TryGetValue(item.Id,out var huntingRoot))ApplyHuntingItemClue(huntingRoot,item);
         inventoryNotice="";inventoryNoticeUntil=0;inventorySelected=id;inventoryNearbyAt=0;if(inventoryOpen)RenderInventoryPreview();return true;
     }
     void RequestPossession(string id,PossessionPlace place,string bag="",int x=0,int y=0,bool rotated=false,bool autoStow=false,bool autoHand=false)
@@ -233,6 +234,7 @@ public sealed partial class LocalTerrainExplorer
         ApplyLegacyPigment(root,item);
         RegisterPortableFire(root,item);
         if(layer==30){bool carried=Inventory.Find(item.Id)==item&&Inventory.Carried(item);ApplyCaveSky(root,CaveSky(carried?activeCaveId:item.CaveSystemId,carried?Position:item.Position));}
+        if(layer==30)ApplyHuntingItemClue(root,item);
         root.transform.localScale=new Vector3((float)item.WidthM,(float)item.HeightM,(float)(item.Kind==PossessionKind.TestBag?item.DepthM/.55:item.Kind==PossessionKind.StoneFlake||WoodCrafting.Wood(item)||PortableTechnology.Item(item.Kind)!=null?item.DepthM:item.WidthM));return root;
     }
     void UpdateInventoryVisuals()

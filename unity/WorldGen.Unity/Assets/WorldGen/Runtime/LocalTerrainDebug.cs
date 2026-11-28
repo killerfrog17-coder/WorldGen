@@ -60,6 +60,7 @@ public sealed partial class LocalTerrainExplorer
     void HandleDebugKeys()
     {
         var k=ActiveKeyboard;if(k==null)return;
+        if(k.hKey.wasPressedThisFrame&&!paused&&!mapOpen&&!ecologyOpen&&!CampBusy)ToggleHuntingVision();
         bool radarChord=k.f3Key.isPressed&&k.aKey.wasPressedThisFrame||k.aKey.isPressed&&k.f3Key.wasPressedThisFrame;
         if(radarChord)
         {
@@ -106,7 +107,7 @@ public sealed partial class LocalTerrainExplorer
         if(debugOpen)DrawDebugOverlay();
         DrawWildlifeRadar();
         if(paused){if(drawPause!=null)drawPause();else{GUILayout.BeginArea(new Rect(Screen.width/2f-130,Screen.height/2f-70,260,140),GUI.skin.box);if(GUILayout.Button("Resume"))Resume();if(GUILayout.Button("World simulation"))Close();GUILayout.EndArea();}return;}
-        DrawWorldMap();DrawPickupPrompt();DrawCraftAwareness();DrawCampUi();DrawNpcMind();
+        DrawWorldMap();DrawPickupPrompt();DrawCraftAwareness();DrawCampUi();DrawNpcMind();DrawHuntingVision();
         }
         finally{WorldGenPerformance.TraceEnd(49,wholeGui);}
     }

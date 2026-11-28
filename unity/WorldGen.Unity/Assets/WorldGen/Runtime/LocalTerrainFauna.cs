@@ -20,7 +20,7 @@ public sealed partial class LocalTerrainExplorer
         public int Slot;public double X,Z,HomeX,HomeZ,GroundY,NextDecision,Time,OldTime,BlendAge,Life,NextGround;
         public float Heading,TargetHeading,Speed,TargetSpeed,Fade,NominalSpeed;
         public FaunaRuntimeClip Clip,OldClip;public bool Wanted=true,Manual,Retired;public Vector4 Parts;
-        public V Planet;public Rng Random;public AmbientFaunaSpecies Firefly;public float FireflyGlow;
+        public V Planet,TrackAnchor;public Rng Random;public AmbientFaunaSpecies Firefly;public float FireflyGlow;
         public double BehaviourAt,ObstacleAt,NextPoseAt,AttackAt,AirHeight,AirTargetHeight,PerchHeight,PerchUntil,NextPerch;public bool PerchSelected,Perched,ThreatWasPlayer,FishingTethered;public V PerchPosition,FishingAnchor;public double FishingReach;public long NpcAssailant,NpcHuntTarget;
         public double Health,MaximumHealth,MassKg,ThreatUntil,ThreatX,ThreatZ,CorpseHeightOffset;public bool Dead=>Health<=0;public int Coat;public WorldGenFaunaRagdoll Ragdoll;public WorldGenBloodCanvas Blood;public Vector3[] CollisionVertices;public int CollisionFrame=-1;
         public BleedingState Bleeding;public ExertionState Exertion=new ExertionState();public ExertionProfile EffortProfile;public WildlifeSenses Senses;public WildlifeAwarenessState Awareness=new WildlifeAwarenessState();
@@ -373,6 +373,7 @@ public sealed partial class LocalTerrainExplorer
         bool blocked=profile.medium=="ground"&&(Math.Abs(floor-currentFloor)>Math.Max(.12,Math.Sqrt(dx*dx+dz*dz)*1.2)||!double.IsNaN(water)&&floor<water-.04)
             ||profile.medium=="water"&&(double.IsNaN(water)||floor>water-Math.Max(.2,profile.lengthM*animal.Model.Asset.Height*.6));
         if(blocked){if(animal.Awareness.Mode==WildlifeAwareness.Fleeing)animal.CorneredUntil=animal.Life+2;animal.TargetHeading+=140;animal.TargetSpeed=0;animal.NextDecision=Math.Min(animal.NextDecision,animal.Life+.7);x=animal.X;z=animal.Z;point=animal.Planet;floor=currentFloor;}
+        RecordAnimalTracks(animal,animal.Planet,point);
         animal.X=x;animal.Z=z;animal.Planet=point;animal.GroundY=profile.medium=="air"&&!double.IsNaN(water)?Math.Max(floor,water):floor;
         if(profile.medium=="air")
         {animal.AirHeight=Mathf.MoveTowards((float)animal.AirHeight,(float)animal.AirTargetHeight,dt*Math.Max(1,(float)profile.walkMps));double bob=Math.Min(profile.tiny?.15:.65,Math.Max(0,animal.AirHeight)*(profile.tiny?.3:.12));vertical=animal.GroundY+animal.AirHeight+(animal.PerchSelected?0:Math.Sin(animal.Life*(profile.tiny?1.8:.45)+animal.Spawn.Hash%31)*bob);}
@@ -448,6 +449,7 @@ public sealed partial class LocalTerrainExplorer
     void DisposeAnimalFauna()
     {
         DisposeBloodSigns();
+        DisposeHuntingEvidence();
         animalDisposed=true;
         DisposeWildlifeRadar();
         DisposeFireflyGlows();

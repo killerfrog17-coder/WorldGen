@@ -22,6 +22,7 @@ public sealed partial class LocalTerrainExplorer
     {
         long timing=recordThrowTiming?System.Diagnostics.Stopwatch.GetTimestamp():0;
         RemoveDroppedBody(item.Id);Inventory.Move(item.Id,PossessionPlace.Ground,"",0,0,false,out _);item.AttachedAnimal=0;item.AttachedHuman=0;item.InFlight=item.GroundMoving=true;
+        if(inventoryVisuals.TryGetValue(item.Id,out var huntingRoot))ApplyHuntingItemClue(huntingRoot,item);
         if(!inventoryVisuals.TryGetValue(item.Id,out var root)){root=CreatePossessionVisual(item,30);root.transform.SetParent(transform,false);inventoryVisuals[item.Id]=root;}
         root.transform.rotation=PointedProjectile(item)?Quaternion.FromToRotation(Vector3.up,direction):UnityEngine.Random.rotation;
         root.transform.position=origin-(PointedProjectile(item)?direction*(float)item.HeightM*.5f:Vector3.zero);

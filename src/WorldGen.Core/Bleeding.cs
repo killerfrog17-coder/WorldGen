@@ -12,8 +12,10 @@ namespace WorldGen.Core
     [Serializable] public sealed class BloodSign
     {
         public V Position;public double SizeM,CreatedDays;public int Kind;
+        public ulong SourceId,CaveSystemId;public string Species="";public V Direction;
+        public double WeatherDays,CaveFloorElevationM;
         public BloodSign Copy()=>(BloodSign)MemberwiseClone();
-        public void Validate(){if(!ItemUseRules.Finite(Position.Length)||Math.Abs(Position.Length-1)>1e-5||!ItemUseRules.Finite(SizeM)||SizeM<=0||SizeM>1||!ItemUseRules.Finite(CreatedDays)||CreatedDays<0||Kind<0||Kind>2)throw new ArgumentException("Invalid blood sign.");}
+        public void Validate(){if(!ItemUseRules.Finite(Position.Length)||Math.Abs(Position.Length-1)>1e-5||!ItemUseRules.Finite(SizeM)||SizeM<=0||SizeM>1||!ItemUseRules.Finite(CreatedDays)||CreatedDays<0||Kind<0||Kind>2||!ItemUseRules.Finite(WeatherDays)||!ItemUseRules.Finite(CaveFloorElevationM)||!ItemUseRules.Finite(Direction.Length)||Direction.Length>0&&!HuntingEvidence.Tangent(Position,Direction)||Species==null||Species.Length>0&&!HuntingEvidence.SpeciesValid(Species)||SourceId!=0&&Species.Length==0)throw new ArgumentException("Invalid blood sign.");}
     }
     /// <summary>Coarse wound/blood-loss gameplay, not an organ/injury simulation
     /// or clinical lethality model. Physical seconds match combat and exertion.</summary>

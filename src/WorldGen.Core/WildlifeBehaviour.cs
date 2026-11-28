@@ -117,11 +117,15 @@ namespace WorldGen.Core
         public double Heading,LastSolarDays,NextDecisionDays,Hunger,Thirst;public int Decision,Members=1;
         [System.Runtime.Serialization.OptionalField] public int Taxon=-1;
         [System.Runtime.Serialization.OptionalField] public int Sex=-1;
-        public WildlifeGroup Copy()=>(WildlifeGroup)MemberwiseClone();
+        public ulong PassageSequence;
+        public System.Collections.Generic.List<WildlifePassage> Passages=new System.Collections.Generic.List<WildlifePassage>();
+        public WildlifeGroup Copy(){var g=(WildlifeGroup)MemberwiseClone();g.Passages=new System.Collections.Generic.List<WildlifePassage>();foreach(var segment in Passages??new System.Collections.Generic.List<WildlifePassage>())g.Passages.Add(segment.Copy());return g;}
         public void Validate()
         {
             bool Unit(V v)=>ItemUseRules.Finite(v.Length)&&Math.Abs(v.Length-1)<1e-5;
             if(Id==0||string.IsNullOrEmpty(Species)||!Unit(Home)||!Unit(Position)||!Unit(Goal)||!ItemUseRules.Finite(Heading)||!ItemUseRules.Finite(LastSolarDays)||LastSolarDays<0||!ItemUseRules.Finite(NextDecisionDays)||NextDecisionDays<0||!ItemUseRules.Finite(Hunger)||Hunger<0||Hunger>1||!ItemUseRules.Finite(Thirst)||Thirst<0||Thirst>1||Decision<0||Members<1||Sex< -1||Sex>1||!Enum.IsDefined(typeof(WildlifeIntent),Intent))throw new ArgumentException("Invalid wildlife group.");
+            Passages=Passages??new System.Collections.Generic.List<WildlifePassage>();if(Passages.Count>HuntingEvidence.PassageCapacity)throw new ArgumentException("Too many retained wildlife passages.");
+            ulong sequence=0;double through=0;foreach(var segment in Passages){if(segment==null)throw new ArgumentException("Missing wildlife passage.");segment.Validate();if(segment.Sequence<=sequence||segment.Sequence>PassageSequence||segment.StartDays<through)throw new ArgumentException("Invalid wildlife passage order.");sequence=segment.Sequence;through=segment.EndDays;}
         }
     }
 }
