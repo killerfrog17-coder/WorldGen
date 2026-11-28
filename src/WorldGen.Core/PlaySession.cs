@@ -45,6 +45,10 @@ namespace WorldGen.Core
         [System.Runtime.Serialization.OnDeserializing] void InitializeOptionalHuman(System.Runtime.Serialization.StreamingContext context){PlayerHumanVariant=-1;Mode=GameMode.Creative;Survival=new PlayerSurvival();}
         public V PlayerPosition;
         public double Heading,Pitch,HeightAboveGround=1.65;
+        public ulong CaveSystemId;
+        public V CaveEntrancePosition;
+        // Absolute radial eye elevation, independent of the tangent render frame.
+        public double CaveEyeElevationM;
         [System.Runtime.Serialization.OptionalField] public WildlifeState Wildlife=new WildlifeState();
         [System.Runtime.Serialization.OptionalField] public CampState Camp=new CampState();
         [System.Runtime.Serialization.OptionalField] public HumanLocalState Humans=new HumanLocalState();
@@ -68,6 +72,7 @@ namespace WorldGen.Core
             if(PlayerHumanVariant< -1||PlayerHumanVariant>5||HumanRunStyle<0||HumanRunStyle>3||!Finite(CameraDistance)||CameraDistance<0||CameraDistance>12)throw new ArgumentException("Invalid human or camera state.");
             if(Version!="play-session-1"||Settings==null)throw new ArgumentException("Unsupported play session.");Settings.Validate();
             bool Finite(double v)=>!double.IsNaN(v)&&!double.IsInfinity(v);
+            if(!Finite(CaveEyeElevationM)||Math.Abs(CaveEyeElevationM)>1e7||CaveSystemId!=0&&(!HasPlayer||!Finite(CaveEntrancePosition.Length)||Math.Abs(CaveEntrancePosition.Length-1)>1e-5))throw new ArgumentException("Invalid cave player location.");
             if(MeridianVersion<0||MeridianVersion>1||!Finite(PrimeMeridianLongitude)||PrimeMeridianLongitude< -180||PrimeMeridianLongitude>=180||!Finite(SolarDays)||SolarDays<0||!Finite(CalendarOffsetSeconds)||Math.Abs(CalendarOffsetSeconds)>1e15||!Finite(PendingHistorySeconds)||PendingHistorySeconds<0||PendingHistorySeconds>1e12||
                 !Finite(Heading)||!Finite(Pitch)||Math.Abs(Pitch)>85||!Finite(HeightAboveGround)||(Mode==GameMode.Spectator?HeightAboveGround< -1e7:HeightAboveGround<0)||HeightAboveGround>1e7||
                 HasPlayer&&(!Finite(PlayerPosition.X)||!Finite(PlayerPosition.Y)||!Finite(PlayerPosition.Z)||Math.Abs(PlayerPosition.Length-1)>1e-5))throw new ArgumentException("Invalid play session state.");

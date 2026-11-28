@@ -70,6 +70,7 @@ Shader "WorldGen/LocalTerrain"
             #include "WorldGenLodFade.hlsl"
             #include "WorldGenGrassLight.hlsl"
             #include "WorldGenTerrainDiagnostics.hlsl"
+            #include "WorldGenCaveCut.hlsl"
             TEXTURE2D_ARRAY(_GroundAlbedo);SAMPLER(sampler_GroundAlbedo);
             TEXTURE2D_ARRAY(_GroundNormals);TEXTURE2D_ARRAY(_GroundMasks);
             TEXTURE2D_ARRAY(_CliffAlbedo);TEXTURE2D_ARRAY(_CliffNormals);
@@ -116,6 +117,7 @@ Shader "WorldGen/LocalTerrain"
             #include "WorldGenTerrainSurface.hlsl"
             half4 frag(O i):SV_Target
             {
+                if(_Water<.5)WorldGenCutCaveMouth(i.position);
                 [branch] if(_Water<.5&&_WorldGenExcavationCount>0)
                 {
                     float2 pitPosition=mul(_WorldGenExcavationWorldToLocal,float4(i.position,1)).xz;

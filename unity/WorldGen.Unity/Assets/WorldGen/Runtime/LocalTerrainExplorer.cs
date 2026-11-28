@@ -56,7 +56,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     bool initialCoverageRequired,initialViewReady,initialPriorPaused;
     int initialViewMask=1<<30;double initialCoverageCheckAt;
     readonly Dictionary<TerrainTileKey,int> initialCoverageResidents=new Dictionary<TerrainTileKey,int>();
-    public bool InitialViewReady=>!initialCoverageRequired||initialViewReady;
+    public bool InitialViewReady=>(!initialCoverageRequired||initialViewReady)&&!caveRestorePending;
     public void RequireInitialCoverage()
     {
         if(initialCoverageRequired)return;
@@ -198,6 +198,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     public void Teleport(V point)
     {
         if(terrain==null)return;
+        ResetCavesForTeleport();
         DetachWatercraft();
         ClearInventoryPhysics();CancelPreparedFrame();
         ResetStreamingReuse(true);
@@ -228,16 +229,16 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
             if(building.IsFaulted||building.IsCanceled){error=building.Exception?.GetBaseException().Message??"Cancelled";debugOpen=true;CaptureMouse();return;}
             terrain=building.Result;viewDistance=Math.Min(viewDistance,MaximumViewDistance);InitializeScatter();Teleport(startingPoint);InitializeAnimalFauna();InitializeHumans();InitializeInventory();
             if(playState!=null&&playState.HasPlayer){heading=(float)playState.Heading;pitch=(float)playState.Pitch;motion.Flying=playState.Flying;motion.Y=Ground(0,0)+(Spectating?playState.HeightAboveGround:Math.Max(TerrainMotion.EyeHeightM,playState.HeightAboveGround));UpdateCamera();}
-            ApplyPlayerMode();
+            RestoreCavePlayer(playState);ApplyPlayerMode();
         }
-        UpdateLandmarkSearch();ApplyTerrainDiagnostics();ApplyFoliageShadowOptions();installationsThisFrame=0;frameUploadMs=0;reserveScatterFrame=false;double movementStartX=motion.X,movementStartZ=motion.Z;
+        UpdateCaves();UpdateLandmarkSearch();ApplyTerrainDiagnostics();ApplyFoliageShadowOptions();installationsThisFrame=0;frameUploadMs=0;reserveScatterFrame=false;double movementStartX=motion.X,movementStartZ=motion.Z;
         long inventoryTrace=WorldGenPerformance.TraceBegin();UpdateInventory();WorldGenPerformance.TraceEnd(33,inventoryTrace);
         long mapStarted=WorldGenPerformance.TraceBegin();UpdateMapWork();WorldGenPerformance.TraceEnd(1,mapStarted);
         var keyboard=ActiveKeyboard;var mouse=Mouse.current;
         UpdatePlayerDeath();
         long solidsTrace=WorldGenPerformance.TraceBegin();PreparePlayerSolids();WorldGenPerformance.TraceEnd(39,solidsTrace);
         motion.Water=SampleMotionWater;motion.WaterEyeOffset=humanEyeOffset;UpdateWatercraft();UpdateWaterworks();
-        if(activeWatercraft==null&&!DeathVisible&&!inventoryOpen&&(!inventoryInput||campPlaceMaterial!=null||blueprintPlacement!=null)&&!mapOpen&&!paused&&!chatInput&&!ecologyOpen&&(Application.isFocused||testKeyboard!=null))
+        if(!caveRestorePending&&activeWatercraft==null&&!DeathVisible&&!inventoryOpen&&(!inventoryInput||campPlaceMaterial!=null||blueprintPlacement!=null)&&!mapOpen&&!paused&&!chatInput&&!ecologyOpen&&(Application.isFocused||testKeyboard!=null))
         {
             if(mouse!=null&&(!SurvivalActive||!Vitals.Incapacitated)&&!passiveSkyCheck&&!passiveReanchorCheck&&!inventoryReviewMode){var d=mouse.delta.ReadValue();heading+=d.x*.1f;pitch=Mathf.Clamp(pitch-d.y*.1f,-85,85);
                 ReadHumanCameraInput(mouse,keyboard);}
@@ -257,7 +258,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
                 PlayerDamageRules.Apply(Vitals,Mode,PlayerDamageRules.FallDamage(motion.LandingSpeedMps),PlayerDeathCause.Fall);
             }
         }
-        if(activeWatercraft==null&&(!Application.isFocused&&testKeyboard==null||inventoryOpen)&&!DeathVisible&&!mapOpen&&!paused&&!chatOpen&&!ecologyOpen)
+        if(!caveRestorePending&&activeWatercraft==null&&(!Application.isFocused&&testKeyboard==null||inventoryOpen)&&!DeathVisible&&!mapOpen&&!paused&&!chatOpen&&!ecologyOpen)
         {
             survivalSprinting=false;motion.Move(Time.unscaledDeltaTime,0,0,0,heading,pitch,false,false,PlayerSolidGround,speedScale:1);
             playerDeathVelocity=new Vector3(0,(float)motion.VerticalSpeed,0);
@@ -556,7 +557,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         finally{view.targetTexture=priorTarget;RenderTexture.active=previous;target.Release();Destroy(target);Destroy(texture);}
     }
     public void TestMove(double east,double north){motion.X=east;motion.Z=north;}
-    public void StorePlayer(PlaySession session){CancelItemCharge();CaptureInventoryPhysics();CaptureWildlife();CaptureDogs();CapturePlayerBlood();CaptureLivingHumans();session.Dogs=ReferenceEquals(session,PlayerRules)?Dogs:Dogs.Copy();session.Humans=ReferenceEquals(session,PlayerRules)?LivingState:LivingState.Copy();session.Wildlife=ReferenceEquals(session,PlayerRules)?Wildlife:Wildlife.Copy();session.Camp=ReferenceEquals(session,PlayerRules)?Camp:Camp.Copy();session.WatercraftId=activeWatercraft?.Id??"";session.HasPlayer=true;session.PlayerPosition=Position;session.Flying=motion.Flying;session.Heading=heading;session.Pitch=pitch;session.HeightAboveGround=Spectating?HeightAboveGround:Math.Max(0,HeightAboveGround);session.Mode=Mode;session.Survival=Vitals.Copy();session.Inventory=ReferenceEquals(session,PlayerRules)?Inventory:Inventory.Copy();session.CameraDistance=humanCamera.Distance;session.CameraDistanceLocked=humanCamera.Locked;if(humanPlayer!=null)session.PlayerHumanVariant=humanPlayer.Definition.Variant[0]-'A';}
+    public void StorePlayer(PlaySession session){StoreCavePlayer(session);CancelItemCharge();CaptureInventoryPhysics();CaptureWildlife();CaptureDogs();CapturePlayerBlood();CaptureLivingHumans();session.Dogs=ReferenceEquals(session,PlayerRules)?Dogs:Dogs.Copy();session.Humans=ReferenceEquals(session,PlayerRules)?LivingState:LivingState.Copy();session.Wildlife=ReferenceEquals(session,PlayerRules)?Wildlife:Wildlife.Copy();session.Camp=ReferenceEquals(session,PlayerRules)?Camp:Camp.Copy();session.WatercraftId=activeWatercraft?.Id??"";session.HasPlayer=true;session.PlayerPosition=Position;session.Flying=motion.Flying;session.Heading=heading;session.Pitch=pitch;session.HeightAboveGround=Spectating?HeightAboveGround:Math.Max(0,HeightAboveGround);session.Mode=Mode;session.Survival=Vitals.Copy();session.Inventory=ReferenceEquals(session,PlayerRules)?Inventory:Inventory.Copy();session.CameraDistance=humanCamera.Distance;session.CameraDistanceLocked=humanCamera.Locked;if(humanPlayer!=null)session.PlayerHumanVariant=humanPlayer.Definition.Variant[0]-'A';}
     public void Resume(){paused=false;CaptureMouse();}
     public void TestWalking(){motion.Place(motion.X,motion.Z,Ground(motion.X,motion.Z));pitch=0;}
     public void TestNearbyFlatGround()
@@ -592,7 +593,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     }
     public void TestView(double height,float yaw=20,float tilt=12){motion.Flying=true;motion.Y=Ground(motion.X,motion.Z)+height;heading=yaw;pitch=tilt;RefreshWanted();UpdateCamera();}
     public void Close(){if(closed)return;DisposeNpcMinds();audioListener?.Dispose();RestoreTerrainDiagnostics();closed=true;if(view!=null)view.enabled=false;detailCancellation?.Cancel();cancellation.Cancel();if(!passiveSkyCheck&&!passiveReanchorCheck){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}close?.Invoke();}
-    void OnDestroy(){audioListener?.Dispose();DisposeInventory();RestoreTerrainDiagnostics();closed=true;cancellation.Cancel();CancelGroundPublication();ClearTerrainTransitions();terrainProducts?.Clear();foreach(var work in jobs)work.Task.ContinueWith(t=>{if(t.Status==TaskStatus.RanToCompletion)t.Result.Dispose();},TaskScheduler.Default);DisposeProgressiveMap();DisposeMapInspection();DisposeEcologyDebug();cancellation.Dispose();CancelPreparedFrame();DisposeRetiringTerrain();DisposeFootsteps();DisposeCloudMap();DisposeRiverMap();DisposeChat();DisposeWeather();DisposeSky();DisposeHumans();DisposeAnimalFauna();DisposeScatter();DisposeTerrainScene();foreach(var tile in tiles.Values)DestroyTile(tile);terrainMeshPool.Dispose();if(mapTexture!=null)Destroy(mapTexture);if(landMaterial!=null)Destroy(landMaterial);if(waterMaterial!=null)Destroy(waterMaterial);}
+    void OnDestroy(){DisposeCaves();audioListener?.Dispose();DisposeInventory();RestoreTerrainDiagnostics();closed=true;cancellation.Cancel();CancelGroundPublication();ClearTerrainTransitions();terrainProducts?.Clear();foreach(var work in jobs)work.Task.ContinueWith(t=>{if(t.Status==TaskStatus.RanToCompletion)t.Result.Dispose();},TaskScheduler.Default);DisposeProgressiveMap();DisposeMapInspection();DisposeEcologyDebug();cancellation.Dispose();CancelPreparedFrame();DisposeRetiringTerrain();DisposeFootsteps();DisposeCloudMap();DisposeRiverMap();DisposeChat();DisposeWeather();DisposeSky();DisposeHumans();DisposeAnimalFauna();DisposeScatter();DisposeTerrainScene();foreach(var tile in tiles.Values)DestroyTile(tile);terrainMeshPool.Dispose();if(mapTexture!=null)Destroy(mapTexture);if(landMaterial!=null)Destroy(landMaterial);if(waterMaterial!=null)Destroy(waterMaterial);}
 }
 
 /// <summary>Transfer the ears with the active exploration view, including

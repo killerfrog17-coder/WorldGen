@@ -117,7 +117,7 @@ public sealed partial class LocalTerrainExplorer
 
     double PlayerSolidGround(double x,double z)
     {
-        double ground=SurfaceGround(x,z);if(motion.NoClip)return ground;
+        double ground=PlayerSpaceGround(x,z);if(motion.NoClip)return ground;
         float feet=(float)(motion.Y-TerrainMotion.EyeHeightM);
         var origin=transform.TransformPoint(new Vector3((float)(x-originX),feet+.23f,(float)(z-originZ)));
         if(Physics.Raycast(origin,transform.up*-1,out var hit,Mathf.Max(.24f,feet-(float)ground+.24f),1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore)&&hit.normal.y>.6f)
@@ -136,13 +136,13 @@ public sealed partial class LocalTerrainExplorer
         var result=playerSolid.transform.localPosition;
         if((result-target).sqrMagnitude>1e-10f)
         {
-            double oldGround=SurfaceGround(oldX,oldZ);
+            double oldGround=PlayerSpaceGround(oldX,oldZ);
             bool terrainGrounded=motor.Grounded&&!motor.Flying&&!motor.Swimming&&Math.Abs(oldY-TerrainMotion.EyeHeightM-oldGround)<=.03;
             double ground=oldGround;
             bool Allowed(Vector3 candidate)
             {
                 double x=motor.X+(candidate.x-target.x),z=motor.Z+(candidate.z-target.z);
-                ground=SurfaceGround(x,z);
+                ground=PlayerSpaceGround(x,z);
                 if(ground>candidate.y+.005)return false;
                 double distance=Math.Sqrt((x-oldX)*(x-oldX)+(z-oldZ)*(z-oldZ));
                 return !terrainGrounded||ground-oldGround<=distance*1.0101+.005;

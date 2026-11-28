@@ -44,6 +44,7 @@ Shader "WorldGen/LocalScatter"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             #include "WorldGenVegetationScene.hlsl"
             #include "WorldGenCliffSurface.hlsl"
+            #include "WorldGenCaveCut.hlsl"
             #include "WorldGenLodFade.hlsl"
             #include "WorldGenWind.hlsl"
             #include "WorldGenTree.hlsl"
@@ -69,6 +70,7 @@ Shader "WorldGen/LocalScatter"
             }
             half4 frag(O i,FRONT_FACE_TYPE face:FRONT_FACE_SEMANTIC):SV_Target
             {
+                if(_CliffSurface>.5)WorldGenCutCaveMouth(i.position);
                 UNITY_SETUP_INSTANCE_ID(i);WorldGenScatterFade(i.positionCS.xy,UNITY_ACCESS_INSTANCED_PROP(Props,_LodTransition));float4 tex=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv)*_BaseColor;
                 if(_TreeSurface>.5)
                 {

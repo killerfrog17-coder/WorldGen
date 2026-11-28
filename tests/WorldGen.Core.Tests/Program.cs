@@ -1,6 +1,8 @@
 using WorldGen.Core;
 using WorldGen.Serialization;
 using WorldGen.Presentation;
+if(args.Contains("--caves-only")){int caveChecks=0;CaveSystemTests.Run((ok,message)=>{if(!ok)throw new Exception(message);caveChecks++;});Console.WriteLine("PASS "+caveChecks+" cave geology, shape and identity checks");return;}
+if(args.Contains("--cave-scout")){CaveSystemTests.Scout(args[1],args[2]);return;}
 if(args.Contains("--mesolithic-water-scout")){MesolithicWaterScout.Run(args[1],args[2],args.Length>3?int.Parse(args[3]):18);return;}
 if(args.Contains("--mesolithic-world")){MesolithicWorldTests.Run(args[1],args[2]);return;}
 if(args.Contains("--terrain-cursor-zero")){TerrainQueryCostTests.CursorZero(args[1],args[2]);return;}

@@ -27,9 +27,9 @@ public sealed partial class LocalTerrainExplorer
         motion.NoClip=GameModeRules.NoClip(Mode);
         if(Spectating)motion.Flying=true;
         else if(SurvivalActive)motion.Flying=false;
-        if(Ready&&!Spectating)
+        if(Ready&&!Spectating&&!caveRestorePending)
         {
-            double floor=Ground(motion.X,motion.Z)+TerrainMotion.EyeHeightM;
+            double floor=PlayerSpaceGround(motion.X,motion.Z)+TerrainMotion.EyeHeightM;
             if(motion.Y<floor)motion.Y=floor;
             motion.Grounded=!motion.Flying&&motion.Y<=floor+.01;
         }

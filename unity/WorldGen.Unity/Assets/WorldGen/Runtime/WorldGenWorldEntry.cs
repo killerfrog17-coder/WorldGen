@@ -58,7 +58,7 @@ public sealed partial class WorldGenRuntime
                 }
             }
             session.Inventory.Crafts.Clear();session.Inventory.ToolWorkEquipment=null;
-            session.HasPlayer=true;session.PlayerPosition=point;session.Mode=resident?GameMode.Survival:GameMode.Creative;session.Flying=!resident;
+            session.HasPlayer=true;session.PlayerPosition=point;session.Mode=resident?GameMode.Survival:GameMode.Creative;session.Flying=!resident;session.CaveSystemId=0;session.CaveEyeElevationM=0;session.CaveEntrancePosition=default;
             session.Survival=new PlayerSurvival();session.Survival.Restore();session.CameraDistance=0;session.CameraDistanceLocked=false;session.HeightAboveGround=1.65;session.Heading=rng.Next(360);session.Pitch=0;
             session.Identity=entry?.Identity;session.PlayerHumanVariant=entry==null?-1:PlayerWorldEntry.Variant(entry.Identity.Person);
             session.Inventory.PlayerName=entry?.Identity.Person.Name??"Player";
