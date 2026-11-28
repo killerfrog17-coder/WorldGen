@@ -22,7 +22,9 @@ public sealed partial class LocalTerrainExplorer
     void SetCraftWorkArea(Possession p,int index=0)
     {
         double angle=heading*Math.PI/180;p.Position=frame.Position(motion.X+Math.Sin(angle)*.8+index*.12,motion.Z+Math.Cos(angle)*.8);
-        TerrainHandoff.Coordinates(frame,p.Position,out double workX,out double workZ);p.GroundOffsetM=CampFloor(workX,workZ)-Ground(workX,workZ)+.02;p.GroundMoving=false;p.GroundRotation=new V(0,heading,PortableTechnology.Item(p.Kind)?.Long==true||WoodCrafting.Wood(p)?90:0);
+        TerrainHandoff.Coordinates(frame,p.Position,out double workX,out double workZ);double floor=PlayerCampGround(workX,workZ);
+        if(!double.IsFinite(floor)){workX=motion.X;workZ=motion.Z;p.Position=frame.Position(workX,workZ);floor=PlayerCampGround(workX,workZ);}
+        StampPossessionInterior(p,workX,workZ,floor,true);p.GroundOffsetM=floor-PossessionFloor(p,workX,workZ)+.02;p.GroundMoving=false;p.GroundRotation=new V(0,heading,PortableTechnology.Item(p.Kind)?.Long==true||WoodCrafting.Wood(p)?90:0);
     }
     bool StartPortableCraft(string recipeId,string primaryId=null)
     {

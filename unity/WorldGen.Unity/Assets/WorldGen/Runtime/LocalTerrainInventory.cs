@@ -52,6 +52,7 @@ public sealed partial class LocalTerrainExplorer
     bool InventorySight(Vector3 point)
     {
         var eye=new Vector3((float)(motion.X-originX),(float)motion.Y,(float)(motion.Z-originZ));
+        bool caveSight=CaveInventorySight(eye,point,out bool interior);if(interior)return caveSight;
         for(int i=1;i<8;i++){var p=Vector3.Lerp(eye,point,i/8f);if(VisibleGround(p.x+originX,p.z+originZ,double.NegativeInfinity)>p.y+.06)return false;}
         return true;
     }
@@ -87,7 +88,7 @@ public sealed partial class LocalTerrainExplorer
         {
             if((item.Position-Position).Length*frame.RadiusM>5)continue;
             TerrainHandoff.Coordinates(frame,item.Position,out double x,out double z);
-            var point=inventoryDrops.TryGetValue(item.Id,out var drop)&&drop.Body!=null?transform.InverseTransformPoint(drop.Body.worldCenterOfMass):new Vector3((float)(x-originX),(float)(Ground(x,z)+item.GroundOffsetM)+(float)item.HeightM*.5f,(float)(z-originZ));
+            var point=inventoryDrops.TryGetValue(item.Id,out var drop)&&drop.Body!=null?transform.InverseTransformPoint(drop.Body.worldCenterOfMass):new Vector3((float)(x-originX),(float)(PossessionFloor(item,x,z)+item.GroundOffsetM)+(float)item.HeightM*.5f,(float)(z-originZ));
             var bounds=new Bounds(point,new Vector3((float)item.WidthM+.06f,(float)item.HeightM+.06f,(float)item.DepthM+.06f));
             if((WoodCrafting.Wood(item)||PortableTechnology.Item(item.Kind)?.Long==true)&&inventoryVisuals.TryGetValue(item.Id,out var woodVisual))
             {
@@ -132,7 +133,7 @@ public sealed partial class LocalTerrainExplorer
         {
             if(previousPlace!=PossessionPlace.Ground)ReleasePossession(item,previousPlace==PossessionPlace.Container);
         }
-        if(item.Place!=PossessionPlace.Ground){RemoveDroppedBody(item.Id);item.GroundMoving=false;}
+        if(item.Place!=PossessionPlace.Ground){RemoveDroppedBody(item.Id);item.GroundMoving=false;item.CaveSystemId=0;item.CaveFloorElevationM=0;}
         inventoryNotice="";inventoryNoticeUntil=0;inventorySelected=id;inventoryNearbyAt=0;if(inventoryOpen)RenderInventoryPreview();return true;
     }
     void RequestPossession(string id,PossessionPlace place,string bag="",int x=0,int y=0,bool rotated=false,bool autoStow=false,bool autoHand=false)
@@ -278,7 +279,7 @@ public sealed partial class LocalTerrainExplorer
                 if(!inventoryDrops.ContainsKey(item.Id))
                 {
                     TerrainHandoff.Coordinates(frame,item.Position,out double x,out double z);
-                    root.transform.localPosition=new Vector3((float)(x-originX),(float)(Ground(x,z)+item.GroundOffsetM)-.01f,(float)(z-originZ));root.transform.localRotation=Quaternion.Euler((float)item.GroundRotation.X,(float)item.GroundRotation.Y,(float)item.GroundRotation.Z);
+                    root.transform.localPosition=new Vector3((float)(x-originX),(float)(PossessionFloor(item,x,z)+item.GroundOffsetM)-.01f,(float)(z-originZ));root.transform.localRotation=Quaternion.Euler((float)item.GroundRotation.X,(float)item.GroundRotation.Y,(float)item.GroundRotation.Z);
                     if(item.GroundMoving){BeginDroppedBody(item,root,new Vector3((float)item.GroundVelocity.X,(float)item.GroundVelocity.Y,(float)item.GroundVelocity.Z));if(inventoryDrops.TryGetValue(item.Id,out var restoredDrop))restoredDrop.Body.angularVelocity=new Vector3((float)item.GroundSpin.X,(float)item.GroundSpin.Y,(float)item.GroundSpin.Z);if(item.InFlight)RegisterProjectile(item);}
                 }
             }

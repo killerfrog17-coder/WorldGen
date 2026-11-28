@@ -79,8 +79,8 @@ public sealed partial class LocalTerrainExplorer
                 WindMps=Math.Sqrt(CurrentWeather.WindEastMps*CurrentWeather.WindEastMps+CurrentWeather.WindNorthMps*CurrentWeather.WindNorthMps)*(1-canopy*.65),
                 RainMmPerHour=CurrentWeather.RainMmPerHour*(1-canopy*.75),
                 Sunlight=daylight*(1-CurrentWeather.CloudCover*.85)*(1-canopy*.8),
-                Immersed=!double.IsNaN(water)&&water-(sample.ElevationM+feetAboveGround)>.6};
-            var campShelter=BlueprintProtectionAt(at);survivalEnvironment.WindMps*=1-campShelter.Wind;survivalEnvironment.RainMmPerHour*=1-campShelter.Rain;survivalEnvironment.Sunlight*=1-campShelter.Shade;
+                Immersed=!PlayerInCave()&&!double.IsNaN(water)&&water-(sample.ElevationM+feetAboveGround)>.6};
+            var campShelter=PlayerCampProtection();survivalEnvironment.WindMps*=1-campShelter.Wind;survivalEnvironment.RainMmPerHour*=1-campShelter.Rain;survivalEnvironment.Sunlight*=1-campShelter.Shade;
         }
         survivalEnvironment.LocalHour=LocalSolarHour;survivalEnvironment.RadiantHeatC=CampWarmth();survivalEnvironment.Sleeping=campSleeping;survivalEnvironment.SleepComfort=CampRules.BedComfort(sleepingBed);
         survivalEnvironment.EffortLoad=Inventory.LoadEffort;
@@ -92,8 +92,8 @@ public sealed partial class LocalTerrainExplorer
         SurvivalRules.Advance(Vitals,campResting||campSleeping?LocalSceneDelta:dt,PlayerRules.Settings.RealMinutesPerDay,survivalEnvironment,speed,survivalSprinting);
         foreach(var fire in Camp.Objects)
         {
-            double distance=(Position-fire.Position).Length*frame.RadiusM;if(distance>.55||fire.Kind!=CampKind.Fire)continue;
-            TerrainHandoff.Coordinates(frame,fire.Position,out double fx,out double fz);double feetHeight=motion.Y-TerrainMotion.EyeHeightM-CampFloor(fx,fz);
+            double distance=(Position-fire.Position).Length*frame.RadiusM;if(distance>.55||fire.Kind!=CampKind.Fire||!PlayerCampSpace(fire))continue;
+            TerrainHandoff.Coordinates(frame,fire.Position,out double fx,out double fz);double feetHeight=motion.Y-TerrainMotion.EyeHeightM-CampObjectFloor(fire,fx,fz);
             double burn=CampRules.ContactDamagePerSecond(fire,distance,feetHeight);if(burn>0)PlayerDamageRules.Apply(Vitals,Mode,burn*dt,PlayerDeathCause.Fire);
         }
         if(Vitals.FoodExposures!=null)foreach(var exposure in Vitals.FoodExposures)

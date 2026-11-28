@@ -24,7 +24,7 @@ public sealed partial class LocalTerrainExplorer
         int signature=17;campFootprints.Clear();double today=LivingClock.CalendarDay;
         foreach(var obj in Camp.Objects)
         {
-            if(obj.Kind!=CampKind.Blueprint&&obj.Kind!=CampKind.Fire&&obj.Kind!=CampKind.Bedding||HumanDistance(obj.Position,Position)>800)continue;
+            if(obj.CaveSystemId!=0||obj.Kind!=CampKind.Blueprint&&obj.Kind!=CampKind.Fire&&obj.Kind!=CampKind.Bedding||HumanDistance(obj.Position,Position)>800)continue;
             // An observed arrival only lays out empty intentions. Vegetation
             // wears down after material-backed work, not on a calendar phase.
             if(!NpcCampHasGroundWear(obj))continue;

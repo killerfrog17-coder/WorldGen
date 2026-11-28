@@ -11,18 +11,18 @@ public sealed partial class LocalTerrainExplorer
     {
         if(!Ready||Spectating||Vitals.Incapacitated||motion.Flying||motion.Swimming||!motion.Grounded){InventoryFeedback("Lie down on dry, supported ground first.");return;}
         var water=SampleMotionWater(motion.X,motion.Z);
-        if(double.IsFinite(water.Surface)&&water.Surface>CampSurface(motion.X,motion.Z)+.02){InventoryFeedback("Choose dry ground to lie down.");return;}
+        if(!PlayerInCave()&&double.IsFinite(water.Surface)&&water.Surface>CampSurface(motion.X,motion.Z)+.02){InventoryFeedback("Choose dry ground to lie down.");return;}
         if(!rest&&SleepRules.Sleepiness(Vitals,LocalSolarHour)<12&&SurvivalActive){InventoryFeedback("You are not sleepy enough. You can still rest.");return;}
         if(rest){bed=null;CancelNpcConversation();npcWaitSocialDay=PlayerRules.SolarDays+(240+HumanHash(PlayerRules.Identity?.Person?.Id??1)%240)/(PlayerRules.Settings.RealMinutesPerDay*60);}
         if(bed!=null)
         {
-            if(!Camp.Objects.Contains(bed)||(Position-bed.Position).Length*frame.RadiusM>4){InventoryFeedback("The bedding is out of reach.");return;}
+            if(!Camp.Objects.Contains(bed)||!PlayerCampSpace(bed)||(Position-bed.Position).Length*frame.RadiusM>4){InventoryFeedback("The bedding is out of reach.");return;}
             if(!PlayerMayUseCamp(bed))WitnessPropertyUse(null,bed,true);
             TerrainHandoff.Coordinates(frame,bed.Position,out double x,out double z);
             var bedWater=SampleMotionWater(x,z);
-            if(double.IsFinite(bedWater.Surface)&&bedWater.Surface>CampSurface(x,z)+.02){InventoryFeedback("This bedding is underwater. Choose dry ground.");return;}
+            if(bed.CaveSystemId==0&&double.IsFinite(bedWater.Surface)&&bedWater.Surface>CampSurface(x,z)+.02){InventoryFeedback("This bedding is underwater. Choose dry ground.");return;}
             double platform=bed.Blueprint?.Design==CampDesign.RaisedBed?CampBlueprints.Height(bed.Blueprint)+.06:0;
-            motion.Place(x,z,CampSurface(x,z)+platform);humanPlayer.TargetYaw=humanPlayer.Yaw=(float)bed.Heading;
+            motion.Place(x,z,CampObjectFloor(bed,x,z)+platform);humanPlayer.TargetYaw=humanPlayer.Yaw=(float)bed.Heading;
         }
         CancelItemCharge();CancelWorldToolWork();PauseItemCraft(ActiveItemCraft);SetInventoryOpen(false);
         campMenu=null;campGroundMenu=campSleepMenu=false;campResting=rest;campSleeping=!rest;if(!rest){Vitals.SleepBoutSeconds=0;Vitals.LastSleepHour=LocalSolarHour;}campSleepHealth=Vitals.Health;sleepingBed=bed;waitStarted=PlayerRules.SolarDays;waitClock.Reset();waitFrame=-1;CaptureMouse();
@@ -46,7 +46,7 @@ public sealed partial class LocalTerrainExplorer
     double CampWarmth()
     {
         double heat=0;
-        foreach(var c in Camp.Objects)if(c.Kind==CampKind.Fire&&(c.Burning||c.EmberSeconds>0))
+        foreach(var c in Camp.Objects)if(c.Kind==CampKind.Fire&&PlayerCampSpace(c)&&(c.Burning||c.EmberSeconds>0))
         {double distance=(Position-c.Position).Length*frame.RadiusM;if(distance<12)heat+=CampRules.RadiantWarmth(c,distance);}
         return Math.Min(50,heat);
     }

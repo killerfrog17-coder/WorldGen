@@ -48,7 +48,7 @@ public sealed partial class WorldGenRuntime
             if(session.HasPlayer)
             {
                 foreach(var item in session.Inventory.Items.Where(i=>i.Place!=PossessionPlace.Container&&session.Inventory.Carried(i)))
-                {item.Place=PossessionPlace.Ground;item.Position=session.PlayerPosition;item.InFlight=item.GroundMoving=false;item.GroundOffsetM=0;}
+                {item.Place=PossessionPlace.Ground;item.Position=session.PlayerPosition;item.InFlight=item.GroundMoving=false;item.GroundOffsetM=0;item.CaveSystemId=session.CaveSystemId;item.CaveFloorElevationM=session.CaveSystemId==0?0:session.CaveEyeElevationM-session.HeightAboveGround;}
                 if(session.Identity!=null)
                 {
                     var memory=session.Humans.People.FirstOrDefault(p=>p.Person==session.Identity.Person.Id);

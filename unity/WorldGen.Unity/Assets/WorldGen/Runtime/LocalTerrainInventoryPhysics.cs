@@ -95,13 +95,15 @@ public sealed partial class LocalTerrainExplorer
         // A view item is already in front of the camera; a worn bag falls behind.
         var position=root.transform.localPosition;
         item.Position=frame.Position(position.x+originX,position.z+originZ);
-        item.GroundOffsetM=position.y+.01-Ground(position.x+originX,position.z+originZ);
+        StampPossessionInterior(item,position.x+originX,position.z+originZ,position.y,true);
+        item.GroundOffsetM=position.y+.01-PossessionFloor(item,position.x+originX,position.z+originZ);
         item.GroundRotation=new V(root.transform.localEulerAngles.x,root.transform.localEulerAngles.y,root.transform.localEulerAngles.z);
         item.GroundMoving=true;
         BeginDroppedBody(item,root,view.transform.forward*.35f);
     }
     void BeginDroppedBody(Possession item,GameObject root,Vector3 velocity)
     {
+        if(!CaveItemPhysicsReady(item))return;
         long timing=recordThrowTiming?System.Diagnostics.Stopwatch.GetTimestamp():0;
         if(inventoryDrops.TryGetValue(item.Id,out var existing))
         {if(existing.Body!=null&&existing.Collider!=null)return;RemoveDroppedBody(item.Id);}
@@ -127,7 +129,7 @@ public sealed partial class LocalTerrainExplorer
         inventoryDrops.Add(item.Id,new DroppedPossession{Item=item,Body=body,Collider=collider});
         var contact=root.GetComponent<WorldGenProjectileContact>();if(contact==null)contact=root.AddComponent<WorldGenProjectileContact>();contact.Owner=this;contact.ItemId=item.Id;
         ThrowTiming("body rigid setup",ref timing);
-        EnsureDropFloors(root.transform.localPosition,Mathf.Max((float)item.WidthM,(float)item.HeightM));ThrowTiming("body floor meshes",ref timing);Physics.SyncTransforms();ThrowTiming("body physics sync",ref timing);
+        if(item.CaveSystemId==0)EnsureDropFloors(root.transform.localPosition,Mathf.Max((float)item.WidthM,(float)item.HeightM));ThrowTiming("body floor meshes",ref timing);Physics.SyncTransforms();ThrowTiming("body physics sync",ref timing);
     }
     void CaptureInventoryPhysics()
     {
@@ -145,7 +147,8 @@ public sealed partial class LocalTerrainExplorer
         if(frame==null||drop.Body==null)return;
         var position=transform.InverseTransformPoint(drop.Body.position);
         drop.Item.Position=frame.Position(position.x+originX,position.z+originZ);
-        drop.Item.GroundOffsetM=position.y+.01-Ground(position.x+originX,position.z+originZ);
+        StampPossessionInterior(drop.Item,position.x+originX,position.z+originZ,position.y);
+        drop.Item.GroundOffsetM=position.y+.01-PossessionFloor(drop.Item,position.x+originX,position.z+originZ);
         var rotation=(Quaternion.Inverse(transform.rotation)*drop.Body.rotation).eulerAngles;
         drop.Item.GroundRotation=new V(rotation.x,rotation.y,rotation.z);
         var velocity=drop.Paused?drop.Velocity:drop.Body.linearVelocity;var spin=drop.Paused?drop.Spin:drop.Body.angularVelocity;
@@ -193,7 +196,7 @@ public sealed partial class LocalTerrainExplorer
                 if(pause){drop.Velocity=body.linearVelocity;drop.Spin=body.angularVelocity;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;}
                 else {body.isKinematic=false;body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;body.linearVelocity=drop.Velocity;body.angularVelocity=drop.Spin;}
             }
-            EnsureDropFloors(transform.InverseTransformPoint(body.position),Mathf.Max((float)drop.Item.WidthM,(float)drop.Item.HeightM),used);
+            if(drop.Item.CaveSystemId==0)EnsureDropFloors(transform.InverseTransformPoint(body.position),Mathf.Max((float)drop.Item.WidthM,(float)drop.Item.HeightM),used);
             if(pause)continue;
             bool quiet=body.IsSleeping()||body.linearVelocity.sqrMagnitude<.0025f&&body.angularVelocity.sqrMagnitude<.04f;
             drop.Quiet=quiet?drop.Quiet+Time.unscaledDeltaTime:0;

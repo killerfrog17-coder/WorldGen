@@ -17,18 +17,18 @@ public sealed partial class LocalTerrainExplorer
         double wind=Math.Sqrt(CurrentWeather.WindEastMps*CurrentWeather.WindEastMps+CurrentWeather.WindNorthMps*CurrentWeather.WindNorthMps);
         foreach(var p in Inventory.Items)if(PortableFire.Item(p))
         {
-            var cover=BlueprintProtectionAt(Inventory.Carried(p)?Position:p.Position);
+            var cover=PossessionProtection(p,Inventory.Carried(p));
             PortableFire.Advance(p,PlayerRules.SolarDays,CurrentWeather.RainMmPerHour*(1-cover.Rain),wind*(1-cover.Wind),p.Place==PossessionPlace.Container);
-            if(PortableFire.Burning(p)&&Inventory.Carried(p)&&motion.Swimming&&SampleMotionWater(motion.X,motion.Z).Surface>view.transform.localPosition.y+.15)PortableFire.Quench(p);
+            if(PortableFire.Burning(p)&&Inventory.Carried(p)&&!PlayerInCave()&&motion.Swimming&&SampleMotionWater(motion.X,motion.Z).Surface>view.transform.localPosition.y+.15)PortableFire.Quench(p);
         }
         foreach(var root in portableFireRoots.Keys.ToArray())
         {
             if(root==null){portableFireRoots.Remove(root);portableFlames.Remove(root);continue;}
             var p=portableFireRoots[root];
-            if(Inventory.Find(p.Id)!=p){var cover=BlueprintProtectionAt(p.Position);PortableFire.Advance(p,PlayerRules.SolarDays,CurrentWeather.RainMmPerHour*(1-cover.Rain),wind*(1-cover.Wind),p.Place==PossessionPlace.Container);}if(root.layer==30&&root.activeInHierarchy&&PortableFire.Burning(p))
+            if(Inventory.Find(p.Id)!=p){var cover=PossessionProtection(p);PortableFire.Advance(p,PlayerRules.SolarDays,CurrentWeather.RainMmPerHour*(1-cover.Rain),wind*(1-cover.Wind),p.Place==PossessionPlace.Container);}if(root.layer==30&&root.activeInHierarchy&&PortableFire.Burning(p))
             {
                 var tip=transform.InverseTransformPoint(root.transform.TransformPoint(Vector3.up*.9f));var water=SampleMotionWater(tip.x+originX,tip.z+originZ);
-                if(double.IsFinite(water.Surface)&&tip.y<water.Surface-.03)PortableFire.Quench(p);
+                if(!(Inventory.Find(p.Id)==p&&Inventory.Carried(p)?PlayerInCave():p.CaveSystemId!=0)&&double.IsFinite(water.Surface)&&tip.y<water.Surface-.03)PortableFire.Quench(p);
             }
             RefreshPortableFlame(root,p);
         }

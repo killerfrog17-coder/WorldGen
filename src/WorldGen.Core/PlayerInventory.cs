@@ -30,6 +30,8 @@ namespace WorldGen.Core
         public double WidthM=.1,HeightM=.1,DepthM=.1,MassKg=.5;
         public V Position,Tint=new V(.6,.6,.6);
         [System.Runtime.Serialization.OptionalField] public double GroundOffsetM;
+        [System.Runtime.Serialization.OptionalField] public ulong CaveSystemId;
+        [System.Runtime.Serialization.OptionalField] public double CaveFloorElevationM;
         [System.Runtime.Serialization.OptionalField] public bool GroundMoving;
         [System.Runtime.Serialization.OptionalField] public V GroundRotation;
         [System.Runtime.Serialization.OptionalField] public V GroundVelocity,GroundSpin;
@@ -196,6 +198,7 @@ namespace WorldGen.Core
                 if(!Finite(item.PigmentColour.Length)||item.PigmentColour.X<0||item.PigmentColour.Y<0||item.PigmentColour.Z<0||item.PigmentColour.X>1||item.PigmentColour.Y>1||item.PigmentColour.Z>1||!Finite(item.ProcessSolarDays)||item.ProcessSolarDays<0||!Finite(item.DryingSeconds)||item.DryingSeconds<0||item.CampOwner!=null&&item.CampOwner.Length>80)throw new ArgumentException("Invalid stored food or camp ownership.");
                 if(!Finite(item.WoodStraightness)||item.WoodStraightness<0||item.WoodStraightness>1||!Finite(item.WoodSoundness)||item.WoodSoundness<0||item.WoodSoundness>1)throw new ArgumentException("Invalid wood traits.");
                 if(!Finite(item.GroundVelocity.Length)||!Finite(item.GroundSpin.Length)||!Finite(item.AttachedLocalPoint.Length)||!Finite(item.AttachedDirection.Length)||item.AttachedBone<0||item.AttachedBone>=128||item.AttachedHuman<0)throw new ArgumentException("Invalid projectile pose.");
+                if(!Finite(item.CaveFloorElevationM)||Math.Abs(item.CaveFloorElevationM)>1e7)throw new ArgumentException("Invalid dropped item cave elevation.");
                 if(!Finite(item.GroundOffsetM)||Math.Abs(item.GroundOffsetM)>1e7||!Finite(item.GroundRotation.X)||!Finite(item.GroundRotation.Y)||!Finite(item.GroundRotation.Z))throw new ArgumentException("Invalid dropped item pose.");
                 if(item.NaturalId!=0&&!natural.Add(item.NaturalId))throw new ArgumentException("Duplicate natural item.");
                 if(item.NaturalId!=0&&!CollectedNatural.Contains(item.NaturalId))throw new ArgumentException("Missing collected ground identity.");

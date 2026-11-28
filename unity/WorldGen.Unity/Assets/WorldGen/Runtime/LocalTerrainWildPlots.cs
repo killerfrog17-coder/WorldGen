@@ -29,6 +29,7 @@ public sealed partial class LocalTerrainExplorer
     }
     string PlayerWildPlantReason(Possession propagule)
     {
+        if(PlayerInCave())return "Wild plants need daylight; choose ground outside the cave.";
         if(!WildPlantPatches.Viable(propagule))return "Plant fresh whole gathered roots or seeded berries; cooked, dried and processed foods cannot establish a stand.";
         if(HeightAboveGround>3||!CampGround(out var point,out _,true))return "Stand nearby and look at reachable ground.";
         if(WildPatchTool()==null)return "Bring a usable digging stick to loosen small planting pockets.";

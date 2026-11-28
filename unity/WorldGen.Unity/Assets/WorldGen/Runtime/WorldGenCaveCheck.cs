@@ -17,9 +17,11 @@ public sealed partial class LocalTerrainExplorer
         void Check(bool ok,string message){if(!ok)throw new InvalidOperationException("CAVE "+message);report.Add("PASS "+message);Debug.Log("CAVE PASS "+message);}
         Application.targetFrameRate=60;Directory.CreateDirectory(output);
         npcModel??=new NpcModelClient();npcModel.Config.Enabled=false;
+        TerrainMapViewport.Degrees(Position,out double fixtureLat,out double fixtureLon);Debug.Log("CAVE FIXTURE seed="+sourceWorld.Recipe.Seed+" scale="+HorizontalScale+" modelScale="+terrain.HorizontalScale+" radius="+frame.RadiusM+" lat="+fixtureLat+" lon="+fixtureLon);
         double until=Time.unscaledTimeAsDouble+120;
         while((!InitialViewReady||!caveResidents.Values.Any(c=>c.Published))&&Time.unscaledTimeAsDouble<until)yield return null;
         Check(InitialViewReady,"Initial terrain and the requested underground restore are ready");
+        File.WriteAllText(Path.Combine(output,"cave-fixture.txt"),"seed="+sourceWorld.Recipe.Seed+" scale="+HorizontalScale+" modelScale="+terrain.HorizontalScale+" radius="+frame.RadiusM+" lat="+fixtureLat+" lon="+fixtureLon+"\n"+CaveDebug+" survey="+caveSurvey?.Status+"\nids="+string.Join(",",caveDescriptors.Keys));
         var resident=caveResidents.Values.FirstOrDefault(c=>c.Published&&c.Source.Id==13834853544933457664UL)??caveResidents.Values.FirstOrDefault(c=>c.Published);
         Check(resident!=null,"A naturally admitted limestone cave has an actual published shell");var cave=resident.Source;
         Check(resident.Root.activeSelf&&resident.Root.GetComponentsInChildren<MeshCollider>().Length==cave.Sections.Length&&Shader.GetGlobalInt("_WorldGenCaveCutCount")>0,"Rock, physical shell and the three-dimensional terrain mouth publish together");

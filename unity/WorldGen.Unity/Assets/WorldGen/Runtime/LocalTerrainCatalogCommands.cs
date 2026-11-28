@@ -7,13 +7,13 @@ using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
-    sealed class NaturalLandmark {public string Name;public V Point,Focus;public double FocusM;}
+    sealed class NaturalLandmark {public string Name;public V Point,Focus;public double FocusM;public LocalCaveSystem Cave;}
     Task<NaturalLandmark> landmarkSearch;int landmarkGeneration;
-    const string LandmarkUsage="/landmark volcano | waterfall | canyon | glacial | fjord | outcrop | dome | karst | shore | mangrove | barchans";
+    const string LandmarkUsage="/landmark volcano | waterfall | canyon | cave | glacial | fjord | outcrop | dome | karst | shore | mangrove | barchans";
     PlayCommandResult ExecuteLandmark(string[] words)
     {
         if(words.Length!=2)return new PlayCommandResult(words.Length==1,LandmarkUsage);
-        string kind=words[1].ToLowerInvariant();if(!new[]{"volcano","waterfall","canyon","glacial","fjord","outcrop","dome","karst","shore","mangrove","barchans"}.Contains(kind))return new PlayCommandResult(false,LandmarkUsage);
+        string kind=words[1].ToLowerInvariant();if(!new[]{"volcano","waterfall","canyon","cave","glacial","fjord","outcrop","dome","karst","shore","mangrove","barchans"}.Contains(kind))return new PlayCommandResult(false,LandmarkUsage);
         if(!Ready||sourceWorld==null)return new PlayCommandResult(false,"Terrain is not ready yet.");
         if(landmarkSearch!=null)return new PlayCommandResult(false,"A landmark search is already running.");
         var model=terrain;var world=sourceWorld;double scale=HorizontalScale;landmarkGeneration=generation;
@@ -23,6 +23,16 @@ public sealed partial class LocalTerrainExplorer
     static NaturalLandmark FindNaturalLandmark(LocalTerrain model,World world,double scale,string kind)
     {
         double radius=model.RadiusM*scale;
+        if(kind=="cave")
+        {
+            var caves=new LocalCaveSystems(world,model);
+            foreach(var reach in model.Amplification.Canyons.Reaches.OrderByDescending(r=>r.Relief).Take(32))
+            {
+                var found=caves.Survey((reach.A+reach.B).Unit,4000).FirstOrDefault();if(found==null)continue;
+                return new NaturalLandmark{Name="Natural limestone cave",Point=found.Entrance,Focus=found.Sections[0].End,FocusM=found.Sections[0].EndFloorM+1.3,Cave=found};
+            }
+            return null;
+        }
         NaturalLandmark Site(string name,V point,V focus,double? level=null)
         {
             var ground=model.Patch(point,2000/scale).Sample(point);if(ground.Underwater)return null;
@@ -104,6 +114,8 @@ public sealed partial class LocalTerrainExplorer
         if(search.IsFaulted){PostExplorerChat("Landmark search: "+search.Exception.GetBaseException().Message,true);return;}
         var site=search.Result;if(site==null){PostExplorerChat("No suitable example found by this search.",true);return;}
         Teleport(site.Point);motion.Y=Ground(0,0)+TerrainMotion.EyeHeightM;motion.VerticalSpeed=0;motion.Grounded=!motion.Flying;survivalEnvironmentAt=0;
+        if(site.Cave!=null)
+        {caveDescriptors[site.Cave.Id]=site.Cave;caveRestoreId=site.Cave.Id;caveRestoreEntrance=site.Cave.Entrance;caveRestoreEye=site.Cave.EntranceFloorM+TerrainMotion.EyeHeightM;caveRestorePending=true;}
         TerrainHandoff.Coordinates(frame,site.Focus,out double x,out double z);double y=frame.SurfaceY(site.Focus,site.FocusM);
         heading=(float)(Math.Atan2(x,z)*180/Math.PI);pitch=(float)Math.Max(-65,Math.Min(65,-Math.Atan2(y-motion.Y,Math.Sqrt(x*x+z*z))*180/Math.PI));
         UpdateCamera();PostExplorerChat(site.Name+". Surrounding terrain is loading.");

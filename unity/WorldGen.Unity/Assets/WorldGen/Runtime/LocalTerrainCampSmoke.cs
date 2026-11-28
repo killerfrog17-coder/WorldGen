@@ -17,10 +17,10 @@ public sealed partial class LocalTerrainExplorer
         var renderer=root.GetComponent<ParticleSystemRenderer>();renderer.sharedMaterial=campSmokeMaterial;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;
         UpdateCampSmoke(smoke);smoke.Play();return smoke;
     }
-    void UpdateCampSmoke(ParticleSystem smoke)
+    void UpdateCampSmoke(ParticleSystem smoke,bool sheltered=false)
     {
         if(smoke==null)return;var velocity=smoke.velocityOverLifetime;velocity.enabled=true;velocity.space=ParticleSystemSimulationSpace.World;
-        float east=(float)CurrentWeather.WindEastMps*.09f,north=(float)CurrentWeather.WindNorthMps*.09f;
+        float east=sheltered?0:(float)CurrentWeather.WindEastMps*.09f,north=sheltered?0:(float)CurrentWeather.WindNorthMps*.09f;
         velocity.x=east;velocity.y=.55f;velocity.z=north;
         if(paused&&smoke.isPlaying)smoke.Pause();else if(!paused&&smoke.isPaused)smoke.Play();
     }

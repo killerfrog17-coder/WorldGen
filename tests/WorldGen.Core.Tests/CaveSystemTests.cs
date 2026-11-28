@@ -24,6 +24,11 @@ static class CaveSystemTests
         var session=new PlaySession{HasPlayer=true,PlayerPosition=origin,CaveSystemId=cave.Id,CaveEntrancePosition=cave.Entrance,CaveEyeElevationM=-55.7,HeightAboveGround=0};session.Validate();
         var loaded=WorldJson.Read<PlaySession>(WorldJson.Write(session));loaded.Validate();
         check(loaded.CaveSystemId==session.CaveSystemId&&loaded.CaveEyeElevationM==session.CaveEyeElevationM,"Current saves retain a signed absolute underground eye elevation independently of surface clearance.");
+        var bed=new CampObject{Kind=CampKind.Bedding,Position=origin,CaveSystemId=cave.Id,CaveFloorElevationM=-57.35};bed.Materials.Add(new Possession{Id="cave-test-bedding-grass",Kind=PossessionKind.DryGrass,Position=origin});
+        var loose=new Possession{Id="cave-test-loose",Kind=PossessionKind.SmallRock,Position=origin,CaveSystemId=cave.Id,CaveFloorElevationM=-57.35};session.Camp.Objects.Add(bed);session.Inventory.Items.Add(loose);
+        var localSave=WorldJson.Read<PlaySession>(WorldJson.Write(session.Copy()));localSave.Validate();
+        check(localSave.Camp.Objects.Single().CaveSystemId==cave.Id&&localSave.Camp.Objects.Single().CaveFloorElevationM==-57.35,"Copied and saved bedding retains its own underground floor independently of the current player space.");
+        check(localSave.Inventory.Find(loose.Id).CaveSystemId==cave.Id&&localSave.Inventory.Find(loose.Id).CaveFloorElevationM==-57.35,"Copied and saved loose stock retains its own underground floor.");
         foreach(var section in cave.Sections)
         {
             check(section.WidthAt(.5)<9&&section.HeightAt(.5)<5&&section.WidthM>=2.5,"Natural chambers and passages remain modest rather than fantasy halls.");

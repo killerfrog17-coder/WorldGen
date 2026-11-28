@@ -59,6 +59,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void BeginBlueprint(CampDesign design)
     {
+        if(PlayerInCave()){InventoryFeedback("Cave construction currently supports hearths and loose bedding only.");return;}
         CancelBlueprintPlacement();CancelCampPlacement();CancelWorldToolWork();CancelBlueprintWork();CancelItemCharge();PauseItemCraft(ActiveItemCraft);
         campPlansOpen=false;campMenu=null;SetInventoryOpen(false);blueprintPlacement=CampBlueprints.Create(design,2,design==CampDesign.ReedRaft?3:2,design==CampDesign.SkinBoat?CampCover.Hide:blueprintCover,blueprintStore);blueprintYaw=heading+(CampBlueprints.Round(design)?180:0);blueprintAnchored=false;CaptureMouse();UpdateBlueprintPlacement();
     }

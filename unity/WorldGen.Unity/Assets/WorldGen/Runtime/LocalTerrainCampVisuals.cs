@@ -19,7 +19,7 @@ public sealed partial class LocalTerrainExplorer
         int count=0;
         foreach(var c in Camp.Objects)
         {
-            if(c.Kind!=CampKind.Fire||!(c.FirePowerKw>0))continue;
+            if(c.Kind!=CampKind.Fire||!PlayerCampSpace(c)||!(c.FirePowerKw>0))continue;
             double distance=(c.Position-Position).Length;
             if(distance*frame.RadiusM>18)continue;
             int at=count;
@@ -38,7 +38,7 @@ public sealed partial class LocalTerrainExplorer
         if(c.Kind==CampKind.FrameWood)return FrameRotation(c);
         var yaw=Quaternion.Euler(0,(float)c.Heading,0);if(c.Kind!=CampKind.Bedding)return yaw;
         TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);
-        var normal=new Vector3((float)(CampSurface(x-.5,z)-CampSurface(x+.5,z)),1,(float)(CampSurface(x,z-.5)-CampSurface(x,z+.5))).normalized;
+        var normal=new Vector3((float)(CampObjectFloor(c,x-.5,z)-CampObjectFloor(c,x+.5,z)),1,(float)(CampObjectFloor(c,x,z-.5)-CampObjectFloor(c,x,z+.5))).normalized;
         return Quaternion.FromToRotation(Vector3.up,normal)*yaw;
     }
     void BindCampLights(Camera camera)
@@ -48,7 +48,7 @@ public sealed partial class LocalTerrainExplorer
         for(int i=0,count=SelectCampLights();i<count;i++)
         {
             var c=nearestCampFires[i];
-            TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);var p=transform.TransformPoint(new Vector3((float)(x-originX),(float)CampSurface(x,z)+.45f,(float)(z-originZ)));
+            TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);var p=transform.TransformPoint(new Vector3((float)(x-originX),(float)CampObjectFloor(c,x,z)+.45f,(float)(z-originZ)));
             campLightPositions[campLightCount]=new Vector4(p.x,p.y,p.z,81);float intensity=(float)c.FirePowerKw*3*Mathf.Lerp(1,.08f,(float)(SkyFrame?.Daylight??0))*(.94f+.06f*Mathf.Sin(Time.time*13.7f));campLightColours[campLightCount]=new Vector4(intensity,intensity*.34f,intensity*.075f,1);if(++campLightCount==4)break;
         }
         if(camera==view&&!campLightTestOff)campLightCount=AddPortableFireLights(campLightCount);
@@ -81,7 +81,7 @@ public sealed partial class LocalTerrainExplorer
             if(!near){InvalidateCampVisual(c);continue;}
             double elapsed=Math.Max(0,Camp.SimulatedSeconds-c.LastSimulatedSeconds);c.LastSimulatedSeconds=Camp.SimulatedSeconds;
             if(c.Kind==CampKind.WildPlantPatch)WildPlantPatches.Advance(c,LivingClock.CalendarDay);
-            if(!paused){var shelter=BlueprintProtectionAt(c.Position);CampRules.Advance(c,elapsed,CurrentWeather.RainMmPerHour*(1-shelter.Rain),CurrentWeather.Humidity,Math.Sqrt(CurrentWeather.WindEastMps*CurrentWeather.WindEastMps+CurrentWeather.WindNorthMps*CurrentWeather.WindNorthMps)*(1-shelter.Wind),SkyFrame?.Daylight??0);if(IsBlueprint(c))UpdateBlueprintContents(c,elapsed);}
+            if(!paused){var shelter=CampObjectProtection(c);CampRules.Advance(c,elapsed,CurrentWeather.RainMmPerHour*(1-shelter.Rain),CurrentWeather.Humidity,Math.Sqrt(CurrentWeather.WindEastMps*CurrentWeather.WindEastMps+CurrentWeather.WindNorthMps*CurrentWeather.WindNorthMps)*(1-shelter.Wind),SkyFrame?.Daylight??0);if(IsBlueprint(c))UpdateBlueprintContents(c,elapsed);}
             int foodState=IsBlueprint(c)?BlueprintContentsState(c):CampFoodState(c);
             if(campVisuals.TryGetValue(c.Id,out var old)&&(Math.Abs(old.Mass-c.MassKg)>.08||old.Burning!=c.Burning||old.Glowing!=(c.EmberSeconds>0)||old.Embed!=c.EmbedM||old.FoodState!=foodState)){InvalidateCampVisual(c);}
             if(!campVisuals.TryGetValue(c.Id,out var v))
@@ -90,13 +90,13 @@ public sealed partial class LocalTerrainExplorer
                 v=CreateCampVisual(c);campVisuals.Add(c.Id,v);if(c.NpcGroup!=0)npcVisualsAdded++;
             }
             TerrainHandoff.Coordinates(frame,c.Position,out double x,out double z);double visible=VisibleGround(x,z,double.NaN,out int level);float floor=(float)(PrimitiveWatercraft.Boat(c)?WatercraftFloor(c,x,z):double.IsNaN(visible)?Ground(x,z):visible);
-            if(!IsBlueprint(c))floor=(float)ExcavatedGround(x,z,floor);
+            if(c.CaveSystemId!=0)floor=(float)CampObjectFloor(c,x,z);else if(!IsBlueprint(c))floor=(float)ExcavatedGround(x,z,floor);
             if(v.GroundLevel!=level){v.SurfaceRotation=CampSurfaceRotation(c);v.GroundLevel=level;}
             if(c.Kind==CampKind.FrameWood)v.SurfaceRotation=FrameRotation(c);
             if(PrimitiveWatercraft.Boat(c))v.SurfaceRotation=Quaternion.Euler(0,(float)c.Heading,0);
             v.Root.transform.localPosition=new Vector3((float)(x-originX),floor+(c.Kind==CampKind.FrameWood?(float)c.FrameHeightM:0),(float)(z-originZ));v.Root.transform.localRotation=v.SurfaceRotation;
             UpdateCampVoice(c,v);
-            UpdateCampSmoke(v.Smoke);
+            UpdateCampSmoke(v.Smoke,c.CaveSystemId!=0);
             if(c.Kind==CampKind.Fire)
             {
                 float strength=Mathf.Clamp01((float)c.FirePowerKw/3);
