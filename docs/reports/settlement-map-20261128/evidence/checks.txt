@@ -1,0 +1,9 @@
+PASS Ordinary saved regional history and terrain map load
+PASS Live regional map publishes permanent settlements instead of clearing them
+PASS Rendered marker matches the actual local village query
+PASS Settlement home projects inside the actual map viewport
+PASS World heading advances beyond Paleolithic for the developed history
+PASS Village selection retains its actual home as the play-entry location
+PASS Map selection panel displays this specific village and population
+PASS Detailed capture centers the selected village inside the actual camera viewport
+PASS Pausing retains the settlement display and data

@@ -1,0 +1,80 @@
+PASS Unmodified regional history projects actual permanent village markers
+PASS Villages do not acquire invented states or capitals
+PASS Procedural settlement identities are unique
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Overview shows a real largest village in each settled district
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Neolithic/Copper regional history advances the broad era without a legacy state ledger
+PASS World heading displays actual regional development
+PASS Technology map distinguishes established food production
+PASS Civilizations map identifies developed communities rather than only human presence
+PASS Permanent village residents are not described as mobile camps
+PASS Map queries create no authoritative per-village simulation ledger or other world mutations

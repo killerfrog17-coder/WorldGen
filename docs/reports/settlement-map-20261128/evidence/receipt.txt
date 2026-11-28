@@ -1,0 +1,9 @@
+Era: Copper Age
+Year: 200000
+Settlements: 9921
+Overview markers: 29
+Village: Bil himkyn · Quyes
+Population: 200
+Cohort/ordinal: 176/42
+Band: 760209211435
+Functional map/UI review capped60; not an isolated FPS measurement.

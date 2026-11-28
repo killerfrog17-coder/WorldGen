@@ -1,0 +1,45 @@
+﻿{
+    "Target":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-a\\WorldGen.exe",
+    "WorkingDirectory":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-a",
+    "Arguments":  "",
+    "Icon":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-a\\WorldGen.exe,0",
+    "SourceCommit":  "9a9d22e24580ce97ca49d9a36fc88d41574003a7",
+    "PackedAssetsBaseline":  "Full d50c8f68",
+    "Build":  {
+                  "BuiltUtc":  "2026-11-28T20:19:35.3460364Z",
+                  "SourceCommit":  "9a9d22e24580ce97ca49d9a36fc88d41574003a7",
+                  "SourceChanges":  [
+
+                                    ],
+                  "Backend":  "Mono",
+                  "Development":  false,
+                  "ScriptsOnly":  true,
+                  "Inputs":  [
+                                 {
+                                     "Assembly":  "WorldGen.Core",
+                                     "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Core.dll",
+                                     "Sha256":  "22c89089ad2a0b9df6b5fb5e2f26eb50079a209b33fe3a2764f226f2c8807f5d"
+                                 },
+                                 {
+                                     "Assembly":  "WorldGen.Serialization",
+                                     "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Serialization.dll",
+                                     "Sha256":  "25d211d72120d513a3416601f215109e258d3029cd4f36321b0cc66f3e88b996"
+                                 },
+                                 {
+                                     "Assembly":  "WorldGen.Presentation",
+                                     "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\WorldGen.Presentation.dll",
+                                     "Sha256":  "ce0721504479c0d5ba3fec6813906653010aa29cfd8c603446c5e989a23fa26d"
+                                 },
+                                 {
+                                     "Assembly":  "DelaunatorSharp",
+                                     "Path":  "C:\\Users\\kille\\Desktop\\WorldGen\\unity\\WorldGen.Unity\\Assets\\Plugins\\WorldGen\\DelaunatorSharp.dll",
+                                     "Sha256":  "7ec621c554d7dc696dd7638b5eed835ea973548f18e478961d3692563689389e"
+                                 }
+                             ],
+                  "TerrainWorkerSha256":  "1b9ff97362cbb3caa90230266b255dacd30673c21209b550894d152f515afa29"
+              },
+    "NativeExit":  0,
+    "Review":  "native-v3",
+    "Scope":  "Permanent regional settlement projection, selection and era/map display; no per-village history simulation",
+    "Performance":  "Cold Core data projection only; native capped60 functional review, no isolated FPS claim"
+}

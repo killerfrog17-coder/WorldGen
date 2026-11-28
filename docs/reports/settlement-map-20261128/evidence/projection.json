@@ -1,0 +1,165 @@
+{
+  "year": 200000,
+  "frontier": "CopperAge",
+  "settlements": 9921,
+  "overview": 29,
+  "projectionMilliseconds": 70.3769,
+  "samples": [
+    {
+      "Name": "Bil himkyn \u00B7 Quyes",
+      "Population": 200,
+      "Cell": 165658,
+      "Band": 760209211435,
+      "Cohort": 176,
+      "Ordinal": 42,
+      "position": [
+        -0.11484194,
+        -0.744817414,
+        0.657311456
+      ]
+    },
+    {
+      "Name": "Sem gre \u00B7 Vatkoli",
+      "Population": 200,
+      "Cell": 146714,
+      "Band": 1288490188802,
+      "Cohort": 299,
+      "Ordinal": 1,
+      "position": [
+        0.061143145,
+        -0.882100992,
+        0.467075321
+      ]
+    },
+    {
+      "Name": "Khur talma \u00B7 Zyryng",
+      "Population": 194,
+      "Cell": 30552,
+      "Band": 30064771506,
+      "Cohort": 6,
+      "Ordinal": 433,
+      "position": [
+        0.330208133,
+        -0.638849042,
+        -0.69486293
+      ]
+    },
+    {
+      "Name": "Mi ka \u00B7 Neme",
+      "Population": 171,
+      "Cell": 147468,
+      "Band": 1232655613955,
+      "Cohort": 286,
+      "Ordinal": 2,
+      "position": [
+        0.076328431,
+        -0.876006851,
+        0.476220503
+      ]
+    },
+    {
+      "Name": "Ve dinzek \u00B7 Retes",
+      "Population": 170,
+      "Cell": 146803,
+      "Band": 682899800076,
+      "Cohort": 158,
+      "Ordinal": 11,
+      "position": [
+        0.035062637,
+        -0.882971448,
+        0.468115406
+      ]
+    },
+    {
+      "Name": "Rim tar \u00B7 Tumthubthos",
+      "Population": 166,
+      "Cell": 148256,
+      "Band": 687194767378,
+      "Cohort": 159,
+      "Ordinal": 17,
+      "position": [
+        0.016446188,
+        -0.875243967,
+        0.483402029
+      ]
+    },
+    {
+      "Name": "Zi sila \u00B7 Ledengy",
+      "Population": 165,
+      "Cell": 152094,
+      "Band": 661424963980,
+      "Cohort": 153,
+      "Ordinal": 395,
+      "position": [
+        -0.062654071,
+        -0.851335774,
+        0.520866459
+      ]
+    },
+    {
+      "Name": "Kem ruwe \u00B7 Sipo",
+      "Population": 158,
+      "Cell": 159579,
+      "Band": 768799146010,
+      "Cohort": 178,
+      "Ordinal": 25,
+      "position": [
+        0.020024027,
+        -0.803692309,
+        0.594708088
+      ]
+    },
+    {
+      "Name": "Qor sin \u00B7 Khlathozhir",
+      "Population": 153,
+      "Cell": 149120,
+      "Band": 717259538439,
+      "Cohort": 166,
+      "Ordinal": 6,
+      "position": [
+        0.119206969,
+        -0.863268576,
+        0.490466171
+      ]
+    },
+    {
+      "Name": "Ngas cen \u00B7 Thutsu",
+      "Population": 152,
+      "Cell": 25439,
+      "Band": 1657857376257,
+      "Cohort": 385,
+      "Ordinal": 0,
+      "position": [
+        0.332701918,
+        -0.578303663,
+        -0.744898858
+      ]
+    },
+    {
+      "Name": "Yal ku \u00B7 Wynox",
+      "Population": 150,
+      "Cell": 145871,
+      "Band": 987842478083,
+      "Cohort": 229,
+      "Ordinal": 2,
+      "position": [
+        0.077579166,
+        -0.884812535,
+        0.459443415
+      ]
+    },
+    {
+      "Name": "Ne wapeqlyl \u00B7 Voddodkheng",
+      "Population": 149,
+      "Cell": 145816,
+      "Band": 1116691496963,
+      "Cohort": 259,
+      "Ordinal": 2,
+      "position": [
+        0.033199893,
+        -0.88835804,
+        0.457949516
+      ]
+    }
+  ]
+}
