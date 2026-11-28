@@ -57,7 +57,11 @@ namespace WorldGen.Presentation
         public static GeographicMapKey[] Plan(double west,double east,double south,double north,int pixels)
         {
             double span=Math.Max(1e-9,Math.Min(360,east-west));
-            int level=Math.Max(0,Math.Min(18,(int)Math.Ceiling(Math.Log(180*pixels/(span*256),2))));
+            int level=Math.Max(0,Math.Min(18,(int)Math.Floor(Math.Log(180*pixels/(span*256),2))));
+            // Bound requested fine coverage, including border tiles, to the GPU
+            // publication budget. Resolution depends on view span, not pan position.
+            double latSpan=Math.Max(0,Math.Min(90,north)-Math.Max(-90,south));
+            while(level>0&&(Math.Ceiling(span/(180/(double)(1<<level)))+1)*(Math.Ceiling(latSpan/(180/(double)(1<<level)))+1)>32)level--;
             var result=new List<GeographicMapKey>();var used=new HashSet<GeographicMapKey>();
             // Always retain parents; a camera move cannot erase completed detail.
             for(int z=level;z>=0;z--)

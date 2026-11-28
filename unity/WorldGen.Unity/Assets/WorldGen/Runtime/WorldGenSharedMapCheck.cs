@@ -20,14 +20,14 @@ public sealed partial class WorldGenRuntime
         IEnumerator Shot(string name){yield return new WaitForEndOfFrame();var image=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,name+".png"),image.EncodeToPNG());Destroy(image);}
         IEnumerator Detail()
         {
-            double end=Time.realtimeSinceStartupAsDouble+45;yield return null;
+            double started=Time.realtimeSinceStartupAsDouble,end=started+45;yield return null;
             while(Time.realtimeSinceStartupAsDouble<end)
             {
                 if(geographicWanted.Length>0&&geographicWanted.Where(k=>k.Level==geographicWanted[0].Level).All(geographicSlots.ContainsKey))break;
                 yield return null;
             }
-            Check(geographicVisible>0&&geographicTiles.Failed==0,"Geographic fields publish to the real map GPU renderer");
-            receipts.Add(SharedMapDiagnostics);
+            Check(geographicVisible>0&&geographicTiles.Failed==0&&geographicWanted.Where(k=>k.Level==geographicWanted[0].Level).All(geographicSlots.ContainsKey),"All visible fine geographic tiles finish publishing to the real map renderer");
+            receipts.Add(SharedMapDiagnostics+"; fine coverage complete in "+(Time.realtimeSinceStartupAsDouble-started).ToString("F3")+"s");
         }
         double deadline=Time.realtimeSinceStartupAsDouble+240;
         while((Busy||!worldReady||humans==null||humanPaletteJob!=null||humanPaletteReady!=null)&&error.Length==0&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
@@ -39,6 +39,7 @@ public sealed partial class WorldGenRuntime
         selectedCell=Enumerable.Range(0,world.Surface.Cells.Length).Where(i=>world.ElevationM[i]>10&&world.ElevationM[i]<900&&Math.Abs(world.Surface.Cells[i].Position.Z)<.85&&world.Surface.Cells[i].Neighbors.Any(j=>world.ElevationM[j]<0)).First();
         var coastPoint=world.Surface.Cells[selectedCell].Position;selectedCell=45257<world.Surface.Cells.Length&&world.ElevationM[45257]>0?45257:selectedCell;
         var point=world.Surface.Cells[selectedCell].Position;ExploreTerrain(point);
+        terrainExplorer.EnsureNpcAiRuntime().Config.Enabled=false; // This fixture only; never persist AI preferences or send cloud requests.
         deadline=Time.realtimeSinceStartupAsDouble+240;
         while(terrainExplorer!=null&&(!terrainExplorer.Ready||!terrainExplorer.InitialViewReady)&&terrainExplorer.Error==""&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         Check(terrainExplorer!=null&&terrainExplorer.Ready&&terrainExplorer.InitialViewReady&&terrainExplorer.Error=="","Actual explorer opens in spectator mode without adopting an NPC");
