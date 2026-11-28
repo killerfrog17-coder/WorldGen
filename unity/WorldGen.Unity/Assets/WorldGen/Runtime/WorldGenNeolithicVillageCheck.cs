@@ -1,0 +1,102 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using WorldGen.Core;
+using WorldGen.Presentation;
+using WorldGen.Serialization;
+
+public sealed partial class LocalTerrainExplorer
+{
+    IEnumerator CheckNeolithicVillageFlow(LivingGroup group,string output,List<string> report)
+    {
+        void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("NEOLITHIC VILLAGE "+why);report.Add("PASS "+why);Debug.Log("NEOLITHIC VILLAGE PASS "+why);}
+        void Note(string text){report.Add("FIXTURE "+text);Debug.Log("NEOLITHIC VILLAGE FIXTURE "+text);}
+        Directory.CreateDirectory(output);Application.targetFrameRate=60;npcModel??=new NpcModelClient();npcModel.Config.Enabled=false;
+        Check(group?.CampLoaded==true&&group.Grounded&&group.Situation.PermanentBase&&NpcCultivates(group),"The supplied world-driven settled cultivation village is loaded");
+        long band=group.Situation.Band.Id,site=group.Situation.Camp.Id;
+        bool priorPaused=paused,priorFreeze=livingBenchmarkFreeze;var priorWeather=TestWeatherOverride;var priorCamera=landscapeReviewCamera;var priorRotation=landscapeReviewRotation;
+        double priorQuery=livingQueryAt;HumanActor worker=null;HumanActivitySample priorRoutine=null;NpcMaterialTask priorTask=null;
+        CampObject[] Objects()=>Camp.Objects.Where(c=>c.NpcGroup==band&&c.NpcSite==site).ToArray();
+        Vector3 At(V point,float height=0){TerrainHandoff.Coordinates(frame,point,out double x,out double z);return new Vector3((float)(x-originX),(float)CampFloor(x,z)+height,(float)(z-originZ));}
+        IEnumerator Shot(string name,Vector3 camera,Vector3 focus)
+        {
+            bool held=paused,freeze=livingBenchmarkFreeze;paused=false;livingBenchmarkFreeze=true;landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);UpdateCamera();
+            for(int i=0;i<12;i++)yield return null;yield return NpcLifeImage(output,name);paused=held;livingBenchmarkFreeze=freeze;Debug.Log("NEOLITHIC VILLAGE IMAGE "+name);
+        }
+        try
+        {
+            paused=false;TestWeatherOverride=new WeatherFrame(22,.45,0,0,.15,0,1500,500,10000,1,1,2,0);
+            TerrainMapViewport.Degrees(Position,out _,out double longitude);PlayerRules.SetLocalSolarHour(11,longitude);nextDaylightAt=0;SetDaylight(LocalSolarHour,skyYear);
+            Note("World-generated community and original material-backed household stock; controlled dry 22C/day11 weather and one named adult work schedule. No farms, herds, tools or food are added by this check. Captures capped60; no FPS claim.");
+            var focus=At(group.Anchor,1);
+            yield return Shot("01-natural-village",focus+new Vector3(26,13,31),focus);
+            paused=false;
+            double until=Time.unscaledTimeAsDouble+30,nextStatus=0;
+            while((initialNpcCrops.Any(p=>p.Group==group)||npcLivestockPlans.Any(p=>p.Group==group))&&Time.unscaledTimeAsDouble<until)
+            {
+                if(Time.unscaledTimeAsDouble>=nextStatus){nextStatus=Time.unscaledTimeAsDouble+3;File.WriteAllText(Path.Combine(output,"village-survey-status.txt"),"crop candidates="+initialNpcCrops.Count(p=>p.Group==group)+"; pen candidates="+npcLivestockPlans.Count(p=>p.Group==group)+"; objects="+Objects().Length+"; water="+group.Resources?.HasWater);}
+                yield return null;
+            }
+            var houses=Objects().Where(c=>c.Blueprint!=null&&PermanentDwellings.Design(c.Blueprint.Design)).ToArray();
+            var plots=Objects().Where(c=>c.Kind==CampKind.CropPatch).ToArray();
+            var stock=Inventory.Items.Where(p=>p.OwnerGroup==band&&p.Place==PossessionPlace.Ground).ToArray();
+            var herds=Livestock.Herds.Where(h=>h.OwnerPerson==0&&h.Settlement==band).ToArray();
+            string native=ManagedRegionalSpecies(group);
+            File.WriteAllText(Path.Combine(output,"village-content.txt"),"band="+band+" site="+site+" residence="+group.Situation.Band.Residence+" people="+group.Residents.Members.Length+" cultivationShare="+group.Residents.CultivationShare+"\n"+
+                "houses="+houses.Length+" plots="+plots.Length+" nativeLivestock="+(native??"none matching native taxa/domesticability/approved profile")+" herdKnowledge="+NpcStockTechnique(group,ForagerDevelopment.HerdManagement)+"\n"+
+                string.Join("\n",houses.Select(h=>"house "+h.Id+" household="+h.NpcHousehold+" design="+h.Blueprint.Design+" complete="+CampBlueprints.Complete(h.Blueprint)))+"\n"+
+                string.Join("\n",plots.Select(p=>"field "+p.Id+" household="+p.NpcHousehold+" area="+p.Crops.Outline.Area+" growth="+NeolithicAgriculture.Growth(p)+" seedKg="+p.Crops.Founder.MassKg))+"\n"+
+                string.Join("\n",stock.Where(p=>NpcSeedReserve(p)||p.Kind==PossessionKind.GrainHeads||p.Kind==PossessionKind.Grindstone).Select(p=>"stock "+p.Id+" household="+p.OwnerHousehold+" kind="+p.Kind+" kg="+p.MassKg))+"\n"+
+                string.Join("\n",herds.Select(h=>"herd "+h.Id+" species="+h.Species+" head="+h.Head+" pen="+h.PenId+" feed="+h.FeedDryKg+" water="+h.WaterLitres)));
+            Check(houses.Length>0&&houses.All(h=>h.NpcHousehold!=0&&CampBlueprints.Complete(h.Blueprint)),"Permanent household homes have stable identities and complete actual construction parts");
+            Check(plots.Length>0,"Existing bounded natural site surveys produce at least one actual household field");
+            Check(plots.All(p=>houses.Any(h=>h.NpcHousehold==p.NpcHousehold)&&p.Crops.Founder.MassKg>0),"The actual fields retain household ownership and consumed finite sowing stock");
+            Check(stock.Any(NpcSeedReserve)&&stock.Any(p=>p.Kind==PossessionKind.Grindstone),"The village retains actual reserved sowing seed and household querns");
+            foreach(var herd in herds)
+                Check(herd.Head<=4&&herd.Head>0&&FindManagedPen(herd)!=null&&CampBlueprints.Complete(FindManagedPen(herd).Blueprint),"Initial finite native livestock occupy their real complete material-backed pen: "+herd.Species);
+            if(herds.Length==0)Note("Optional herd absent: "+(!NpcStockTechnique(group,ForagerDevelopment.HerdManagement)?"herd management is not routinely practised":native==null?"no matching approved native species":npcLivestockPlans.Any(p=>p.Group==group)?"bounded pen survey still pending":"natural pen, pasture, labor or fresh-water support did not admit initial stock"));
+            yield return Shot("02-household-fields",At(plots[0].Position,1)+new Vector3(14,9,18),At(plots[0].Position,.3f));
+            if(herds.Length>0)yield return Shot("03-native-livestock-pen",At(herds[0].Home,1)+new Vector3(8,4,10),At(herds[0].Home,.5f));
+            paused=true;livingQueryAt=Time.unscaledTimeAsDouble+300;while(livingWork!=null)yield return null;
+            var pair=livingPeople.Values.Where(a=>a.GroupId==band&&a.Resident.AgeYears>=18&&a.Health>=50)
+                .Select(a=>new{Actor=a,Heads=Inventory.Items.FirstOrDefault(p=>p.Kind==PossessionKind.GrainHeads&&!NpcSeedReserve(p)&&p.OwnerGroup==band&&p.OwnerHousehold==a.Resident.Household&&NpcCanUseWorldItem(a,p)&&p.MassKg>.05)})
+                .Where(p=>p.Heads!=null).OrderBy(p=>HumanDistance(p.Actor.Planet,p.Heads.Position)).FirstOrDefault();
+            Check(pair!=null,"A real named adult and that household's existing cereal heads are available for ordinary work");
+            worker=pair.Actor;priorRoutine=worker.Routine;priorTask=worker.MaterialTask;
+            string inputId=pair.Heads.Id;double inputKg=pair.Heads.MassKg;long deedBefore=NpcMemoryFor(worker.ResidentId).DeedSequence;
+            group.TenderDuty=null;worker.Threat=null;worker.Daily=null;
+            worker.Routine=new HumanActivitySample{Person=worker.ResidentId,Group=band,Activity=HumanActivity.GatherPlants,Role="VillageGrainFixture",Position=group.Situation.Camp.Position,Destination=group.Situation.Camp.Position};
+            worker.MaterialTask=new NpcMaterialTask{Purpose="food",Loose=pair.Heads,Point=NpcWorldItemPosition(pair.Heads),Needed=5,ClaimUntil=Time.unscaledTimeAsDouble+3};
+            Note("Named schedule fixture: "+worker.Resident.Name+" ("+worker.ResidentId+") collects and processes existing household heads "+inputId+"; ordinary movement, possession transfer and craft executor.");
+            bool completed=false;double nextWorkStatus=0;until=Time.unscaledTimeAsDouble+150;
+            while(!completed&&Time.unscaledTimeAsDouble<until)
+            {
+                worker.Threat=null;UpdateLivingHuman(worker,false,Math.Min(.1f,Time.unscaledDeltaTime));
+                completed=NpcMemoryFor(worker.ResidentId).Deeds.Any(d=>d.Sequence>deedBefore&&d.Kind==NpcDeedKind.Made);
+                if(Time.unscaledTimeAsDouble>=nextWorkStatus){nextWorkStatus=Time.unscaledTimeAsDouble+5;File.WriteAllText(Path.Combine(output,"village-worker-status.txt"),"person="+worker.Resident.Name+" id="+worker.ResidentId+" task="+worker.TaskDetail+" inputWorld="+Inventory.Find(inputId)?.MassKg+" inputCarried="+worker.Belongings.Find(inputId)?.MassKg+" crafts="+string.Join(",",worker.Belongings.Crafts.Select(j=>j.RecipeId)));}
+                yield return null;
+            }
+            Check(completed,"The named adult completes an ordinary material-backed grain craft through its actual executor");
+            var remaining=Inventory.Find(inputId)??worker.Belongings.Find(inputId);
+            Check(remaining==null||remaining.MassKg<inputKg-1e-8,"Grain processing debits the original finite input instead of cloning food");
+            yield return Shot("04-named-grain-worker",worker.Root.transform.localPosition+new Vector3(3,2,4),worker.Root.transform.localPosition+Vector3.up*.8f);
+            CaptureLivingHumans();StoreLivingCamp(group);
+            var packet=PlayerRules.Copy();StorePlayer(packet);packet.Validate();var restored=WorldJson.Read<PlaySession>(WorldJson.Write(packet));restored.Validate();
+            var expected=packet.Camp.Objects.Where(c=>c.NpcGroup==band&&c.NpcSite==site).Select(c=>c.Id).OrderBy(x=>x).ToArray();
+            Check(expected.SequenceEqual(restored.Camp.Objects.Where(c=>c.NpcGroup==band&&c.NpcSite==site).Select(c=>c.Id).OrderBy(x=>x)),"Full current session Copy/Store/JSON retains exact village object and field identities");
+            Check(restored.Livestock.Herds.Where(h=>h.Settlement==band).Select(h=>h.Id).SequenceEqual(packet.Livestock.Herds.Where(h=>h.Settlement==band).Select(h=>h.Id))&&restored.Livestock.Herds.Where(h=>h.Settlement==band).Sum(h=>h.Head)==herds.Sum(h=>h.Head),"Optional saved livestock retain exact herd identities and finite stock counts");
+            File.WriteAllText(Path.Combine(output,"village-session.json"),WorldJson.Write(packet));
+            File.WriteAllText(Path.Combine(output,"village-community.json"),WorldJson.Write(group.Residents));
+            File.WriteAllText(Path.Combine(output,"village-worker-memory.json"),WorldJson.Write(NpcMemoryFor(worker.ResidentId)));
+        }
+        finally
+        {
+            if(worker!=null){worker.Routine=priorRoutine;worker.MaterialTask=priorTask;}
+            paused=priorPaused;livingBenchmarkFreeze=priorFreeze;TestWeatherOverride=priorWeather;landscapeReviewCamera=priorCamera;landscapeReviewRotation=priorRotation;livingQueryAt=priorQuery;UpdateCamera();
+        }
+    }
+}
+

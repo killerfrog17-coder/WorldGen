@@ -39,17 +39,19 @@ public sealed partial class LocalTerrainExplorer
         play.SolarDays=((hour-9+24)%24)/24;play.PendingHistorySeconds=play.SolarDays*SimulationTime.Day*play.Settings.CalendarDaysPerDay;
         double Suitability(ForagerCohort c)
         {
-            var d=state.Foragers.Districts[c.District];return context=="cold"?-d.MeanC:context=="wet"?d.AnnualRainMm:context=="arid"?-d.Aridity:context=="woodland"?d.Canopy:context=="coast"?d.Coast:1-Math.Abs(d.MeanC-16)/50;
+            var d=state.Foragers.Districts[c.District];if(context=="neolithic"){var projected=engine.ForagerProjectedCohort(state,c.Id);return projected.Use[ForagerDevelopment.Cultivation]*2+projected.Use[ForagerDevelopment.HerdManagement]+d.Water*.3-d.Canopy*.8;}return context=="cold"?-d.MeanC:context=="wet"?d.AnnualRainMm:context=="arid"?-d.Aridity:context=="woodland"?d.Canopy:context=="coast"?d.Coast:1-Math.Abs(d.MeanC-16)/50;
         }
         var planner=new HumanLocalLife(world,engine);HumanGroupSituation chosen=null;
         foreach(var cohort in state.Foragers.Cohorts.Where(c=>engine.ForagerBandCount(state,c)>0&&(residence=="any"||state.Foragers.Cultures[c.Culture].Residence.ToString()==residence)).OrderByDescending(Suitability).ThenByDescending(c=>c.Population))
         {
             var region=state.Foragers.Districts[cohort.District];
+            if(context=="neolithic"&&(state.Foragers.Cultures[cohort.Culture].Residence!=ForagerResidence.SettledVillage||engine.ForagerProjectedCohort(state,cohort.Id).Use[ForagerDevelopment.Cultivation]<.25||region.MeanC<8||region.MeanC>30))continue;
             if(context=="cold"&&region.MeanC>=8||context=="coast"&&region.Coast<.15||context=="wet"&&region.AnnualRainMm<1400)continue;
             for(int ordinal=0;ordinal<engine.ForagerBandCount(state,cohort);ordinal++)
             {
                 long id=((long)(cohort.Id+1)<<32)|(uint)(ordinal+1);if(!HumanLocalLife.SpatialAdmission(world.Recipe.Seed,id,scale))continue;
                 var group=planner.Group(state,new HumanLifeClock(SimulationTime.Seconds(state)+play.PendingHistorySeconds,play.SolarDays,60,play.Settings.CalendarDaysPerDay,scale),cohort.Id,ordinal);
+                if(context=="neolithic"&&(group.Band.RoutineTechniques?.Length<=ForagerDevelopment.Cultivation||!group.Band.RoutineTechniques[ForagerDevelopment.Cultivation]))continue;
                 double prime=Math.Atan2(group.Position.Y,group.Position.X)*180/Math.PI;
                 group=planner.Group(state,new HumanLifeClock(SimulationTime.Seconds(state)+play.PendingHistorySeconds,play.SolarDays,60,play.Settings.CalendarDaysPerDay,scale,prime),cohort.Id,ordinal);
                 if(group.Camp.ShelterAvailable&&group.Phase==HumanCampPhase.Occupied&&(!Environment.GetCommandLineArgs().Contains("--worldgen-npc-permanent")||group.PermanentBase)){chosen=group;break;}
@@ -89,7 +91,7 @@ public sealed partial class LocalTerrainExplorer
             .Where(p=>owner.HumanDistance(owner.LivingPosition(groupRuntime,p.Position),owner.Position)<450).Select(p=>p.Person).ToArray();
         int expectedNear=expectedHome.Length;
         double statusAt=0;bool followedValidatedCamp=false;
-        while((!groupRuntime.CampLoaded||expectedHome.Any(id=>!owner.livingPeople.ContainsKey(id)))&&Time.realtimeSinceStartupAsDouble<deadline)
+        while((!groupRuntime.CampLoaded||context!="neolithic"&&expectedHome.Any(id=>!owner.livingPeople.ContainsKey(id)))&&Time.realtimeSinceStartupAsDouble<deadline)
         {
             // The broad camp estimate is not its terrain-validated clearing.
             // Follow the real accepted site before asking its near field to load;
@@ -108,6 +110,11 @@ public sealed partial class LocalTerrainExplorer
             yield return null;
         }
         Check(groupRuntime.CampLoaded,"Natural camp passes local ground validation and is loaded");
+        if(context=="neolithic")
+        {
+            yield return owner.CheckNeolithicVillageFlow(groupRuntime,output,checks);
+            File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);owner.Close();Destroy(owner.gameObject);yield return null;Debug.Log("NEOLITHIC VILLAGE PASS "+checks.Count);Application.Quit(0);yield break;
+        }
         Check(expectedHome.All(id=>owner.livingPeople.ContainsKey(id)),"Scheduled home residents are actually present; distant foragers are not required to crowd the camp");
         Check(owner.Camp.Objects.Any(c=>c.NpcGroup==chosen.Band.Id),"Camp consists of real player-compatible objects/materials");
         owner.Camp.Validate();Check(true,"Native camp validates with real terrain footing surveys");

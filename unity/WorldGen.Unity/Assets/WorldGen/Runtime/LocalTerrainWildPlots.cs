@@ -12,7 +12,7 @@ public sealed partial class LocalTerrainExplorer
         var sample=walkingPatch.Sample(position);TerrainMapViewport.Degrees(position,out double latitude,out _);
         double mean=CurrentWeather.TemperatureC,moisture=.65;
         if(sourceWorld.Ecology?.Habitat!=null&&sample.Cell>=0&&sample.Cell<sourceWorld.Ecology.Habitat.Length)
-        {var habitat=sourceWorld.Ecology.Habitat[sample.Cell];mean=habitat.MeanTenthsC*.1;moisture=habitat.AridityMilli*.001;}
+        {var habitat=ForagerHabitat.For(sourceWorld)?.Cell(sample.Cell)?.Habitat??sourceWorld.Ecology.Habitat[sample.Cell];mean=habitat.MeanTenthsC*.1;moisture=habitat.AridityMilli*.001;}
         TerrainHandoff.Coordinates(frame,position,out double x,out double z);
         double dx=CampFloor(x+.5,z)-CampFloor(x-.5,z),dz=CampFloor(x,z+.5)-CampFloor(x,z-.5);
         return new WildPlantSite(sample,latitude,mean,CurrentWeather.TemperatureC,moisture,Math.Sqrt(dx*dx+dz*dz));

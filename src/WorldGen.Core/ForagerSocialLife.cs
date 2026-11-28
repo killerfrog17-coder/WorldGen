@@ -12,7 +12,7 @@ namespace WorldGen.Core
         static double Skill(ForagerPersonSample p,int i)=>p.Skills.Length>i?p.Skills[i]:0;
         public static ForagerSocialLife Create(ForagerCulture culture,ForagerBandSample band)
         {
-            var c=culture;double settled=c.Residence==ForagerResidence.AquaticResidence?1:c.Residence==ForagerResidence.CollectorCamps?.7:c.Residence==ForagerResidence.SeasonalBaseCamps?.3:0;
+            var c=culture;double settled=(c.Residence==ForagerResidence.AquaticResidence||c.Residence==ForagerResidence.SettledVillage)?1:c.Residence==ForagerResidence.CollectorCamps?.7:c.Residence==ForagerResidence.SeasonalBaseCamps?.3:0;
             var s=new ForagerSocialLife{Headperson=settled*band.Aggregation>.58&&c.PrestigeCompetition>.68&&c.FoodSharing<.55,
                 Sociability=.15+.5*c.GuestAccess+.25*c.ChildcareCooperation,
                 Sharing=c.FoodSharing>.65?"Food is normally shared broadly; boasting and hoarding invite criticism.":c.KinObligation>.65?"Households help close kin first, with wider sharing negotiated.":"Contributions and reciprocal help matter; households retain some discretion.",

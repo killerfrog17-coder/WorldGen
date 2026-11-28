@@ -22,6 +22,18 @@ public sealed partial class LocalTerrainExplorer
         PlayerRules.Mode=GameMode.Survival;ApplyPlayerMode();Vitals.Restore();motion.Flying=false;PlayerRules.Settings.ItemCraftingTimeMultiplier=.1;
         WeatherControl.Set("clear");TestWeatherOverride=new WeatherFrame(22,.45,0,0,.1,0,1500,500,8000,1,1,2,0);nextWeatherAt=0;
         PlayerRules.SetLocalSolarHour(11,Math.Atan2(Position.Y,Position.X)*180/Math.PI);SetDaylight(LocalSolarHour,skyYear);
+        // This natural grassland cell includes a river. Work on an actual
+        // dry bank rather than letting Survival swim over submerged fixtures.
+        TerrainHandoff.Coordinates(frame,Position,out double startX,out double startZ);bool dryWork=false;
+        for(int i=0;i<160&&!dryWork;i++)
+        {
+            double a=i*2.399963229728653,r=4+Math.Sqrt(i)*12,x=startX+Math.Sin(a)*r,z=startZ+Math.Cos(a)*r;
+            double floor=CampFloor(x,z),near=CampFloor(x+1.8,z);var sample=walkingPatch.Sample(frame.Position(x,z));
+            if(sample.Underwater||walkingPatch.Sample(frame.Position(x+1.8,z)).Underwater||Math.Abs(near-floor)>.35||Math.Abs(CampFloor(x,z+1)-CampFloor(x,z-1))>.3)continue;
+            var water=SampleMotionWater(x,z);if(double.IsFinite(water.Surface)&&water.Surface>floor-.05)continue;
+            motion.Place(x,z,floor);motion.Flying=false;PreparePlayerSolids();UpdateCamera();dryWork=true;
+        }
+        Check(dryWork,"An actual dry bank admits the player's metalworking area");
         foreach(var held in Inventory.Items.Where(p=>p.Place==PossessionPlace.LeftHand||p.Place==PossessionPlace.RightHand).ToArray())MovePossession(held.Id,PossessionPlace.Ground);
         Possession Stock(PossessionKind kind,double kg,int index=0)
         {
@@ -37,7 +49,7 @@ public sealed partial class LocalTerrainExplorer
         {Vitals.Restore();paused=false;double until=Time.unscaledTimeAsDouble+25;while(worldToolWork!=null&&Time.unscaledTimeAsDouble<until)yield return null;paused=true;Check(worldToolWork==null,"Timed player work finishes: "+label+" ("+inventoryNotice+")");}
         IEnumerator Recipe(string id,Possession p,PossessionKind expected)
         {
-            SetCraftWorkArea(p);RefreshInventoryNearby(true);Vitals.Restore();paused=false;Check(StartPortableCraft(id,p.Id),"The ordinary recipe starts "+id+": "+inventoryNotice);
+            RemoveDroppedBody(p.Id);SetCraftWorkArea(p);RefreshInventoryNearby(true);Vitals.Restore();paused=false;Check(StartPortableCraft(id,p.Id),"The ordinary recipe starts "+id+": "+inventoryNotice);
             double until=Time.unscaledTimeAsDouble+25;while(Inventory.Crafts.Any(j=>j.WorkpieceId==p.Id)&&Time.unscaledTimeAsDouble<until)yield return null;
             paused=true;Check(!Inventory.Crafts.Any(j=>j.WorkpieceId==p.Id)&&p.Kind==expected,"Actual timed recipe produces "+expected+": "+inventoryNotice);
         }

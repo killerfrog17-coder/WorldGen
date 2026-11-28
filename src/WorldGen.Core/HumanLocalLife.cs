@@ -271,6 +271,17 @@ namespace WorldGen.Core
                     result.Position=result.Destination=Offset(group.Position,seat/1000/clock.HorizontalScale,Unit(person.Id,seed,"learning-bearing")*Math.PI*2);return result;
                 }
             }
+            // Regional food-production shares alter local work allocation;
+            // actual fields, fodder and water remain nearby runtime resources.
+            // Broad history owns no farm tasks or individual animal jobs.
+            double productionRank=Unit(person.Id,seed,"daily-food-production",(int)day);
+            bool Routine(int k)=>residents.RoutineTechniques?.Length>k&&residents.RoutineTechniques[k];
+            double cropDuty=Routine(ForagerDevelopment.Cultivation)?D.Clamp(residents.CultivationShare*1.1,0,.75):0;
+            double herdDuty=Routine(ForagerDevelopment.HerdManagement)?D.Clamp(residents.HerdingShare*.8,0,.3):0;
+            if(age>=12&&productionRank<cropDuty)
+            {result.Activity=HumanActivity.GatherPlants;result.Role="FieldWork";return result;}
+            if(age>=14&&productionRank<cropDuty+herdDuty)
+            {result.Activity=HumanActivity.GatherPlants;result.Role="StockCare";return result;}
             double workRank=Unit(person.Id,seed,"daily-work",(int)day);
             bool skill=person.Skills.Length>3&&person.Skills[0]+person.Skills[3]>.9;
             if(age>57||workRank<.16&&skill){result.Activity=age>57&&social<.5?HumanActivity.Teach:HumanActivity.Craft;return result;}

@@ -83,7 +83,7 @@ public sealed partial class LocalTerrainExplorer
             InitializeInventory();SetInventoryOpen(false);debugOpen=false;humanCamera.Restore(0,false);landscapeReviewCamera=null;paused=true;
             WeatherControl.Set("clear");TestWeatherOverride=new WeatherFrame(22,.5,0,0,.1,0,1500,500,8000,1,1,2,0);nextWeatherAt=0;PlayerRules.SetLocalSolarHour(11,Math.Atan2(Position.Y,Position.X)*180/Math.PI);SetDaylight(LocalSolarHour,skyYear);
             PlayerRules.Settings.CalendarDaysPerDay=1;PlayerRules.Settings.ItemCraftingTimeMultiplier=.1;PlayerRules.Mode=GameMode.Creative;ApplyPlayerMode();
-            Note("One mudbrick house and pen use ordinary creative construction actions with supplied materials. Two real command-admitted goats receive controlled initial positions inside the completed pen; sex/age metadata is an explicit finite adult-pair fixture. Straw, a filled waterskin and knife are finite supplied test stock. Steady22C dry weather/day11 and ordinary calendar compression1 are controlled fixtures. No accelerated birth or unaided capture claim; capped60 functional review only.");
+            Note("One mudbrick house and pen use ordinary creative construction actions with supplied materials. Two real command-admitted goats receive controlled initial positions inside the completed pen; sex/age/adult mass metadata is an explicit finite adult-pair fixture. Straw, a filled waterskin and knife are finite supplied test stock. Steady22C dry weather/day11 and ordinary calendar compression1 are controlled fixtures. No accelerated birth or unaided capture claim; capped60 functional review only.");
             var plan=CampBlueprints.Create(CampDesign.FreeformHouse,5,5,CampCover.Reed,layoutSeed:1371);plan.Footprint=BuildingFootprint.Rectangle(5,5);plan.Wall=CampWall.MudBrick;plan.FlatRoof=plan.RoofEntry=true;
             var house=Build(plan);var houseOrigin=BlueprintOrigin(house);
             Check(CampBlueprints.Components(plan).Where(p=>p.Kind==CampPartKind.Wall).SelectMany(p=>CampBlueprints.State(plan,p).Materials).Any(p=>p.Kind==PossessionKind.DriedMudBrick&&p.Dried),"The actual built walls contain dry mudbrick material");
@@ -113,14 +113,19 @@ public sealed partial class LocalTerrainExplorer
                 Check(ManagedLivestockId(goat.Spawn.Id),"Actual empty-hand E captures the physically enclosed original goat");
             }
             var herd=Livestock.Herds.Single(h=>h.PenId==pen.Id);Check(herd.Head==2&&founders.All(id=>herd.Stock.Any(s=>s.FirstId==id)),"The real pen holds exactly the two acquired source identities");
-            for(int i=0;i<2;i++){var lot=herd.Stock.Single(s=>s.FirstId==founders[i]);lot.Sex=i==0?LivestockSex.Female:LivestockSex.Male;lot.BornCalendarDay=herd.LastCalendarDay-730;}
+            for(int i=0;i<2;i++){var lot=herd.Stock.Single(s=>s.FirstId==founders[i]);lot.Sex=i==0?LivestockSex.Female:LivestockSex.Male;lot.BornCalendarDay=herd.LastCalendarDay-730;lot.BodyMassKg=lot.MatureMassKg=ManagedLivestock.Profile(herd.Species).AdultMassKg;lot.Snapshot.MaximumHealth=lot.Snapshot.Health=ItemUseRules.HealthForMass(lot.BodyMassKg);ApplyManagedBody(animals[founders[i]],lot.BodyMassKg,lot.Snapshot);}
             InvalidateManagedLivestock();var selectedGoat=animals[founders[0]];HoldFounders();Stand(penOrigin+new Vector3(-.8f,0,1.2f));
             var straw=PortableTechnology.Create(PossessionKind.Straw,Position);Foraging.Resize(straw,.5);Inventory.Items.Add(straw);SetCraftWorkArea(straw);Check(MovePossession(straw.Id,PossessionPlace.RightHand),"Finite straw can be held for the normal feeding action");Aim(transform.InverseTransformPoint(selectedGoat.Renderer.bounds.center));
             paused=false;yield return E();paused=true;Check(straw.MassKg<1e-8&&herd.FeedDryKg>0,"Actual E feeding debits the held straw and credits only its finite dry fodder");
             var vessel=PortableTechnology.Create(PossessionKind.Waterskin,Position);Inventory.Items.Add(vessel);SetCraftWorkArea(vessel);PaleolithicWater.Fill(vessel,new WaterQuality(LocalWaterKind.River,0,0,0),1.5);Check(MovePossession(vessel.Id,PossessionPlace.RightHand),"An actually filled vessel can be held beside the stock");
             HoldFounders();Aim(transform.InverseTransformPoint(selectedGoat.Renderer.bounds.center));paused=false;yield return E();paused=true;Check(vessel.WaterLitres<1e-8&&herd.WaterLitres>0,"Actual E watering removes the vessel's real contents");
-            EmptyHands();HoldFounders();Aim(transform.InverseTransformPoint(selectedGoat.Renderer.bounds.center));paused=false;yield return E(true);paused=true;
-            Check(herd.Stock.Count(s=>s.Pregnant)==1&&herd.Head==2,"Actual Shift+E begins one eligible pregnancy without an immediate new animal");
+            paused=false;until=Time.unscaledTimeAsDouble+8;
+            while((herd.FeedDeficitDays>1e-8||herd.WaterDeficitDays>1e-8)&&Time.unscaledTimeAsDouble<until){HoldFounders();yield return null;}paused=true;
+            Check(herd.FeedDryKg>0&&herd.WaterLitres>0&&herd.FeedDeficitDays<=1e-8&&herd.WaterDeficitDays<=1e-8,"Actual supplied care clears the brief initial deficits before breeding");
+            EmptyHands();HoldFounders();Aim(transform.InverseTransformPoint(selectedGoat.Renderer.bounds.center));
+            File.WriteAllText(Path.Combine(output,"breeding-before.json"),WorldJson.Write(herd));
+            paused=false;yield return E(true);paused=true;
+            Check(herd.Stock.Count(s=>s.Pregnant)==1&&herd.Head==2,"Actual Shift+E begins one eligible pregnancy without an immediate new animal: "+inventoryNotice);
             yield return Shot("06-fed-managed-goats",penOrigin+new Vector3(5.6f,2.8f,6.8f),penOrigin+Vector3.up*.6f);
             var packet=PlayerRules.Copy();StorePlayer(packet);var loaded=WorldJson.Read<PlaySession>(WorldJson.Write(packet));loaded.Validate();var savedHerd=loaded.Livestock.Herds.Single(h=>h.Id==herd.Id);
             Check(savedHerd.PenId==pen.Id&&savedHerd.Head==2&&savedHerd.Stock.Count(s=>s.Pregnant)==1&&founders.All(id=>savedHerd.Stock.Any(s=>s.FirstId==id)),"Full player copy, capture and JSON retain the actual pen, care, pregnancy and founder identities");
