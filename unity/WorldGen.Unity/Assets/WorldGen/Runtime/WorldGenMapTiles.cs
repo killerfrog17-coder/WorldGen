@@ -112,7 +112,7 @@ public sealed partial class WorldGenRuntime
             if(material==null)continue;material.SetTexture("_MapFields",geographicFields);material.SetTexture("_MapColors",geographicColors);
             material.SetTexture("_MapElevationLut",geographicElevationLut);
             material.SetVectorArray("_MapRects",geographicRects);material.SetVectorArray("_MapInfo",geographicInfo);
-            material.SetFloat("_MapDetailCount",count);material.SetFloat("_MapLongitude",centerLongitude);
+            material.SetFloat("_MapPixelWorld",cameraView.orthographicSize*2/Math.Max(1,cameraView.pixelHeight));material.SetFloat("_MapDetailCount",count);material.SetFloat("_MapLongitude",centerLongitude);
         }
     }
     void UpdateSharedMapStyle()

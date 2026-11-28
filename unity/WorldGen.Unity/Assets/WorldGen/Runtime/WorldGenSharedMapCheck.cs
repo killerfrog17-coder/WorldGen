@@ -57,6 +57,8 @@ public sealed partial class WorldGenRuntime
         yield return Detail();yield return Shot("03-gameplay-satellite");
         mapZoom=.012f;centerLongitude=(float)(Math.Atan2(coastPoint.Y,coastPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(coastPoint.Z)*2/Math.PI);yield return Detail();yield return Shot("04-coast-detail");
         layer=preferredLayer=Layer.Terrain;Refresh();yield return null;yield return Shot("04b-terrain-detail");
+        layer=preferredLayer=Layer.TemperatureSummer;Refresh();deadline=Time.realtimeSinceStartupAsDouble+15;while(paletteLoading.Contains(layer)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+        Check(surfaceMaterial.GetFloat("_MapDetailStyle")==0&&surfaceMaterial.GetFloat("_MapDetailWater")==0,"Scalar layers retain ocean values with a fine geographic coastline instead of terrain shading");yield return Shot("04c-temperature-coast");
         int resident=geographicSlots.Count;var before=geographicWanted;mapZoom*=.98f;centerLongitude+=.01f;yield return null;
         Check(before.Intersect(geographicWanted).Count()>=before.Length*.7&&geographicSlots.Count>=resident,"Small pan and zoom preserve cached geographic detail instead of rebuilding the view");
         int uploads=geographicUploads;double clock=PlayCalendar.Seconds(play,SimulationTime.Seconds(world.Prehistory));
