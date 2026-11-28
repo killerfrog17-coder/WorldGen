@@ -71,7 +71,7 @@ public sealed partial class WorldGenRuntime
         if(!worldReady||Busy||humans==null)throw new InvalidOperationException("Portable crafting fixture unavailable");
         var fixturePoint=TerrainMapViewport.FromDegrees(50,10);
         if(Environment.GetCommandLineArgs().Contains("--worldgen-hunting-evidence-review"))
-        {fixturePoint=TerrainMapViewport.FromDegrees(-5.234911774066132,-154.9274693138915);play=new PlaySession{Settings=new PlaySettings{HorizontalScale=.1}};}
+        {fixturePoint=TerrainMapViewport.FromDegrees(-32.84032546206008,-7.858271039651513);play=new PlaySession{Settings=new PlaySettings{HorizontalScale=.1}};}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-cave-review"))
         {fixturePoint=TerrainMapViewport.FromDegrees(-24.23558995609706,-94.6940535825102);string caveSession=Argument("--worldgen-cave-resume","");play=caveSession.Length>0?WorldJson.Read<PlaySession>(File.ReadAllText(caveSession)):new PlaySession{Settings=new PlaySettings{HorizontalScale=.1}};}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-review")||Environment.GetCommandLineArgs().Contains("--worldgen-mesolithic-houses-review"))fixturePoint=TerrainMapViewport.FromDegrees(-5.234911774066132,-154.9274693138915);
