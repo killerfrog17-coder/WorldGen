@@ -192,7 +192,7 @@ public sealed partial class LocalTerrainExplorer
             double distance=Math.Max(0,(pair.Value.Center-Position).Length*frame.RadiusM-pair.Value.Radius);
             if(distance<localRange)
             {
-                if(entryProbe&&distance<gap)entryVegetationBlocker="scatter "+pair.Key+" task="+scatterJobs.FirstOrDefault(j=>j.Key.Equals(pair.Key))?.Task.Status+" install="+installingScatterAt+"/"+(installingScatter?.Source.Instances.Length??0);
+                if(entryProbe&&distance<gap)entryVegetationBlocker="scatter "+pair.Key.Face+":"+pair.Key.X+":"+pair.Key.Y+" task="+scatterJobs.FirstOrDefault(j=>j.Key.Equals(pair.Key))?.Task.Status+" install="+installingScatterAt+"/"+(installingScatter?.Source.Instances.Length??0);
                 gap=Math.Min(gap,distance);
             }
         }

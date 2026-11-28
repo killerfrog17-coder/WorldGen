@@ -155,6 +155,18 @@ public sealed partial class LocalTerrainExplorer
         double Distance(ScatterKey k){V p=scatter.Position(k)-at;return p.X*p.X+p.Y*p.Y+p.Z*p.Z;}
         if(WorldGenPerformance.CachedScatterPriority)scatterDistanceOrder.Sort(scatter,at,scatterPriority);
         else scatterPriority.Sort((a,b)=>{int d=Distance(a).CompareTo(Distance(b));return d!=0?d:a.CompareTo(b);});
+        if(!InitialViewReady)
+        {
+            // A containing half-kilometre tree patch can have a farther centre
+            // than dozens of tiny stone patches. Finish entry dependencies first.
+            int next=0;
+            for(int i=0;i<scatterPriority.Count;i++)
+            {
+                var key=scatterPriority[i];if(!scatterRevealBounds.TryGetValue(key,out var bounds))continue;
+                if((bounds.Center-at).Length*frame.RadiusM-bounds.Radius>InitialEntryRadius/.94)continue;
+                scatterPriority.RemoveAt(i);scatterPriority.Insert(next++,key);
+            }
+        }
         foreach(var key in scatterChunks.Keys.Where(k=>!scatterWanted.Contains(k)).ToArray()){scatterChunks[key].Burst?.Dispose();scatterChunks.Remove(key);canopySourceRevision++;}scatterDirty=true;
         }
         finally{WorldGenPerformance.TraceEnd(50,trace);}
@@ -192,6 +204,7 @@ public sealed partial class LocalTerrainExplorer
             frameUploadMs+=(System.Diagnostics.Stopwatch.GetTimestamp()-correctionStarted)*1000d/System.Diagnostics.Stopwatch.Frequency;
         }
         if(double.IsNaN(scatterX)||Math.Abs(motion.X-scatterX)>32||Math.Abs(motion.Z-scatterZ)>32||Math.Abs(HeightAboveGround-scatterAltitude)>100)RefreshScatterWanted();
+        if(!InitialViewReady&&scatterJobs.Count>1)scatterJobs.Sort((a,b)=>scatterPriority.IndexOf(b.Key).CompareTo(scatterPriority.IndexOf(a.Key)));
         for(int i=scatterJobs.Count-1;installingScatter==null&&i>=0;i--)
         {
             var work=scatterJobs[i];if(!work.Task.IsCompleted)continue;scatterJobs.RemoveAt(i);
@@ -204,7 +217,12 @@ public sealed partial class LocalTerrainExplorer
         bool forestFirst=!legacyLoader&&!mapOpen&&(Time.frameCount&1)==0&&forestRevealRadius<terrainRevealRadius&&forestJobs.Any(j=>j.Task.IsCompletedSuccessfully);
         if(forestFirst){UpdateTreeImpostors();UpdateForestFields();}
         InstallScatterSlice();
-        if(!mapOpen&&installingScatter==null&&CenterReady&&!NearTerrainPending()&&RunningWorkerCount<WorkerLimit&&scatterJobs.Count<1)
+        // Placement metadata is independent of resident render meshes. Prepare
+        // it alongside entry ground, retaining at least two ground/forest lanes.
+        bool entryPreparation=!InitialViewReady&&RunningWorkerCount<Math.Max(1,WorkerLimit-2);
+        if(!mapOpen&&(installingScatter==null||!InitialViewReady)&&
+            (entryPreparation||CenterReady&&!NearTerrainPending()&&RunningWorkerCount<WorkerLimit)&&
+            scatterJobs.Count<(InitialViewReady?1:Math.Max(1,WorkerLimit-1)))
         {
             foreach(var key in scatterPriority)
             {if(scatterChunks.TryGetValue(key,out var ready)&&(ready.TreesIncluded||!ScatterNeedsTrees(key))||HasScatterJob(key))continue;RequestScatter(key);break;}
