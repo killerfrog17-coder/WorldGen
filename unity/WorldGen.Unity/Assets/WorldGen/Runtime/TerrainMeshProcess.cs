@@ -41,6 +41,7 @@ public sealed class TerrainMeshProcess : IDisposable
     [DllImport("kernel32.dll")]static extern bool GetExitCodeProcess(IntPtr handle,out uint code);
     [DllImport("kernel32.dll")]static extern bool TerminateProcess(IntPtr handle,uint code);
     public string Diagnostics {get;private set;}="Preparing terrain worker";
+    public bool PreparationFailed=>ready.IsFaulted||ready.IsCanceled;
     public TerrainMeshProcess(string executable,World world,double scale,string sourcePath)
     {
         int parent=Process.GetCurrentProcess().Id;
