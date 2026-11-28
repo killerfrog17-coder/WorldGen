@@ -49,6 +49,7 @@ public sealed partial class WorldGenRuntime
     }
     bool ApplyCachedDisplay()
     {
+        if(geographicWorld!=null&&(!ReferenceEquals(geographicWorld,world)||geographicScale!=play.Settings.HorizontalScale))DisposeSharedMapTiles();
         if(presentationCamera!=null)presentationCamera.renderPostProcessing=screen=="Simulation"||SharedWorldMapActive?false:originalPostProcessing;
         if(globe==null || (displayedWorld!=world && job==null) || committedOptions==null || (committedOptions.Projection!=projection && job==null))return false;
         if(!palettes.TryGetValue(layer,out var texture))

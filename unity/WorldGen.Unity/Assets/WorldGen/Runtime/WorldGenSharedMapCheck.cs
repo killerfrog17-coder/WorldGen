@@ -71,6 +71,16 @@ public sealed partial class WorldGenRuntime
         Check(surfaceMaterial.GetFloat("_Simulation")>.5&&surfaceMaterial.GetFloat("_OverlayOpacity")>.5,"The gameplay map binds the same history overlay as the simulation map");
         var societyPoint=cachedSettlementMarkers[1].First().Site.Position;centerLongitude=(float)(Math.Atan2(societyPoint.Y,societyPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(societyPoint.Z)*2/Math.PI);mapZoom=.16f;settlementMarkerMode=SettlementMarkerMode.CapitalsOnly;yield return null;yield return Shot("06-gameplay-technology");
         Check(cachedSettlementMarkers.Length==5&&cachedSettlementMarkers[2].Length>0,"Gameplay retains real generated settlement markers from regional history");
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-shared-map-reload-check"))
+        {
+            var previousWorld=world;var previousTiles=geographicTiles;terrainExplorer.Close();
+            deadline=Time.realtimeSinceStartupAsDouble+10;while(terrainUnloading!=null&&!terrainUnloading.isDone&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+            BeginWork(false,Argument("--worldgen-shared-map-check",""));deadline=Time.realtimeSinceStartupAsDouble+240;
+            while((Busy||!worldReady||ReferenceEquals(world,previousWorld))&&error.Length==0&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+            Check(!Busy&&worldReady&&!ReferenceEquals(world,previousWorld),"The normal saved-world load publishes a new world after leaving gameplay");
+            Check(!ReferenceEquals(geographicTiles,previousTiles)&&ReferenceEquals(localTerrainWorld,world),"World reload replaces old geographic data and binds the matching terrain sampler");
+            Check(surfaceMaterial.GetFloat("_MapDetailCount")==0||ReferenceEquals(geographicWorld,world),"Newly published map geometry cannot show the previous world's geographic tiles");
+        }
         Check(errors.Count==0,"No runtime or shader errors during map entry, layer changes, pan/zoom and reopen");
         TerrainMapViewport.Degrees(point,out double latitude,out double longitude);receipts.Add("Fixture cell "+selectedCell+" at "+latitude+","+longitude+"; world year "+world.Prehistory.Years);
         File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts);Application.logMessageReceived-=record;Application.Quit(0);

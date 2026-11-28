@@ -53,7 +53,7 @@ public sealed partial class WorldGenRuntime
     void UpdateSharedMapTiles()
     {
         if(world==null||!worldReady||VisibleProjection!=Projection.Map||(!SharedWorldMapActive&&screen!="Simulation"))return;
-        if(localTerrainTask==null)
+        if(localTerrainTask==null||!ReferenceEquals(localTerrainWorld,world)||localTerrainScale!=play.Settings.HorizontalScale)
         {
             if(layer==Layer.Satellite||layer==Layer.Terrain||mapZoom<.1f||SharedWorldMapActive)PrepareLocalTerrain();
             return;
@@ -157,6 +157,8 @@ public sealed partial class WorldGenRuntime
     }
     void DisposeSharedMapTiles()
     {
+        geographicVisible=0;
+        foreach(var material in new[]{surfaceMaterial,naturalMaterial,smallFeatureMaterial,riverMaterial,borderMaterial})if(material!=null)material.SetFloat("_MapDetailCount",0);
         foreach(var key in geographicRiverObjects.Keys.ToArray())RemoveGeographicRivers(key);if(geographicRiverRoot!=null)Destroy(geographicRiverRoot);if(geographicRiverMaterial!=null)Destroy(geographicRiverMaterial);
         geographicTiles?.Dispose();geographicTiles=null;geographicWorld=null;geographicSlots.Clear();geographicUsed.Clear();geographicWanted=Array.Empty<GeographicMapKey>();geographicWarmWanted=Array.Empty<GeographicMapKey>();geographicLastLongitude=float.NaN;
         foreach(var t in new Texture[]{geographicFields,geographicColors,geographicFieldUpload,geographicColorUpload,geographicElevationLut})if(t!=null)Destroy(t);
