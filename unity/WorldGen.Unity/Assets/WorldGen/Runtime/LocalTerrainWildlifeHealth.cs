@@ -105,7 +105,7 @@ public sealed partial class LocalTerrainExplorer
         CaptureAnimalBlood(animal,saved);
     }
     void CaptureWildlife()
-    {foreach(var animal in animals.Values)if(animal.Dead||animal.Health<animal.MaximumHealth||animal.Awareness.Suspicion>.15||animal.HuntMemoryUntil>animal.Life||animal.Exertion.Burst<.95||animal.Exertion.Fatigue>.01||wildlifeRecords?.ContainsKey(animal.Spawn.Id)==true)RememberAnimal(animal,true);}
+    {FlushHuntingPassages();foreach(var animal in animals.Values)if(animal.Dead||animal.Health<animal.MaximumHealth||animal.Awareness.Suspicion>.15||animal.HuntMemoryUntil>animal.Life||animal.Exertion.Burst<.95||animal.Exertion.Fatigue>.01||wildlifeRecords?.ContainsKey(animal.Spawn.Id)==true)RememberAnimal(animal,true);}
     void MergeSavedWildlifeCandidates(List<FaunaPrototypeSpawn> candidates)
     {
         // Injured individuals and corpses are physical saved objects, not a new

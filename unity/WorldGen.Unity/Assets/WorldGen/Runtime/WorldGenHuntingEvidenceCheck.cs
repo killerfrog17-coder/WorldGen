@@ -188,14 +188,62 @@ public sealed partial class LocalTerrainExplorer
             Check(!deer.Dead&&blood.Length>=3&&blood.All(s=>s.Species=="deer"&&s.Direction.Length>.9),"The same wounded moving deer emits a source-matching directional blood trail");
             Check(blood.Any(s=>HumanDistance(s.Position,blood[0].Position)>1),"Ordinary blood drops follow accepted movement rather than one stationary pool");
             var spot=blood[blood.Length-2];TerrainHandoff.Coordinates(frame,spot.Position,out tx,out tz);print=new Vector3((float)(tx-originX),(float)SurfaceGround(tx,tz),(float)(tz-originZ));
-            landscapeReviewCamera=print-forwardLocal*1.4f+side*.7f+Vector3.up*1.35f;landscapeReviewRotation=Quaternion.LookRotation(print+forwardLocal*.3f-landscapeReviewCamera.Value,Vector3.up);yield return Shot("09-wounded-deer-blood-trail");
+            landscapeReviewCamera=print-forwardLocal*1.4f+side*.7f+Vector3.up*1.35f;landscapeReviewRotation=Quaternion.LookRotation(print+forwardLocal*.3f-landscapeReviewCamera.Value,Vector3.up);
+            Vision(false);yield return Shot("09a-wounded-deer-blood-ordinary");Vision(true);yield return Shot("09-wounded-deer-blood-trail");
             var saved=PlayerRules.Copy();StorePlayer(saved);var loaded=WorldJson.Read<PlaySession>(WorldJson.Write(saved));loaded.Validate();
             var record=loaded.Wildlife.Individuals.Single(a=>a.Id==id);
             Check(!record.Dead&&record.Species=="deer"&&record.Bleeding?.Rate>0&&loaded.Wildlife.Tracks.Where(s=>s.SourceId==id).Select(s=>s.Id).SequenceEqual(Wildlife.Tracks.Where(s=>s.SourceId==id).Select(s=>s.Id))&&loaded.Wildlife.BloodSigns.Count(s=>s.SourceId==id)==Wildlife.BloodSigns.Count(s=>s.SourceId==id),"Full player copy, StorePlayer and JSON retain source tracks, blood and the same wounded actor");
             File.WriteAllText(Path.Combine(output,"hunting-session.json"),WorldJson.Write(saved));
+            // A finite unrendered group fixture uses the real group admission
+            // and tick path on this already surveyed corridor. Only its intent
+            // is controlled; no passage endpoints or marks are supplied.
+            const ulong coarseId=0xface00000000a117UL;
+            Check(!wildlifeGroups.ContainsKey(coarseId)&&!animals.Values.Any(a=>!a.Dead&&!a.Retired&&a.Spawn.GroupId==coarseId),"The finite coarse fixture has no rendered members");
+            var coarse=new WildlifeGroup{Id=coarseId,Species="deer",Members=4,Taxon=-1,Home=frame.Position(sx,sz),Position=frame.Position(sx,sz),Goal=frame.Position(sx+dx*18,sz+dz*18),
+                Heading=Math.Atan2(dx,dz)*180/Math.PI,Intent=WildlifeIntent.Forage,LastSolarDays=PlayerRules.SolarDays,NextDecisionDays=PlayerRules.SolarDays+60/(PlayerRules.Settings.RealMinutesPerDay*60)};
+            EnsureWildlifeGroupIndex();Wildlife.Groups.Add(coarse);wildlifeGroups.Add(coarse.Id,coarse);IndexWildlifeGroup(coarse);
+            report.Add("FIXTURE One finite four-member deer group is registered on the admitted dry corridor; normal group ticks accept movement without rendered members.");
+            V coarseStart=coarse.Position;until=Time.unscaledTimeAsDouble+8;paused=false;
+            while(HumanDistance(coarseStart,coarse.Position)<4&&Time.unscaledTimeAsDouble<until)
+            {Hold();TickWildlifeGroup(coarse,PlayerRules.SolarDays);yield return null;}
+            paused=true;Check(HumanDistance(coarseStart,coarse.Position)>=4,"Actual group ticks accept at least4m of the real corridor");
+            FlushHuntingPassage(coarse);
+            Check(coarse.Passages.Count>0,"Flushing commits the actual accepted pending group route");
+            var segment=coarse.Passages[0];
+            Check(HumanDistance(segment.Start,coarseStart)<.05&&HumanDistance(segment.End,coarse.Position)<.1,"The committed coarse passage matches actual accepted start and current position");
+            TrackSign Sample(WildlifeGroup source)
+            {
+                Check(HuntingEvidence.TrySamplePassage(source,source.Passages[0],0,2,frame.RadiusM,TrackSubstrate.Soil,1,HuntingFootSize(source.Species),out var sign),"The accepted saved passage has a stable bounded sample");
+                TerrainHandoff.Coordinates(frame,sign.Position,out double sampleX,out double sampleZ);sign.Substrate=HuntingSubstrate(sign.Position,sampleX,sampleZ,out double strength);sign.Strength=strength;sign.Validate();return sign;
+            }
+            var sampled=Sample(coarse);Check(sampled.SourceId==0&&sampled.GroupId==coarseId,"Derived coarse evidence identifies its actual source group without inventing an individual");
+            coarse.Goal=frame.Position(sx-dz*18,sz+dx*18);var afterGoal=Sample(coarse);
+            Check(afterGoal.Id==sampled.Id&&HumanDistance(afterGoal.Position,sampled.Position)<1e-5,"Changing the current goal cannot rewrite an already accepted passage sample");
+            coarse.Goal=frame.Position(sx+dx*18,sz+dz*18);
+            saved=PlayerRules.Copy();StorePlayer(saved);loaded=WorldJson.Read<PlaySession>(WorldJson.Write(saved));loaded.Validate();var restoredGroup=loaded.Wildlife.Groups.Single(g=>g.Id==coarseId);var restoredSample=Sample(restoredGroup);
+            Check(restoredGroup.Members==4&&restoredGroup.PassageSequence==coarse.PassageSequence&&restoredSample.Id==sampled.Id&&restoredSample.SourceId==0&&restoredSample.GroupId==coarseId&&HumanDistance(restoredSample.Position,sampled.Position)<1e-5,"Full capture and JSON retain the actual coarse passage and stable source-group sample");
+            File.WriteAllText(Path.Combine(output,"hunting-coarse-session.json"),WorldJson.Write(saved));
+            ulong previousGroup=deer.Spawn.GroupId;var liveSpawn=deer.Spawn;var liveModel=deer.Model;
+            try
+            {
+                deer.Spawn.GroupId=coarseId;RemoveAnimal(id);Check(AddAnimal(liveSpawn,liveModel,true),"The existing original deer is actually admitted as a detailed member of the fixture group");deer=animals[id];Hold();AnimalRole(deer,"walk");
+                int priorPassages=coarse.Passages.Count;ulong priorSequence=coarse.PassageSequence;double activeFrom=PlayerRules.SolarDays;V activeStart=deer.Planet,groupBefore=coarse.Position;
+                paused=false;yield return null;until=Time.unscaledTimeAsDouble+6;
+                while(HumanDistance(activeStart,deer.Planet)<1.5&&Time.unscaledTimeAsDouble<until&&!deer.Dead)
+                {
+                    deer.NextDecision=deer.BehaviourAt=deer.Life+1000;deer.TargetHeading=(float)(Math.Atan2(dx,dz)*180/Math.PI);deer.TargetSpeed=(float)Math.Min(1.15,deer.Spawn.Profile.walkMps);
+                    TickWildlifeGroup(coarse,PlayerRules.SolarDays);yield return null;
+                }
+                Hold();paused=true;FlushHuntingPassage(coarse);
+                Check(HumanDistance(activeStart,deer.Planet)>=1.5&&HumanDistance(groupBefore,coarse.Position)>.1,"The admitted detailed member and real group both move during the bounded active interval");
+                Check(coarse.Passages.Count==priorPassages&&coarse.PassageSequence==priorSequence&&Wildlife.Tracks.Any(s=>s.SourceId==id&&s.GroupId==coarseId&&s.CreatedDays>=activeFrom),"Detailed accepted footsteps suppress duplicate coarse passages during the same active interval");
+            }
+            finally{deer.Spawn.GroupId=previousGroup;coarse.Intent=WildlifeIntent.Rest;coarse.Goal=coarse.Position;}
             DamageAnimal(deer,deer.Health+1,deer.Renderer.bounds.center,Vector3.zero);UpdateAnimal(deer,0);
             Check(deer.Dead&&deer.Ragdoll!=null,"The same tracked and bleeding animal becomes an actual persistent corpse");
-            center=transform.InverseTransformPoint(deer.Renderer.bounds.center);landscapeReviewCamera=center+side*3-forwardLocal*3+Vector3.up*1.8f;landscapeReviewRotation=Quaternion.LookRotation(center-landscapeReviewCamera.Value,Vector3.up);yield return Shot("10-same-deer-corpse");
+            paused=false;until=Time.unscaledTimeAsDouble+3.2;while(Time.unscaledTimeAsDouble<until)yield return null;paused=true;
+            center=transform.InverseTransformPoint(deer.Renderer.bounds.center);landscapeReviewCamera=center+side*3-forwardLocal*3+Vector3.up*1.8f;landscapeReviewRotation=Quaternion.LookRotation(center-landscapeReviewCamera.Value,Vector3.up);
+            Vision(false);yield return Shot("10a-same-deer-corpse-ordinary");Vision(true);yield return Shot("10-same-deer-corpse");
             saved=PlayerRules.Copy();StorePlayer(saved);loaded=WorldJson.Read<PlaySession>(WorldJson.Write(saved));loaded.Validate();record=loaded.Wildlife.Individuals.Single(a=>a.Id==id);
             Check(record.Dead&&record.CorpsePose?.Length==deer.Model.Asset.BoneCount*16&&loaded.Wildlife.BloodSigns.Any(s=>s.SourceId==record.Id)&&loaded.Wildlife.Tracks.Any(s=>s.SourceId==record.Id),"Full current-version save retains corpse pose and its original trail identity");
             var spawn=deer.Spawn;var model=deer.Model;RemoveAnimal(id);Check(AddAnimal(spawn,model,true),"The same saved corpse can stream back through ordinary animal admission");deer=animals[id];

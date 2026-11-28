@@ -10,6 +10,10 @@ public sealed partial class LocalTerrainExplorer
     double huntingMeshAt,huntingSurfaceAt,huntingExpiryAt;
     WeatherSurfaceEstimate huntingSurface;
     readonly Dictionary<string,TrackFootShape> huntingFeet=new Dictionary<string,TrackFootShape>();
+    readonly Dictionary<string,double> huntingFootSizes=new Dictionary<string,double>();
+    struct PendingHuntingPassage{public WildlifeGroup Group;public V From,To;public double Start,End,WeatherStart,WeatherEnd;}
+    readonly Dictionary<ulong,PendingHuntingPassage> huntingPendingPassages=new Dictionary<ulong,PendingHuntingPassage>();
+    readonly List<ulong> huntingPendingKeys=new List<ulong>();
     readonly List<TrackSign> huntingVisibleTracks=new List<TrackSign>(1024);
     readonly List<Vector3> huntingVertices=new List<Vector3>(8192);
     readonly List<Vector2> huntingUvs=new List<Vector2>(8192),huntingDetails=new List<Vector2>(8192);
@@ -39,6 +43,12 @@ public sealed partial class LocalTerrainExplorer
     }
     TrackFootShape HuntingFoot(string species)
     {if(!huntingFeet.TryGetValue(species,out var foot)){foot=HuntingEvidence.ClassifyFoot(species);huntingFeet.Add(species,foot);}return foot;}
+    double HuntingFootSize(string species)
+    {
+        if(huntingFootSizes.TryGetValue(species,out double size))return size;
+        size=.12;foreach(var profile in animalProfiles)if(profile.slug==species){size=Math.Max(.04,Math.Min(HuntingFoot(species)==TrackFootShape.RoundPad?.4:.24,profile.lengthM*.07));break;}
+        huntingFootSizes[species]=size;return size;
+    }
     TrackSubstrate HuntingSubstrate(V at,double x,double z,out double strength)
     {
         if(Time.unscaledTimeAsDouble>=huntingSurfaceAt){huntingSurface=WeatherSurface;huntingSurfaceAt=Time.unscaledTimeAsDouble+.5;}
@@ -81,9 +91,31 @@ public sealed partial class LocalTerrainExplorer
         // Keep coarse passage evidence only while that group has no live actor.
         if(huntingGroupFrame!=Time.frameCount)
         {huntingGroupFrame=Time.frameCount;huntingRenderedGroups.Clear();foreach(var animal in animals.Values)if(!animal.Dead&&!animal.Retired)huntingRenderedGroups.Add(animal.Spawn.GroupId);}
-        if(huntingRenderedGroups.Contains(group.Id))return;
+        if(huntingRenderedGroups.Contains(group.Id)){FlushHuntingPassage(group);return;}
         double weatherStart=weatherDays-Math.Max(0,currentSolar-previousSolar)*PlayerRules.Settings.CalendarDaysPerDay;
-        if(HuntingEvidence.RecordPassage(group,from,next,previousSolar,currentSolar,weatherStart,weatherDays,frame.RadiusM))huntingTracksDirty=true;
+        if(huntingPendingPassages.TryGetValue(group.Id,out var pending))
+        {
+            bool connected=(pending.To-from).Length*frame.RadiusM<.02;
+            bool straight=V.Dot(HuntingEvidence.TravelDirection(from,pending.From,pending.To,frame.RadiusM),HuntingEvidence.TravelDirection(from,from,next,frame.RadiusM))>.99995;
+            if(!connected||!straight){FlushHuntingPassage(group);pending=default;}
+        }
+        if(pending.Group==null)pending=new PendingHuntingPassage{Group=group,From=from,Start=previousSolar,WeatherStart=weatherStart};
+        pending.To=next;pending.End=currentSolar;pending.WeatherEnd=weatherDays;huntingPendingPassages[group.Id]=pending;
+        // Preserve meaningful stretches, not only the last sixteen seconds.
+        // Every committed chord consists solely of accepted collinear moves.
+        if((pending.To-pending.From).Length*frame.RadiusM>=48)FlushHuntingPassage(group);
+    }
+    void FlushHuntingPassage(WildlifeGroup group)
+    {
+        if(!huntingPendingPassages.TryGetValue(group.Id,out var pending))return;huntingPendingPassages.Remove(group.Id);
+        double start=pending.Start;if(group.Passages.Count>0)start=Math.Max(start,group.Passages[group.Passages.Count-1].EndDays);
+        if(HuntingEvidence.RecordPassage(group,pending.From,pending.To,start,pending.End,pending.WeatherStart,pending.WeatherEnd,frame.RadiusM))huntingTracksDirty=true;
+    }
+    void FlushHuntingPassages()
+    {
+        huntingPendingKeys.Clear();foreach(var key in huntingPendingPassages.Keys)huntingPendingKeys.Add(key);
+        foreach(var key in huntingPendingKeys)if(huntingPendingPassages.TryGetValue(key,out var pending))FlushHuntingPassage(pending.Group);
+        huntingPendingKeys.Clear();
     }
     WeatherWater HuntingWeather(ulong key,V at,double createdWeather,out double windMpsDays)
     {
@@ -111,6 +143,7 @@ public sealed partial class LocalTerrainExplorer
             huntingVisibleTracks.Add(sign);
         foreach(var group in Wildlife.Groups)
         {
+            if((group.Position-Position).Length*radius<90&&huntingPendingPassages.TryGetValue(group.Id,out var pending)&&(pending.To-pending.From).Length*radius>=8)FlushHuntingPassage(group);
             if(group.Passages==null||group.Passages.Count==0||HuntingFoot(group.Species)==TrackFootShape.None)continue;
             foreach(var passage in group.Passages)
             {
@@ -124,7 +157,7 @@ public sealed partial class LocalTerrainExplorer
                 {
                     // Actual substrate queries happen inside the bounded mesh
                     // work below, not in one unbounded collection frame.
-                    if(HuntingEvidence.TrySamplePassage(group,passage,ordinal,spacing,radius,TrackSubstrate.Soil,1,.12,out var sign,HuntingFoot(group.Species)))huntingVisibleTracks.Add(sign);
+                    if(HuntingEvidence.TrySamplePassage(group,passage,ordinal,spacing,radius,TrackSubstrate.Soil,1,HuntingFootSize(group.Species),out var sign,HuntingFoot(group.Species)))huntingVisibleTracks.Add(sign);
                 }
             }
         }
@@ -137,6 +170,7 @@ public sealed partial class LocalTerrainExplorer
         var forward=new Vector3((float)V.Dot(sign.Direction,frame.East),0,(float)V.Dot(sign.Direction,frame.North)).normalized;
         var right=Vector3.Cross(Vector3.up,forward);float length=(float)sign.SizeM*.5f*(sign.FootShape==TrackFootShape.HoppingFoot?1.65f:sign.FootShape==TrackFootShape.RoundPad?1.4f:1);
         var center=new Vector3((float)(x-originX),0,(float)(z-originZ))+right*lateral;
+        if(rightFoot&&sign.FootShape!=TrackFootShape.HoppingFoot)center+=forward*(float)sign.SizeM*.65f;
         double floor=sign.CaveSystemId==0?VisibleGround(center.x+originX,center.z+originZ,Ground(center.x+originX,center.z+originZ)):SavedCaveFloor(sign.CaveSystemId,sign.CaveFloorElevationM,center.x+originX,center.z+originZ);
         center.y=(float)floor+.016f;int start=huntingVertices.Count;
         float width=length*(sign.FootShape==TrackFootShape.HoppingFoot?.35f:sign.FootShape==TrackFootShape.RoundPad?1:.66f);
@@ -224,6 +258,6 @@ public sealed partial class LocalTerrainExplorer
     {
         Shader.SetGlobalFloat("_WorldGenHuntingVision",0);
         if(huntingTraceRoot!=null)Destroy(huntingTraceRoot);if(huntingTraceMesh!=null)Destroy(huntingTraceMesh);if(huntingTraceMaterial!=null)Destroy(huntingTraceMaterial);
-        huntingWeather.Clear();huntingVisibleTracks.Clear();huntingFeet.Clear();huntingBuildCursor=-1;huntingTraceRoot=null;huntingTraceMesh=null;huntingTraceMaterial=null;
+        huntingWeather.Clear();huntingVisibleTracks.Clear();huntingFeet.Clear();huntingFootSizes.Clear();huntingPendingPassages.Clear();huntingPendingKeys.Clear();huntingBuildCursor=-1;huntingTraceRoot=null;huntingTraceMesh=null;huntingTraceMaterial=null;
     }
 }

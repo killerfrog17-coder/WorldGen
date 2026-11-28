@@ -159,12 +159,13 @@ public sealed partial class LocalTerrainExplorer
                 double floor=sign.CaveSystemId==0?VisibleGround(x,z,Ground(x,z)):SavedCaveFloor(sign.CaveSystemId,sign.CaveFloorElevationM,x,z);
                 var center=new Vector3((float)(x-originX),(float)floor+.012f,(float)(z-originZ));
                 var pigment=BloodPigment(sign.Kind==0?"human":sign.Kind==1?"bees-guild":"orb-weaving-spiders-guild");pigment.a=alpha;
+                float phase=(Rng.Mix(unchecked((uint)sign.SourceId^(uint)D.M(sign.Position.X*1e9)^(uint)D.M(sign.Position.Y*1e9)*2654435761u))%65536)*(Mathf.PI*2/65536);
                 int first=bloodVertices.Count;
                 for(int k=0;k<4;k++)
                 {
                     var point=center+new Vector3((k%2==0?-1:1)*(float)sign.SizeM,0,(k<2?-1:1)*(float)sign.SizeM);
                     double y=sign.CaveSystemId==0?VisibleGround(point.x+originX,point.z+originZ,floor):SavedCaveFloor(sign.CaveSystemId,sign.CaveFloorElevationM,point.x+originX,point.z+originZ);
-                    point.y=(float)y+.012f;bloodVertices.Add(point);bloodUvs.Add(new Vector2(k%2,k/2));bloodExposure.Add(new Vector2(CaveSky(sign.CaveSystemId,sign.Position),0));bloodColours.Add(pigment);
+                    point.y=(float)y+.012f;bloodVertices.Add(point);bloodUvs.Add(new Vector2(k%2,k/2));bloodExposure.Add(new Vector2(CaveSky(sign.CaveSystemId,sign.Position),phase));bloodColours.Add(pigment);
                 }
                 bloodTriangles.Add(first);bloodTriangles.Add(first+2);bloodTriangles.Add(first+1);bloodTriangles.Add(first+1);bloodTriangles.Add(first+2);bloodTriangles.Add(first+3);
             }
