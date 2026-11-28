@@ -61,7 +61,7 @@ public sealed partial class LocalTerrainExplorer
     {
         if(PlayerInCave()){InventoryFeedback("Cave construction currently supports hearths and loose bedding only.");return;}
         CancelBlueprintPlacement();CancelCampPlacement();CancelWorldToolWork();CancelBlueprintWork();CancelItemCharge();PauseItemCraft(ActiveItemCraft);
-        campPlansOpen=false;campMenu=null;SetInventoryOpen(false);blueprintPlacement=CampBlueprints.Create(design,2,design==CampDesign.ReedRaft?3:2,design==CampDesign.SkinBoat?CampCover.Hide:blueprintCover,blueprintStore);blueprintYaw=heading+(CampBlueprints.Round(design)?180:0);blueprintAnchored=false;CaptureMouse();UpdateBlueprintPlacement();
+        campPlansOpen=false;campMenu=null;SetInventoryOpen(false);blueprintPlacement=CampBlueprints.Create(design,2,design==CampDesign.ReedRaft?3:2,design==CampDesign.SkinBoat?CampCover.Hide:blueprintCover,blueprintStore);ApplyNeolithicHousingChoices(blueprintPlacement);blueprintYaw=heading+(CampBlueprints.Round(design)?180:0);blueprintAnchored=false;CaptureMouse();UpdateBlueprintPlacement();
     }
     bool BlueprintGround(out Vector3 point)
     {
@@ -88,7 +88,7 @@ public sealed partial class LocalTerrainExplorer
             TerrainHandoff.Coordinates(frame,blueprintAnchor,out double x,out double z);var start=new Vector3((float)(x-originX),(float)CampFloor(x,z),(float)(z-originZ));var delta=Quaternion.Inverse(rotation)*(hover-start);
             double w=Math.Abs(delta.x),d=Math.Abs(delta.z);
             if(CampBlueprints.Round(p.Design))w=d=Vector3.Distance(new Vector3(start.x,0,start.z),new Vector3(hover.x,0,hover.z))*2;
-            var screenHeight=p.ScreenHeightM;p=blueprintPlacement=CampBlueprints.Create(p.Design,w,d,p.Cover,p.Store);p.ScreenHeightM=screenHeight;
+            var screenHeight=p.ScreenHeightM;var wall=p.Wall;bool flatRoof=p.FlatRoof,roofEntry=p.RoofEntry;p=blueprintPlacement=CampBlueprints.Create(p.Design,w,d,p.Cover,p.Store);p.ScreenHeightM=screenHeight;p.Wall=wall;p.FlatRoof=flatRoof;p.RoofEntry=roofEntry;
             if(CampBlueprints.Round(p.Design))blueprintPoint=start;
             else blueprintPoint=start+rotation*new Vector3((float)p.WidthM*.5f*(delta.x<0?-1:1),0,CampBlueprints.Line(p.Design)?0:(float)p.DepthM*.5f*(delta.z<0?-1:1));
         }
@@ -294,6 +294,7 @@ public sealed partial class LocalTerrainExplorer
         if(!campPlansOpen)return;float menuHeight=Math.Min(Screen.height-48,700);var rect=new Rect(Screen.width*.5f-260,(Screen.height-menuHeight)*.5f,520,menuHeight);GUI.Box(rect,"");GUILayout.BeginArea(new Rect(rect.x+18,rect.y+15,rect.width-36,rect.height-30));GUILayout.Label("Camp plans",new GUIStyle(GUI.skin.label){fontSize=24});
         
         
+        DrawNeolithicHousingChoices();
         blueprintMenuScroll=GUILayout.BeginScrollView(blueprintMenuScroll);
         foreach(var entry in CampBlueprints.Catalogue)
         {if(entry.Design==CampDesign.MaterialStore||entry.Design==CampDesign.BoneLodge||entry.Design==CampDesign.StoneShelter)continue;if(GUILayout.Button(entry.Name,GUILayout.Height(36)))BeginBlueprint(entry.Design);}
@@ -318,6 +319,7 @@ public sealed partial class LocalTerrainExplorer
             {bool prior=GUI.enabled;GUI.enabled=CampBlueprints.Fits(p,StoredAt(c),item);if(GUILayout.Button(new GUIContent("Add "+item.Name,GUI.enabled?"":"No suitable space remaining"),GUILayout.Height(32)))StoreBlueprintItem(c,item);GUI.enabled=prior;}
             foreach(var item in StoredAt(c))if(GUILayout.Button("Take "+item.Name+(!item.Dried&&p.Design==CampDesign.DryingRack?" · "+Math.Min(99,item.DryingSeconds/216).ToString("0")+"%":""),GUILayout.Height(32)))TakeBlueprintItem(c,item);
         }
+        if(p.Design==CampDesign.LivestockPen&&CampBlueprints.Complete(p))DrawLivestockPenActions(c);
         if(p.Design==CampDesign.FishWeir&&CampBlueprints.Complete(p))
         {GUILayout.Label(WeirCatchStatus(c));if(GUILayout.Button("Retrieve held fish",GUILayout.Height(34))){LandWeirFish(c);campMenu=null;CaptureMouse();}}
         if(p.Design==CampDesign.DugoutCanoe&&CampBlueprints.Complete(p)&&GroundedDugout(c))

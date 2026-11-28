@@ -29,6 +29,7 @@ public sealed partial class LocalTerrainExplorer
     {
         if(PlayerInCave())return "Crops need daylight and growing soil outside.";
         if(!NeolithicAgriculture.Viable(seed))return "Keep enough whole, viable grain for seed; processed meal cannot germinate.";
+        if(!AccessiblePossession(seed))return "Bring the seed within reach before preparing the plot.";
         if(WildPatchTool()==null)return "Bring a usable digging stick to prepare planting pockets.";
         if(HeightAboveGround>3||!CampGround(out var point,out _,true))return "Look at reachable planting ground.";
         return CropSiteReason(seed,frame.Position(point.x+originX,point.z+originZ),SmallCropOutline());

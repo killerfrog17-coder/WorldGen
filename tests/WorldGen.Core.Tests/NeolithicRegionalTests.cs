@@ -8,7 +8,7 @@ static class NeolithicRegionalTests
     {
         check(ForagerTechnology.Count==58&&ForagerTechnology.ValidGraph(),"Ten food-production/building/copper methods append an acyclic graph below the64bit mask limit.");
         check(ForagerDevelopment.Cultivation==48&&ForagerDevelopment.CopperCasting==57&&!ForagerTechnology.All.Any(t=>t.Name.Contains("Bronze")),"The supported frontier ends at copper, retaining earlier technique IDs.");
-        var d=new ForagerDistrict{AreaKm2=1000,GrowingDays=240,MeanC=18,WinterC=8,SummerC=28,Water=.8,River=.5,Canopy=.3,Wood=.8,Fiber=.8,Stone=.8,Aridity=.8,
+        var d=new ForagerDistrict{AreaKm2=1000,Productivity=700,GrowingDays=240,MeanC=18,WinterC=8,SummerC=28,Water=.8,River=.5,Canopy=.3,Wood=.8,Fiber=.8,Stone=.8,Aridity=.8,
             Food=new[]{.7,.3,.4,.3,.1},Seasonality=new[]{.6,.3,.4,.3,.2},CropSuitability=new[]{.7,.5,0,0,.3,.4},HerdOpportunity=.6,HerdTaxa=new[]{1,3},Clay=.8,NativeCopper=.6,CopperOre=.7};
         ForagerEnvironment Environment(double summer=28,double water=.8,double ice=0,double drought=0)=>new ForagerEnvironment(0,8,summer,18,ice,1,700,.3,water,.1,drought,1,(double[])d.Food.Clone(),new[]{.3,.6,.6,.6,.8});
         var e=Environment();
@@ -53,6 +53,24 @@ static class NeolithicRegionalTests
         var restored=WorldJson.Read<ForagerState>(WorldJson.Write(copper));
         check(restored.DevelopmentCap==ForagerDevelopmentStage.CopperAge&&restored.Districts[0].CropSuitability[0]==d.CropSuitability[0]&&restored.Copy().DevelopmentCap==restored.DevelopmentCap,"Current JSON and copies retain the cap and material opportunities.");
         check(StateHash.Compute(neo)!=StateHash.Compute(copper),"Development caps and later adoption affect authoritative state hashes.");
+        var villageCulture=culture.Copy();villageCulture.Residence=ForagerResidence.SettledVillage;villageCulture.ChildcareCooperation=.8;c.Connectivity=.8;
+        var ordinary=c.Copy();ordinary.Id=Enumerable.Range(0,256).First(i=>{var p=c.Copy();p.Id=i;return Prehistory.SettledCommunityTarget(42,d,p,villageCulture)<=250;});
+        double villageTarget=Prehistory.SettledCommunityTarget(42,d,ordinary,villageCulture);
+        int villageCount=Prehistory.SettledCommunityCount(3200.75,villageTarget);
+        var sizes=Enumerable.Range(0,villageCount).Select(i=>Prehistory.SettledCommunityPeople(42,ordinary.Id,3200.75,villageCount,i)).ToArray();
+        check(sizes.Sum()==3200&&sizes.Min()>=35&&sizes.Max()<=250&&sizes.Distinct().Count()>3,"Settled communities partition finite regional people into varied ordinary villages.");
+        check(Enumerable.Range(0,villageCount).All(i=>Prehistory.SettledCommunityPeople(42,ordinary.Id,3200.75,villageCount,i)==sizes[i]),"Community sizes are stable under repeated queries without a date or frame seed.");
+        check(Prehistory.SettledCommunityPeople(42,c.Id,20,1,0)==20&&Prehistory.SettledCommunityCount(11,150)==0,"Small founding populations are never inflated to an invented village minimum.");
+        var targets=Enumerable.Range(0,256).Select(i=>{var p=c.Copy();p.Id=i;return Prehistory.SettledCommunityTarget(42,d,p,villageCulture);}).ToArray();
+        check(targets.Count(x=>x>250)>0&&targets.Count(x=>x>250)<20&&targets.Min()>=35&&targets.Max()<=350,"Rare larger settlements require a productive managed-food region and a stable cultural draw.");
+        int majorCount=Prehistory.SettledCommunityCount(6000,targets.Max());
+        var major=Enumerable.Range(0,majorCount).Select(i=>Prehistory.SettledCommunityPeople(42,77,6000,majorCount,i)).ToArray();
+        check(major.Sum()==6000&&major.Max()>300&&major.Max()<=600,"A rare major base can contain several hundred people without turning the whole population into one city.");
+        var poor=c.Copy();poor.Use=new double[58];poor.Connectivity=0;
+        check(Enumerable.Range(0,128).All(i=>{poor.Id=i;return Prehistory.SettledCommunityTarget(42,barren,poor,villageCulture)<=250;}),"Absent managed food and connectivity cannot produce the large-settlement tail.");
+        var homes=Enumerable.Range(0,40).Select(i=>Prehistory.SettledHomeOffset(42,7,3,i)).ToArray();
+        check(homes.Select((p,i)=>homes.Take(i).All(q=>(p-q).Length>=2.99)).All(x=>x),"Stratified settled home slots retain at least three world kilometres between potential village anchors.");
+        check((Prehistory.SettledHomeOffset(42,7,3,9)-homes[9]).Length==0,"Existing village anchor slots do not reroll when the population or date changes.");
     }
 
     // Keeps accepted planet geometry/ecology; deliberately discards old regional

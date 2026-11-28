@@ -5,7 +5,8 @@ namespace WorldGen.Core
     public readonly struct HumanCampStyle
     {
         public readonly CampDesign Design;public readonly CampCover Cover;public readonly bool Available,CarryPoles,StoneFootings;
-        public HumanCampStyle(CampDesign design,CampCover cover,bool available,bool carryPoles,bool stoneFootings=false){Design=design;Cover=cover;Available=available;CarryPoles=carryPoles;StoneFootings=stoneFootings;}
+        public readonly CampWall Wall;public readonly bool FlatRoof,RoofEntry;
+        public HumanCampStyle(CampDesign design,CampCover cover,bool available,bool carryPoles,bool stoneFootings=false,CampWall wall=CampWall.Wattle,bool flatRoof=false,bool roofEntry=false){Design=design;Cover=cover;Available=available;CarryPoles=carryPoles;StoneFootings=stoneFootings;Wall=wall;FlatRoof=flatRoof;RoofEntry=roofEntry;}
     }
     public static class HumanCampArchitecture
     {
@@ -41,6 +42,17 @@ namespace WorldGen.Core
             else if(district.AnnualRainMm>1200)design=style>.55?CampDesign.BrushHut:CampDesign.RidgeTent;
             else design=style>.75&&district.Canopy>.25?CampDesign.BrushHut:CampDesign.LeanTo;
             bool carry=!stoneFootings&&(district.Wood<.2||district.Canopy<.15);
+            if(longStay&&Has(ForagerDevelopment.DurableDwellings)&&Has(ForagerDevelopment.Daub)&&dryGround&&district.Water>.2)
+            {
+                // Regional technique and climate select walls independently
+                // from roofing; wet country retains pitched vegetation roofs.
+                bool brick=Has(ForagerDevelopment.Mudbrick)&&district.AnnualRainMm<800&&warm>16&&district.Aridity>.35;
+                bool stone=district.Stone>.72&&district.Canopy<.4&&style>.72;
+                var wall=stone?CampWall.Stone:brick?CampWall.MudBrick:CampWall.Daub;
+                bool flat=brick&&district.AnnualRainMm<550&&style<.6;
+                return new HumanCampStyle(flat?CampDesign.FreeformHouse:design==CampDesign.SunkenHouse?CampDesign.TimberRoundhouse:PermanentDwellings.Design(design)?design:CampDesign.TimberRoundhouse,
+                    cover==CampCover.Hide?CampCover.Reed:cover,true,false,stoneFootings,wall,flat,flat);
+            }
             return new HumanCampStyle(design,cover,true,carry,stoneFootings);
         }
     }

@@ -26,7 +26,9 @@ namespace WorldGen.Core
                 if(CampBlueprints.SleepingPlaces(plan)<places&&plan.Design!=CampDesign.ConicalTent)
                     plan=CampBlueprints.Create(DurableHome(plan.Design)?CampDesign.TimberOvalHouse:CampDesign.LongHut,Math.Max(3,plan.WidthM),Math.Min(DurableHome(plan.Design)?9:8,places*1.7/.75/Math.Max(3,plan.WidthM)),plan.Cover,layoutSeed:layoutSeed);
             }
-            plan.StoneFootings=site.StoneFootings&&DurableHome(plan.Design);return plan;
+            plan.StoneFootings=site.StoneFootings&&DurableHome(plan.Design);
+            if(DurableHome(plan.Design)){plan.Wall=site.Wall;plan.FlatRoof=site.FlatRoof;plan.RoofEntry=site.RoofEntry;if(plan.FlatRoof)plan.Footprint=BuildingFootprint.Rectangle(plan.WidthM,plan.DepthM);}
+            return plan;
         }
         static double HouseRadius(ForagerBandSample people,HumanCampSite site,int seed)
         {
@@ -46,13 +48,23 @@ namespace WorldGen.Core
             if(!Village(site))return HouseholdOffset(people,household,site.Id,seed);
             var homes=people.Members.Select(p=>p.Household).Distinct().OrderBy(h=>h).ToArray();int index=Math.Max(0,Array.IndexOf(homes,household));
             double radius=HouseRadius(people,site,seed),orientation=Rng.Value(seed,"village-house",unchecked((int)site.Id^(int)(site.Id>>32)))*Math.PI*2;
+            if(site.FlatRoof)
+            {
+                // Two adjoining rectilinear households form a small block;
+                // three metre pedestrian lanes separate blocks and rows.
+                var plans=people.Members.GroupBy(p=>p.Household).Select(h=>HouseholdPlan(site,h.ToArray(),seed)).ToArray();double w=plans.Max(p=>p.WidthM),d=plans.Max(p=>p.DepthM);
+                int block=index/2;return new V((block%3)*((w+.12)*2+3)+(index%2)*(w+.12),0,(block/3)*(d+3));
+            }
             double angle=orientation+index%3*Math.PI*2/3;
             return ClusterCenter(index/3,radius,site.Id,seed)+new V(Math.Sin(angle)*(radius+4.5),0,Math.Cos(angle)*(radius+4.5));
         }
         public static double Radius(ForagerBandSample people,HumanCampSite site,int seed)
             =>people.Members.Select(p=>p.Household).Distinct().Select(h=>HouseholdOffset(people,h,site,seed).Length+HouseRadius(people,site,seed)).DefaultIfEmpty(6).Max()+4;
         public static V HearthOffset(ForagerBandSample people,int hearth,HumanCampSite site,int seed)
-            =>Village(site)?ClusterCenter(hearth,HouseRadius(people,site,seed),site.Id,seed):HearthOffset(people,hearth,site.Id,seed);
+        {
+            if(site.FlatRoof){var homes=people.Members.Select(p=>p.Household).Distinct().OrderBy(h=>h).ToArray();if(homes.Length==0)return new V();var at=HouseholdOffset(people,homes[Math.Min(homes.Length-1,hearth*3)],site,seed);double depth=people.Members.GroupBy(p=>p.Household).Select(h=>HouseholdPlan(site,h.ToArray(),seed).DepthM).Max();return at+new V(0,0,depth*.5+1.5);}
+            return Village(site)?ClusterCenter(hearth,HouseRadius(people,site,seed),site.Id,seed):HearthOffset(people,hearth,site.Id,seed);
+        }
         public static void FitShelter(CampObject shelter,double[] floorHeights,double completion=1)
         {
             if(shelter?.Blueprint==null||floorHeights==null||floorHeights.Length!=9||floorHeights.Any(h=>!double.IsFinite(h)))throw new ArgumentException("A shelter and nine finite footing heights are required.");
@@ -68,6 +80,7 @@ namespace WorldGen.Core
                 if(part.Kind==CampPartKind.Earthwork){plan.Parts.Add(new CampPartState{Key=part.Key,WorkSeconds=part.Seconds,Materials=new List<Possession>()});continue;}
                 var kind=part.Kind==CampPartKind.Stonework?PossessionKind.LargeRock:part.Kind==CampPartKind.Bonework?PossessionKind.Bone:part.Kind==CampPartKind.Binding?PossessionKind.Cordage:part.Kind==CampPartKind.Floor?PossessionKind.WovenMat:part.Kind==CampPartKind.Reedwork?PossessionKind.ReedBundle:part.Kind==CampPartKind.Wall?plan.Cover==CampCover.Hide?PossessionKind.WorkedHide:plan.Cover==CampCover.Bark?PossessionKind.BarkSheet:PossessionKind.ReedBundle:part.Kind==CampPartKind.Cover?plan.Cover==CampCover.Hide?PossessionKind.WorkedHide:plan.Cover==CampCover.Bark?PossessionKind.BarkSheet:plan.Cover==CampCover.Reed?PossessionKind.ReedBundle:PossessionKind.DryGrass:PossessionKind.Branch;
                 var material=PortableTechnology.Item(kind)!=null?PortableTechnology.Create(kind,shelter.Position):new Possession{Kind=kind,Position=shelter.Position,WoodSoundness=.9,WoodStraightness=.8};
+                if(part.Kind==CampPartKind.Wall&&plan.Wall!=CampWall.Wattle||part.Kind==CampPartKind.RoofEarth){kind=part.Kind==CampPartKind.RoofEarth?PossessionKind.Daub:NeolithicConstruction.WallItem(plan.Wall);material=PortableTechnology.Item(kind)!=null?PortableTechnology.Create(kind,shelter.Position):new Possession{Kind=kind,Position=shelter.Position};if(kind==PossessionKind.DriedMudBrick){material.Dried=true;material.DryingSeconds=NeolithicConstruction.DrySeconds;}}
                 material.Id=shelter.Id+"-material-"+part.Key;
                 material.OwnerGroup=shelter.NpcGroup;material.OwnerHousehold=shelter.NpcHousehold;
                 if(part.Kg>0)material.MassKg=part.Kg;
@@ -143,6 +156,7 @@ namespace WorldGen.Core
                     var shelter=Object(CampKind.Blueprint,"house-"+household.Key,position);
                     shelter.NpcHousehold=household.Key;
                     shelter.Heading=bearing*180/Math.PI+180; // openings face the shared centre
+                    if(group.Camp.FlatRoof)shelter.Heading=0;
                     var plan=HouseholdPlan(group.Camp,household.ToArray(),seed);shelter.Blueprint=plan;
                     if(plan.Design==CampDesign.LeanTo)shelter.Heading=bearing*180/Math.PI; // high/open side is local -Z
                     floorW=plan.WidthM;floorD=plan.DepthM;

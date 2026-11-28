@@ -15,7 +15,7 @@ static partial class LocalScatterMeshes
         foreach(var c in CampBlueprints.Components(plan))
         {
             bool done=CampBlueprints.Done(plan,c);if(!preview&&done!=completed)continue;
-            if(omitHide&&(c.Kind==CampPartKind.Cover||c.Kind==CampPartKind.Wall)&&plan.Cover==CampCover.Hide)continue;
+            if(omitHide&&(c.Kind==CampPartKind.Cover||c.Kind==CampPartKind.Wall&&plan.Wall==CampWall.Wattle)&&plan.Cover==CampCover.Hide)continue;
             int start=b.V.Count;int surface=1;var points=c.Points.Select(P).ToArray();float weather=(float)(CampBlueprints.State(plan,c)?.Weathering??0);
             if(c.Kind==CampPartKind.Hull)
             {
@@ -37,6 +37,10 @@ static partial class LocalScatterMeshes
             else if(c.Kind==CampPartKind.Earthwork)
             {
                 surface=0;for(int face=0;face+3<points.Length;face+=4)Quad(points[face],points[face+1],points[face+2],points[face+3],new Color(.42f,.35f,.24f,0));
+            }
+            else if(c.Kind==CampPartKind.RoofEarth||c.Kind==CampPartKind.Wall&&plan.Wall!=CampWall.Wattle)
+            {
+                surface=BuildNeolithicSurface(b,plan,c,points);
             }
             else if(c.Kind==CampPartKind.Wall||c.Kind==CampPartKind.Floor)
             {
@@ -154,7 +158,7 @@ public sealed partial class LocalTerrainExplorer
         var plan=c.Blueprint;var mesh=LocalScatterMeshes.BuildBlueprint(plan,true,omitHide:true);AddBlueprintMesh(root,mesh,PortableMaterial(),"Fitted camp components");
         var hidePatches=new List<(Mesh Mesh,Possession Source)>();
         if(plan.Cover==CampCover.Hide)
-        foreach(var component in CampBlueprints.Components(plan).Where(d=>(d.Kind==CampPartKind.Cover||d.Kind==CampPartKind.Wall)&&CampBlueprints.Done(plan,d)))
+        foreach(var component in CampBlueprints.Components(plan).Where(d=>(d.Kind==CampPartKind.Cover||d.Kind==CampPartKind.Wall&&plan.Wall==CampWall.Wattle)&&CampBlueprints.Done(plan,d)))
         {
             var supplied=CampBlueprints.State(plan,component).Materials;float total=(float)supplied.Sum(i=>i.MassKg),cursor=0;
             foreach(var hide in supplied)

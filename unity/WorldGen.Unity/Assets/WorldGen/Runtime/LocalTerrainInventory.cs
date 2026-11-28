@@ -167,6 +167,8 @@ public sealed partial class LocalTerrainExplorer
         {
             var target=AimedPossession();
             float itemDistance=target!=null&&target.Bounds.IntersectRay(new Ray(view.transform.localPosition,view.transform.forward),out float hitDistance)?hitDistance:float.MaxValue;
+            if(TryNeolithicHousingInteract(itemDistance))return true;
+            if(TryManagedLivestockInteract(itemDistance,k.shiftKey.isPressed))return true;
             if(TryDogInteract(itemDistance,k.shiftKey.isPressed))return true;
             if(TryNpcInteract(itemDistance))return true;
             if(TryCampInteract(itemDistance))return true;
@@ -184,7 +186,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void UpdateInventory()
     {
-        if(!Ready)return;InitializeInventory();UpdatePickupIconLoads();UpdateItemAudioLoads();UpdateGiveItems();UpdatePortableAppearances();UpdateClayDrying();UpdatePortableFire();
+        if(!Ready)return;InitializeInventory();UpdatePickupIconLoads();UpdateItemAudioLoads();UpdateGiveItems();UpdatePortableAppearances();UpdateClayDrying();UpdateNeolithicConstructionItems();UpdatePortableFire();
         if((DeathVisible||Spectating)&&inventoryOpen)SetInventoryOpen(false);
         if(DeathVisible){PauseItemCraft(ActiveItemCraft);CancelWorldToolWork();return;}
         if(inventoryOpen||CraftWorking)RefreshInventoryNearby();UpdateStoneCrafting();UpdateWorldToolWork();UpdateItemThumbnails();

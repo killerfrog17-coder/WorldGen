@@ -89,7 +89,7 @@ public sealed partial class LocalTerrainExplorer
             // Seed is a physical reserve, not an inexhaustible seasonal grant.
             if(input.Kind==PossessionKind.CleanGrain&&input.PropaguleViable&&input.MassKg>.25)
             {
-                var reserve=input.Copy();reserve.Id=input.Id+"-seed-"+Guid.NewGuid().ToString("N");Foraging.Resize(reserve,.08);Foraging.Resize(input,input.MassKg-.08);
+                var reserve=input.Copy();reserve.Id=input.Id+"-seed-"+Guid.NewGuid().ToString("N");double reserveKg=NeolithicAgriculture.SeedMass(input,SmallCropOutline())*1.02;Foraging.Resize(reserve,reserveKg);Foraging.Resize(input,input.MassKg-reserveKg);
                 reserve.Place=PossessionPlace.Ground;reserve.ContainerId="";reserve.Position=home;stock.Items.Add(reserve);PublishNpcGroundGoods(actor);
             }
             string recipe=input.Kind==PossessionKind.GrainHeads?NeolithicCrafting.CleanRecipe:input.Kind==PossessionKind.CleanGrain?NeolithicCrafting.GrindRecipe:"plant-cake";

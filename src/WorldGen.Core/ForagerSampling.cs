@@ -31,13 +31,15 @@ namespace WorldGen.Core
         sealed class ForagerGeometryIndex
         {
             public readonly double[] CampBoundsKm;
+            public readonly int[] VillageHomeSlots;
             public ForagerGeometryIndex(World world,ForagerState f)
             {
-                CampBoundsKm=new double[f.Districts.Length];
+                CampBoundsKm=new double[f.Districts.Length];VillageHomeSlots=new int[f.Districts.Length];
                 foreach(var d in f.Districts)foreach(int cell in d.Cells)
                 {
                     var ground=world.Surface.Cells[cell];double clearance=ground.DistanceM.Length>0?ground.DistanceM.Min()/1000.0*.35:5;
                     double homeRadius=Math.Min(clearance,Math.Max(1,Math.Sqrt(ground.AreaM2/1e6/Math.PI)*.7));
+                    VillageHomeSlots[d.Id]+=SettledHomeCapacity(homeRadius);
                     CampBoundsKm[d.Id]=Math.Max(CampBoundsKm[d.Id],world.Recipe.RadiusKm*ForagerSpatialAngle(d.Center,ground.Position)+homeRadius+8.05);
                 }
             }
@@ -51,6 +53,42 @@ namespace WorldGen.Core
         }
         public ForagerCohort ForagerProjectedCohort(PrehistoryState state,int cohortId)
             =>Foraging(state)?ForagerAdoption.Project(state.Foragers,ForagerResident(state.Foragers,cohortId)):null;
+        public static double SettledCommunityTarget(int seed,ForagerDistrict d,ForagerCohort c,ForagerCulture culture)
+        {
+            double crops=0;foreach(double fit in d.CropSuitability)crops=Math.Max(crops,fit);
+            double managed=Math.Max(ForagerProduction.Use(c,ForagerDevelopment.Cultivation)*D.Clamp(crops*2.5),
+                ForagerProduction.Use(c,ForagerDevelopment.HerdManagement)*ForagerProduction.Use(c,ForagerDevelopment.BreedingStock)*D.Clamp(d.HerdOpportunity*2));
+            double support=.5*D.Clamp(d.Productivity/900d)+.25*D.Clamp(c.FoodSecurity)+.25*managed;
+            double tradition=Rng.Value(seed,"settled-community-size",c.Id);
+            double typical=D.Clamp((35+165*managed*support+25*c.Connectivity*culture.ChildcareCooperation)*(.8+.4*tradition),35,250);
+            if(managed>.55&&support>.65&&c.Connectivity>.3&&Rng.Value(seed,"settled-major-community",c.Id)>.965)typical=300+50*tradition;
+            return typical;
+        }
+        public static int SettledCommunityCount(double population,double target)
+        {
+            int people=(int)Math.Min(int.MaxValue,Math.Max(0,Math.Floor(population)));
+            if(people<12)return 0;
+            int maximum=target>250?600:250;
+            return Math.Max((people+maximum-1)/maximum,Math.Min(Math.Max(1,people/35),Math.Max(1,(int)Math.Round(people/target))));
+        }
+        public static int SettledCommunityPeople(int seed,int cohort,double population,int count,int ordinal)
+        {
+            if(count<=0||ordinal<0||ordinal>=count)return 0;
+            int people=(int)Math.Min(int.MaxValue,Math.Max(0,Math.Floor(population)));double mean=people/(double)count;
+            double maximum=mean>250?600:250;
+            double amplitude=Math.Max(0,Math.Min(mean*.35,Math.Min((mean-35)*.49,(maximum-mean)*.49)));
+            int Boundary(int i)=>i==0?0:i==count?people:(int)Math.Floor(mean*i+amplitude*(Rng.Value(seed,"settled-household-boundary",unchecked(cohort*104729+i*7919))*2-1));
+            // Jitter cumulative boundaries, not independent population draws:
+            // adjacent communities partition one finite regional population.
+            return Math.Max(0,Math.Min(600,Boundary(ordinal+1)-Boundary(ordinal)));
+        }
+        static int SettledHomeCapacity(double radiusKm)=>Math.Max(1,(int)Math.Floor(radiusKm*radiusKm/9)+1);
+        public static V SettledHomeOffset(int seed,int cohort,int cell,int slot)
+        {
+            double angle=slot*2.399963229728653+Rng.Value(seed,"settled-home-orientation",unchecked(cohort*104729+cell))*Math.PI*2;
+            double distance=3*Math.Sqrt(slot);
+            return new V(distance*Math.Cos(angle),0,distance*Math.Sin(angle));
+        }
         // These are demographic candidates, not authoritative spawned NPCs.
         // A host retains people/camp edits once instantiated. Identifiers use
         // ancestry and birth cohorts, never request order, date or frame RNG.
@@ -58,6 +96,11 @@ namespace WorldGen.Core
         {
             double population=ForagerDemography.Present(s.Foragers,c);
             var d=s.Foragers.Districts[c.District];var culture=s.Foragers.Cultures[c.Culture];
+            if(culture.Residence==ForagerResidence.SettledVillage)
+            {
+                var geometry=ForagerGeometry.GetValue(s.Foragers.Districts,_=>new ForagerGeometryIndex(World,s.Foragers));
+                return Math.Min(geometry.VillageHomeSlots[d.Id],SettledCommunityCount(population,SettledCommunityTarget(World.Recipe.Seed,d,ForagerAdoption.Project(s.Foragers,c),culture)));
+            }
             // Residential communities include children, not only the adults
             // counted in many ethnographic band-size tables. Productive,
             // dependable resource bases support larger co-resident camps.
@@ -101,6 +144,20 @@ namespace WorldGen.Core
         (V position,int cell) ForagerBandHome(ForagerState f,ForagerCohort c,int ordinal)
         {
             var d=f.Districts[c.District];var cells=World.Surface.Cells;int key=unchecked(c.Id*104729+ordinal*7919);
+            if(f.Cultures[c.Culture].Residence==ForagerResidence.SettledVillage)
+            {
+                int remaining=ordinal,first=Math.Max(0,Array.IndexOf(d.Cells,c.HomeCell));
+                for(int slot=0;;slot++)for(int i=0;i<d.Cells.Length;i++)
+                {
+                    int at=d.Cells[(first+i)%d.Cells.Length];var ground=cells[at];
+                    double homeClearance=ground.DistanceM.Length>0?ground.DistanceM.Min()/1000d*.35:5;
+                    double homeRadius=Math.Min(homeClearance,Math.Max(1,Math.Sqrt(ground.AreaM2/1e6/Math.PI)*.7));
+                    if(slot>=SettledHomeCapacity(homeRadius))continue;
+                    if(remaining-->0)continue;
+                    var offset=SettledHomeOffset(World.Recipe.Seed,c.Id,at,slot);
+                    return(ForagerOffset(ground.Position,offset.Length,Math.Atan2(offset.Z,offset.X)),at);
+                }
+            }
             // A fixed spiral of potential homes expands from the entry place.
             // New ordinal bands reach farther; changing population/frontier
             // never reindexes an existing band's home onto another source cell.
@@ -162,7 +219,7 @@ namespace WorldGen.Core
             var f=s.Foragers;var d=f.Districts[c.District];var culture=f.Cultures[c.Culture];double years=f.Seconds/(double)SimulationTime.Year;
             int key=unchecked(c.Id*104729+ordinal*7919);long id=ForagerBandId(c.Id,ordinal);var home=ForagerBandHome(f,c,ordinal);
             double population=ForagerDemography.Present(f,c);
-            int people=Math.Max(12,(int)Math.Round(population/count));
+            int people=culture.Residence==ForagerResidence.SettledVillage?SettledCommunityPeople(World.Recipe.Seed,c.Id,population,count,ordinal):Math.Max(12,(int)Math.Round(population/count));
             double range=Math.Sqrt(Math.Max(20,d.AreaKm2*c.Occupation/count)/Math.PI);
             double moveRank=Rng.Value(World.Recipe.Seed,"community-mobility",key);
             double moves=culture.Residence==ForagerResidence.AquaticResidence?2:culture.Residence==ForagerResidence.CollectorCamps?3+3*d.Seasonality[0]:culture.Residence==ForagerResidence.SeasonalBaseCamps?3+4*d.Seasonality[0]:

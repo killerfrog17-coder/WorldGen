@@ -54,10 +54,11 @@ public sealed partial class LocalTerrainExplorer
             File.WriteAllText(Path.Combine(output,"crop-site-rejections.json"),WorldJson.Write(rejects));
             Check(chosen.Length>.9,"A natural unsalted, gently sloped and open soil plot is admitted: "+last);
             Calendar(sowDay);TerrainHandoff.Coordinates(frame,chosen,out double x,out double z);motion.Place(x,z-1.4,CampFloor(x,z-1.4));PreparePlayerSolids();Aim(new Vector3((float)(x-originX),(float)CampFloor(x,z),(float)(z-originZ)));
+            SetCraftWorkArea(seed);RefreshInventoryNearby(true);
             Check(PlayerCropReason(seed).Length==0,"The ordinary inventory sowing action admits the aimed site: "+PlayerCropReason(seed));
             double mass=seed.MassKg;var prior=new HashSet<string>(Camp.Objects.Select(c=>c.Id));BeginCropPatch(seed);Check(worldToolWork!=null,"Sowing starts actual digging-stick work");
             paused=false;deadline=Time.unscaledTimeAsDouble+25;while(worldToolWork!=null&&Time.unscaledTimeAsDouble<deadline)yield return null;paused=true;
-            var crop=Camp.Objects.SingleOrDefault(c=>!prior.Contains(c.Id)&&c.Kind==CampKind.CropPatch);Check(crop!=null&&worldToolWork==null,"Timed sowing creates one real cultivated stand");
+            var crop=Camp.Objects.SingleOrDefault(c=>!prior.Contains(c.Id)&&c.Kind==CampKind.CropPatch);Check(crop!=null&&worldToolWork==null,"Timed sowing creates one real cultivated stand: "+inventoryNotice+" work="+(worldToolWork==null?"finished/interrupted":worldToolWork.Done+"/"+worldToolWork.Required));
             Check(Math.Abs(mass-seed.MassKg-NeolithicAgriculture.SeedMass(crop.Crops.Founder,crop.Crops.Outline))<1e-7,"Sowing consumes exactly the saved founding seed mass");
             Calendar(crop.Crops.MaturityCalendarDay+.1);campUpdateAt=0;UpdateCamp();
             Check(NeolithicAgriculture.Growth(crop)>.99&&NeolithicAgriculture.AvailableHeadsKg(crop)>.2,"The same annual crop matures analytically after the explicit calendar skip");

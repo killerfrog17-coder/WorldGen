@@ -44,7 +44,8 @@ namespace WorldGen.Core
             new CampDesignDefinition(CampDesign.SunkenHouse,"Sunken-floor house","A shallow excavated dwelling with a timber roof.",CampFunction.Shelter,4,8,4,9),
             new CampDesignDefinition(CampDesign.FreeformHouse,"Draw a house floorplan","Mark the outside walls; the first edge faces the doorway.",CampFunction.Shelter,2,16,2,16),
             new CampDesignDefinition(CampDesign.DugoutCanoe,"Dugout canoe","Hollow a substantial log into an open wooden hull.",CampFunction.None,.65,1.1,3,5.5),
-            new CampDesignDefinition(CampDesign.FishWeir,"Fish weir","Driven stakes and woven guides in shallow freshwater.",CampFunction.None,2,6,1.5,4)
+            new CampDesignDefinition(CampDesign.FishWeir,"Fish weir","Driven stakes and woven guides in shallow freshwater.",CampFunction.None,2,6,1.5,4),
+            new CampDesignDefinition(CampDesign.LivestockPen,"Livestock pen","A woven fence and hinged gate, built from actual posts, rails and bindings.",CampFunction.None,4,12,4,12)
         };
         public static IReadOnlyList<CampDesignDefinition> Catalogue=>Array.AsReadOnly(catalogue);
         public static CampDesignDefinition Definition(CampDesign design)
@@ -63,6 +64,7 @@ namespace WorldGen.Core
                 case CampDesign.SkinBoat:return .55;
                 case CampDesign.DugoutCanoe:return .5;
                 case CampDesign.FishWeir:return .9;
+                case CampDesign.LivestockPen:return LivestockPens.HeightM+.05;
                 case CampDesign.Windbreak:return p.ScreenHeightM>0?Math.Max(.6,Math.Min(2.2,p.ScreenHeightM)):1.35;
                 case CampDesign.StoneWindbreak:return p.ScreenHeightM>0?Math.Max(.5,Math.Min(1.5,p.ScreenHeightM)):1;
                 case CampDesign.DryingRack:return p.Version>=2?1.65:1.15;

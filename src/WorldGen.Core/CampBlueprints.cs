@@ -4,10 +4,11 @@ using System.Linq;
 namespace WorldGen.Core
 {
     // Append only: existing saves store the numeric design and component keys.
-    public enum CampDesign { LeanTo,Windbreak,DryingRack,MaterialStore,BrushHut,ConicalTent,RidgeTent,LongHut,OpenCanopy,BoneLodge,StoneShelter,RaisedBed,HideFrame,RaisedCache,StoneWindbreak,ReedRaft,SkinBoat,TimberRoundhouse,TimberOvalHouse,SunkenHouse,FreeformHouse,DugoutCanoe,FishWeir }
+    public enum CampDesign { LeanTo,Windbreak,DryingRack,MaterialStore,BrushHut,ConicalTent,RidgeTent,LongHut,OpenCanopy,BoneLodge,StoneShelter,RaisedBed,HideFrame,RaisedCache,StoneWindbreak,ReedRaft,SkinBoat,TimberRoundhouse,TimberOvalHouse,SunkenHouse,FreeformHouse,DugoutCanoe,FishWeir,LivestockPen }
     public enum CampCover { Brush,Hide,Bark,Reed }
+    public enum CampWall { Wattle,Daub,MudBrick,Stone }
     public enum CampStore { Wood,Stone,Vegetation }
-    public enum CampPartKind { Post,Beam,Rib,Binding,Cover,Stonework,Bonework,Deck,Reedwork,Seal,Earthwork,Wall,Floor,Hull }
+    public enum CampPartKind { Post,Beam,Rib,Binding,Cover,Stonework,Bonework,Deck,Reedwork,Seal,Earthwork,Wall,Floor,Hull,RoofEarth }
     [Serializable] public sealed class CampPartState
     {
         public string Key=""; public double WorkSeconds;
@@ -20,6 +21,7 @@ namespace WorldGen.Core
         public int Version=1,Revision;public CampDesign Design;public CampCover Cover;public CampStore Store;
         [System.Runtime.Serialization.OptionalField] public double ScreenHeightM;
         [System.Runtime.Serialization.OptionalField] public bool StoneFootings;
+        public CampWall Wall;public bool FlatRoof,RoofEntry,GateOpen;
         public double WidthM=2,DepthM=2;public List<CampPartState> Parts=new List<CampPartState>();
         [System.Runtime.Serialization.OptionalField] public double[] FloorHeights;
         public BuildingFootprint Footprint;public int LayoutSeed,DoorEdge=-1;
@@ -46,7 +48,7 @@ namespace WorldGen.Core
             var plan=new CampBlueprint{Version=2,Design=d,WidthM=width,DepthM=Round(d)?width:depth,Cover=d==CampDesign.SkinBoat?CampCover.Hide:d==CampDesign.ReedRaft?CampCover.Reed:cover,Store=store,LayoutSeed=layoutSeed};
             if(PermanentDwellings.Design(d))plan.Footprint=PermanentDwellings.MakeFootprint(plan);return plan;
         }
-        public static double Height(CampBlueprint p)=>PermanentDwellings.Design(p.Design)?PermanentDwellings.Floor(p)+3.1:NominalHeight(p)+Math.Max(0,p.FloorHeights?.Max()??0);
+        public static double Height(CampBlueprint p)=>PermanentDwellings.Design(p.Design)?PermanentDwellings.Floor(p)+(p.FlatRoof?2.2:3.1):NominalHeight(p)+Math.Max(0,p.FloorHeights?.Max()??0);
         public static double FloorAt(CampBlueprint p,double x,double z)
         {
             if(PermanentDwellings.Design(p.Design))return PermanentDwellings.Floor(p);
@@ -57,6 +59,7 @@ namespace WorldGen.Core
         {
             if(PermanentDwellings.Design(p.Design))return PermanentDwellings.Components(p);
             if(p.Design==CampDesign.FishWeir)return MesolithicWaterworks.WeirComponents(p);
+            if(p.Design==CampDesign.LivestockPen)return LivestockPens.Components(p);
             if(PrimitiveWatercraft.Design(p.Design))return PrimitiveWatercraft.Components(p);
             if((int)p.Design>(int)CampDesign.BrushHut)return ShelterComponents(p);
             var list=new List<CampComponent>();double w=p.WidthM,d=p.DepthM,h=Height(p),front=.35+Math.Max(0,p.FloorHeights?.Max()??0);int sequence=0;
@@ -149,7 +152,8 @@ namespace WorldGen.Core
             if(c.Kind==CampPartKind.Earthwork)return false;
             if(c.Kind==CampPartKind.Hull)return MesolithicWaterworks.SuitableHull(p,c,item);
             if(c.Kind==CampPartKind.Floor)return item.Kind==PossessionKind.WovenMat||item.Kind==PossessionKind.ReedBundle||item.Kind==PossessionKind.DryGrass;
-            if(c.Kind==CampPartKind.Wall)return CoverMaterial(p,item);
+            if(c.Kind==CampPartKind.Wall)return p.Wall==CampWall.Wattle?CoverMaterial(p,item):NeolithicConstruction.WallMaterial(p.Wall,item);
+            if(c.Kind==CampPartKind.RoofEarth)return item.Kind==PossessionKind.Daub;
             if(PrimitiveWatercraft.Design(p.Design)&&c.Kind==CampPartKind.Cover)return CampRules.Hide(item);
             if(c.Kind==CampPartKind.Reedwork)return item.Kind==PossessionKind.ReedBundle;
             if(c.Kind==CampPartKind.Seal)return item.Kind==PossessionKind.CompoundAdhesive;
@@ -220,7 +224,12 @@ namespace WorldGen.Core
             double cover=knownCover>=0?knownCover:CoverFraction(p);if(cover<=0)return default;
             if(p.Design==CampDesign.Windbreak||p.Design==CampDesign.StoneWindbreak)
             {double down=Math.Sign(windZ);if(down==0||z*down<0||z*down>Height(p)*3||Math.Abs(x-z*windX/Math.Max(.1,Math.Abs(windZ)))>p.WidthM*.5)return default;return new CampProtection(0,Math.Min(.95,.8*cover)*(1-z*down/(Height(p)*3)),0);}
-            if(PermanentDwellings.Design(p.Design))return p.Footprint.Contains(x,z)?new CampProtection(Math.Min(.98,cover*.96),Math.Min(.96,cover*.94),Math.Min(.98,cover*.95)):default;
+            if(PermanentDwellings.Design(p.Design))
+            {
+                if(!p.Footprint.Contains(x,z))return default;
+                bool opening=p.RoofEntry&&NeolithicConstruction.TryHatch(p,out var hatch)&&hatch.Contains(x,z);
+                return new CampProtection(opening?0:Math.Min(.98,cover*.96),Math.Min(.96,cover*.94),opening?0:Math.Min(.98,cover*.95));
+            }
             if(Math.Abs(x)>p.WidthM*.5||Math.Abs(z)>p.DepthM*.5)return default;
             if(p.Design==CampDesign.LeanTo)return new CampProtection(Math.Min(.96,cover*.8),Math.Min(.9,cover*(windZ>0?.65:.22)),Math.Min(.96,cover*.8));
             if(p.Design==CampDesign.BrushHut&&x*x+z*z<=p.WidthM*p.WidthM*.25)return new CampProtection(Math.Min(.98,cover*.92),Math.Min(.95,cover*.85),Math.Min(.98,cover*.92));
@@ -266,6 +275,8 @@ namespace WorldGen.Core
             var p=c.Blueprint;if(c.Kind!=CampKind.Blueprint){if(p!=null)throw new ArgumentException("Unexpected construction plan.");return;}
             if(p==null||(p.Version!=1&&p.Version!=2)||!double.IsFinite(p.ScreenHeightM)||p.ScreenHeightM<0||p.ScreenHeightM>2.2||!Enum.IsDefined(typeof(CampDesign),p.Design)||!Enum.IsDefined(typeof(CampCover),p.Cover)||!Enum.IsDefined(typeof(CampStore),p.Store)||p.Parts==null||p.Revision<0||c.Materials.Count>0||(c.CookingItems?.Count??0)>0)throw new ArgumentException("Invalid construction plan.");
             if(p.StoneFootings&&!PermanentDwellings.Design(p.Design))throw new ArgumentException("Low stone footings require a dwelling outline.");
+            if(!Enum.IsDefined(typeof(CampWall),p.Wall)||(!PermanentDwellings.Design(p.Design)&&(p.Wall!=CampWall.Wattle||p.FlatRoof||p.RoofEntry))||p.RoofEntry&&!p.FlatRoof)throw new ArgumentException("Invalid dwelling materials or roof access.");
+            if(p.RoofEntry&&!NeolithicConstruction.TryHatch(p,out _))throw new ArgumentException("The roof hatch needs clear space within the actual outline.");
             var l=Limits(p.Design);if(!double.IsFinite(p.WidthM)||!double.IsFinite(p.DepthM)||p.WidthM<l.minW||p.WidthM>l.maxW||p.DepthM<l.minD||p.DepthM>l.maxD||p.Design==CampDesign.BrushHut&&p.DepthM!=p.WidthM)throw new ArgumentException("Invalid construction dimensions.");
             if(Round(p.Design)&&p.DepthM!=p.WidthM)throw new ArgumentException("Invalid round construction footprint.");
             if(p.FloorHeights!=null&&(p.FloorHeights.Length!=9||p.FloorHeights.Any(f=>!double.IsFinite(f)||Math.Abs(f)>2)))throw new ArgumentException("Invalid construction footing survey.");

@@ -62,7 +62,7 @@ public sealed partial class LocalTerrainExplorer
         if(!PortableCrafting.ResumePlan(Inventory,CraftAccessible(),job,out _,out var unavailable)){if(inventoryReviewMode)Debug.Log("PORTABLE WORK PAUSED "+job.RecipeId+": "+unavailable+" missing="+string.Join(";",job.IngredientIds.Concat(job.ToolIds).Select(id=>Inventory.Find(id)).Where(p=>p!=null&&!AccessiblePossession(p)).Select(p=>p.Name+" place="+p.Place+" offset="+p.GroundOffsetM+" distance="+(p.Position-Position).Length*frame.RadiusM)));PauseItemCraft(job);return;}
         var used=job.IngredientIds.ToArray();var output=StoneCrafting.Advance(Inventory,job,Math.Min(.25,Time.unscaledDeltaTime),PlayerRules.Settings);
         if(Time.unscaledTimeAsDouble>=craftSoundAt)PlayPortableCraftSound(job);if(output==null)return;
-        PaleolithicClay.CatchUp(output,PlayerRules.SolarDays,0,0);if(PortableFire.Item(output))PortableFire.Advance(output,PlayerRules.SolarDays,0,0,true);
+        PaleolithicClay.CatchUp(output,PlayerRules.SolarDays,0,0);NeolithicConstruction.CatchUp(output,PlayerRules.SolarDays,0,0);if(PortableFire.Item(output))PortableFire.Advance(output,PlayerRules.SolarDays,0,0,true);
         RestoreWorkHands(job);
         foreach(var id in used)
         {

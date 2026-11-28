@@ -101,7 +101,7 @@ namespace WorldGen.Core
             D(PossessionKind.NeedleCase,"Bone needle case",PortableForm.Case,.04,.14,.04,.06,sw:1,sh:2,aliases:"needle case"),
             D(PossessionKind.KnifeSheath,"Hide knife sheath",PortableForm.Case,.07,.3,.03,.09,sw:1,sh:3,wear:PossessionPlace.Waist,aliases:"sheath|knife sheath"),
             D(PossessionKind.CampBundle,"Bound shelter materials",PortableForm.Frame,.25,2,.25,.1,wear:PossessionPlace.Shoulder,hands:2)
-        }.Concat(PaleolithicClothing.Items).Concat(PaleolithicWater.Items).Concat(PaleolithicProcessing.Items).Concat(PaleolithicClay.Items).Concat(PaleolithicCampcraft.Items).Concat(PaleolithicBinders.Items).Concat(PortableFire.Items).Concat(Deadfalls.Items).Concat(PrimitiveWatercraft.Items).Concat(NeolithicCrafting.Items).ToArray();
+        }.Concat(PaleolithicClothing.Items).Concat(PaleolithicWater.Items).Concat(PaleolithicProcessing.Items).Concat(PaleolithicClay.Items).Concat(PaleolithicCampcraft.Items).Concat(PaleolithicBinders.Items).Concat(PortableFire.Items).Concat(Deadfalls.Items).Concat(PrimitiveWatercraft.Items).Concat(NeolithicCrafting.Items).Concat(NeolithicConstruction.Items).ToArray();
         static readonly Dictionary<PossessionKind,PortableItem> byKind=Items.ToDictionary(p=>p.Kind);
         public static PortableItem Item(PossessionKind kind)=>byKind.TryGetValue(kind,out var item)?item:null;
         public static string Key(string value)=>new string((value??"").Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
@@ -145,11 +145,12 @@ namespace WorldGen.Core
                 AppearanceSpecies=species??"",AppearanceCoat=coat,AppearanceSeed=seed,SourceAnimalId=animalId};
             if(!string.IsNullOrEmpty(species))p.MaterialOrigins=new List<MaterialOrigin>{new MaterialOrigin{Species=species,Coat=coat,Seed=seed,AnimalId=animalId}};
             PortableFire.Initialise(p);
+            NeolithicConstruction.Initialise(p);
             if(PaleolithicBinders.Material(p))p.Tint=PaleolithicBinders.Colour(kind);
             if(Foraging.Food(p))
             {
-                p.FoodKcalPerKg=kind==PossessionKind.PlantMeal?4000:kind==PossessionKind.PlantCake?2500:kind==PossessionKind.AnimalFat?8500:kind==PossessionKind.Nuts?5500:kind==PossessionKind.RawMeat?1200:kind==PossessionKind.RawFish?1100:kind==PossessionKind.Mushroom?280:kind==PossessionKind.EdibleRoot?850:500;
-                p.FoodWaterPerKg=kind==PossessionKind.PlantMeal?.1:kind==PossessionKind.PlantCake?.4:kind==PossessionKind.AnimalFat||kind==PossessionKind.Nuts?.06:kind==PossessionKind.RawMeat||kind==PossessionKind.RawFish?.7:.85;
+                p.FoodKcalPerKg=kind==PossessionKind.CleanGrain?3400:kind==PossessionKind.PlantMeal?4000:kind==PossessionKind.PlantCake?2500:kind==PossessionKind.AnimalFat?8500:kind==PossessionKind.Nuts?5500:kind==PossessionKind.RawMeat?1200:kind==PossessionKind.RawFish?1100:kind==PossessionKind.Mushroom?280:kind==PossessionKind.EdibleRoot?850:500;
+                p.FoodWaterPerKg=kind==PossessionKind.CleanGrain?.11:kind==PossessionKind.PlantMeal?.1:kind==PossessionKind.PlantCake?.4:kind==PossessionKind.AnimalFat||kind==PossessionKind.Nuts?.06:kind==PossessionKind.RawMeat||kind==PossessionKind.RawFish?.7:.85;
                 p.Tint=kind==PossessionKind.RawMeat?new V(.48,.12,.10):kind==PossessionKind.RawFish?new V(.45,.49,.43):kind==PossessionKind.AnimalFat?new V(.83,.76,.59):kind==PossessionKind.Nuts?new V(.4,.25,.12):kind==PossessionKind.Berries?new V(.25,.13,.29):kind==PossessionKind.Fruit?new V(.53,.33,.13):new V(.6,.47,.3);
             }
             return p;

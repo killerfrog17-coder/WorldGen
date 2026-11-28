@@ -73,7 +73,7 @@ public sealed partial class LocalTerrainExplorer
         }
         GUI.color=old;
         var target=AimedPossession();float itemDistance=target!=null&&target.Bounds.IntersectRay(new Ray(view.transform.localPosition,view.transform.forward),out float hitDistance)?hitDistance:float.MaxValue;
-        string nature=DogPrompt(itemDistance);
+        string nature=NeolithicHousingPrompt(itemDistance)??ManagedLivestockPrompt(itemDistance)??DogPrompt(itemDistance);
         if(nature==null){UnityEngine.Profiling.Profiler.BeginSample("WorldGen.CampPrompt");nature=CampPrompt(itemDistance);UnityEngine.Profiling.Profiler.EndSample();}
         if(nature==null){UnityEngine.Profiling.Profiler.BeginSample("WorldGen.NaturePrompt");nature=NaturePrompt(itemDistance);UnityEngine.Profiling.Profiler.EndSample();}
         if(nature==null){UnityEngine.Profiling.Profiler.BeginSample("WorldGen.WaterPrompt");nature=WaterPrompt(itemDistance);UnityEngine.Profiling.Profiler.EndSample();}

@@ -92,6 +92,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void RememberAnimal(Animal animal,bool pose)
     {
+        if(CaptureManagedAnimal(animal,pose))return;
         InitializeWildlifeHealth();if(!wildlifeRecords.TryGetValue(animal.Spawn.Id,out var saved))
         {saved=new WildlifeIndividual{Id=animal.Spawn.Id,Species=animal.Spawn.Profile.slug};Wildlife.Individuals.Add(saved);wildlifeRecords.Add(saved.Id,saved);}
         saved.Bleeding=animal.Bleeding?.Copy();saved.Position=animal.Planet;saved.Heading=animal.Heading;saved.Health=animal.Health;saved.MaximumHealth=animal.MaximumHealth;saved.Coat=animal.Coat;saved.Manual=animal.Manual;saved.LastSeenDays=PlayerRules.SolarDays;
@@ -116,6 +117,7 @@ public sealed partial class LocalTerrainExplorer
         var bindings=FaunaPrototypePlanner.BindProfiles(sourceWorld.Ecology.Taxa,animalProfiles);
         foreach(var record in Wildlife.Individuals)
         {
+            if(!record.Dead&&ManagedWildlifeSuppressed(record.Id))continue;
             var profile=animalProfiles.FirstOrDefault(p=>p.slug==record.Species);
             if(profile==null||(record.Position-Position).Length*frame.RadiusM>profile.VisibleRadiusM)continue;
             if(ids.Contains(record.Id))

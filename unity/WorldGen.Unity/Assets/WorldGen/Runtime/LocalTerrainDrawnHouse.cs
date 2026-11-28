@@ -50,6 +50,7 @@ public sealed partial class LocalTerrainExplorer
         if((footprint.Vertices[1]-footprint.Vertices[0]).Length<1){reason="Make the first wall at least one metre long for the doorway.";return false;}
         if(footprint.Area<6||footprint.Area>140){reason="Choose a usable floor area between6 and140 square metres.";return false;}
         plan=CampBlueprints.Create(CampDesign.FreeformHouse,w,d,blueprintPlacement?.Cover??CampCover.Brush);plan.WidthM=w;plan.DepthM=d;plan.Footprint=footprint;plan.DoorEdge=0;
+        if(blueprintPlacement!=null){plan.Wall=blueprintPlacement.Wall;plan.FlatRoof=blueprintPlacement.FlatRoof;plan.RoofEntry=blueprintPlacement.RoofEntry;}
         return BlueprintSite(plan,center,0,out reason);
     }
     void FinishDrawnHouse()

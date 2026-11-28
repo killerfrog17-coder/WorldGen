@@ -82,7 +82,7 @@ namespace WorldGen.Core
         public static void ValidateHerd(ManagedHerd h)
         {
             var p=h==null?null:Profile(h.Species);
-            if(h==null||h.Id==0||h.OwnerPerson<0||h.Settlement<0||p==null||!HuntingEvidence.Unit(h.Home)||!Range(h.LastCalendarDay,0,1e12)||!Range(h.FeedDryKg,0,1e9)||!Range(h.WaterLitres,0,1e9)||!Range(h.FeedDeficitDays,0,FeedDeathDays)||!Range(h.WaterDeficitDays,0,WaterDeathDays)||h.Stock==null||h.Stock.Count>MaximumHead)throw new ArgumentException("Invalid managed herd.");
+            if(h==null||h.PenId==null||h.PenId.Length>200||h.Id==0||h.OwnerPerson<0||h.Settlement<0||p==null||!HuntingEvidence.Unit(h.Home)||!Range(h.LastCalendarDay,0,1e12)||!Range(h.FeedDryKg,0,1e9)||!Range(h.WaterLitres,0,1e9)||!Range(h.FeedDeficitDays,0,FeedDeathDays)||!Range(h.WaterDeficitDays,0,WaterDeathDays)||h.Stock==null||h.Stock.Count>MaximumHead)throw new ArgumentException("Invalid managed herd.");
             var ids=new HashSet<ulong>();int head=0,visible=0;
             foreach(var s in h.Stock)
             {
