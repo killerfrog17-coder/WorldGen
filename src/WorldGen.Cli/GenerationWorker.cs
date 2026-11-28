@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
 using WorldGen.Core;
@@ -23,7 +22,7 @@ static class GenerationWorker
         // Preserve the generated planet for the terrain/history workers. A
         // recipe alone would make each of them generate the same world again.
         writer.Write((byte)0);writer.Write("Finalizing world");writer.Write(100);writer.Flush();
-        File.WriteAllBytes(snapshotPath,WorldFile.Write(world,compression:CompressionLevel.Fastest));
+        RegionalWire.WriteWorldSnapshot(snapshotPath,world);
         writer.Write((byte)4);RegionalWire.Write(writer,world);writer.Write(snapshotPath);writer.Flush();
     }
 }

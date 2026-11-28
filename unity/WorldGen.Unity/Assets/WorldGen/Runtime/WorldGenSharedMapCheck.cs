@@ -30,7 +30,7 @@ public sealed partial class WorldGenRuntime
             receipts.Add(SharedMapDiagnostics+"; fine coverage complete in "+(Time.realtimeSinceStartupAsDouble-started).ToString("F3")+"s");
         }
         double deadline=Time.realtimeSinceStartupAsDouble+240;
-        while((Busy||!worldReady||humans==null||humanPaletteJob!=null||humanPaletteReady!=null)&&error.Length==0&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+        while((Busy||!worldReady||humans==null||humanStep!=null||humanPaletteJob!=null||humanPaletteReady!=null)&&error.Length==0&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         Check(worldReady&&!Busy&&humans!=null,"Saved world and retained simulation geometry are ready");
         screen="Simulation";humanPlaying=false;simulationPaused=false;atlasOpen=false;saveDialog=false;peoplesOpen=chronicleOpen=detailsOpen=false;
         bool entryCheck=Environment.GetCommandLineArgs().Contains("--worldgen-entry-time-check");
@@ -43,7 +43,7 @@ public sealed partial class WorldGenRuntime
         if(entryCheck&&Environment.GetCommandLineArgs().Contains("--worldgen-entry-forest"))selectedCell=Enumerable.Range(0,world.Surface.Cells.Length).First(i=>world.ElevationM[i]>20&&world.ElevationM[i]<900&&Math.Abs(world.Surface.Cells[i].Position.Z)<.8&&world.Ecology.Habitat[i].Biome==Biome.TemperateForest);
         var point=world.Surface.Cells[selectedCell].Position;
         double entryStarted=Time.realtimeSinceStartupAsDouble,nextEntryLog=entryStarted;bool aiDisabled=false;
-        if(entryCheck)RequestTerrain();else ExploreTerrain(point);
+        if(entryCheck){ChooseWorldEntry();StartWorldEntry(false);}else ExploreTerrain(point);
         deadline=Time.realtimeSinceStartupAsDouble+60;
         while((terrainExplorer==null||!terrainExplorer.Ready||!terrainExplorer.InitialViewReady)&&Time.realtimeSinceStartupAsDouble<deadline)
         {
@@ -54,12 +54,12 @@ public sealed partial class WorldGenRuntime
         if(entryCheck)
         {
             yield return new WaitForEndOfFrame();double entrySeconds=Time.realtimeSinceStartupAsDouble-entryStarted;
-            File.WriteAllText(Path.Combine(output,"entry-time.txt"),entrySeconds.ToString("F3")+" seconds from actual RequestTerrain to the first playable rendered frame\n"+terrainExplorer?.EntryReadinessState);
+            File.WriteAllText(Path.Combine(output,"entry-time.txt"),entrySeconds.ToString("F3")+" seconds from the actual Random land entry choice to the first playable rendered frame\n"+terrainExplorer?.EntryReadinessState+"\nentry error="+worldEntryError);
             if(terrainExplorer!=null&&terrainExplorer.InitialViewReady)yield return Shot("00-first-playable");
-            if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated"))File.Copy(terrainSnapshotPath,Path.Combine(output,"generated.world"),true);
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated"))File.Copy(terrainSnapshotPath,Path.Combine(output,"generated"+Path.GetExtension(terrainSnapshotPath)),true);
             Check(entrySeconds<1,"Enter World reaches an actually rendered playable scene in under one second");
         }
-        Check(terrainExplorer!=null&&terrainExplorer.Ready&&terrainExplorer.InitialViewReady&&terrainExplorer.Error=="","Actual explorer opens in spectator mode without adopting an NPC");
+        Check(terrainExplorer!=null&&terrainExplorer.Ready&&terrainExplorer.InitialViewReady&&terrainExplorer.Error=="","Actual explorer opens without adopting an NPC");
         double at=Time.realtimeSinceStartupAsDouble;terrainExplorer.OpenSharedWorldMap();yield return new WaitForEndOfFrame();
         double firstMs=(Time.realtimeSinceStartupAsDouble-at)*1000;
         Check(SharedWorldMapActive&&cameraView.enabled&&globe.activeSelf,"Gameplay M-map uses the retained world camera and scene immediately");

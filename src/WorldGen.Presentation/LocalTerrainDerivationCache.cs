@@ -30,10 +30,14 @@ namespace WorldGen.Presentation
             using var hash=SHA256.Create();var key=hash.ComputeHash(Encoding.UTF8.GetBytes(LocalTerrain.Version+"|"+Version+"|"+scaleKey+"|"+source));
             return Path.Combine(directory,BitConverter.ToString(key).Replace("-","").ToLowerInvariant()+".river");
         }
-        public static LocalTerrain Create(World world,CancellationToken token=default,double horizontalScale=1,string? directory=null)
+        public static LocalTerrain Create(World world,CancellationToken token=default,double horizontalScale=1,string? directory=null,Action<CancellationToken>? prepareRiverDatums=null)
         {
             token.ThrowIfCancellationRequested();directory=directory??DefaultDirectory;string file=FileFor(world,horizontalScale,directory);int count=world.Surface.Cells.Length;
             double[]? cached=Read(file,count);if(cached!=null)return new LocalTerrain(world,token,horizontalScale,cached);
+            // Unity can prepare its immutable regional profiles/index while the
+            // CoreCLR worker fits cold river levels. Wait only at their actual
+            // dependency, so Mono never wins/repeats the expensive fitting.
+            if(prepareRiverDatums!=null)return new LocalTerrain(world,token,horizontalScale,null,()=>{prepareRiverDatums(token);token.ThrowIfCancellationRequested();return Read(file,count);});
             FileStream? lease=null;
             try
             {

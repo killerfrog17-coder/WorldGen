@@ -15,7 +15,7 @@ static class RegionalHistoryWorker
         try
         {
             string source=r.ReadString(),expected=r.ReadString();
-            var world=source=="@recipe"?new WorldPipeline().Generate(WorldJson.ReadRecipe(r.ReadString())):WorldFile.ReadPlanetaryFile(source);
+            var world=source=="@recipe"?new WorldPipeline().Generate(WorldJson.ReadRecipe(r.ReadString())):source.EndsWith(".runtime",StringComparison.OrdinalIgnoreCase)?RegionalWire.ReadWorldSnapshot(source):WorldFile.ReadPlanetaryFile(source);
             if(world.Stages.Last().Hash!=expected)throw new InvalidDataException("History worker received a different planet.");
             var engine=new Prehistory(world);PrehistoryState state=ReadState();engine.Validate(state);
             // Compile the calculation path during preparation, not the first

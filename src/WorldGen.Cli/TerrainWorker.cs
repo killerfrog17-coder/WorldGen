@@ -17,7 +17,7 @@ static class TerrainWorker
         writer.Write(token);writer.Flush();
         string expected=reader.ReadString(),sourcePath=reader.ReadString();double scale=reader.ReadDouble();World world;var preparation=Stopwatch.StartNew();
         if(sourcePath=="@recipe")world=new WorldPipeline().Generate(WorldJson.ReadRecipe(reader.ReadString()));
-        else if(sourcePath!="")world=WorldFile.ReadPlanetaryFile(sourcePath);
+        else if(sourcePath!="")world=sourcePath.EndsWith(".runtime",StringComparison.OrdinalIgnoreCase)?RegionalWire.ReadWorldSnapshot(sourcePath):WorldFile.ReadPlanetaryFile(sourcePath);
         else{int size=reader.ReadInt32();if(size<0||size>WorldFile.MaximumFileBytes)throw new InvalidDataException("Invalid terrain source size.");var bytes=reader.ReadBytes(size);if(bytes.Length!=size)throw new EndOfStreamException();world=WorldFile.ReadPlanetary(bytes);}
         if(world.Stages.Last().Hash!=expected)throw new InvalidDataException("Terrain worker received a different source world.");
         double sourceMs=preparation.Elapsed.TotalMilliseconds;

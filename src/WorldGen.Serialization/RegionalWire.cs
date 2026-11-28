@@ -13,6 +13,20 @@ namespace WorldGen.Serialization
     public static class RegionalWire
     {
         public const int Version=3;
+        // Process-owned temporary planet input. Reuse the existing lossless
+        // same-version wire codec instead of compressing/parsing a save file
+        // again for each worker after fresh generation.
+        public static void WriteWorldSnapshot(string path,World world)
+        {
+            using var stream=new BufferedStream(File.Create(path),65536);using var writer=new BinaryWriter(stream);
+            writer.Write(0x57475254);writer.Write(Version);Write(writer,world);
+        }
+        public static World ReadWorldSnapshot(string path)
+        {
+            using var stream=new BufferedStream(File.OpenRead(path),65536);using var reader=new BinaryReader(stream);
+            if(reader.ReadInt32()!=0x57475254||reader.ReadInt32()!=Version)throw new InvalidDataException("Runtime planet snapshot version mismatch.");
+            var world=Read<World>(reader);if(stream.ReadByte()!=-1)throw new InvalidDataException("Unexpected runtime planet snapshot data.");return world;
+        }
         [ThreadStatic] static MemoryStream packetBuffer;
         [ThreadStatic] static byte[] numericBuffer;
         public static void Write<T>(BinaryWriter writer,T value)=>Codec<T>.Put(writer,value);

@@ -89,6 +89,9 @@ public sealed partial class LocalTerrainExplorer
     {
         if(detailBaseline)return TerrainLod.Plan(x,z,altitude,viewDistance,HorizontalScale);
         var options=detailOptions.Copy();options.ViewDistanceM=viewDistance;TerrainDiagnostics.Detail(options);
+        // Start with the canonical height field's eight-metre spacing. Normal
+        // requested render refinement follows once the player can move.
+        if(!InitialViewReady)options.FinestSegments=Math.Min(options.FinestSegments,Math.Max(8,Mathf.NextPowerOfTwo((int)Math.Ceiling(TerrainLod.BaseSizeM*HorizontalScale/HyperAmplification.FinestSpacingM))));
         return TerrainAdaptiveLod.Plan(x,z,altitude,HorizontalScale,options,(_,__)=>0,Screen.height,view.fieldOfView);
     }
     bool CanAdoptTerrainDetailPlan()

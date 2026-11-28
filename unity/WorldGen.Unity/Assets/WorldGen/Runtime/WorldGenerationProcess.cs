@@ -13,7 +13,7 @@ public static class WorldGenerationProcess
     static readonly HashSet<string> generatedSnapshots=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     static string NewGeneratedSnapshot()
     {
-        string path=Path.GetFullPath(Path.Combine(Path.GetTempPath(),"WorldGen-generated-"+Process.GetCurrentProcess().Id+"-"+Guid.NewGuid().ToString("N")+".world"));
+        string path=Path.GetFullPath(Path.Combine(Path.GetTempPath(),"WorldGen-generated-"+Process.GetCurrentProcess().Id+"-"+Guid.NewGuid().ToString("N")+".runtime"));
         lock(snapshotGate)generatedSnapshots.Add(path);return path;
     }
     static void DeleteGeneratedSnapshot(string path)

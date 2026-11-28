@@ -56,13 +56,13 @@ public sealed partial class WorldGenRuntime
             var preparingWorker=terrainMeshProcess;
             localTerrainTask = Task.Run(() =>
             {
-                if(preparingWorker!=null)
+                Action<CancellationToken> prepareDatums=preparingWorker==null?null:(Action<CancellationToken>)(preparingToken=>
                 {
-                    try{preparingWorker.Prepare(token);}
+                    try{preparingWorker.Prepare(preparingToken);}
                     catch(OperationCanceledException){throw;}
-                    catch(Exception ex){token.ThrowIfCancellationRequested();Debug.LogWarning("Terrain worker preparation failed; using local sampler: "+ex.Message);} // Same local fallback if worker startup fails.
-                }
-                return LocalTerrainDerivationCache.Create(source,token,scale);
+                    catch(Exception ex){preparingToken.ThrowIfCancellationRequested();Debug.LogWarning("Terrain worker preparation failed; using local sampler: "+ex.Message);} // Same local fallback if worker startup fails.
+                });
+                return LocalTerrainDerivationCache.Create(source,token,scale,prepareRiverDatums:prepareDatums);
             }, token);
             if(Environment.GetCommandLineArgs().Contains("--worldgen-item-use-check"))
                 Debug.Log("TERRAIN CHECK derive "+source.Surface.Cells.Length+" scaleBits="+BitConverter.DoubleToInt64Bits(scale).ToString("X16")+" cache="+LocalTerrainDerivationCache.FileFor(source,scale,LocalTerrainDerivationCache.DefaultDirectory));

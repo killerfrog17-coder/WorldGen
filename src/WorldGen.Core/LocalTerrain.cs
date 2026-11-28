@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace WorldGen.Core
 {
@@ -27,7 +28,7 @@ namespace WorldGen.Core
         public GroundFloraRegion FloraRegion(int cell)
         {var e=world.Ecology;int region=e!=null&&cell>=0&&cell<e.Region.Length?e.Region[cell]:0;return GroundFlora.For(world).Region(region);}
 
-        public LocalTerrain(World world, CancellationToken token = default,double horizontalScale=1,double[] cachedRiverDatums=null)
+        public LocalTerrain(World world, CancellationToken token = default,double horizontalScale=1,double[] cachedRiverDatums=null,Func<double[]> prepareRiverDatums=null)
         {
             var preparation=Stopwatch.StartNew();
             if(double.IsNaN(horizontalScale)||horizontalScale<.01||horizontalScale>2)throw new ArgumentOutOfRangeException(nameof(horizontalScale));
@@ -50,7 +51,7 @@ namespace WorldGen.Core
                     if (cell >= 0 && cell < axes.Length && axes[cell].Length < .1)
                     { axes[cell] = feature.Axis; ages[cell] = feature.AgeMyr;fabricOrigins[cell]=feature.Center.Length>.1?feature.Center.Unit:world.Surface.Cells[cell].Position;fabricKeys[cell]=feature.Id; }
             }
-            for (int i = 0; i < profiles.Length; i++)
+            Parallel.For(0,profiles.Length,new ParallelOptions{CancellationToken=token,MaxDegreeOfParallelism=Math.Min(4,Math.Max(1,Environment.ProcessorCount-2))},i=>
             {
                 if ((i & 1023) == 0) token.ThrowIfCancellationRequested();
                 var cell = world.Surface.Cells[i]; V center = cell.Position;
@@ -85,7 +86,6 @@ namespace WorldGen.Core
                 if (axis.Length < .1) axis = V.Tangent(center, Math.Abs(center.Z) < .8 ? new V(0, 0, 1) : new V(1, 0, 0));
                 V across = V.Cross(fabricOrigin, axis).Unit;
                 double support = longest * 1.6;
-                maximumSupport = Math.Max(maximumSupport, support);
                 profiles[i] = new LocalTerrainProfile
                 {
                     Cell = i, Ground=groundEnvironment.TerrainCell(i), ElevationM = world.ElevationM[i], CoarseReliefM = relief, HillHeightM = hill, MountainHeightM = ridge,
@@ -97,11 +97,13 @@ namespace WorldGen.Core
                     Gradient = new V(gx, gy, gz) * (2.0 / Math.Max(1, cell.Neighbors.Length)),
                     Phase = Rng.ValueFromStreamHash(seed, phaseStream, sharedFabric?fabricKeys[i]:i) * 2 * D.Pi
                 };
-                var regionFlora=flora.Region(world.Ecology!=null&&i<world.Ecology.Region.Length?world.Ecology.Region[i]:0);
-                profiles[i].Cover=GroundFlora.Describe(habitat,profiles[i].Ground,regionFlora);
-                profiles[i].MidCover=MidFlora.Describe(habitat,profiles[i].Ground,regionFlora.MidPlants,profiles[i].Biome);
+                bool noGroundFlora=profiles[i].Biome==Biome.Ocean||profiles[i].Biome==Biome.Ice;
+                bool noWoodyFlora=noGroundFlora||profiles[i].Biome==Biome.Freshwater||profiles[i].Biome==Biome.SalineLake;
+                var regionFlora=noGroundFlora?null:flora.Region(world.Ecology!=null&&i<world.Ecology.Region.Length?world.Ecology.Region[i]:0);
+                profiles[i].Cover=noGroundFlora?default:GroundFlora.Describe(habitat,profiles[i].Ground,regionFlora);
+                profiles[i].MidCover=noWoodyFlora?default:MidFlora.Describe(habitat,profiles[i].Ground,regionFlora.MidPlants,profiles[i].Biome);
                 var treeSetting=LandscapeProvince.WetlandTreeSetting(habitat,profiles[i].Ground,center*(RadiusM*horizontalScale),seed);
-                profiles[i].Forest=TreeFlora.Describe(habitat,profiles[i].Ground,regionFlora.Trees,treeSetting);
+                profiles[i].Forest=TreeFlora.Describe(habitat,profiles[i].Ground,noWoodyFlora?Array.Empty<TreeSpecies>():regionFlora.Trees,treeSetting);
                 profiles[i].Forest.ReferenceElevationM=profiles[i].ElevationM;
                 profiles[i].Landscape=LandscapeProvince.Describe(profiles[i].Ground,profiles[i].Biome,
                     habitat==null?.7:habitat.Value.AridityMilli/1000d,profiles[i].Forest.Coverage,relief,
@@ -109,7 +111,8 @@ namespace WorldGen.Core
                     habitat==null?0:habitat.Value.FloodFractionPermille/1000d,profiles[i].Glacial);
                 double seasonalWind=DuneForms.SeasonalVariability(world.Climate,i);
                 profiles[i].Landscape.DuneWindVariability=(float)seasonalWind;
-            }
+            });
+            foreach(var profile in profiles)maximumSupport=Math.Max(maximumSupport,profile.SupportM);
             // Mountain/valley winds also reach adjacent flat basins. Using only
             // the local relief put multidirectional dunes on mountain slopes.
             // Prepare this bounded regional susceptibility once, not per query.
@@ -130,13 +133,15 @@ namespace WorldGen.Core
             // preview/test fixtures with no complete drainage retain the small
             // interpolation-only fallback; no fine map is serialized into World.
             double indicesMs=preparation.Elapsed.TotalMilliseconds-profilesMs;
+            if(cachedRiverDatums==null&&prepareRiverDatums!=null)cachedRiverDatums=prepareRiverDatums();
+            double riverWaitMs=preparation.Elapsed.TotalMilliseconds-profilesMs-indicesMs;
             if(world.Hydrology.Receiver.Length==profiles.Length&&world.Hydrology.VisitOrder.Length==profiles.Length&&world.Surface.Edges.Length>0)
                 Amplification=new HyperAmplification(world,profiles,horizontalScale,token,locator,cachedRiverDatums);
             // Kept as coarse diagnostic/source reach metadata. Amplified terrain
             // and water are generated together; do not fit legacy strips over it.
-            double amplificationMs=preparation.Elapsed.TotalMilliseconds-profilesMs-indicesMs;
+            double amplificationMs=preparation.Elapsed.TotalMilliseconds-profilesMs-indicesMs-riverWaitMs;
             Hydrology=new LocalHydrology(world,horizontalScale,token);
-            PreparationDiagnostics="profiles="+profilesMs.ToString("F0")+"ms indices="+indicesMs.ToString("F0")+"ms amplification="+amplificationMs.ToString("F0")+"ms hydro="+(preparation.Elapsed.TotalMilliseconds-profilesMs-indicesMs-amplificationMs).ToString("F0")+"ms";
+            PreparationDiagnostics="profiles="+profilesMs.ToString("F0")+"ms indices="+indicesMs.ToString("F0")+"ms riverWait="+riverWaitMs.ToString("F0")+"ms amplification="+amplificationMs.ToString("F0")+"ms hydro="+(preparation.Elapsed.TotalMilliseconds-profilesMs-indicesMs-riverWaitMs-amplificationMs).ToString("F0")+"ms";
         }
 
         static int At(int[] values, int i) => i < values.Length ? values[i] : 0;
