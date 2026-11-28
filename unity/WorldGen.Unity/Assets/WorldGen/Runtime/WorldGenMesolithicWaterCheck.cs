@@ -57,6 +57,9 @@ public sealed partial class LocalTerrainExplorer
                     if(!dry||high-low>.25)continue;
                     motion.Place(bx,bz,CampFloor(bx,bz));PreparePlayerSolids();Aim(new Vector3((float)(tx-originX),(float)CampFloor(tx,tz)+1,(float)(tz-originZ)));
                     var preview=new CampObject{Kind=CampKind.Blueprint,Position=frame.Position(px,pz),Heading=yaw,Blueprint=smallest};
+                    // Plan using the eventual carved hull's real hydrostatics,
+                    // not a massless outline floating above bank obstacles.
+                    watercraftHydro[smallest]=new WatercraftHydrostatics{Revision=smallest.Revision,Mass=MesolithicWaterworks.RetainedHullMass(smallest),Plane=PrimitiveWatercraft.Waterplane(preview),Height=PrimitiveWatercraft.Height(preview),Complete=true};
                     if(!DugoutPathSite(preview,wx,wz,true,out _))continue;
                     bool corridor=true;int steps=(int)Math.Ceiling(ring*1.5/.3);
                     for(int step=1;step<=steps;step++)
@@ -96,7 +99,21 @@ public sealed partial class LocalTerrainExplorer
         campUpdateAt=0;UpdateCamp();Check(campVisuals.ContainsKey(canoe.Id),"The actual carved open hull has a native visual");
         foreach(var held in Inventory.Items.Where(p=>p.Place==PossessionPlace.LeftHand||p.Place==PossessionPlace.RightHand).ToArray())MovePossession(held.Id,PossessionPlace.Ground);
         Check(MovePossession(paddleWood.Id,PossessionPlace.RightHand),"The actual hewn paddle is held for launching and propulsion");
-        string launchReason=DugoutLaunchReason(canoe);Check(launchReason.Length==0,"This actual carving bank has a fully verified launch corridor: "+launchReason);
+        string launchReason=DugoutLaunchReason(canoe);
+        if(launchReason.Length>0)
+        {
+            TerrainHandoff.Coordinates(frame,canoe.Position,out double surveyX,out double surveyZ);var survey=new List<string>{"mass="+canoe.MassKg+" load="+WatercraftLoad+" yaw="+canoe.Heading+" at="+canoe.Position+" ground="+CampFloor(surveyX,surveyZ),"ring,direction,rejection"};
+            for(int ring=1;ring<=4;ring++)for(int direction=0;direction<16;direction++)
+            {
+                double angle=direction*Math.PI/8,dx=Math.Sin(angle)*ring*1.5,dz=Math.Cos(angle)*ring*1.5;string rejected="";
+                if(DugoutPathSite(canoe,surveyX+dx,surveyZ+dz,true,out rejected))
+                for(int step=1;step<=(int)Math.Ceiling(ring*1.5/.3);step++)
+                {double t=step/(double)(int)Math.Ceiling(ring*1.5/.3),x=surveyX+dx*t,z=surveyZ+dz*t,delta=CampFloor(x,z)-CampFloor(surveyX,surveyZ);if(delta>.15||Math.Abs(delta)>.65){rejected="bank height delta "+delta;break;}if(!DugoutPathSite(canoe,x,z,false,out rejected))break;}
+                survey.Add(ring+","+direction+","+rejected);
+            }
+            File.WriteAllLines(Path.Combine(output,"actual-launch-survey.txt"),survey);landscapeReviewCamera=BlueprintOrigin(canoe)+new Vector3(4,3,4);landscapeReviewRotation=Quaternion.LookRotation(BlueprintOrigin(canoe)-landscapeReviewCamera.Value,Vector3.up);yield return Shot("blocked-canoe-bank");landscapeReviewCamera=null;
+        }
+        Check(launchReason.Length==0,"This actual carving bank has a fully verified launch corridor: "+launchReason);
         var ashore=canoe.Position;PlayerRules.Settings.ItemCraftingTimeMultiplier=.02;BeginDugoutLaunch(canoe);Check(worldToolWork!=null,"The held paddle starts ordinary timed lever-and-slide work");
         bool intermediate=false;paused=false;until=Time.unscaledTimeAsDouble+30;
         while(worldToolWork!=null&&Time.unscaledTimeAsDouble<until){intermediate|=HumanLocalLife.Angle(ashore,canoe.Position)*frame.RadiusM>.03&&worldToolWork.Done<worldToolWork.Required*.95;yield return null;}paused=true;
