@@ -25,7 +25,7 @@ public sealed partial class LocalTerrainExplorer
         if(livingSiteWork!=null||scatter==null)return;
         LivingGroup group=null;
         foreach(var g in livingOrdered)
-            if(!g.Grounded&&g.Residents!=null&&(g.SiteSurvey==null||g.SiteSurvey.ProjectionFrame!=frame)&&g.Situation.DistanceToPlayerM<1000+g.Situation.Camp.SettlementRadiusM&&g.Situation.Phase!=HumanCampPhase.Travelling){group=g;break;}
+            if(!g.CityAdmissionBlocked&&!g.Grounded&&g.Residents!=null&&(g.SiteSurvey==null||g.SiteSurvey.ProjectionFrame!=frame)&&LivingCampDistance(g)<1000+g.Situation.Camp.SettlementRadiusM&&g.Situation.Phase!=HumanCampPhase.Travelling){group=g;break;}
         if(group==null)foreach(var g in livingTraces.Values)
             if(!g.Grounded&&g.Residents!=null&&(g.SiteSurvey==null||g.SiteSurvey.ProjectionFrame!=frame)&&HumanDistance(g.Situation.Camp.Position,Position)<250&&(group==null||g.TraceAge<group.TraceAge))group=g;
         if(group!=null)StartLivingSiteSurvey(group);

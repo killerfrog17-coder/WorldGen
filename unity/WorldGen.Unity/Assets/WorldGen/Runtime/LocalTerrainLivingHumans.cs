@@ -68,6 +68,7 @@ public sealed partial class LocalTerrainExplorer
         livingQueryAt=Time.unscaledTimeAsDouble+Math.Max(.05,2/Math.Max(1,CampTimeRate));var state=sourceWorld.Prehistory;var clock=LivingClock;var observer=Position;
         var physicalGroups=livingPeople.Values.Select(p=>p.GroupId).ToHashSet();
         var anchors=livingGroups.Values.Where(g=>g.Grounded).ToDictionary(g=>g.Situation.Band.Id,g=>g.Anchor);
+        var savedCampAnchors=LivingState.Camps.Where(c=>c.AbandonedCalendarDay<0).ToDictionary(c=>c.Site,c=>c.Position);
         var residentPages=livingGroups.Values.ToDictionary(g=>g.Situation.Band.Id,g=>g.Residents);double campSeconds=Camp.SimulatedSeconds,planetRadius=frame.RadiusM;var naturalScatter=scatter;
         var blockedCities=livingGroups.Values.Where(g=>g.CityAdmissionBlocked).Select(g=>g.Situation.Band.Id).ToHashSet();
         double temperature=CurrentWeather.TemperatureC,rain=CurrentWeather.RainMmPerHour;
@@ -81,6 +82,11 @@ public sealed partial class LocalTerrainExplorer
             {
                 if(closed)break;
                 if(blockedCities.Contains(group.Band.Id))continue;
+                // Cold saves have no LivingGroup yet. Recover the encountered
+                // city's actual anchor before metadata-distance culling and
+                // before reconstructing its fixed regional street candidate.
+                if(group.Band.People>600&&savedCampAnchors.TryGetValue(group.Camp.Id,out var savedAnchor))
+                {group.Camp.LocalAnchor=savedAnchor;group.Position=savedAnchor;group.DistanceToPlayerM=HumanLocalLife.Angle(observer,savedAnchor)*planetRadius;anchors[group.Band.Id]=savedAnchor;}
                 foreach(var trace in livingPlanner.RecentCamps(group,clock))
                     if(HumanLocalLife.Angle(trace.Site.Position,observer)*sourceWorld.Recipe.RadiusKm*1000*clock.HorizontalScale<900)
                     {packet.Traces.Add(trace);if(!packet.Residents.ContainsKey(group.Band.Id))packet.Residents[group.Band.Id]=livingPlanner.Residents(group);}
@@ -140,7 +146,7 @@ public sealed partial class LocalTerrainExplorer
         long started=System.Diagnostics.Stopwatch.GetTimestamp();
         foreach(var group in livingOrdered)
         {
-            if(group.Residents==null||group.Situation.DistanceToPlayerM>2400+group.Situation.Camp.SettlementRadiusM)continue;
+            if(group.Residents==null||LivingCampDistance(group)>2400+group.Situation.Camp.SettlementRadiusM)continue;
             if(group.CityAdmissionBlocked)continue;
             if(!group.Grounded&&group.Situation.Phase!=HumanCampPhase.Travelling)
             {
@@ -198,6 +204,7 @@ public sealed partial class LocalTerrainExplorer
     }
     static double ElapsedHumanMs(long start)=>(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000d/System.Diagnostics.Stopwatch.Frequency;
     double HumanDistance(V a,V b)=>HumanLocalLife.Angle(a,b)*sourceWorld.Recipe.RadiusKm*1000*HorizontalScale;
+    double LivingCampDistance(LivingGroup group)=>HumanDistance(group.CityRecommendedAnchor??(group.Grounded?group.Anchor:group.Situation.Camp.LocalAnchor.Length>.5?group.Situation.Camp.LocalAnchor:group.Situation.Camp.Position),Position);
     V LivingPosition(LivingGroup group,V point)
     {
         if(group.Situation.Band.People>600&&group.Situation.Camp.LocalAnchor.Length>.5)return point;

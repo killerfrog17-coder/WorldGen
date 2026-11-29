@@ -12,8 +12,8 @@ namespace WorldGen.Core
     {public CityStreetCapacityException(string message):base(message){}}
     public readonly struct CityStreetGround
     {
-        public readonly double ElevationM,WaterDepthM;
-        public CityStreetGround(double elevationM,double waterDepthM=-1000){ElevationM=elevationM;WaterDepthM=waterDepthM;}
+        public readonly double ElevationM,WaterDepthM;public readonly bool Available;
+        public CityStreetGround(double elevationM,double waterDepthM=-1000,bool available=true){ElevationM=elevationM;WaterDepthM=waterDepthM;Available=available;}
     }
     public sealed class CityStreetParcel
     {
@@ -31,6 +31,7 @@ namespace WorldGen.Core
     public sealed class CityStreetLayout
     {
         public const double HalfExtentM=1800;
+        public const double RegionHalfExtentM=9600;
         public const double RoadGrade=.25,PedestrianGrade=.55;
         public readonly CityStreetParcel[] Parcels;
         public readonly CityStreetRoad[] Roads;
@@ -58,17 +59,17 @@ namespace WorldGen.Core
             }
             public bool Fits(V p,double maximum)
             {
-                if(Probe(p).WaterDepthM>=-.2)return false;
+                var middle=Probe(p);if(!middle.Available||middle.WaterDepthM>=-.2)return false;
                 double x=(Probe(p+new V(10,0,0)).ElevationM-Probe(p-new V(10,0,0)).ElevationM)/20,z=(Probe(p+new V(0,0,10)).ElevationM-Probe(p-new V(0,0,10)).ElevationM)/20;
                 return Math.Sqrt(x*x+z*z)<=maximum;
             }
             public bool Footing(V point,V along,V normal,double width,double depth)
             {
-                var middle=Probe(point);if(middle.WaterDepthM>=-.2)return false;
+                var middle=Probe(point);if(!middle.Available||middle.WaterDepthM>=-.2)return false;
                 for(int x=0;x<3;x++)for(int z=0;z<3;z++)
                 {
                     var sampleAt=Probe(point+along*((x-1)*width*.5)+normal*((z-1)*depth*.5));
-                    if(sampleAt.WaterDepthM>=-.2||Math.Abs(sampleAt.ElevationM-middle.ElevationM)>1.8)return false;
+                    if(!sampleAt.Available||sampleAt.WaterDepthM>=-.2||Math.Abs(sampleAt.ElevationM-middle.ElevationM)>1.8)return false;
                 }
                 return true;
             }
@@ -128,6 +129,58 @@ namespace WorldGen.Core
             }
             return true;
         }
+        // Survey only an encountered city's source region. A fixed ranked set
+        // keeps work bounded; a saved public centre reconstructs its original
+        // candidate even if the regional population has since changed.
+        // Unvisited siting can change with population. Visited streets cannot
+        // move: growth beyond that candidate's real capacity needs a future
+        // expansion feature, rather than silently dropping households.
+        public static CityStreetLayout PrepareRegional(int seed,long site,Func<double,double,CityStreetGround> ground,CancellationToken token=default,int requiredSlots=48,Func<CityStreetParcel,BuildingFootprint> occupiedFootprint=null,Func<V,bool> publicCentreAvailable=null,Func<V,bool> savedCentreMatches=null)
+        {
+            int probes=0;CityStreetGround Probe(double x,double z){token.ThrowIfCancellationRequested();probes++;return ground(x,z);}
+            var candidates=new List<(int Id,V Offset,int Score)>();
+            for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++)
+            {
+                var offset=new V(x*2400,0,z*2400);if(!Probe(offset.X,offset.Z).Available)continue;int score=0;
+                for(int iz=-2;iz<=2;iz++)for(int ix=-2;ix<=2;ix++)
+                {
+                    double px=offset.X+ix*500,pz=offset.Z+iz*500;var middle=Probe(px,pz);if(!middle.Available||middle.WaterDepthM>=-.2)continue;
+                    var left=Probe(px-5,pz);var right=Probe(px+5,pz);var down=Probe(px,pz-5);var up=Probe(px,pz+5);
+                    if(!left.Available||!right.Available||!down.Available||!up.Available)continue;
+                    double gx=(right.ElevationM-left.ElevationM)/10,gz=(up.ElevationM-down.ElevationM)/10;if(Math.Sqrt(gx*gx+gz*gz)<.18)score++;
+                }
+                candidates.Add(((z+4)*9+x+4,offset,score));
+            }
+            // A broad slope score only shortlists terrain. Rank the shortlist
+            // with actual small-house footings, so steep-looking but supported
+            // terrain is not confused with an unusable cliff or boundary.
+            var refined=new List<(int Id,V Offset,int Score)>();
+            foreach(var candidate in candidates.OrderByDescending(c=>c.Score).ThenBy(c=>c.Offset.Length).ThenBy(c=>c.Id).Take(8))
+            {
+                int score=0;
+                for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++)
+                {
+                    double px=candidate.Offset.X+x*200,pz=candidate.Offset.Z+z*200;var middle=Probe(px,pz);if(!middle.Available||middle.WaterDepthM>=-.2)continue;bool fits=true;
+                    for(int ix=-1;ix<=1&&fits;ix++)for(int iz=-1;iz<=1;iz++)
+                    {var at=Probe(px+ix*4,pz+iz*5);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-middle.ElevationM)>1.8){fits=false;break;}}
+                    if(fits)score++;
+                }
+                refined.Add((candidate.Id,candidate.Offset,score));
+            }
+            int best=0,tried=0;var reasons=new List<string>();
+            foreach(var candidate in refined.OrderByDescending(c=>c.Score).ThenBy(c=>c.Offset.Length).ThenBy(c=>c.Id).Take(3))
+            {
+                tried++;CityStreetLayout layout;
+                try{layout=Prepare(seed,site,(x,z)=>Probe(x+candidate.Offset.X,z+candidate.Offset.Z),token,48,occupiedFootprint,publicCentreAvailable==null?null:(Func<V,bool>)(p=>publicCentreAvailable(p+candidate.Offset)));}
+                catch(CityStreetCapacityException failure){reasons.Add(candidate.Id+":"+failure.Message);continue;}
+                var centre=layout.CentreOffset+candidate.Offset;best=Math.Max(best,layout.Parcels.Length);reasons.Add("candidate="+candidate.Id+" surveyFootings="+candidate.Score+" slots="+layout.Parcels.Length);
+                if(savedCentreMatches!=null&&!savedCentreMatches(centre))continue;
+                if(layout.Parcels.Length<Math.Max(48,requiredSlots))
+                {if(savedCentreMatches!=null)throw new CityStreetCapacityException("Saved city planning area supports "+layout.Parcels.Length+" households; current population needs "+requiredSlots+". Existing streets cannot move to another valley.");continue;}
+                return new CityStreetLayout(layout.Parcels,layout.Roads,centre,layout.ComponentCapacities,probes);
+            }
+            throw new CityStreetCapacityException("Regional city survey found no "+(savedCentreMatches!=null?"matching saved public centre with ":"")+requiredSlots+"-household planning area in its source region; tried="+tried+" best="+best+" terrainProbes="+probes+". "+string.Join("; ",reasons));
+        }
         public static CityStreetLayout Prepare(int seed,long site,Func<double,double,CityStreetGround> ground,CancellationToken token=default,int requiredSlots=48,Func<CityStreetParcel,BuildingFootprint> occupiedFootprint=null,Func<V,bool> publicCentreAvailable=null)
         {
             int key=unchecked((int)site^(int)(site>>32));double angle=Rng.Value(seed,"city-streets",key)*Math.PI*2,cos=Math.Cos(angle),sin=Math.Sin(angle);var controls=new Controls(ground,angle,token);
@@ -156,7 +209,7 @@ namespace WorldGen.Core
                 for(int probe=0;probe<=8;probe++)
                 {
                     var p=a.P+(b.P-a.P)*(probe/8d);var middle=controls.Probe(p);var left=controls.Probe(p-across*2.8);var right=controls.Probe(p+across*2.8);
-                    if(middle.WaterDepthM>=-.2||left.WaterDepthM>=-.2||right.WaterDepthM>=-.2){clear=false;break;}
+                    if(!middle.Available||!left.Available||!right.Available||middle.WaterDepthM>=-.2||left.WaterDepthM>=-.2||right.WaterDepthM>=-.2){clear=false;break;}
                     elevations[probe]=middle.ElevationM;crossGrades[probe]=Math.Abs(right.ElevationM-left.ElevationM)/5.6;
                 }
                 if(!clear)continue;
@@ -215,13 +268,13 @@ namespace WorldGen.Core
                 if(component.Count()<chosen.Length)break;var members=nodes.Where(n=>Find(n.Index)==component.Key).ToArray();var centre=new V(members.Average(n=>n.P.X),0,members.Average(n=>n.P.Z));
                 foreach(var n in members.OrderBy(n=>(n.P-centre).Length).ThenBy(n=>n.Id).Take(16))
                 {
-                    var middle=controls.Probe(n.P);if(middle.WaterDepthM>=-.2)continue;bool valid=true;
+                    var middle=controls.Probe(n.P);if(!middle.Available||middle.WaterDepthM>=-.2)continue;bool valid=true;
                     for(int x=-1;x<=1&&valid;x++)for(int z=-1;z<=1;z++)
                     {
                         // The public-square survey is aligned to the native
                         // world chart; transform its actual22m footing samples.
                         var q=n.P+new V(x*11*cos-z*11*sin,0,z*11*cos+x*11*sin);var groundAt=controls.Probe(q);
-                        if(groundAt.WaterDepthM>=-.2||Math.Abs(groundAt.ElevationM-middle.ElevationM)>2.7){valid=false;break;}
+                        if(!groundAt.Available||groundAt.WaterDepthM>=-.2||Math.Abs(groundAt.ElevationM-middle.ElevationM)>2.7){valid=false;break;}
                     }
                     if(!valid||publicCentreAvailable!=null&&!publicCentreAvailable(Rotate(n.P)))continue;
                     var available=component.Where(p=>(p.Offset-n.P).Length>=42).ToArray();double centrality=(n.P-centre).Length;

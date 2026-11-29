@@ -69,15 +69,16 @@ public sealed partial class LocalTerrainExplorer
     }
     CityStreetLayout PrepareNativeCityStreets(ForagerBandSample people,HumanCampSite site,V anchor)
     {
-        double radius=terrain.RadiusM*HorizontalScale;V origin=site.Position;
+        var timer=Stopwatch.StartNew();double radius=terrain.RadiusM*HorizontalScale;V origin=site.Position;
         lock(cityStreetLayouts)if(cityStreetLayouts.TryGetValue(site.Id,out var cached)&&HumanLocalLife.Angle(cached.Origin,origin)*radius<.01)
         {cached.Used=Stopwatch.GetTimestamp();if(HumanLocalLife.Angle(cached.Anchor,anchor)*radius<.01)return cached.Layout;throw new UrbanCityRecommendationException(cached.Anchor,cached.Layout);}
-        var patch=terrain.Patch(origin,(CityStreetLayout.HalfExtentM*Math.Sqrt(2)+40)/HorizontalScale);var token=cancellation.Token;var natural=scatter;var occupiedEnvelope=BuildingFootprint.Rectangle(8,10);
-        var layout=CityStreetLayout.Prepare(sourceWorld.Recipe.Seed,site.Id,(x,z)=>
+        var patch=terrain.Patch(origin,((CityStreetLayout.RegionHalfExtentM+CityStreetLayout.HalfExtentM)*Math.Sqrt(2)+40)/HorizontalScale);double setupMs=timer.Elapsed.TotalMilliseconds;var token=cancellation.Token;var natural=scatter;var occupiedEnvelope=BuildingFootprint.Rectangle(8,10);var cellDistrict=sourceWorld.Prehistory.Foragers.CellDistrict;
+        var layout=CityStreetLayout.PrepareRegional(sourceWorld.Recipe.Seed,site.Id,(x,z)=>
         {
-            token.ThrowIfCancellationRequested();var geometry=patch.Geometry(UrbanPoint(origin,new V(x,0,z),radius));
+            token.ThrowIfCancellationRequested();var point=UrbanPoint(origin,new V(x,0,z),radius);bool available=cellDistrict[terrain.NearestCell(point)]==people.District;
+            if(!available)return new CityStreetGround(0,available:false);var geometry=patch.Geometry(point);
             double depth=double.IsNaN(geometry.WaterSurfaceM)||geometry.WaterMaskM<0?-1000:geometry.WaterSurfaceM-geometry.ElevationM;
-            return new CityStreetGround(geometry.ElevationM,depth);
+            return new CityStreetGround(geometry.ElevationM,depth,available);
         },token,people.HouseholdSlotCount,p=>occupiedEnvelope,offset=>
         {
             var point=UrbanPoint(origin,offset,radius);var solids=natural.SettlementSolids(point,32,token);
@@ -87,8 +88,9 @@ public sealed partial class LocalTerrainExplorer
                 if(Math.Abs(at.X)<11+spread+.35&&Math.Abs(at.Z)<11+spread+.35)return false;
             }
             return true;
-        });
+        },site.LocalAnchor.Length>.5?(Func<V,bool>)(offset=>HumanLocalLife.Angle(UrbanPoint(origin,offset,radius),anchor)*radius<.01):null);
         var selected=UrbanPoint(origin,layout.CentreOffset,radius);layout=layout.WithGeographicFrame(origin,selected,radius);
+        Debug.Log("City regional terrain prepared: "+people.Name+" region="+people.District+" slots="+layout.Parcels.Length+" roads="+layout.Roads.Count(r=>r.Kind==CityStreetKind.Road)+" paths="+layout.Roads.Count(r=>r.Kind==CityStreetKind.PedestrianPath)+" probes="+layout.TerrainProbeCount+" patchSetupMs="+setupMs.ToString("0.0")+" wallMs="+timer.Elapsed.TotalMilliseconds.ToString("0.0")+" metadataOffsetM="+layout.CentreOffset.Length.ToString("0.0")+".");
         lock(cityStreetLayouts)
         {
             cityStreetLayouts[site.Id]=new StreetCache{Origin=origin,Anchor=selected,Layout=layout,Used=Stopwatch.GetTimestamp()};
@@ -132,8 +134,8 @@ public sealed partial class LocalTerrainExplorer
         if(urbanWork==null&&urbanPending==null&&now>=urbanQueryAt)
         {
             urbanQueryAt=now+.5;int signature=17;
-            var sources=livingGroups.Values.Where(g=>g.Grounded&&g.Situation.Camp.StreetLayout!=null&&g.Situation.PermanentBase&&g.Situation.Band.People>600&&g.Situation.Camp.BuildingEra>0&&g.Situation.DistanceToPlayerM<viewDistance+g.Situation.Camp.SettlementRadiusM)
-                .OrderBy(g=>g.Situation.DistanceToPlayerM).Take(8).Select(g=>new UrbanSource{People=g.Situation.Band,Site=g.Situation.Camp,Anchor=g.Anchor,Distance=g.Situation.DistanceToPlayerM}).ToArray();
+            var sources=livingGroups.Values.Where(g=>g.Grounded&&g.Situation.Camp.StreetLayout!=null&&g.Situation.PermanentBase&&g.Situation.Band.People>600&&g.Situation.Camp.BuildingEra>0&&LivingCampDistance(g)<viewDistance+g.Situation.Camp.SettlementRadiusM)
+                .OrderBy(LivingCampDistance).Take(8).Select(g=>new UrbanSource{People=g.Situation.Band,Site=g.Situation.Camp,Anchor=g.Anchor,Distance=LivingCampDistance(g)}).ToArray();
             foreach(var s in sources)signature=unchecked(signature*31+s.People.Id.GetHashCode()*7+s.Site.Id.GetHashCode()+s.People.HouseholdSlotCount+s.Anchor.GetHashCode());
             bool changed=signature!=urbanSignature||!PrehistoryState.SameDomain(urbanState,sourceWorld.Prehistory)||HumanDistance(urbanObserver,Position)>96;
             if(changed)

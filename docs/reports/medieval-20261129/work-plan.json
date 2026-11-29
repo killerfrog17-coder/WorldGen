@@ -1,213 +1,35 @@
 {
-  "phase": "B FULL3090887b + ScriptsOnlydc877b6e built; native town-v6 running. Armour accepted. Final clothing/metalworking integration pending.",
-  "baseline": "Weather selected A FULL4c3ad554+ScriptsOnly927dc3be; never overwrite selected A",
-  "candidate": "B FULL3090887b + ScriptsOnlydc877b6e; source pushed, NOT selected. A weather remains selected/protected.",
+  "phase": "Weather delivered; medieval candidate integration. Native clothing-v6 running on 400eea86. Regional city/saved-anchor and workshop save/photo fixes ready for next B build.",
+  "baseline": "A SELECTED/PROTECTED FULL4c3ad554+ScriptsOnly927dc3be; normal root shortcut unchanged.",
+  "candidate": "B FULL3090887b+ScriptsOnly400eea86; NOT selected.",
   "acceptance": [
-    "Real current89regional town >600 people; matching stable near/far houses, bounded nearby actors, visible native street/skyline/interior",
-    "Independent fitted clothes/hood/boots and carried gear; native front/side/walking inspection",
-    "Finite bronze Cu+Sn and solid iron bloom/hot working, actual player workshop interactions and saved charge",
-    "Current-version copy/JSON/binary save and finite materials"
+    "Actual history-generated >600-person town on canonical terrain, stable near/far houses, bounded actors, usable door/interior and saved state.",
+    "Independent fitted garments and carried gear on two native bodies; inspect standing and walking.",
+    "Finite bronze and solid-iron working via actual controls, tools, charge, heat and normal world-library cold-read.",
+    "Representative frame times; one concise final screenshot PDF; select tested build and verify shortcut."
   ],
-  "completed_source": [
-    "89-tech regional extension with IDs64+ sparse inventions",
-    "Stable urban slot plans and paging; rural majority; major cities survive scale thinning",
-    "Joined/braced polygon houses, room partition, actual door/window openings, shared hall/market",
-    "Generated cloth/leather/mail and building atlas assets; fitted clothes and rigid equipment",
-    "Finite actual bronze/iron/textile/wood workshop items and controls"
-  ],
-  "evidence_so_far": {
-    "CoreCompile": "pass; one known vegetation nullable warning",
-    "development": 37,
-    "housing": 41,
-    "crafting": 24,
-    "urban_unmodified_fixture_and_private_paging_case": 39,
-    "visual": "clothes-v2 native functional PASS126/exit0, photos inspected: shoulder/toe/hair repairs work; hood/fabric scale/layering NOT yet accepted. Town-v2 and working-v2 pending.",
-    "performance": "NOT YET CHECKED for medieval candidate",
-    "urban_street_projection": 32,
-    "regional_politics": 17
+  "results": {
+    "weather": "Complete; curated verification and photos in weather-seasons-20261129/evidence.",
+    "armour": "Native armour-v2 EXIT0 PASS15; focused item-use PASS94. Actual worn player/NPC health, bleeding and wear.",
+    "clothes": "v5 functional EXIT0, hood/boots/pack improved; cloak chest clipping rejected. v6 simplifies to open-front back mantle; native review running.",
+    "workshop": "v7 actual bronze axe and hot-worked iron axe pass; final full cold-save textual comparison failed. Decoded-reference comparison and structured receipts pending build; no save pass claimed.",
+    "city": "CPU actual source region1044 admits2479 canonical-safe connected slots for1277 households; stable cold reconstruction, 99757 probes,5.72s first graph. Native publication pending.",
+    "focused_core": "Urban43, housing41, crafting24, development37, politics17, food26, forager53, NPC belongings22; no repeated broad suite."
   },
-  "fixture": "artifacts/medieval-20261129/world-89-v6/regional58.world: fresh v6 history on reused static planet, 200000 years, 89 techniques; not realism calibration or old-save conversion.",
   "next": [
-    "Read town-v6 actual component-capacity/terrain/publication receipts; inspect street/skyline/interior before any town claim.",
-    "Run working-v6 with realwoodfuel/ignition assertions, finite actualalloy/iron loops and normalbinarysave coldread.",
-    "Run clothes-v5 actual2body rendered views/bootcuff checks; noacceptance fromnumericcountalone.",
-    "Only after validtown/clothes/metals: representativeperformance, remaininghighestvaluemedievalcontent, then requestedbroadtrend audit.",
-    "Finalcuratedevidence, oneconcisePDF (script prepared, notgenerated/opened), testedshortcutselection."
+    "Inspect clothing-v6 two-body photos; freeze accepted garment changes.",
+    "Build B once for regional town placement/saved anchors and workshop cold-save/photo fixes.",
+    "Run town-v7 and working-v8; fix actual failures, inspect native art before acceptance.",
+    "Only after playable medieval slice, highest-value remaining medieval content and requested historical trend audit.",
+    "Curate truthful final evidence, generate/inspect/open one PDF, update root shortcut to tested delivery."
   ],
-  "limits_pending": [
-    "Regional aggregate politics implemented; current native map/capital presentation still pending. Borders remain coarse regional ownership, not continuous river boundaries.",
-    "Prototype building styles are low-rise joined halls/townhouses; upper floors, fortifications and rich civic architecture not yet present.",
-    "Many simulated techniques lack complete physical machine/gameplay loops.",
-    "Historical trend audit not started; no calibrated-global-trends claim."
+  "limits": [
+    "Not a complete medieval economy: many simulation techs lack physical machines, advanced urban occupations, upper storeys, fortifications and rich civic architecture remain.",
+    "Political ownership is regional, not continuous river borders.",
+    "Bounded city survey can reject insufficient terrain; no silent household loss. Saved city centre is fixed; large subsequent expansion requires further work.",
+    "Historical trend audit NOT STARTED; no calibrated-global-history claim.",
+    "No isolated medieval FPS result yet."
   ],
-  "preserve_owner_paths": "AGENTS.md, deletedWorldGen_OneShot_Prompt.md, ai-settings layout, start_codex.bat, deer scripts untouched/unstaged",
-  "blocked_cleanup": "Historical blocked cleanup and3obsoleteweatherreportreceipts remain untouched; do not retry",
-  "first_native_results": {
-    "clothes-v1": {
-      "exit": 1,
-      "images_inspected": [
-        "clothes-00-equipped-full",
-        "clothes-01-helmet-front-close"
-      ],
-      "findings": [
-        "Open shoulder seams; toes exposed; scalp hair penetrates helmet; shield generic wood looks like wicker",
-        "Fur material assertion failed with --worldgen-no-animals disabling coat loader; fix actual lazy material flow, keep assertion"
-      ],
-      "status": "NOT accepted"
-    },
-    "town-v1": {
-      "exit": 1,
-      "images_inspected": [
-        "01-real-town-street",
-        "02-real-town-skyline"
-      ],
-      "proof": "353 terrain-admitted far houses, active real houses/named residents; finite native materials/footing checks reached",
-      "findings": [
-        "Dense natural forest remains through established city; add canonical saved historical cuts",
-        "Grid lacks road frontage/organic growth; replace with prepared street-parcel layout before first publication",
-        "Review dereferenced a visual retired by skyline-camera paging; use geographic house origin and ordinary re-admission"
-      ],
-      "status": "NOT accepted"
-    },
-    "working-v1": {
-      "exit": 1,
-      "findings": [
-        "Review wider-bank search sampled outside deliberately tiny entry walking patch; request own bounded background geometry survey"
-      ],
-      "status": "Fixture corrected in source, not rerun yet"
-    },
-    "town-v2": {
-      "exit": 1,
-      "source": "FULL3090887b + ScriptsOnlyd593e009",
-      "finding": "Accepted public-square anchor produced zero connected frontage plots. Typed admission rejection and terrain sampling repair in progress; no injected flat terrain or grid fallback."
-    },
-    "working-v2": {
-      "exit": 1,
-      "source": "FULL3090887b + ScriptsOnlyd593e009",
-      "finding": "No dry gentle work site admitted within original local search; revised review uses wider canonical survey, then moves and waits for ordinary actual fine terrain before strict water/slope checks. Not rerun yet."
-    },
-    "town-v3": {
-      "exit": 1,
-      "source": "FULL3090887b + ScriptsOnlycea3c86e",
-      "finding": "Normal terrain ready but no residents published within180s; no exception. Next review reports exact group/layout/query/cut state, and follows legitimately relocated city anchor before requiring a220m resident page. No city acceptance claim."
-    },
-    "working-v3": {
-      "exit": 1,
-      "source": "FULL3090887b + ScriptsOnlycea3c86e",
-      "progress": "Canonical dry-site search succeeded after15wet/1steep candidates; actual rendered slope admitted. Real tongs/crushed tin/lining/cover/finite charge transfer passed.",
-      "finding": "Fixture supplied fired gear without Dried state, normal blowing correctly refused. Fixture now explicitly supplies dry prepared gear and asserts actual installation; no readiness checks bypassed."
-    },
-    "town-v4": {
-      "status": "Stopped known-failed review; no pass",
-      "finding": "Actual group exhausted332 plaza candidates at1200m before any street preparation. Fixed oversized public-square ring, missing WaterMask gate and overlywide64m search stride."
-    },
-    "town-v5": {
-      "status": "Stopped failed capacity review; no pass",
-      "finding": "Actual plaza admission now succeeds. Metadata square often lies in a tiny disconnected street component; connected frontage0-39 of1277 required. New code ranks components and revalidates recommended centre, uses stable8x10m occupied-house envelope instead of entiregardenparcel, preserves metadata-rooted world addresses/reload."
-    },
-    "working-v4": {
-      "exit": 1,
-      "finding": "Real relocation exposed UpdatePlayerSurvival sampling stale indexed walking patch before its existing Ground refresh. Production order fixed; no added terrain query."
-    },
-    "working-v5": {
-      "exit": 1,
-      "finding": "Drysite, actual dry installedgear and realcharge transfer pass; actual charcoal ignition still fails. Fixture now uses proven natural WoodCrafting.Branch source and asserts owned15kg livefuel + actual charcoal ignition before air work. Next native run required."
-    }
-  },
-  "active_ownership": {
-    "fitted_clothing": "garments/equipment/coats",
-    "urban_projection": "local street-frontage/near-far renderer/clearing hooks",
-    "medieval_foundations": "regional polity records/events/wire/maps",
-    "root": "builds/native checks, independent clearing helper, dwelling geometry, evidence"
-  },
-  "v2_core_checks": {
-    "compile": "pass, knownVegetationBenchmarkSites nullable warning",
-    "joined_housing": 41,
-    "urban_street_projection": 39,
-    "regional_politics": 17,
-    "regional_food_production": 26,
-    "forager_mechanisms": 53
-  },
-  "current_version": "regional6 / RegionalWire5; regenerate fixtures, no old-save conversion",
-  "v2_changes": [
-    "Terrain-backed immutable road/frontage graph before first publication; per-slot headings/plans; ordinary road wear",
-    "Canonical saved tree felling budgeted32cuts/.35ms; publication waits clearance",
-    "Sewn shoulder loops, fitted shoe lofts, approved scalp/hair handling, lazycoat textures evenwithoutwildlife",
-    "Door finite24kgplanks, real open/closed collision, playerinteraction + oneNPCdoorchange/pulse",
-    "Generated original regional-language state names/capitals, conditional40?120yrpoliticalreviews, travel-boundfrontier/independentrulers/boundedretiredrecords",
-    "World-context NPC government/crop/herd/textile knowledge"
-  ],
-  "remaining_known_scope": [
-    "No full building redevelopment lifecycle / construction dating port yet; actual local saved structures preserved, but unvisited era progression needs later temporal pass",
-    "City/public architecture is lowrise halls/townhouses/market canopies; no rich castles/fortifications/multistorey civic set yet",
-    "Many simulated techniques (mills/traction/plate etc) still lack full physical machine/gameplay loops",
-    "Historical trend audit remains after native content acceptance; no realistic-global-trends claim yet",
-    "Political borders currentlyregional; continuous river-based territorial borders not implemented"
-  ],
-  "clothes_v2": {
-    "source": "FULL3090887b + ScriptsOnlyd593e009",
-    "exit": 0,
-    "functional_checks": 126,
-    "accepted_fixes": [
-      "Closed shoulder seams",
-      "Native toes contained",
-      "Approved scalp hair hidden under helmet",
-      "Lazy original fur material loading without wildlife simulation"
-    ],
-    "remaining_visual_fixes": [
-      "Hood shoulder cowl stiff/pointed with back holes",
-      "Inconsistent cloth texel scale",
-      "Cloak replaces tunic instead of layering",
-      "Shield grain direction across planks"
-    ]
-  },
-  "v3_changes": [
-    "Separate OuterTorso cloak layer preserves linen tunic; draped hood and consistent metre-based cloth UVs; shield grain aligned. Native visual acceptance pending.",
-    "Finite NPC spinning uses actual owned spindle and one finite initial prepared-fibre supply, existing player recipe/job/save path, no replenished props. Focused NPC belongings22 checks passed.",
-    "Actual worn-armour combat effect identified missing; narrowly scoped implementation pending."
-  ],
-  "clothes_v3": {
-    "source": "FULL3090887b + ScriptsOnlycea3c86e",
-    "exit": 0,
-    "functional_checks": 128,
-    "photos_inspected": [
-      "clothes-linen-front",
-      "clothes-linen-back",
-      "clothes-linen-side",
-      "clothes-wool-cloak-front",
-      "clothes-pack-hood-detail",
-      "clothes-00-equipped-full",
-      "clothes-hood-face-detail",
-      "clothes-mail-walking"
-    ],
-    "accepted_improvements": [
-      "Layered cloak retains linen tunic",
-      "Consistent cloth texture scale",
-      "Shield grain aligned"
-    ],
-    "not_accepted": [
-      "Torn/slivered hood cowl during walking",
-      "Pack straps clip sewn tunic",
-      "Skin through rear trouser knees/calves",
-      "Visible tunic row seam"
-    ]
-  },
-  "armor_core": {
-    "result": "build success; existing item-use-only PASS94",
-    "native": "pending dedicated actual player/NPC combat route; no unchanged full animal suite needed"
-  },
-  "clothes_v4": {
-    "source": "FULL3090887b + ScriptsOnly07a9ea92",
-    "exit": 0,
-    "functional_checks": 213,
-    "art": "Inspected; hood and packfit muchcleaner. Remaining patches are bootcuffs through trousers, and tunic through cloakshoulders. V5 fixes targeted layerclearance and adds second nativebody/provenance; not yet reviewed."
-  },
-  "armour_native": {
-    "case": "armour-v2",
-    "source": "FULL3090887b + ScriptsOnly07a9ea92",
-    "exit": 0,
-    "checks": 15,
-    "receipt": "evidence/armour",
-    "result": "Actual player/NPC health, bleeding, wornstockwear, broken/removedmail and crown/openhead contacts pass. Nounchangedanimalsuite."
-  }
+  "owner_paths": "AGENTS.md, deleted WorldGen_OneShot_Prompt.md, ai-settings layout, start_codex.bat, deer scripts untouched/unstaged.",
+  "blocked_cleanup": "Historical blocked targets and three obsolete weather review receipts remain; do not retry."
 }

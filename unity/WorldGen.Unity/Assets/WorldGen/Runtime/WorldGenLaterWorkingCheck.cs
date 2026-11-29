@@ -49,8 +49,16 @@ public sealed partial class LocalTerrainExplorer
         IEnumerator Image(string name)
         {
             campUpdateAt=0;UpdateCamp();yield return null;var at=campVisuals[fire.Id].Root.transform.localPosition;
-            landscapeReviewCamera=at+new Vector3(2.4f,1.6f,2.8f);landscapeReviewRotation=Quaternion.LookRotation(at+Vector3.up*.3f-landscapeReviewCamera.Value,Vector3.up);UpdateCamera();
-            Capture(Path.Combine(output,name+".png"));landscapeReviewCamera=null;UpdateCamera();
+            // A close detached photograph avoids putting the viewer's own
+            // first-person model between the camera and the actual workshop.
+            landscapeReviewCamera=at+new Vector3(-1.5f,1.9f,0);landscapeReviewRotation=Quaternion.LookRotation(at+Vector3.up*.2f-landscapeReviewCamera.Value,Vector3.up);UpdateCamera();
+            double needed=64+Vector3.Distance(landscapeReviewCamera.Value,at),until=Time.unscaledTimeAsDouble+90;
+            bool Revealed()=>CenterReady&&(AllReady||terrainRevealRadius>=needed)&&StreamingFogDistance>=needed&&renderedStreamingFog>=needed&&landMaterial.GetFloat("_FogDistance")>=needed;
+            while(!Revealed()&&Time.unscaledTimeAsDouble<until)yield return null;
+            Check(Revealed(),"Ordinary resident terrain and loading-fog reveal cover the workshop photograph: "+name);
+            var own=humanPlayer?.Root.GetComponentsInChildren<Renderer>(true)??Array.Empty<Renderer>();var enabled=own.Select(r=>r.enabled).ToArray();
+            try{foreach(var r in own)if(r!=null)r.enabled=false;Capture(Path.Combine(output,name+".png"));}
+            finally{for(int i=0;i<own.Length;i++)if(own[i]!=null)own[i].enabled=enabled[i];landscapeReviewCamera=null;UpdateCamera();}
         }
         try
         {
@@ -125,10 +133,15 @@ public sealed partial class LocalTerrainExplorer
             Check((PortableTechnology.Capabilities(ironHead)&CraftCapability.Chop)!=0&&ItemUseRules.Profile(ironHead).Weapon,"The hot-forged head and actual handle make a usable iron axe");
             var saved=PlayerRules.Copy();StorePlayer(saved);var loaded=WorldJson.Read<PlaySession>(WorldJson.Write(saved));loaded.Validate();
             Check(loaded.Inventory.Find(bronzeHead.Id)?.LaterMetal?.TinKg==bronzeHead.LaterMetal.TinKg&&loaded.Inventory.Find(ironHead.Id)?.LaterMetal?.IronKg==ironHead.LaterMetal.IronKg&&loaded.Camp.Objects.Single(c=>c.Id==fire.Id).Copper.Later.IronRecoveredKg==fire.Copper.Later.IronRecoveredKg,"Current session save/load preserves actual tools and the depleted workshop element balances");
-            string expectedCamp=WorldJson.Write(saved.Camp),expectedStock=WorldJson.Write(saved.Inventory);
+            // Compare two decoded current-format sessions. This preserves the
+            // full wire contract without treating text-only numeric spelling
+            // (for example signed zero in Unity rotations) as lost game data.
+            string expectedCamp=WorldJson.Write(loaded.Camp),expectedStock=WorldJson.Write(loaded.Inventory);
             var saveWork=System.Threading.Tasks.Task.Run(()=>new WorldLibrary(Path.GetFullPath(Path.Combine(output,"save-library"))).SaveNew("Finite bronze and iron workshop",sourceWorld,play:saved));while(!saveWork.IsCompleted)yield return null;var entry=saveWork.GetAwaiter().GetResult();
             var coldWork=System.Threading.Tasks.Task.Run(()=>WorldLibrary.ReadPlaySession(entry.SnapshotPath));while(!coldWork.IsCompleted)yield return null;var cold=coldWork.GetAwaiter().GetResult();cold.Validate();
-            Check(WorldJson.Write(cold.Camp)==expectedCamp&&WorldJson.Write(cold.Inventory)==expectedStock,"Normal binary save cold-read retains exact finite alloy tools, remaining charge, fuel and element balances");
+            File.WriteAllText(Path.Combine(output,"expected-camp.json"),expectedCamp);File.WriteAllText(Path.Combine(output,"expected-stock.json"),expectedStock);
+            File.WriteAllText(Path.Combine(output,"cold-camp.json"),WorldJson.Write(cold.Camp));File.WriteAllText(Path.Combine(output,"cold-stock.json"),WorldJson.Write(cold.Inventory));
+            Check(WorldJson.Write(cold.Camp)==expectedCamp&&WorldJson.Write(cold.Inventory)==expectedStock,"Normal world-library save cold-read retains the full decoded camp/inventory, finite alloy tools, remaining charge, fuel and element balances");
             File.WriteAllText(Path.Combine(output,"later-working-session.json"),WorldJson.Write(saved));File.WriteAllText(Path.Combine(output,"later-working-ledger.json"),WorldJson.Write(fire.Copper));
         }
         finally{CancelWorldToolWork();if(fire!=null)StopCopperCare(fire);campMenu=null;SetInventoryOpen(false);PlayerRules.Settings.ItemCraftingTimeMultiplier=oldMultiplier;PlayerRules.Settings.RealMinutesPerDay=oldDay;PlayerRules.Mode=oldMode;TestWeatherOverride=oldWeather;ApplyPlayerMode();paused=oldPaused;landscapeReviewCamera=null;UpdateCamera();}

@@ -59,7 +59,7 @@ namespace WorldGen.Core
             if(group.Band.People<=600||group.Camp.StreetLayout!=null)return;
             if(prepareCity==null)throw new InvalidOperationException("A city terrain layout factory is required before publishing local houses.");
             var layout=prepareCity(group.Band,group.Camp,acceptedAnchor);
-            if(group.Band.HouseholdSlotCount>layout.Parcels.Length)throw new CityStreetAdmissionException("City population requires "+group.Band.HouseholdSlotCount+" frontage slots; accepted local streets provide "+layout.Parcels.Length+".");
+            if(group.Band.HouseholdSlotCount>layout.Parcels.Length)throw new CityStreetCapacityException("City population requires "+group.Band.HouseholdSlotCount+" frontage slots; accepted local streets provide "+layout.Parcels.Length+".");
             group.Camp.StreetLayout=layout;
             group.Camp.LocalAnchor=acceptedAnchor;
             group.Camp.SettlementRadiusM=group.Camp.StreetLayout.Radius(group.Band.HouseholdSlotCount);
@@ -103,7 +103,7 @@ namespace WorldGen.Core
                 // Holding an observed departure changes the itinerary, not the
                 // actual sun, weather, ages or the rest of the world's history.
                 if(delay>0){double hour=clock.SolarDays*24+9+(Math.Atan2(group.Position.Y,group.Position.X)*180/Math.PI-clock.PrimeLongitude)/15;group.LocalHour=(hour%24+24)%24;}
-                group.DistanceToPlayerM=Angle(observer,group.Position)*world.Recipe.RadiusKm*1000*clock.HorizontalScale;
+                group.DistanceToPlayerM=Angle(observer,group.Camp.LocalAnchor.Length>.5?group.Camp.LocalAnchor:group.Position)*world.Recipe.RadiusKm*1000*clock.HorizontalScale;
                 // Include the camp catchment: a foraging party can be near the
                 // observer even while the hearth is several hundred metres away.
                 if(group.DistanceToPlayerM<=radiusM+ForageRadius(group,clock)+group.Camp.SettlementRadiusM)found.Add(group);
@@ -200,7 +200,7 @@ namespace WorldGen.Core
             double depart=journey.depart,settleDays=Math.Min(.045*clock.CalendarRate,(visitEnd-visitStart)*.12),packDays=Math.Min(.035*clock.CalendarRate,(visitEnd-visitStart)*.1);
             HumanCampPhase phase=clock.CalendarDay>=depart&&!plan.Permanent?HumanCampPhase.Travelling:clock.CalendarDay>=depart-packDays&&!plan.Permanent?HumanCampPhase.Packing:clock.CalendarDay<visitStart+settleDays&&!plan.Permanent?HumanCampPhase.SettingUp:HumanCampPhase.Occupied;
             double progress=phase==HumanCampPhase.Travelling?journey.progress:phase==HumanCampPhase.SettingUp?D.Clamp((clock.CalendarDay-visitStart)/Math.Max(.000001,settleDays)):phase==HumanCampPhase.Packing?D.Clamp((clock.CalendarDay-(depart-packDays))/Math.Max(.000001,packDays)):1;
-            var position=phase==HumanCampPhase.Travelling?Interpolate(camp.Position,next.Position,progress):camp.Position;
+            var position=phase==HumanCampPhase.Travelling?Interpolate(camp.Position,next.Position,progress):camp.LocalAnchor.Length>.5?camp.LocalAnchor:camp.Position;
             double latitude=Math.Asin(D.Clamp(position.Z,-1,1)),declination=.409*Math.Sin(2*Math.PI*(clock.CalendarDay/yearDays-.218));
             double daylight=24/Math.PI*Math.Acos(D.Clamp(-Math.Tan(latitude)*Math.Tan(declination),-1,1));
             double hour=((clock.SolarDays*24+9+(Math.Atan2(position.Y,position.X)*180/Math.PI-clock.PrimeLongitude)/15)%24+24)%24;
