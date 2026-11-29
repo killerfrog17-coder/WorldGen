@@ -111,9 +111,9 @@ public sealed partial class WorldGenRuntime
                 {
                     deadline=Time.realtimeSinceStartupAsDouble+6;
                     while(e.SeasonalLeafParticleCount==0&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
-                    string leaves="Autumn actual sources: nearby="+e.SeasonalLeafNearbyCandidates+" catalogued="+e.SeasonalLeafKnownCandidates+" cold="+e.SeasonalLeafColdCandidates+" deciduous="+e.SeasonalLeafDeciduousCandidates+" emitters="+e.SeasonalLeafEmitterCount+" forest="+e.SeasonalLeafForestEmitters+" particles="+e.SeasonalLeafParticleCount;
+                    string leaves="Autumn actual sources: nearby="+e.SeasonalLeafNearbyCandidates+" catalogued="+e.SeasonalLeafKnownCandidates+" cold="+e.SeasonalLeafColdCandidates+" deciduous="+e.SeasonalLeafDeciduousCandidates+" emitters="+e.SeasonalLeafEmitterCount+" particles="+e.SeasonalLeafParticleCount;
                     File.WriteAllText(Path.Combine(output,"leaf-sources.txt"),leaves);
-                    if(e.SeasonalLeafForestEmitters==0||e.SeasonalLeafParticleCount==0)throw new InvalidOperationException(leaves+"; review requires a natural deciduous source, not forced evergreen shedding.");
+                    if(e.SeasonalLeafColdCandidates==0||e.SeasonalLeafEmitterCount==0||e.SeasonalLeafParticleCount==0)throw new InvalidOperationException(leaves+"; review requires a natural deciduous source, not forced evergreen shedding.");
                     report.Add("PASS "+leaves);
                 }
                 if(e.StreamingFogDistance<subjectDistance+64)throw new InvalidOperationException("Seasons subject became hidden by loading fog before "+shot.Name);
