@@ -73,7 +73,7 @@ namespace WorldGen.Core
         public static ForagerBandSample WithJoined(ForagerBandSample b,NpcCommunityState local)
         {
             if(local==null||local.Joined.Count==0)return b;
-            return new ForagerBandSample{Id=b.Id,Cohort=b.Cohort,District=b.District,Lineage=b.Lineage,Culture=b.Culture,Language=b.Language,Belief=b.Belief,Name=b.Name,Home=b.Home,Position=b.Position,People=b.People,HomeRangeKm=b.HomeRangeKm,MoveFrequencyPerYear=b.MoveFrequencyPerYear,Aggregation=b.Aggregation,FoodSecurity=b.FoodSecurity,Hospitality=b.Hospitality,Residence=b.Residence,Techniques=b.Techniques,RoutineTechniques=b.RoutineTechniques,WinterTechniques=b.WinterTechniques,SeasonalCamps=b.SeasonalCamps,ContactBands=b.ContactBands,
+            return new ForagerBandSample{Id=b.Id,Cohort=b.Cohort,District=b.District,Lineage=b.Lineage,Culture=b.Culture,Language=b.Language,Belief=b.Belief,Name=b.Name,Home=b.Home,Position=b.Position,People=b.People,HouseholdSlotCount=b.HouseholdSlotCount,HomeRangeKm=b.HomeRangeKm,MoveFrequencyPerYear=b.MoveFrequencyPerYear,Aggregation=b.Aggregation,FoodSecurity=b.FoodSecurity,Hospitality=b.Hospitality,Residence=b.Residence,Techniques=b.Techniques,RoutineTechniques=b.RoutineTechniques,WinterTechniques=b.WinterTechniques,SeasonalCamps=b.SeasonalCamps,ContactBands=b.ContactBands,
                 Members=local.Joined.Concat(b.Members).GroupBy(p=>p.Id).Select(g=>g.First()).ToArray(),FamilyRecords=b.FamilyRecords.Concat(local.JoinedFamilies).GroupBy(p=>p.Id).Select(g=>g.First()).ToArray()};
         }
     }

@@ -6,16 +6,16 @@ static class NeolithicRegionalTests
 {
     public static void Run(Action<bool,string> check)
     {
-        check(ForagerTechnology.Count==58&&ForagerTechnology.ValidGraph(),"Ten food-production/building/copper methods append an acyclic graph below the64bit mask limit.");
-        check(ForagerDevelopment.Cultivation==48&&ForagerDevelopment.CopperCasting==57&&!ForagerTechnology.All.Any(t=>t.Name.Contains("Bronze")),"The supported frontier ends at copper, retaining earlier technique IDs.");
+        check(ForagerTechnology.Count==89&&ForagerTechnology.ValidGraph(),"Food-production, building and metal methods retain a contiguous acyclic graph.");
+        check(ForagerDevelopment.Cultivation==48&&ForagerDevelopment.CopperCasting==57&&ForagerDevelopment.Spinning==58,"Later crafts append after the unchanged Neolithic and Copper technique IDs.");
         var d=new ForagerDistrict{AreaKm2=1000,Productivity=700,GrowingDays=240,MeanC=18,WinterC=8,SummerC=28,Water=.8,River=.5,Canopy=.3,Wood=.8,Fiber=.8,Stone=.8,Aridity=.8,
-            Food=new[]{.7,.3,.4,.3,.1},Seasonality=new[]{.6,.3,.4,.3,.2},CropSuitability=new[]{.7,.5,0,0,.3,.4},HerdOpportunity=.6,HerdTaxa=new[]{1,3},Clay=.8,NativeCopper=.6,CopperOre=.7};
+            Food=new[]{.7,.3,.4,.3,.1},Seasonality=new[]{.6,.3,.4,.3,.2},CropSuitability=new[]{.7,.5,0,0,.3,.4},HerdOpportunity=.6,HerdTaxa=new[]{1,3},Clay=.8,NativeCopper=.6,CopperOre=.7,TinOre=.4,IronOre=.7};
         ForagerEnvironment Environment(double summer=28,double water=.8,double ice=0,double drought=0)=>new ForagerEnvironment(0,8,summer,18,ice,1,700,.3,water,.1,drought,1,(double[])d.Food.Clone(),new[]{.3,.6,.6,.6,.8});
         var e=Environment();
-        ForagerCohort Community()=>new ForagerCohort{Adults=5000,Children=1500,Elders=500,FoodSecurity=.95,Admixture=new[]{1d},Knowledge=new double[58],Skill=new double[58],Use=new double[58],
-            FirstKnownYear=Enumerable.Repeat(-1,58).ToArray(),FirstSkilledYear=Enumerable.Repeat(-1,58).ToArray(),LastLossYear=Enumerable.Repeat(-1,58).ToArray()};
+        ForagerCohort Community()=>new ForagerCohort{Adults=5000,Children=1500,Elders=500,FoodSecurity=.95,Admixture=new[]{1d},Knowledge=new double[ForagerTechnology.Count],Skill=new double[ForagerTechnology.Count],Use=new double[ForagerTechnology.Count],
+            FirstKnownYear=Enumerable.Repeat(-1,ForagerTechnology.Count).ToArray(),FirstSkilledYear=Enumerable.Repeat(-1,ForagerTechnology.Count).ToArray(),LastLossYear=Enumerable.Repeat(-1,ForagerTechnology.Count).ToArray()};
         var c=Community();for(int k=0;k<48;k++)c.Knowledge[k]=c.Skill[k]=c.Use[k]=.8;
-        var culture=new ForagerCulture{FoodPreference=Enumerable.Repeat(.5,5).ToArray(),TechniquePreference=Enumerable.Repeat(.8,58).ToArray(),ExchangeOpenness=.8};
+        var culture=new ForagerCulture{FoodPreference=Enumerable.Repeat(.5,5).ToArray(),TechniquePreference=Enumerable.Repeat(.8,ForagerTechnology.Count).ToArray(),ExchangeOpenness=.8};
         var lineage=new HomininLineage{CulturalLearning=1,SymbolicPotential=1};
         var wild=ForagerEcology.Livelihood(d,e,lineage,c,culture,null);
         check(wild.CultivationShare==0&&wild.HerdingShare==0&&ForagerProduction.Evaluate(d,e,c).LaborFraction==0,"Earlier forager food loops receive no invented managed food or labor cost.");
@@ -41,7 +41,7 @@ static class NeolithicRegionalTests
         ForagerCohort ContactAdvance(ForagerState state)
         {
             var people=state.Cohorts[0];
-            for(int year=1000;year<=20000;year+=1000){state.Seconds=year*SimulationTime.Year;state.Adoption[0]=ForagerAdoption.Review(42,state,people,d,e,culture,1000,Enumerable.Repeat(1d,58).ToArray(),out _);}
+            for(int year=1000;year<=20000;year+=1000){state.Seconds=year*SimulationTime.Year;state.Adoption[0]=ForagerAdoption.Review(42,state,people,d,e,culture,1000,Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray(),out _);}
             return ForagerAdoption.Project(state,people);
         }
         var meso=State(ForagerDevelopmentStage.Mesolithic);var limited=ContactAdvance(meso);
@@ -49,7 +49,7 @@ static class NeolithicRegionalTests
         var neo=State(ForagerDevelopmentStage.Neolithic);var growing=ContactAdvance(neo);
         check(growing.Use[ForagerDevelopment.Cultivation]>.3&&growing.Knowledge.Skip(54).All(x=>x==0),"Neolithic adoption is reachable through prerequisites and contacts without leaking copper beyond its cap.");
         var copper=State(ForagerDevelopmentStage.CopperAge);var skilled=ContactAdvance(copper);
-        check(skilled.Use[ForagerDevelopment.CopperCasting]>.15&&skilled.Use[ForagerDevelopment.CopperSmelting]>.15,"Supported copper reduction/casting remain reachable through the actual adoption graph.");
+        check(skilled.Use[ForagerDevelopment.CopperCasting]>.15&&skilled.Use[ForagerDevelopment.CopperSmelting]>.15&&skilled.Knowledge.Skip(58).All(x=>x==0),"Supported copper reduction/casting remain reachable without leaking later crafts beyond an explicit Copper cap.");
         var restored=WorldJson.Read<ForagerState>(WorldJson.Write(copper));
         check(restored.DevelopmentCap==ForagerDevelopmentStage.CopperAge&&restored.Districts[0].CropSuitability[0]==d.CropSuitability[0]&&restored.Copy().DevelopmentCap==restored.DevelopmentCap,"Current JSON and copies retain the cap and material opportunities.");
         check(StateHash.Compute(neo)!=StateHash.Compute(copper),"Development caps and later adoption affect authoritative state hashes.");
@@ -66,7 +66,7 @@ static class NeolithicRegionalTests
         int majorCount=Prehistory.SettledCommunityCount(6000,targets.Max());
         var major=Enumerable.Range(0,majorCount).Select(i=>Prehistory.SettledCommunityPeople(42,77,6000,majorCount,i)).ToArray();
         check(major.Sum()==6000&&major.Max()>300&&major.Max()<=600,"A rare major base can contain several hundred people without turning the whole population into one city.");
-        var poor=c.Copy();poor.Use=new double[58];poor.Connectivity=0;
+        var poor=c.Copy();poor.Use=new double[ForagerTechnology.Count];poor.Connectivity=0;
         check(Enumerable.Range(0,128).All(i=>{poor.Id=i;return Prehistory.SettledCommunityTarget(42,barren,poor,villageCulture)<=250;}),"Absent managed food and connectivity cannot produce the large-settlement tail.");
         var homes=Enumerable.Range(0,40).Select(i=>Prehistory.SettledHomeOffset(42,7,3,i)).ToArray();
         check(homes.Select((p,i)=>homes.Take(i).All(q=>(p-q).Length>=2.99)).All(x=>x),"Stratified settled home slots retain at least three world kilometres between potential village anchors.");

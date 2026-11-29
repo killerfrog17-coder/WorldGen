@@ -424,9 +424,10 @@ public sealed partial class LocalTerrainExplorer
             Vector3 normal=Vector3.Cross(fingers,axis).normalized;
             root.transform.rotation=normal.sqrMagnitude>.001f?Quaternion.LookRotation(normal,axis):Quaternion.FromToRotation(Vector3.up,axis);
         }
-        float fraction=item.Kind==PossessionKind.Paddle?.82f:StoneCrafting.Rock(item)||bow?.5f:WoodCrafting.Wood(item)||PortableTechnology.Item(item.Kind)?.Long==true?.35f:.18f;
+        float fraction=item.Kind==PossessionKind.WoodenShield?.5f:item.Kind==PossessionKind.Paddle?.82f:StoneCrafting.Rock(item)||bow?.5f:WoodCrafting.Wood(item)||PortableTechnology.Item(item.Kind)?.Long==true?.35f:.18f;
         if(item.Hands==2&&!NaturalPole(item)&&!bow){grip=(SharedGripPosition("r")+SharedGripPosition("l"))*.5f;fraction=.08f;}
         root.transform.position=grip-root.transform.up*(float)item.HeightM*fraction;
+        if(item.Kind==PossessionKind.WoodenShield)root.transform.position+=root.transform.forward*(float)item.DepthM*.38f;
         if(bow)UpdateBowString(root,item,true);
         if(item.Kind==PossessionKind.Sling)PoseSharedSling(root,item);
     }

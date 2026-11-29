@@ -10,8 +10,61 @@ namespace WorldGen.Core
     {
         public static bool DurableHome(CampDesign design)=>design==CampDesign.TimberRoundhouse||design==CampDesign.TimberOvalHouse||design==CampDesign.SunkenHouse||design==CampDesign.FreeformHouse;
         static bool Village(HumanCampSite site)=>site.PermanentBase||DurableHome(site.Design);
+        static int SlotCount(ForagerBandSample people)=>people.HouseholdSlotCount>0?people.HouseholdSlotCount:Math.Max(2,(int)Math.Ceiling(people.People/5d));
+        static double CityOrientation(HumanCampSite site,int seed)=>Rng.Value(seed,"city-streets",unchecked((int)site.Id^(int)(site.Id>>32)))*Math.PI*2;
+        public static double HouseholdHeading(HumanCampSite site,int seed)=>CityOrientation(site,seed)*180/Math.PI;
+        static (int x,int z) SpiralCell(int slot)
+        {
+            if(slot<=0)return(0,0);int ring=(int)Math.Ceiling((Math.Sqrt(slot+1d)-1)*.5),side=ring*2;
+            long distance=(long)(side+1)*(side+1)-1-slot;
+            if(distance<side)return(ring-(int)distance,-ring);distance-=side;
+            if(distance<side)return(-ring,-ring+(int)distance);distance-=side;
+            if(distance<side)return(-ring+(int)distance,ring);distance-=side;
+            return(ring,ring-(int)distance);
+        }
+        static long SpiralSlot(int x,int z)
+        {
+            int ring=Math.Max(Math.Abs(x),Math.Abs(z));if(ring==0)return 0;
+            long last=(long)(ring*2+1)*(ring*2+1)-1;
+            return z==-ring?last-(ring-x):x==-ring?last-(ring*2L+z+ring):z==ring?last-(ring*4L+x+ring):last-(ring*6L+ring-z);
+        }
+        public static V HouseholdSlotOffset(ForagerBandSample people,int slot,HumanCampSite site,int seed)
+        {
+            var cell=SpiralCell(Math.Max(0,slot)+9);return StreetPoint(cell.x,cell.z,site,seed);
+        }
+        static V StreetPoint(int cellX,int cellZ,HumanCampSite site,int seed)
+        {
+            double x=cellX*18+4*Math.Floor((cellX+2)/4d),z=cellZ*18+4*Math.Floor((cellZ+2)/4d);
+            double phase=CityOrientation(site,seed),east=x+1.4*Math.Sin(z*.045+phase)+.65*Math.Sin(x*.09+phase),north=z+1.4*Math.Sin(x*.04+phase*2)+.65*Math.Sin(z*.08+phase);
+            return new V(east*Math.Cos(phase)+north*Math.Sin(phase),0,north*Math.Cos(phase)-east*Math.Sin(phase));
+        }
+        // Invert the street rotation and visit only nearby integer lots. The
+        // spiral inverse gives stable source slots without walking the city.
+        public static IEnumerable<int> HouseholdSlotsNear(ForagerBandSample people,HumanCampSite site,int seed,V observerOffset,double radiusM)
+        {
+            if(radiusM<0)yield break;double a=CityOrientation(site,seed),x=observerOffset.X*Math.Cos(a)-observerOffset.Z*Math.Sin(a),z=observerOffset.Z*Math.Cos(a)+observerOffset.X*Math.Sin(a);
+            int minX=(int)Math.Floor((x-radiusM-8)/19),maxX=(int)Math.Ceiling((x+radiusM+8)/19),minZ=(int)Math.Floor((z-radiusM-8)/19),maxZ=(int)Math.Ceiling((z+radiusM+8)/19),count=SlotCount(people);
+            int ring=(int)Math.Ceiling((Math.Sqrt(count+9d)-1)*.5);minX=Math.Max(minX,-ring);maxX=Math.Min(maxX,ring);minZ=Math.Max(minZ,-ring);maxZ=Math.Min(maxZ,ring);
+            for(int ix=minX;ix<=maxX;ix++)for(int iz=minZ;iz<=maxZ;iz++)
+            {
+                long slot=SpiralSlot(ix,iz)-9;if(slot<0||slot>=count)continue;
+                var at=HouseholdSlotOffset(people,(int)slot,site,seed);double dx=at.X-observerOffset.X,dz=at.Z-observerOffset.Z;
+                if(dx*dx+dz*dz<=radiusM*radiusM)yield return(int)slot;
+            }
+        }
+        public static double SettlementRadius(ForagerBandSample people,HumanCampSite site,int seed)
+        {
+            int ring=(int)Math.Ceiling((Math.Sqrt(SlotCount(people)+9d)-1)*.5);
+            return (19*ring+5)*Math.Sqrt(2)+18;
+        }
+        public static int HouseholdSlot(ForagerBandSample people,long household)
+        {
+            int slot=people.Members.FirstOrDefault(p=>p.Household==household)?.HouseholdSlot??-1;
+            return slot>=0?slot:(int)(Rng.Mix((uint)household^(uint)(household>>32))%(uint)SlotCount(people));
+        }
         public static CampBlueprint HouseholdPlan(HumanCampSite site,ForagerPersonSample[] household,int seed)
         {
+            if(site.SettlementRadiusM>0)return HouseholdSlotPlan(null,Math.Max(0,household.FirstOrDefault()?.HouseholdSlot??0),site,seed);
             long id=household.Length>0?household[0].Household:0;int layoutSeed=unchecked(seed^(int)id^(int)(id>>32)^(int)site.Id);
             var plan=CampBlueprints.Create(site.Design,site.ShelterWidth+.18*Math.Max(0,household.Length-4),site.ShelterDepth+.15*Math.Max(0,household.Length-4),site.Cover,layoutSeed:layoutSeed);
             int places=(int)Math.Ceiling(household.Sum(p=>p.AgeYears>=13?1:p.AgeYears<3?.2:.55));
@@ -28,10 +81,22 @@ namespace WorldGen.Core
             }
             plan.StoneFootings=site.StoneFootings&&DurableHome(plan.Design);
             if(DurableHome(plan.Design)){plan.Wall=site.Wall;plan.FlatRoof=site.FlatRoof;plan.RoofEntry=site.RoofEntry;if(plan.FlatRoof)plan.Footprint=BuildingFootprint.Rectangle(plan.WidthM,plan.DepthM);}
+            plan.BuildingEra=site.BuildingEra;if(plan.BuildingEra>0)LaterDwellings.FitPlan(plan,household.Length);
+            return plan;
+        }
+        public static CampBlueprint HouseholdSlotPlan(ForagerBandSample people,int slot,HumanCampSite site,int seed)
+        {
+            int layoutSeed=unchecked(seed^(int)site.Id^(int)(site.Id>>32)^slot*7919);
+            double jitter=Rng.Value(layoutSeed,"city-house-width",0),depth=Rng.Value(layoutSeed,"city-house-depth",0);
+            var plan=CampBlueprints.Create(site.Design,site.ShelterWidth+jitter*.6,site.ShelterDepth+depth*.8,site.Cover,layoutSeed:layoutSeed);
+            plan.StoneFootings=site.StoneFootings;plan.Wall=site.Wall;plan.FlatRoof=site.FlatRoof;plan.RoofEntry=site.RoofEntry;plan.BuildingEra=site.BuildingEra;
+            if(plan.BuildingEra>0)LaterDwellings.FitPlan(plan,5);
+            else if(plan.FlatRoof)plan.Footprint=BuildingFootprint.Rectangle(plan.WidthM,plan.DepthM);
             return plan;
         }
         static double HouseRadius(ForagerBandSample people,HumanCampSite site,int seed)
         {
+            if(people.People>600||site.BuildingEra>0)return 8.5;
             if(site.HouseholdRadiusM<=0)
                 site.HouseholdRadiusM=people.Members.GroupBy(p=>p.Household).Select(h=>HouseholdPlan(site,h.ToArray(),seed)).Select(p=>Math.Sqrt(p.WidthM*p.WidthM+p.DepthM*p.DepthM)*.5).DefaultIfEmpty(3).Max();
             return site.HouseholdRadiusM;
@@ -45,6 +110,7 @@ namespace WorldGen.Core
         }
         public static V HouseholdOffset(ForagerBandSample people,long household,HumanCampSite site,int seed)
         {
+            if(people.People>600)return HouseholdSlotOffset(people,HouseholdSlot(people,household),site,seed);
             if(!Village(site))return HouseholdOffset(people,household,site.Id,seed);
             var homes=people.Members.Select(p=>p.Household).Distinct().OrderBy(h=>h).ToArray();int index=Math.Max(0,Array.IndexOf(homes,household));
             double radius=HouseRadius(people,site,seed),orientation=Rng.Value(seed,"village-house",unchecked((int)site.Id^(int)(site.Id>>32)))*Math.PI*2;
@@ -59,9 +125,14 @@ namespace WorldGen.Core
             return ClusterCenter(index/3,radius,site.Id,seed)+new V(Math.Sin(angle)*(radius+4.5),0,Math.Cos(angle)*(radius+4.5));
         }
         public static double Radius(ForagerBandSample people,HumanCampSite site,int seed)
-            =>people.Members.Select(p=>p.Household).Distinct().Select(h=>HouseholdOffset(people,h,site,seed).Length+HouseRadius(people,site,seed)).DefaultIfEmpty(6).Max()+4;
+            =>people.People>600?SettlementRadius(people,site,seed):people.Members.Select(p=>p.Household).Distinct().Select(h=>HouseholdOffset(people,h,site,seed).Length+HouseRadius(people,site,seed)).DefaultIfEmpty(6).Max()+4;
         public static V HearthOffset(ForagerBandSample people,int hearth,HumanCampSite site,int seed)
         {
+            if(people.People>600)
+            {
+                var cell=SpiralCell(hearth*3+9);
+                return(StreetPoint(cell.x,cell.z,site,seed)+StreetPoint(cell.x+1,cell.z,site,seed)+StreetPoint(cell.x,cell.z+1,site,seed)+StreetPoint(cell.x+1,cell.z+1,site,seed))/4;
+            }
             if(site.FlatRoof){var homes=people.Members.Select(p=>p.Household).Distinct().OrderBy(h=>h).ToArray();if(homes.Length==0)return new V();var at=HouseholdOffset(people,homes[Math.Min(homes.Length-1,hearth*3)],site,seed);double depth=people.Members.GroupBy(p=>p.Household).Select(h=>HouseholdPlan(site,h.ToArray(),seed).DepthM).Max();return at+new V(0,0,depth*.5+1.5);}
             return Village(site)?ClusterCenter(hearth,HouseRadius(people,site,seed),site.Id,seed):HearthOffset(people,hearth,site.Id,seed);
         }
@@ -81,6 +152,7 @@ namespace WorldGen.Core
                 var kind=part.Kind==CampPartKind.Stonework?PossessionKind.LargeRock:part.Kind==CampPartKind.Bonework?PossessionKind.Bone:part.Kind==CampPartKind.Binding?PossessionKind.Cordage:part.Kind==CampPartKind.Floor?PossessionKind.WovenMat:part.Kind==CampPartKind.Reedwork?PossessionKind.ReedBundle:part.Kind==CampPartKind.Wall?plan.Cover==CampCover.Hide?PossessionKind.WorkedHide:plan.Cover==CampCover.Bark?PossessionKind.BarkSheet:PossessionKind.ReedBundle:part.Kind==CampPartKind.Cover?plan.Cover==CampCover.Hide?PossessionKind.WorkedHide:plan.Cover==CampCover.Bark?PossessionKind.BarkSheet:plan.Cover==CampCover.Reed?PossessionKind.ReedBundle:PossessionKind.DryGrass:PossessionKind.Branch;
                 var material=PortableTechnology.Item(kind)!=null?PortableTechnology.Create(kind,shelter.Position):new Possession{Kind=kind,Position=shelter.Position,WoodSoundness=.9,WoodStraightness=.8};
                 if(part.Kind==CampPartKind.Wall&&plan.Wall!=CampWall.Wattle||part.Kind==CampPartKind.RoofEarth){kind=part.Kind==CampPartKind.RoofEarth?PossessionKind.Daub:NeolithicConstruction.WallItem(plan.Wall);material=PortableTechnology.Item(kind)!=null?PortableTechnology.Create(kind,shelter.Position):new Possession{Kind=kind,Position=shelter.Position};if(kind==PossessionKind.DriedMudBrick){material.Dried=true;material.DryingSeconds=NeolithicConstruction.DrySeconds;}}
+                if(part.Key.StartsWith("later-footing-",StringComparison.Ordinal)){kind=PossessionKind.LargeRock;material=new Possession{Kind=kind,Position=shelter.Position,Variant=ToolStone.Encode(ToolStoneMaterial.Granite,0),WidthM=.2,DepthM=.2,HeightM=.2,MassKg=20};}
                 material.Id=shelter.Id+"-material-"+part.Key;
                 material.OwnerGroup=shelter.NpcGroup;material.OwnerHousehold=shelter.NpcHousehold;
                 if(part.Kg>0)material.MassKg=part.Kg;
@@ -145,18 +217,21 @@ namespace WorldGen.Core
             }
             double completion=group.Phase==HumanCampPhase.SettingUp?group.Progress:group.Phase==HumanCampPhase.Travelling?0:1;
             var households=people.Members.GroupBy(p=>p.Household).OrderBy(h=>h.Key).ToArray();
+            bool city=people.People>600;
+            var courts=city?households.Select(h=>HouseholdSlot(people,h.Key)/3).Distinct().OrderBy(k=>k).ToArray():Enumerable.Range(0,Math.Max(1,(int)Math.Ceiling(households.Length/3d))).ToArray();
             double ring=Math.Max(6,Math.Sqrt(households.Length)*3.6),orientation=Unit("camp-layout",site)*Math.PI*2;
             foreach(var household in households)
             {
-                var offset=HouseholdOffset(people,household.Key,group.Camp,seed);var court=HearthOffset(people,Array.IndexOf(households,household)/3,group.Camp,seed);double bearing=Math.Atan2(offset.X-court.X,offset.Z-court.Z);
+                var offset=HouseholdOffset(people,household.Key,group.Camp,seed);var court=HearthOffset(people,city?HouseholdSlot(people,household.Key)/3:Array.IndexOf(households,household)/3,group.Camp,seed);double bearing=Math.Atan2(offset.X-court.X,offset.Z-court.Z);
                 var position=At(offset.X,offset.Z);
                 double floorW=group.Camp.ShelterWidth,floorD=group.Camp.ShelterDepth;
                 if(group.Camp.ShelterAvailable)
                 {
-                    var shelter=Object(CampKind.Blueprint,"house-"+household.Key,position);
+                    var shelter=Object(CampKind.Blueprint,city?"house-slot-"+HouseholdSlot(people,household.Key):"house-"+household.Key,position);
                     shelter.NpcHousehold=household.Key;
                     shelter.Heading=bearing*180/Math.PI+180; // openings face the shared centre
                     if(group.Camp.FlatRoof)shelter.Heading=0;
+                    if(city)shelter.Heading=HouseholdHeading(group.Camp,seed);
                     var plan=HouseholdPlan(group.Camp,household.ToArray(),seed);shelter.Blueprint=plan;
                     if(plan.Design==CampDesign.LeanTo)shelter.Heading=bearing*180/Math.PI; // high/open side is local -Z
                     floorW=plan.WidthM;floorD=plan.DepthM;
@@ -173,7 +248,8 @@ namespace WorldGen.Core
                     result.Add(shelter);
                 }
                 {
-                    var bed=Object(CampKind.Bedding,"bed-"+household.Key,position);bed.Heading=bearing*180/Math.PI;
+                    var bed=Object(CampKind.Bedding,city?"bed-slot-"+HouseholdSlot(people,household.Key):"bed-"+household.Key,position);bed.Heading=bearing*180/Math.PI;
+                    if(city)bed.Heading=HouseholdHeading(group.Camp,seed);
                     bed.NpcHousehold=household.Key;
                     bed.ClearedWidthM=floorW;bed.ClearedDepthM=floorD;
                     if(supplyMaterials)bed.Materials.Add(Item(group.Camp.Cover==CampCover.Reed?PossessionKind.ReedBundle:PossessionKind.DryGrass,position,"bed-"+household.Key,.9+Math.Min(5,household.Count())*.5));result.Add(bed);
@@ -181,8 +257,7 @@ namespace WorldGen.Core
             }
             if(group.Band.Techniques[5])
             {
-                int hearths=Math.Max(1,(int)Math.Ceiling(households.Length/3d));
-                for(int k=0;k<hearths;k++)
+                foreach(int k in courts)
                 {
                     var hearthOffset=HearthOffset(people,k,group.Camp,seed);var position=At(hearthOffset.X,hearthOffset.Z);
                     var fire=Object(CampKind.Fire,"hearth-"+k,position);fire.AshKg=.12;
@@ -197,22 +272,42 @@ namespace WorldGen.Core
             }
             if(Village(group.Camp))
             {
-                int courts=Math.Max(1,(int)Math.Ceiling(households.Length/3d));double houseRadius=HouseRadius(people,group.Camp,seed);
+                double houseRadius=HouseRadius(people,group.Camp,seed);
                 double workOrientation=Rng.Value(seed,"village-house",unchecked((int)site^(int)(site>>32)))*Math.PI*2;
-                for(int k=0;k<courts;k++)
+                foreach(int k in courts)
                 {
                     var centre=HearthOffset(people,k,group.Camp,seed);
                     void Workplace(CampDesign design,string name,double angle,double w,double d)
                     {
                         var offset=centre+new V(Math.Sin(angle)*(houseRadius+5.5),0,Math.Cos(angle)*(houseRadius+5.5));
+                        if(city){double side=name=="shared-cache"?-2.4:2.4,a=CityOrientation(group.Camp,seed);offset=centre+new V(Math.Cos(a)*side,0,-Math.Sin(a)*side);}
                         var work=Object(CampKind.Blueprint,name+"-"+k,At(offset.X,offset.Z));
                         work.Heading=angle*180/Math.PI+180;work.Blueprint=CampBlueprints.Create(design,w,d,group.Camp.Cover,layoutSeed:unchecked(seed+(int)site+k*7919));
+                        if(city)work.Heading=HouseholdHeading(group.Camp,seed);
                         work.ClearedWidthM=work.Blueprint.WidthM+1;work.ClearedDepthM=work.Blueprint.DepthM+1;
                         if(supplyMaterials)FillShelter(work,completion);result.Add(work);
                     }
                     if(people.Techniques.Length>32&&people.Techniques[32])Workplace(CampDesign.RaisedCache,"shared-cache",workOrientation+Math.PI/3,2.2,1.4);
                     if(people.Techniques.Length>23&&people.Techniques[23])Workplace(CampDesign.DryingRack,"drying-work",workOrientation+Math.PI,2.2,.7);
                 }
+            }
+            if(city&&group.Camp.BuildingEra>0&&households.Any(h=>HouseholdOffset(people,h.Key,group.Camp,seed).Length<180))
+            {
+                // The reserved centre is a shared assembly/work place. Its
+                // existence does not assign every culture a king or temple.
+                var hall=Object(CampKind.Blueprint,"public-hall",anchor);hall.Heading=HouseholdHeading(group.Camp,seed);
+                var plan=CampBlueprints.Create(CampDesign.FreeformHouse,8,12,CampCover.Reed,layoutSeed:unchecked(seed^(int)site));
+                plan.BuildingEra=group.Camp.BuildingEra;plan.Wall=group.Camp.Wall;plan.FlatRoof=group.Camp.FlatRoof;plan.StoneFootings=true;
+                plan.Footprint=BuildingFootprint.Rectangle(8,12);hall.Blueprint=plan;hall.ClearedWidthM=9;hall.ClearedDepthM=13;
+                if(supplyMaterials)FillShelter(hall,completion);result.Add(hall);
+                if(people.Techniques.Length>ForagerDevelopment.MarketExchange&&people.Techniques[ForagerDevelopment.MarketExchange])
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        double a=CityOrientation(group.Camp,seed),x=side*16*Math.Cos(a),z=-side*16*Math.Sin(a);
+                        var stall=Object(CampKind.Blueprint,"market-canopy-"+side,At(x,z));stall.Heading=hall.Heading;
+                        stall.Blueprint=CampBlueprints.Create(CampDesign.OpenCanopy,4,3,CampCover.Reed,layoutSeed:unchecked(seed+(int)site+side));stall.ClearedWidthM=5;stall.ClearedDepthM=4;
+                        if(supplyMaterials)FillShelter(stall,completion);result.Add(stall);
+                    }
             }
             foreach(var obj in result)foreach(var material in obj.OwnedMaterials()){material.OwnerGroup=band;material.OwnerHousehold=obj.NpcHousehold;material.OwnerName=people.Name;}
             return result.ToArray();

@@ -29,7 +29,10 @@ namespace WorldGen.Core
                 case PossessionKind.StoneFlake:case PossessionKind.StoneBlade:case PossessionKind.StoneScraper:return P(ItemPrimaryUse.Edge,ItemSecondaryUse.Block,.72,13,.72,.5,2.5,.22);
                 case PossessionKind.HaftedKnife:return P(ItemPrimaryUse.Edge,ItemSecondaryUse.Block,.85,20,.85,.52,3,.35);
                 case PossessionKind.StoneChopper:case PossessionKind.Handaxe:return P(ItemPrimaryUse.Edge,ItemSecondaryUse.Block,.82,40,.45,.8,5,.48);
-                case PossessionKind.CopperAxe:case PossessionKind.StoneAxe:case PossessionKind.StoneAdze:return P(ItemPrimaryUse.Edge,ItemSecondaryUse.Block,1.1,65,.55,.95,6,.55);
+                case PossessionKind.BronzeAxe:case PossessionKind.IronAxe:case PossessionKind.CopperAxe:case PossessionKind.StoneAxe:case PossessionKind.StoneAdze:return P(ItemPrimaryUse.Edge,ItemSecondaryUse.Block,1.1,65,.55,.95,6,.55);
+                case PossessionKind.BronzeSword:case PossessionKind.IronSword:case PossessionKind.SteelSword:return P(ItemPrimaryUse.Edge,ItemSecondaryUse.Block,item.HeightM+.4,55,item.Kind==PossessionKind.SteelSword?.9:.75,.7,4,.7);
+                case PossessionKind.IronHammer:return P(ItemPrimaryUse.Blunt,ItemSecondaryUse.Block,.9,50,.1,.8,5,.45);
+                case PossessionKind.WoodenShield:return P(ItemPrimaryUse.Blunt,ItemSecondaryUse.Block,.75,20,0,.9,5,.85);
                 // The grip is 35% from the butt: 65% projects forward, plus
                 // approximately forty centimetres of supported arm extension.
                 case PossessionKind.WoodenSpear:return P(ItemPrimaryUse.Thrust,ItemSecondaryUse.Throw,Math.Max(1.1,item.HeightM*.65+.4),55,.6,.85,5,.55);

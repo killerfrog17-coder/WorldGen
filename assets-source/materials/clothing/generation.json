@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "method": "Built-in image_gen, original six-material albedo and reference-derived tangent-space normal atlas. No paid external service.",
+  "dimensions": [
+    1536,
+    1024
+  ],
+  "grid": [
+    3,
+    2
+  ],
+  "tags": {
+    "11": "linen",
+    "12": "wool twill",
+    "13": "wool felt",
+    "14": "worked leather",
+    "15": "suede",
+    "16": "riveted iron mail"
+  },
+  "albedo_prompt": "Production game material albedo atlas, six equal seamless 512px square tiles, precise 3 columns x 2 rows, no gutters or labels. Orthographic macro, flat neutral diffuse light, 25cm per tile. Top: cream coarse handwoven flax linen, muted warm-grey wool twill, charcoal wool felt. Bottom: warm brown worked leather, buff buckskin suede, dull riveted European 4-in-1 iron mail on dark backing. Matching tile edges; no folds, garments, objects or directional shadows.",
+  "normal_prompt": "Reference-derived tangent-space normal data only, exact same six-tile layout and material pattern, neutral RGB128128255 flat, raised fibers/grain/rings with subtle relief, no albedo or illumination.",
+  "limits": "Generated prototype normal relief is visually aligned but not an analytically exact height conversion; runtime uses subdued textile normal strength. Atlas mips use per-tile inset and bounded low-res cutoff to avoid cross-material bleed.",
+  "assets": [
+    {
+      "asset": "assets-source/materials/clothing/ClothingAlbedoAtlasV1.png",
+      "runtime": "Resources/ClothingAlbedoAtlasV1.png",
+      "sha256": "b971c0c07a8c03ba96ad3f83361c27bad77e7cc324d70440069dc5f341757334",
+      "original": "C:\\Users\\kille\\.codex\\generated_images\\01a0fa13-856b-7f40-ab01-51bc91fe8f33\\exec-07c34533-2ebd-40d5-9630-4cef1c9400ca.png",
+      "normal": false
+    },
+    {
+      "asset": "assets-source/materials/clothing/ClothingNormalAtlasV1.png",
+      "runtime": "Resources/ClothingNormalAtlasV1.png",
+      "sha256": "edd9c812d42723bd81cb42614966c9cc7ecf27730bc3f96ff96a70e154f42955",
+      "original": "C:\\Users\\kille\\.codex\\generated_images\\01a0fa13-856b-7f40-ab01-51bc91fe8f33\\exec-4dfbfde1-2167-4f5e-b879-30d300b3c2cf.png",
+      "normal": true
+    }
+  ]
+}

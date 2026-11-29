@@ -63,9 +63,20 @@ namespace WorldGen.Core
             }
             if(person.AgeYears>=1)
             {
-                if(Wears(14))Garment(PossessionKind.FurCoat);else if(Wears(13))Garment(PossessionKind.HideTunic);else if(Wears(8))Garment(PossessionKind.HideWrap);
-                if(Wears(13)){Garment(PossessionKind.HideLeggings);Garment(PossessionKind.HideFootwear);}
-                if(Wears(14))Garment(PossessionKind.HideHood);
+                bool woven=Wears(ForagerDevelopment.Weaving),wool=Wears(ForagerDevelopment.WoolProcessing);
+                if(woven)
+                {
+                    Garment(wool&&hash%5==0?PossessionKind.WoolCloak:PossessionKind.WovenTunic);
+                    if(hash%4!=0||Wears(14))Garment(PossessionKind.WovenTrousers);
+                    if(Wears(ForagerDevelopment.TailoredClothing))Garment(PossessionKind.LeatherBoots);
+                    else if(Wears(13))Garment(PossessionKind.HideFootwear);
+                }
+                else
+                {
+                    if(Wears(14))Garment(PossessionKind.FurCoat);else if(Wears(13))Garment(PossessionKind.HideTunic);else if(Wears(8))Garment(PossessionKind.HideWrap);
+                    if(Wears(13)){Garment(PossessionKind.HideLeggings);Garment(PossessionKind.HideFootwear);}
+                }
+                if(Wears(14)&&(!woven||hash%5==0))Garment(PossessionKind.HideHood);
                 if(person.AgeYears>=7&&Wears(41)&&hash%4==0)Garment(PossessionKind.BonePendant);
             }
             if(person.AgeYears<7)return stock;
@@ -74,6 +85,9 @@ namespace WorldGen.Core
                 if(Has(0)){Add(PossessionKind.StoneFlake);if(hash%3!=0){Add(PossessionKind.SmallRock,"l");Add(PossessionKind.SmallRock,"r");}}
                 if(Has(3)&&hash%5<3)Add(Has(4)?PossessionKind.StoneTippedSpear:PossessionKind.WoodenSpear);
                 if(Has(3)&&hash%3==0)Add(PossessionKind.DiggingStick);
+                if(Wears(ForagerDevelopment.IronForging)&&hash%4==0)Add(PossessionKind.IronAxe,"metal-tool");
+                else if(Wears(ForagerDevelopment.BronzeCasting)&&hash%5==0)Add(PossessionKind.BronzeAxe,"metal-tool");
+                if(Wears(ForagerDevelopment.Spinning)&&hash%4==1)Add(PossessionKind.Spindle,"textile-tool");
                 if(Has(28)&&hash%3!=0)Add(PossessionKind.WovenBasket);
                 if(Has(29))Add(Has(6)?PossessionKind.Waterskin:PossessionKind.BarkWaterVessel,"water");
                 if(Has(9)&&(hash%5==0||(band.Members??Array.Empty<ForagerPersonSample>()).Where(p=>p.AgeYears>=14).OrderByDescending(p=>p.Skills.Length>5?p.Skills[5]:0).ThenBy(p=>p.Id).FirstOrDefault()?.Id==person.Id))Add(PossessionKind.HandDrillSet);

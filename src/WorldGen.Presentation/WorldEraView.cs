@@ -25,7 +25,7 @@ namespace WorldGen.Presentation
         {
             if(!Prehistory.Foraging(state))return Name(Of(state));
             return ForagerMaps.For(state!).Frontier switch
-            {ForagerDevelopmentStage.Neolithic=>"Neolithic",ForagerDevelopmentStage.CopperAge=>"Copper Age",ForagerDevelopmentStage.Mesolithic=>"Mesolithic",ForagerDevelopmentStage.Epipaleolithic=>"Epipaleolithic",_=>"Paleolithic"};
+            {ForagerDevelopmentStage.Medieval=>"Medieval",ForagerDevelopmentStage.IronAge=>"Iron Age",ForagerDevelopmentStage.BronzeAge=>"Bronze Age",ForagerDevelopmentStage.Neolithic=>"Neolithic",ForagerDevelopmentStage.CopperAge=>"Copper Age",ForagerDevelopmentStage.Mesolithic=>"Mesolithic",ForagerDevelopmentStage.Epipaleolithic=>"Epipaleolithic",_=>"Paleolithic"};
         }
         public static int[] FirstYears(PrehistoryState state)
         {
@@ -87,7 +87,8 @@ namespace WorldGen.Presentation
         public static int Of(PrehistoryState? state)
         {
             if(state==null)return 1;
-            if(Prehistory.Foraging(state))return ForagerMaps.For(state).Frontier>=ForagerDevelopmentStage.Neolithic?3:2;
+            if(Prehistory.Foraging(state))return ForagerMaps.For(state).Frontier switch
+            {ForagerDevelopmentStage.Medieval=>6,ForagerDevelopmentStage.IronAge=>5,ForagerDevelopmentStage.BronzeAge=>4,ForagerDevelopmentStage.CopperAge=>3,ForagerDevelopmentStage.Neolithic=>3,_=>2};
             int era=2;
             if(state.History==null)return era;
             var regional=state.History.RegionalTraditions;

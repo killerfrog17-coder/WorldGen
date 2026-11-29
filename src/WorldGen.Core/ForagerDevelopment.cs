@@ -1,7 +1,7 @@
 using System;
 namespace WorldGen.Core
 {
-    public enum ForagerDevelopmentStage { MiddlePaleolithic,LatePaleolithic,Epipaleolithic,Mesolithic,Neolithic,CopperAge }
+    public enum ForagerDevelopmentStage { MiddlePaleolithic,LatePaleolithic,Epipaleolithic,Mesolithic,Neolithic,CopperAge,BronzeAge,IronAge,Medieval }
 
     // A query over regional practices. Camps, plots and households remain local
     // projections; these labels never impose a date or advance a farming ledger.
@@ -9,12 +9,24 @@ namespace WorldGen.Core
     {
         public const int Microliths=43,FishWeirs=44,Dugouts=45,DurableDwellings=46,WildPlantTending=47;
         public const int Cultivation=48,SeedSelection=49,HerdManagement=50,BreedingStock=51,Daub=52,Mudbrick=53,NativeCopper=54,CharcoalHearths=55,CopperSmelting=56,CopperCasting=57;
+        public const int Spinning=58,Weaving=59,WoolProcessing=60,AnimalTraction=61,ArdPloughs=62,Wheels=63,TinSourcing=64,BronzeAlloying=65,BronzeCasting=66;
+        public const int Bellows=67,IronOrePreparation=68,BloomerySmelting=69,IronForging=70,IronAgriculture=71,SawnBoards=72,Joinery=73,LimeMortar=74,Masonry=75,WrittenAccounts=76,MarketExchange=77,SailingNavigation=78;
+        public const int WaterMills=79,WindMills=80,CarburizedSteel=81,QuenchedSteel=82,MailArmour=83,PlateArmour=84,TailoredClothing=85,MedievalConstruction=86,CropRotation=87,ScholarlyLearning=88;
         static double Use(ForagerCohort c,int k)=>c.Use.Length>k?D.Clamp(c.Use[k]):0;
         public static ForagerDevelopmentStage Classify(ForagerCohort c)
         {
             bool production=Use(c,Cultivation)>=.3||Use(c,HerdManagement)>=.3&&Use(c,BreedingStock)>=.2;
             if(production&&Math.Max(Use(c,23),Use(c,32))>=.25)
+            {
+                bool iron=Use(c,BloomerySmelting)>=.12&&Use(c,IronForging)>=.2;
+                // Broad working packages describe local material life. Literacy,
+                // armoured elites and one particular mill are not universal gates.
+                if(iron&&Use(c,MedievalConstruction)>=.2&&Use(c,TailoredClothing)>=.2&&
+                    Math.Max(Use(c,CarburizedSteel),Math.Max(Use(c,WaterMills),Use(c,WindMills)))>=.15)return ForagerDevelopmentStage.Medieval;
+                if(iron)return ForagerDevelopmentStage.IronAge;
+                if(Use(c,BronzeAlloying)>=.12&&Use(c,BronzeCasting)>=.2)return ForagerDevelopmentStage.BronzeAge;
                 return Use(c,NativeCopper)>=.2&&Math.Max(Use(c,CopperSmelting),Use(c,CopperCasting))>=.12?ForagerDevelopmentStage.CopperAge:ForagerDevelopmentStage.Neolithic;
+            }
             // Complementary ordinary practices distinguish a lifeway. Merely
             // knowing pottery or one advanced craft does not classify a region.
             double hunting=Math.Max(Use(c,Microliths),Math.Max(Use(c,17),Use(c,25)));
@@ -27,12 +39,12 @@ namespace WorldGen.Core
             return Use(c,17)+Use(c,21)+Use(c,22)>1?ForagerDevelopmentStage.LatePaleolithic:ForagerDevelopmentStage.MiddlePaleolithic;
         }
         public static string Name(ForagerDevelopmentStage stage)
-            =>stage==ForagerDevelopmentStage.CopperAge?"Copper Age food-producing communities":stage==ForagerDevelopmentStage.Neolithic?"Neolithic food-producing communities":stage==ForagerDevelopmentStage.Mesolithic?"Mesolithic forager lifeways":stage==ForagerDevelopmentStage.Epipaleolithic?"Epipaleolithic traditions":stage==ForagerDevelopmentStage.LatePaleolithic?"Late Paleolithic traditions":"Middle Paleolithic traditions";
+            =>stage==ForagerDevelopmentStage.Medieval?"Medieval craft and farming communities":stage==ForagerDevelopmentStage.IronAge?"Iron Age food-producing communities":stage==ForagerDevelopmentStage.BronzeAge?"Bronze Age food-producing communities":stage==ForagerDevelopmentStage.CopperAge?"Copper Age food-producing communities":stage==ForagerDevelopmentStage.Neolithic?"Neolithic food-producing communities":stage==ForagerDevelopmentStage.Mesolithic?"Mesolithic forager lifeways":stage==ForagerDevelopmentStage.Epipaleolithic?"Epipaleolithic traditions":stage==ForagerDevelopmentStage.LatePaleolithic?"Late Paleolithic traditions":"Middle Paleolithic traditions";
         public static ForagerDevelopmentStage Frontier(ForagerState f)
         {
             var frontier=ForagerDevelopmentStage.MiddlePaleolithic;
             if(f==null)return frontier;
-            foreach(var c in f.Cohorts)if(c.Population>=1){var local=Classify(ForagerAdoption.Project(f,c));if(local>frontier)frontier=local;if(frontier==ForagerDevelopmentStage.CopperAge)break;}
+            foreach(var c in f.Cohorts)if(c.Population>=1){var local=Classify(ForagerAdoption.Project(f,c));if(local>frontier)frontier=local;if(frontier==ForagerDevelopmentStage.Medieval)break;}
             return frontier;
         }
         public static double PlantOpportunity(ForagerDistrict d,ForagerEnvironment e)

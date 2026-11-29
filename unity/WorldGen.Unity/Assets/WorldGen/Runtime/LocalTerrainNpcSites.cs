@@ -25,7 +25,7 @@ public sealed partial class LocalTerrainExplorer
         if(livingSiteWork!=null||scatter==null)return;
         LivingGroup group=null;
         foreach(var g in livingOrdered)
-            if(!g.Grounded&&g.Residents!=null&&(g.SiteSurvey==null||g.SiteSurvey.ProjectionFrame!=frame)&&g.Situation.DistanceToPlayerM<1000&&g.Situation.Phase!=HumanCampPhase.Travelling){group=g;break;}
+            if(!g.Grounded&&g.Residents!=null&&(g.SiteSurvey==null||g.SiteSurvey.ProjectionFrame!=frame)&&g.Situation.DistanceToPlayerM<1000+g.Situation.Camp.SettlementRadiusM&&g.Situation.Phase!=HumanCampPhase.Travelling){group=g;break;}
         if(group==null)foreach(var g in livingTraces.Values)
             if(!g.Grounded&&g.Residents!=null&&(g.SiteSurvey==null||g.SiteSurvey.ProjectionFrame!=frame)&&HumanDistance(g.Situation.Camp.Position,Position)<250&&(group==null||g.TraceAge<group.TraceAge))group=g;
         if(group!=null)StartLivingSiteSurvey(group);
@@ -46,8 +46,8 @@ public sealed partial class LocalTerrainExplorer
                 // Trample grass around seats without demanding a treeless court.
                 // The fire itself needs clearance; a forest camp can keep trees.
                 V delta=o.Position-center;return new NpcSiteShape{Position=o.Position,X=Dot(delta,east)*planet,Z=Dot(delta,north)*planet,Heading=o.Heading,Cos=Math.Cos(o.Heading*Math.PI/180),Sin=Math.Sin(o.Heading*Math.PI/180),Width=o.Blueprint?.WidthM??2.4,Depth=o.Blueprint?.DepthM??2.4,Hearth=o.Kind==CampKind.Fire};
-            }).ToArray();
-            double footprint=shapes.Select(s=>Math.Sqrt(s.X*s.X+s.Z*s.Z)+Math.Sqrt(s.Width*s.Width+s.Depth*s.Depth)*.5).DefaultIfEmpty(10).Max()+2;
+            }).Where(shape=>people.People<=600||shape.X*shape.X+shape.Z*shape.Z<24*24).ToArray();
+            double footprint=people.People>600?24:shapes.Select(s=>Math.Sqrt(s.X*s.X+s.Z*s.Z)+Math.Sqrt(s.Width*s.Width+s.Depth*s.Depth)*.5).DefaultIfEmpty(10).Max()+2;
             // A chart change only reprojects the immutable obstacles; it does not
             // regenerate a kilometre of scatter or project it on the main thread.
             var solids=previous?.Solids??source.SettlementSolids(center,radius,token);

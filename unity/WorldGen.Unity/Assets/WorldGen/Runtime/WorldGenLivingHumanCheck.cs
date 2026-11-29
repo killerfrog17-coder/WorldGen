@@ -26,31 +26,36 @@ public sealed partial class LocalTerrainExplorer
         void Check(bool ok,string message){if(!ok)throw new InvalidOperationException("LIVING HUMANS "+message);checks.Add("PASS "+message);Debug.Log("LIVING HUMANS "+message);}
         Application.targetFrameRate=60;QualitySettings.vSyncCount=0;
         var load=Task.Run(()=>WorldFile.ReadFile(path));while(!load.IsCompleted)yield return null;var world=load.GetAwaiter().GetResult();
+        string Option(string key,string fallback){var arguments=Environment.GetCommandLineArgs();int index=Array.IndexOf(arguments,key);return index>=0&&index+1<arguments.Length?arguments[index+1]:fallback;}
+        string context=Option("--worldgen-npc-context","temperate"),residence=Option("--worldgen-npc-residence","any");double hour=double.Parse(Option("--worldgen-npc-hour","9"),System.Globalization.CultureInfo.InvariantCulture);
         var engine=new Prehistory(world);var state=world.Prehistory;
+        if(context=="medieval")Check(Prehistory.Foraging(state)&&state.Foragers.Version==ForagerState.RegionalVersion,"The medieval review uses current-version regional history directly, without a history-generation fallback");
         if(!Prehistory.Foraging(state)||state.Foragers.Version!=ForagerState.RegionalVersion)
         {
             var history=Task.Run(()=>engine.AdvanceYears(engine.StartForagers(engine.PrepareForagers()),40000));while(!history.IsCompleted)yield return null;
             world.Prehistory=state=history.GetAwaiter().GetResult();
         }
-        string Option(string key,string fallback){var arguments=Environment.GetCommandLineArgs();int index=Array.IndexOf(arguments,key);return index>=0&&index+1<arguments.Length?arguments[index+1]:fallback;}
-        string context=Option("--worldgen-npc-context","temperate"),residence=Option("--worldgen-npc-residence","any");double hour=double.Parse(Option("--worldgen-npc-hour","9"),System.Globalization.CultureInfo.InvariantCulture);
         double scale=double.Parse(Option("--worldgen-npc-scale","0.1"),System.Globalization.CultureInfo.InvariantCulture);
         var play=new PlaySession();play.Settings.HorizontalScale=scale;play.Settings.RealMinutesPerDay=60;play.Settings.CalendarDaysPerDay=365.2425/24;play.Mode=GameMode.Creative;
         play.SolarDays=((hour-9+24)%24)/24;play.PendingHistorySeconds=play.SolarDays*SimulationTime.Day*play.Settings.CalendarDaysPerDay;
         double Suitability(ForagerCohort c)
         {
-            var d=state.Foragers.Districts[c.District];if(context=="neolithic"){var projected=engine.ForagerProjectedCohort(state,c.Id);return projected.Use[ForagerDevelopment.Cultivation]*2+projected.Use[ForagerDevelopment.HerdManagement]+d.Water*.3-d.Canopy*.8;}return context=="cold"?-d.MeanC:context=="wet"?d.AnnualRainMm:context=="arid"?-d.Aridity:context=="woodland"?d.Canopy:context=="coast"?d.Coast:1-Math.Abs(d.MeanC-16)/50;
+            var d=state.Foragers.Districts[c.District];if(context=="medieval"){var projected=engine.ForagerProjectedCohort(state,c.Id);return projected.Use[ForagerDevelopment.MedievalConstruction]*4+projected.Use[ForagerDevelopment.IronForging]+projected.Use[ForagerDevelopment.TailoredClothing]-.1*Math.Abs(d.MeanC-16);}
+            if(context=="neolithic"){var projected=engine.ForagerProjectedCohort(state,c.Id);return projected.Use[ForagerDevelopment.Cultivation]*2+projected.Use[ForagerDevelopment.HerdManagement]+d.Water*.3-d.Canopy*.8;}return context=="cold"?-d.MeanC:context=="wet"?d.AnnualRainMm:context=="arid"?-d.Aridity:context=="woodland"?d.Canopy:context=="coast"?d.Coast:1-Math.Abs(d.MeanC-16)/50;
         }
         var planner=new HumanLocalLife(world,engine);HumanGroupSituation chosen=null;
         foreach(var cohort in state.Foragers.Cohorts.Where(c=>engine.ForagerBandCount(state,c)>0&&(residence=="any"||state.Foragers.Cultures[c.Culture].Residence.ToString()==residence)).OrderByDescending(Suitability).ThenByDescending(c=>c.Population))
         {
             var region=state.Foragers.Districts[cohort.District];
+            if(context=="medieval"&&state.Foragers.Cultures[cohort.Culture].Residence!=ForagerResidence.SettledVillage)continue;
             if(context=="neolithic"&&(state.Foragers.Cultures[cohort.Culture].Residence!=ForagerResidence.SettledVillage||engine.ForagerProjectedCohort(state,cohort.Id).Use[ForagerDevelopment.Cultivation]<.25||region.MeanC<8||region.MeanC>30))continue;
             if(context=="cold"&&region.MeanC>=8||context=="coast"&&region.Coast<.15||context=="wet"&&region.AnnualRainMm<1400)continue;
             for(int ordinal=0;ordinal<engine.ForagerBandCount(state,cohort);ordinal++)
             {
-                long id=((long)(cohort.Id+1)<<32)|(uint)(ordinal+1);if(!HumanLocalLife.SpatialAdmission(world.Recipe.Seed,id,scale))continue;
+                long id=((long)(cohort.Id+1)<<32)|(uint)(ordinal+1);
                 var group=planner.Group(state,new HumanLifeClock(SimulationTime.Seconds(state)+play.PendingHistorySeconds,play.SolarDays,60,play.Settings.CalendarDaysPerDay,scale),cohort.Id,ordinal);
+                if(group.Band.People<=600&&!HumanLocalLife.SpatialAdmission(world.Recipe.Seed,id,scale))continue;
+                if(context=="medieval"&&(group.Band.People<=600||group.Band.Residence!=ForagerResidence.SettledVillage||group.Camp.BuildingEra<=0))continue;
                 if(context=="neolithic"&&(group.Band.RoutineTechniques?.Length<=ForagerDevelopment.Cultivation||!group.Band.RoutineTechniques[ForagerDevelopment.Cultivation]))continue;
                 double prime=Math.Atan2(group.Position.Y,group.Position.X)*180/Math.PI;
                 group=planner.Group(state,new HumanLifeClock(SimulationTime.Seconds(state)+play.PendingHistorySeconds,play.SolarDays,60,play.Settings.CalendarDaysPerDay,scale,prime),cohort.Id,ordinal);
@@ -58,7 +63,7 @@ public sealed partial class LocalTerrainExplorer
             }
             if(chosen!=null)break;
         }
-        Check(chosen!=null,"An admitted real simulated community exists");
+        Check(chosen!=null,context=="medieval"?"An admitted untouched settled town with over 600 people and later architecture exists":"An admitted real simulated community exists");
         play.PrimeMeridianLongitude=Math.Atan2(chosen.Position.Y,chosen.Position.X)*180/Math.PI;
         string workerPath=Path.GetFullPath(Path.Combine(Application.dataPath,"../TerrainWorker/WorldGen.Cli.exe"));
         var producer=new TerrainMeshProcess(workerPath,world,scale,Path.GetFullPath(path));
@@ -91,7 +96,7 @@ public sealed partial class LocalTerrainExplorer
             .Where(p=>owner.HumanDistance(owner.LivingPosition(groupRuntime,p.Position),owner.Position)<450).Select(p=>p.Person).ToArray();
         int expectedNear=expectedHome.Length;
         double statusAt=0;bool followedValidatedCamp=false;
-        while((!groupRuntime.CampLoaded||context!="neolithic"&&expectedHome.Any(id=>!owner.livingPeople.ContainsKey(id)))&&Time.realtimeSinceStartupAsDouble<deadline)
+        while((!groupRuntime.CampLoaded||context!="neolithic"&&context!="medieval"&&expectedHome.Any(id=>!owner.livingPeople.ContainsKey(id)))&&Time.realtimeSinceStartupAsDouble<deadline)
         {
             // The broad camp estimate is not its terrain-validated clearing.
             // Follow the real accepted site before asking its near field to load;
@@ -110,6 +115,11 @@ public sealed partial class LocalTerrainExplorer
             yield return null;
         }
         Check(groupRuntime.CampLoaded,"Natural camp passes local ground validation and is loaded");
+        if(context=="medieval")
+        {
+            yield return owner.CheckLaterVillageFlow(groupRuntime,output,checks);
+            File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);owner.Close();Destroy(owner.gameObject);yield return null;Debug.Log("MEDIEVAL TOWN PASS "+checks.Count);Application.Quit(0);yield break;
+        }
         if(context=="neolithic")
         {
             yield return owner.CheckNeolithicVillageFlow(groupRuntime,output,checks);

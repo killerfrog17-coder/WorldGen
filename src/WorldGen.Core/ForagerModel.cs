@@ -10,12 +10,12 @@ namespace WorldGen.Core
     // records remain unchanged for old-save replay, never silently reinterpreted.
     [Serializable] public sealed class ForagerState
     {
-        public const string RegionalVersion="foragers-regional-4";
+        public const string RegionalVersion="foragers-regional-5";
         public string Version=RegionalVersion;
         [NonSerialized] public string DomainHash="";
         public ForagerState ClockCopy()=>(ForagerState)MemberwiseClone();
         public double InitialPopulation;
-        public ForagerDevelopmentStage DevelopmentCap=ForagerDevelopmentStage.CopperAge;
+        public ForagerDevelopmentStage DevelopmentCap=ForagerDevelopmentStage.Medieval;
         public long Seconds,BoundarySeconds,NextReviewSeconds;
         public RegionalQueueNode PendingEvents;
         public long ProcessedEvents;
@@ -80,7 +80,7 @@ namespace WorldGen.Core
         public double AreaKm2,RadiusKm,Productivity,WinterC,SummerC,MeanC,Aridity,GrowingDays,Water,Coast,River,Relief,Canopy,Stone,Fiber,Wood,Resin,Pathogens;
         public double PetMm,AnnualRainMm,OceanMoistureAccess;
         public double[] CropSuitability=new double[6];
-        public double HerdOpportunity,Clay,NativeCopper,CopperOre;
+        public double HerdOpportunity,Clay,NativeCopper,CopperOre,TinOre,IronOre;
         public int[] HerdTaxa=Array.Empty<int>();
         public double[] Food=new double[5],Seasonality=new double[5];
         public ForagerDistrict Copy(){var c=(ForagerDistrict)MemberwiseClone();c.CropSuitability=(double[])CropSuitability.Clone();c.HerdTaxa=(int[])HerdTaxa.Clone();c.Cells=(int[])Cells.Clone();c.Passages=Passages.Select(x=>x.Copy()).ToArray();c.Food=(double[])Food.Clone();c.Seasonality=(double[])Seasonality.Clone();return c;}
@@ -200,7 +200,7 @@ namespace WorldGen.Core
     public sealed class ForagerBandSample
     {
         public long Id;public int Cohort,District,Lineage,Culture,Language,Belief,PeopleIdentity=-1;
-        public string Name="";public V Home,Position;public int People;
+        public string Name="";public V Home,Position;public int People,HouseholdSlotCount;
         public double HomeRangeKm,MoveFrequencyPerYear,Aggregation,FoodSecurity,Hospitality;
         public double CultivationShare,HerdingShare,CropOpportunity,HerdOpportunity,ClayOpportunity,NativeCopperOpportunity,CopperOreOpportunity;
         public ForagerResidence Residence;
@@ -224,6 +224,7 @@ namespace WorldGen.Core
     [Serializable] public sealed class ForagerPersonSample
     {
         public long Id,Household,Mother=-1,Father=-1,Partner=-1;
+        public int HouseholdSlot=-1;
         public string Name="",Role="";public bool Female;public double AgeYears,BirthYear,DeathYear;
         public double[] Appearance=Array.Empty<double>(),Knowledge=Array.Empty<double>(),Skills=Array.Empty<double>();
         public HumanPhenotype Phenotype;

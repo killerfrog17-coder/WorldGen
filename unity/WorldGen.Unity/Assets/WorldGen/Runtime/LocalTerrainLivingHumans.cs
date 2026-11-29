@@ -12,6 +12,8 @@ public sealed partial class LocalTerrainExplorer
     {
         public HumanGroupSituation Situation;public ForagerBandSample Residents;public HumanActivitySample[] Activities;
         public V Anchor;public bool Grounded,CampLoaded,TraceOnly;public int PlacementAttempt,ConstructionStep=-1;public double LastSeen,TraceAge;
+        public bool CampPageDirty;public double CampPageRetryAt;public readonly HashSet<string> UrbanObjectIds=new HashSet<string>();
+        public CampObject[] UrbanProjection;
         public bool BandHas(int k)=>(Residents?.Techniques??Situation.Band.Techniques)[k];
         public HumanActivitySample TenderDuty;public CampObject TendedFire;public double TendUntil,NextTend;
         public NpcResourceSites Resources;
@@ -27,6 +29,7 @@ public sealed partial class LocalTerrainExplorer
     {
         public HumanGroupSituation[] Groups;public double SolarDay;public PrehistoryState Source;
         public readonly Dictionary<long,ForagerBandSample> Residents=new Dictionary<long,ForagerBandSample>();
+        public readonly Dictionary<long,CampObject[]> UrbanProjections=new Dictionary<long,CampObject[]>();
         public readonly Dictionary<long,HumanActivitySample[]> Activities=new Dictionary<long,HumanActivitySample[]>();public readonly List<HumanCampTrace> Traces=new List<HumanCampTrace>();public double Milliseconds;
     }
     HumanLocalLife livingPlanner;Task<LivingPacket> livingWork;double livingQueryAt,livingLastMs,livingTerrainAt;
@@ -57,6 +60,8 @@ public sealed partial class LocalTerrainExplorer
     {
         livingQueryAt=Time.unscaledTimeAsDouble+Math.Max(.05,2/Math.Max(1,CampTimeRate));var state=sourceWorld.Prehistory;var clock=LivingClock;var observer=Position;
         var physicalGroups=livingPeople.Values.Select(p=>p.GroupId).ToHashSet();
+        var anchors=livingGroups.Values.Where(g=>g.Grounded).ToDictionary(g=>g.Situation.Band.Id,g=>g.Anchor);
+        var residentPages=livingGroups.Values.ToDictionary(g=>g.Situation.Band.Id,g=>g.Residents);double campSeconds=Camp.SimulatedSeconds,planetRadius=frame.RadiusM;
         double temperature=CurrentWeather.TemperatureC,rain=CurrentWeather.RainMmPerHour;
         var localCommunities=LivingState.Groups.Where(g=>g.Community!=null).ToDictionary(g=>g.Group,g=>g.Community.Copy());
         foreach(var g in LivingState.Groups)if(g.Travel?.HoldCalendarDay>=0)g.Travel.DelayCalendarDays=Math.Max(g.Travel.DelayCalendarDays,clock.CalendarDay-g.Travel.HoldCalendarDay);
@@ -72,10 +77,12 @@ public sealed partial class LocalTerrainExplorer
                     {packet.Traces.Add(trace);if(!packet.Residents.ContainsKey(group.Band.Id))packet.Residents[group.Band.Id]=livingPlanner.Residents(group);}
                 // Include the whole foraging catchment, not only the camp's
                 // centre. A party can be encountered far from its shelter.
-                if(group.DistanceToPlayerM>2400&&!physicalGroups.Contains(group.Band.Id))continue;
-                var residents=livingPlanner.Residents(group);ForagerCulture localCulture=null;
+                if(group.DistanceToPlayerM>2400+group.Camp.SettlementRadiusM&&!physicalGroups.Contains(group.Band.Id))continue;
+                var residents=livingPlanner.ResidentsNear(group,clock,observer,220,anchors.TryGetValue(group.Band.Id,out var anchor)?anchor:(V?)null);ForagerCulture localCulture=null;
                 if(localCommunities.TryGetValue(group.Band.Id,out var community)){residents=NpcCommunityRules.WithJoined(residents,community);localCulture=NpcCommunityRules.Culture(state.Foragers.Cultures[residents.Culture],community);group.WatchPolicy=community.Watch;}
                 packet.Residents[group.Band.Id]=residents;
+                if(group.Band.People>600&&anchors.TryGetValue(group.Band.Id,out var centre)&&(!residentPages.TryGetValue(group.Band.Id,out var before)||!ReferenceEquals(before,residents)))
+                    packet.UrbanProjections[group.Band.Id]=HumanCampLayout.Create(group,residents,centre,planetRadius,sourceWorld.Recipe.Seed,campSeconds);
                 packet.Activities[group.Band.Id]=residents.Members.Select(p=>livingPlanner.Activity(group,residents,p,clock,temperature,rain,localCulture)).ToArray();
             }
             packet.Milliseconds=timer.Elapsed.TotalMilliseconds;return packet;
@@ -91,7 +98,7 @@ public sealed partial class LocalTerrainExplorer
             if(work.IsFaulted)Debug.LogException(work.Exception.GetBaseException());
             else if(!closed&&PrehistoryState.SameDomain(work.Result.Source,sourceWorld.Prehistory)&&Math.Abs(PlayerRules.SolarDays-work.Result.SolarDay)*PlayerRules.Settings.RealMinutesPerDay*60<5)ApplyLivingPacket(work.Result);
         }
-        if(stopped)return;
+        UpdateUrbanBuildings();if(stopped)return;
         if(npcInitialSupplyQueue.Count>0){var pending=npcInitialSupplyQueue.Dequeue();if(Camp.Objects.Contains(pending)&&pending.NpcNeedsInitialStock)StageInitialNpcSupplies(pending);}
         UpdateCampClearing();
         UpdateLivingSites();
@@ -104,13 +111,13 @@ public sealed partial class LocalTerrainExplorer
         long started=System.Diagnostics.Stopwatch.GetTimestamp();
         foreach(var group in livingOrdered)
         {
-            if(group.Residents==null||group.Situation.DistanceToPlayerM>2400)continue;
+            if(group.Residents==null||group.Situation.DistanceToPlayerM>2400+group.Situation.Camp.SettlementRadiusM)continue;
             if(!group.Grounded&&group.Situation.Phase!=HumanCampPhase.Travelling)
             {
                 if(TryLivingCampGround(group,out var anchor)){group.Anchor=anchor;group.Grounded=true;}
                 if(ElapsedHumanMs(started)>1.5)break;
             }
-            if(group.Grounded&&!group.CampLoaded&&HumanDistance(group.Anchor,Position)<700)
+            if(group.Grounded&&(!group.CampLoaded||group.CampPageDirty&&Time.unscaledTimeAsDouble>=group.CampPageRetryAt)&&HumanDistance(group.Anchor,Position)<700+group.Situation.Camp.SettlementRadiusM)
             {LoadLivingCamp(group);if(ElapsedHumanMs(started)>1.5)break;}
             // A sleep/time jump can invalidate an old travel plan before its
             // replacement packet arrives. Do not instantiate new residents at
@@ -126,11 +133,12 @@ public sealed partial class LocalTerrainExplorer
         }
         retiredLivingPeople.Clear();foreach(var actor in livingPeople.Values)
         {
-            if(HumanDistance(actor.Planet,Position)<1100&&livingGroups.ContainsKey(actor.GroupId))continue;
+            double keepRange=livingGroups.TryGetValue(actor.GroupId,out var home)&&home.Situation.Band.People>600?350:1100;
+            if(HumanDistance(actor.Planet,Position)<keepRange&&livingGroups.ContainsKey(actor.GroupId))continue;
             retiredLivingPeople.Add(actor);
         }
         foreach(var actor in retiredLivingPeople){CaptureLivingPerson(actor);DestroyHuman(actor);humanNpcs.Remove(actor);livingPeople.Remove(actor.ResidentId);}
-        foreach(var group in livingOrdered)if(group.CampLoaded&&HumanDistance(group.Anchor,Position)>1400)UnloadLivingCamp(group);
+        foreach(var group in livingOrdered)if(group.CampLoaded&&HumanDistance(group.Anchor,Position)>1400+group.Situation.Camp.SettlementRadiusM)UnloadLivingCamp(group);
         if(ElapsedHumanMs(started)<1.5)foreach(var trace in livingTraces.Values)
         {
             if(trace.CampLoaded&&HumanDistance(trace.Anchor,Position)>400)UnloadLivingCamp(trace);
@@ -142,6 +150,7 @@ public sealed partial class LocalTerrainExplorer
     }
     bool TryCreateScheduledHuman(LivingGroup group,HumanActivitySample activity)
     {
+        if(group.Situation.Band.People>600&&livingPeople.Count>=96)return false;
         // Birth-only predicates must not allocate while scanning the schedules
         // of residents who already exist in the physical scene.
         var memory=LivingState.People.FirstOrDefault(p=>p.Person==activity.Person);if(memory?.Dead==true)return false;
@@ -154,7 +163,7 @@ public sealed partial class LocalTerrainExplorer
             TerrainHandoff.Coordinates(frame,group.Anchor,out double ax,out double az);var offset=HumanCampLayout.HouseholdOffset(group.Residents,person.Household,group.Situation.Camp,sourceWorld.Recipe.Seed);
             point=frame.Position(ax+offset.X,az+offset.Z);
         }
-        if(HumanDistance(point,Position)>650)return false;
+        if(HumanDistance(point,Position)>(group.Situation.Band.People>600?240:650))return false;
         return CreateLivingHuman(group,person,activity,point,memory);
     }
     static double ElapsedHumanMs(long start)=>(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000d/System.Diagnostics.Stopwatch.Frequency;
@@ -187,7 +196,16 @@ public sealed partial class LocalTerrainExplorer
             if(group.Situation.Camp.Id!=situation.Camp.Id||situation.Phase==HumanCampPhase.Travelling&&group.CampLoaded)
             {UnloadLivingCamp(group,true);group.Grounded=false;group.PlacementAttempt=0;group.Resources=null;group.SiteSurvey=null;group.SiteSurveyRadius=200;group.FarmCandidate=null;group.FarmSeed=null;group.FarmOutline=null;group.FarmField=default;group.Anchor=situation.Camp.Position;}
             group.Situation=situation;group.LastSeen=Time.unscaledTimeAsDouble;group.PlannedSolarDay=packet.SolarDay;
-            if(packet.Residents.TryGetValue(id,out var residents)){group.Residents=residents;if(packet.Activities.TryGetValue(id,out var activities))group.Activities=activities;}
+            if(packet.Residents.TryGetValue(id,out var residents))
+            {
+                if(situation.Band.People>600&&group.Residents!=residents)
+                {
+                    var before=group.Residents?.Members.Select(p=>p.Household).Distinct().OrderBy(h=>h).ToArray()??Array.Empty<long>();
+                    if(!before.SequenceEqual(residents.Members.Select(p=>p.Household).Distinct().OrderBy(h=>h))){group.CampPageDirty=true;group.UrbanProjection=null;}
+                }
+                group.Residents=residents;if(packet.Activities.TryGetValue(id,out var activities))group.Activities=activities;
+                if(packet.UrbanProjections.TryGetValue(id,out var projection))group.UrbanProjection=projection;
+            }
             if(group.CampLoaded&&(situation.Phase==HumanCampPhase.SettingUp||situation.Phase==HumanCampPhase.Packing||previousPhase==HumanCampPhase.SettingUp&&situation.Phase==HumanCampPhase.Occupied))UpdateLivingCampConstruction(group);
             foreach(var actor in livingPeople.Values.Where(p=>p.GroupId==id))
             {
@@ -270,6 +288,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void LoadLivingCamp(LivingGroup group)
     {
+        if(group.Situation.Band.People>600){LoadUrbanCamp(group);return;}
         if(npcCampCatchUps.TryGetValue(group.Situation.Band.Id,out var pending)&&!pending.Work.IsCompleted)return;
         var memory=LivingState.Camps.FirstOrDefault(c=>c.Site==group.Situation.Camp.Id);
         // Age the stored structure before a returning crew fits new material.
@@ -303,6 +322,52 @@ public sealed partial class LocalTerrainExplorer
         }
         group.CampLoaded=true;ConfigureNpcWaterworks(group,memory==null,newStock);
         ConfigureNpcAgriculture(group,memory==null,newStock);ConfigureNpcLivestock(group,memory==null,newStock);
+    }
+    void LoadUrbanCamp(LivingGroup group)
+    {
+        if(group.CampLoaded)StoreLivingCamp(group);
+        var memory=LivingState.Camps.FirstOrDefault(c=>c.Site==group.Situation.Camp.Id);
+        var saved=memory?.Objects.ToDictionary(o=>o.Id)??new Dictionary<string,CampObject>();
+        var known=memory?.ProjectedObjectIds.ToHashSet()??new HashSet<string>();
+        var projected=group.UrbanProjection??(group.UrbanProjection=HumanCampLayout.Create(group.Situation,group.Residents,group.Anchor,frame.RadiusM,sourceWorld.Recipe.Seed,Camp.SimulatedSeconds));
+        var desired=projected.Select(o=>o.Id).ToHashSet();
+        foreach(var obj in Camp.Objects.Where(o=>o.NpcGroup==group.Situation.Band.Id&&o.NpcSite==group.Situation.Camp.Id&&!desired.Contains(o.Id)).ToArray())
+        {InvalidateCampVisual(obj);Camp.Objects.Remove(obj);npcCampGeometry.Remove(obj.Id);}
+        group.UrbanObjectIds.Clear();
+        var pendingHouseholds=new HashSet<long>();var rejectedHouseholds=new HashSet<long>();
+        foreach(var source in projected)
+        {
+            if(source.Blueprint==null&&pendingHouseholds.Contains(source.NpcHousehold))continue;
+            if(source.Blueprint==null&&rejectedHouseholds.Contains(source.NpcHousehold)){group.UrbanObjectIds.Add(source.Id);continue;}
+            var existing=Camp.Objects.FirstOrDefault(o=>o.Id==source.Id);
+            if(existing!=null){UpdateUrbanHouseholdOwner(existing,source.NpcHousehold);group.UrbanObjectIds.Add(source.Id);continue;}
+            if(known.Contains(source.Id)&&!saved.ContainsKey(source.Id)){group.UrbanObjectIds.Add(source.Id);continue;}
+            var obj=saved.TryGetValue(source.Id,out var stored)?stored.Copy():source;bool suitable=true;
+            UpdateUrbanHouseholdOwner(obj,source.NpcHousehold);
+            if(obj.Blueprint!=null&&!UrbanHouseGroundReady(obj,out suitable)){if(obj.NpcHousehold!=0)pendingHouseholds.Add(obj.NpcHousehold);continue;}
+            group.UrbanObjectIds.Add(obj.Id);
+            if(!suitable){if(obj.NpcHousehold!=0)rejectedHouseholds.Add(obj.NpcHousehold);continue;}
+            if(obj.Blueprint!=null&&obj.Blueprint.FloorHeights==null)SurveyLivingShelter(obj,saved.ContainsKey(obj.Id));
+            WeatherNpcCampObject(group,obj);CatchUpNpcHearth(obj);obj.LastSimulatedSeconds=Camp.SimulatedSeconds;Camp.Objects.Add(obj);
+        }
+        group.CampLoaded=true;group.CampPageDirty=group.UrbanObjectIds.Count<projected.Length;
+        group.CampPageRetryAt=Time.unscaledTimeAsDouble+.5;
+    }
+    static void UpdateUrbanHouseholdOwner(CampObject obj,long household)
+    {if(household==0)return;obj.NpcHousehold=household;foreach(var material in obj.OwnedMaterials())material.OwnerHousehold=household;}
+    bool UrbanHouseGroundReady(CampObject obj,out bool suitable)
+    {
+        suitable=true;var plan=obj.Blueprint;TerrainHandoff.Coordinates(frame,obj.Position,out double x,out double z);
+        double center=VisibleGround(x,z,double.NaN);if(double.IsNaN(center))return false;
+        double yaw=obj.Heading*Math.PI/180;
+        for(int i=0;i<3;i++)for(int j=0;j<3;j++)
+        {
+            double east=(i-1)*plan.WidthM*.5,north=(j-1)*plan.DepthM*.5,px=x+east*Math.Cos(yaw)+north*Math.Sin(yaw),pz=z+north*Math.Cos(yaw)-east*Math.Sin(yaw);
+            double floor=VisibleGround(px,pz,double.NaN);if(double.IsNaN(floor))return false;
+            var sample=walkingPatch.Sample(frame.Position(px,pz));
+            if(sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM-.15||Math.Abs(floor-center)>2.7){suitable=false;return true;}
+        }
+        return true;
     }
     void UpdateLivingCampConstruction(LivingGroup group)
     {
@@ -368,7 +433,15 @@ public sealed partial class LocalTerrainExplorer
         if(!group.CampLoaded)return;var state=LivingState;
         var memory=state.Camps.FirstOrDefault(c=>c.Site==group.Situation.Camp.Id);
         if(memory==null){memory=new HumanCampMemory{Site=group.Situation.Camp.Id,Group=group.Situation.Band.Id,Position=group.Anchor};state.Camps.Add(memory);}
-        memory.LastSolarDay=PlayerRules.SolarDays;memory.Objects=Camp.Objects.Where(c=>c.NpcSite==memory.Site&&c.NpcGroup==memory.Group).Select(c=>c.Copy()).ToList();
+        memory.LastSolarDay=PlayerRules.SolarDays;
+        var visible=Camp.Objects.Where(c=>c.NpcSite==memory.Site&&c.NpcGroup==memory.Group).Select(c=>c.Copy());
+        if(group.Situation.Band.People>600)
+        {
+            var current=visible.ToArray();var currentIds=current.Select(o=>o.Id).ToHashSet();
+            memory.Objects.RemoveAll(o=>group.UrbanObjectIds.Contains(o.Id)||currentIds.Contains(o.Id));memory.Objects.AddRange(current);
+            memory.ProjectedObjectIds=memory.ProjectedObjectIds.Concat(group.UrbanObjectIds).Distinct().ToList();
+        }
+        else memory.Objects=visible.ToList();
         // Actual visited camp state is retained, including player edits and
         // removed material. It cannot regenerate free goods when revisited.
         memory.Disturbed=true;
@@ -632,7 +705,7 @@ public sealed partial class LocalTerrainExplorer
             memory.Phenotype??=identity.Person.Phenotype?.Copy();memory.Grooming??=identity.Person.Grooming?.Copy();
         }
         foreach(var actor in livingPeople.Values)CaptureLivingPerson(actor);foreach(var group in livingGroups.Values)StoreLivingCamp(group);foreach(var trace in livingTraces.Values)StoreLivingCamp(trace);}
-    void DisposeLivingHumans(){DisposeCampClearing();npcInitialSupplyQueue.Clear();npcMaterialAdmission.Clear();npcCampGeometry.Clear();wildlifeHumanNeighbours.Clear();npcAwareness.Clear();livingGroups.Clear();livingPeople.Clear();livingTraces.Clear();livingOrdered=Array.Empty<LivingGroup>();}
+    void DisposeLivingHumans(){DisposeUrbanBuildings();DisposeCampClearing();npcInitialSupplyQueue.Clear();npcMaterialAdmission.Clear();npcCampGeometry.Clear();wildlifeHumanNeighbours.Clear();npcAwareness.Clear();livingGroups.Clear();livingPeople.Clear();livingTraces.Clear();livingOrdered=Array.Empty<LivingGroup>();}
     PlayCommandResult ExecuteLivingCamps(string[] words)
     {
         var groups=livingGroups.Values.OrderBy(g=>g.Situation.DistanceToPlayerM).ToArray();

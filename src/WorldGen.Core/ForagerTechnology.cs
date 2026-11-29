@@ -76,7 +76,39 @@ namespace WorldGen.Core
             new ForagerTechnique(54,"Native copper working and annealing",new[]{0,5,26},1600000,500,450,2500),
             new ForagerTechnique(55,"Charcoal and reducing hearths",new[]{3,5},1250000,450,350,2300),
             new ForagerTechnique(56,"Copper ore reduction",new[]{54,55,39},1800000,650,550,2200),
-            new ForagerTechnique(57,"Copper melting and casting",new[]{54,55,39},1400000,550,500,2200)
+            new ForagerTechnique(57,"Copper melting and casting",new[]{54,55,39},1400000,550,500,2200),
+            // Independent craft families; these are not universal dated stages.
+            new ForagerTechnique(58,"Spindle spinning",new[]{7},650000,250,220,2400),
+            new ForagerTechnique(59,"Loom-woven cloth",new[]{58,3},850000,300,260,2500),
+            new ForagerTechnique(60,"Wool preparation and spinning",new[]{58,51},750000,280,240,2400),
+            new ForagerTechnique(61,"Animal traction and harness",new[]{51,7},950000,350,300,2500),
+            new ForagerTechnique(62,"Ard plough cultivation",new[]{61,48,3},850000,320,280,2500),
+            new ForagerTechnique(63,"Wheels and axles",new[]{3,7},1100000,380,330,2200),
+            new ForagerTechnique(64,"Tin prospecting and reduction",new[]{55,39,26},1300000,450,400,2200),
+            new ForagerTechnique(65,"Copper and tin alloying",new[]{57,64},1100000,420,380,2400),
+            new ForagerTechnique(66,"Bronze tools and weapons casting",new[]{65},850000,350,320,2400),
+            new ForagerTechnique(67,"Bellows and forced furnace air",new[]{3,6,55},850000,300,280,2300),
+            new ForagerTechnique(68,"Iron ore selection and roasting",new[]{26,55},1200000,380,350,2200),
+            new ForagerTechnique(69,"Bloomery iron reduction",new[]{68,67,39},1500000,500,450,2300),
+            new ForagerTechnique(70,"Bloom consolidation and iron forging",new[]{69,26},1000000,400,380,2400),
+            new ForagerTechnique(71,"Iron agricultural tools",new[]{70,48,3},650000,300,280,2500),
+            new ForagerTechnique(72,"Sawing timber into boards",new[]{3},850000,320,300,2400,new[]{new[]{66},new[]{70}}),
+            new ForagerTechnique(73,"Mortise and tenon joinery",new[]{3,46},800000,350,320,2500,new[]{new[]{66},new[]{70}}),
+            new ForagerTechnique(74,"Lime burning and mortar",new[]{55,39},1100000,400,350,2500),
+            new ForagerTechnique(75,"Dressed masonry and arches",new[]{74,26},1000000,420,380,2700,new[]{new[]{66},new[]{70}}),
+            new ForagerTechnique(76,"Written accounts and measures",new[]{32,42},1300000,500,400,2400),
+            new ForagerTechnique(77,"Measured market exchange",new[]{32,28},900000,350,280,2500),
+            new ForagerTechnique(78,"Sailing and navigational practice",new[]{30,7,59},1400000,500,450,2200),
+            new ForagerTechnique(79,"Water mills and gearing",new[]{26,73},1200000,450,420,2400),
+            new ForagerTechnique(80,"Wind mills and sail control",new[]{59,73,63},1400000,500,450,2300),
+            new ForagerTechnique(81,"Carburized steel working",new[]{70,55},1300000,480,450,2400),
+            new ForagerTechnique(82,"Quenching and tempering steel",new[]{81},1000000,450,420,2400),
+            new ForagerTechnique(83,"Linked mail armour",new[]{70},1100000,450,420,2200),
+            new ForagerTechnique(84,"Fitted plate armour",new[]{82,67},1500000,550,500,2000),
+            new ForagerTechnique(85,"Tailored cloth garments",new[]{59,12,13},850000,350,300,2600),
+            new ForagerTechnique(86,"Bayed halls and urban buildings",new[]{73,72,70},1200000,450,400,2700,new[]{new[]{52},new[]{53},new[]{75}}),
+            new ForagerTechnique(87,"Crop rotations and soil husbandry",new[]{49,48},1000000,420,350,2800),
+            new ForagerTechnique(88,"Scholarly records and teaching",new[]{76},1500000,550,450,2800)
         };
         public static int Count=>All.Length;
         static readonly uint[] InventionStreams=Enumerable.Range(0,All.Length).Select(k=>Rng.StreamHash("forager-invention-"+k)).ToArray();
@@ -185,9 +217,9 @@ namespace WorldGen.Core
             {context[k]=D.Q(context[k]/Math.Max(.000001,context[Count+k]),1000000000);context[Count+k]=D.Q(D.Clamp(context[Count+k]),1000000000);}
             return context;
         }
-        public static ulong Advance(int seed,ForagerCohort c,ForagerDistrict d,ForagerEnvironment e,ForagerCulture culture,double years,int year,double[] teachers,double connectedAdults,double contactStrength=1,double explanationPractice=1,double learningCapacity=1,double symbolicPotential=1,double[] materialProfile=null,double explanatoryAccess=1,bool specialistTeaching=false,bool demandLedTraining=false)
+        public static List<int> Advance(int seed,ForagerCohort c,ForagerDistrict d,ForagerEnvironment e,ForagerCulture culture,double years,int year,double[] teachers,double connectedAdults,double contactStrength=1,double explanationPractice=1,double learningCapacity=1,double symbolicPotential=1,double[] materialProfile=null,double explanatoryAccess=1,bool specialistTeaching=false,bool demandLedTraining=false)
         {
-            ulong inventions=0;
+            List<int> inventions=null;
             for(int k=0;k<Count;k++)
             {
                 var t=All[k];double prerequisites=Prerequisites(c.Skill,k),materials=materialProfile==null?Materials(d,e,k):materialProfile[k],need=Demand(d,e,c,k);
@@ -204,7 +236,7 @@ namespace WorldGen.Core
                 bool invented=c.Adults>=1&&Rng.ValueFromStreamHash(seed,InventionStreams[k],unchecked(c.Id*104729+year))<hazard;
                 if(invented)
                 {
-                    if(c.Knowledge[k]<.5)inventions|=1UL<<k;
+                    if(c.Knowledge[k]<.5)(inventions??(inventions=new List<int>())).Add(k);
                     double insight=Rng.ValueFromStreamHash(seed,InsightStreams[k],c.Id^year);
                     c.Knowledge[k]=Math.Max(c.Knowledge[k],.7+.2*insight);
                     // An invention has actual makers, not just an abstract rumour

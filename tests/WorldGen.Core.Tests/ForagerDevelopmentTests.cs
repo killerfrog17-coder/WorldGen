@@ -49,6 +49,40 @@ static class ForagerDevelopmentTests
         Check(ForagerTechnology.Materials(d,e,ForagerDevelopment.FishWeirs)>ForagerTechnology.Materials(desert,e,ForagerDevelopment.FishWeirs)&&ForagerTechnology.Materials(desert,e,ForagerDevelopment.FishWeirs)==0,"Fish-weir practice follows local rivers and building materials");
         Check(ForagerTechnology.Materials(d,e,ForagerDevelopment.Dugouts)>ForagerTechnology.Materials(desert,e,ForagerDevelopment.Dugouts),"Dugout production remains constrained by wood and water access");
         Check(ForagerDevelopment.ResidencePotential(d,Environment(ice:1),c)==0,"Ice suppresses residence despite a complete toolkit");
+        var later=Community();later.Use[ForagerDevelopment.Cultivation]=.8;later.Use[32]=.8;
+        later.Use[ForagerDevelopment.BronzeCasting]=.8;
+        Check(ForagerDevelopment.Classify(later)==ForagerDevelopmentStage.Neolithic,"A cast object without a practiced alloying package does not confer a Bronze lifeway");
+        later.Use[ForagerDevelopment.BronzeAlloying]=.5;
+        Check(ForagerDevelopment.Classify(later)==ForagerDevelopmentStage.BronzeAge,"Practiced alloying and bronze products support Bronze classification");
+        later.Use[ForagerDevelopment.BloomerySmelting]=.5;later.Use[ForagerDevelopment.IronForging]=.6;
+        Check(ForagerDevelopment.Classify(later)==ForagerDevelopmentStage.IronAge,"A regional iron production package advances the local material frontier");
+        later.Use[ForagerDevelopment.MedievalConstruction]=.5;later.Use[ForagerDevelopment.TailoredClothing]=.5;later.Use[ForagerDevelopment.CarburizedSteel]=.4;
+        Check(ForagerDevelopment.Classify(later)==ForagerDevelopmentStage.Medieval,"Steel, construction and cloth form a medieval working package without mandatory literacy or elite armour");
+        later.Use[ForagerDevelopment.BronzeCasting]=later.Use[ForagerDevelopment.BronzeAlloying]=0;
+        Check(ForagerDevelopment.Classify(later)==ForagerDevelopmentStage.Medieval,"Ironworking regions are not forced through local bronze production");
+        var ironPath=new double[ForagerTechnology.Count];ironPath[ForagerDevelopment.IronOrePreparation]=ironPath[ForagerDevelopment.Bellows]=ironPath[39]=1;
+        Check(ForagerTechnology.Prerequisites(ironPath,ForagerDevelopment.BloomerySmelting)==1,"Iron reduction has a direct ore, furnace-air and refractory-clay pathway independent of bronze");
+        foreach(var stage in new[]{ForagerDevelopmentStage.CopperAge,ForagerDevelopmentStage.BronzeAge,ForagerDevelopmentStage.IronAge,ForagerDevelopmentStage.Medieval})
+        {
+            var capped=new ForagerState{DevelopmentCap=stage};
+            Check(Enumerable.Range(48,ForagerTechnology.Count-48).All(k=>ForagerProduction.Allowed(capped,k)==(stage>=ForagerProduction.RequiredStage(k))),"Every appended method respects its explicit development cap: "+stage);
+        }
+        var ore=d.Copy();ore.Clay=.8;ore.NativeCopper=.5;ore.TinOre=.5;ore.IronOre=.7;
+        Check(ForagerProduction.Materials(ore,e,ForagerDevelopment.BronzeAlloying)>0&&ForagerProduction.Materials(ore,e,ForagerDevelopment.BloomerySmelting)>0,"Productive metal districts supply actual alloying and iron-reduction inputs");
+        ore.TinOre=0;
+        Check(ForagerProduction.Materials(ore,e,ForagerDevelopment.BronzeAlloying)==0&&ForagerProduction.Materials(ore,e,ForagerDevelopment.BloomerySmelting)>0,"Absent tin blocks local bronze alloying without blocking independent iron production");
+        ore.IronOre=0;
+        Check(ForagerProduction.Materials(ore,e,ForagerDevelopment.BloomerySmelting)==0,"Remembering iron reduction cannot manufacture an ore supply");
+        var basalt=new GroundProfile{RockMixA=new V(0,1,0),Iron=.6,Weathering=.8,Drainage=.5};
+        var granite=basalt;granite.RockMixA=new V(1,0,0);bool foundTin=false,foundIron=false,basaltHasTin=false;
+        for(int i=0;i<256;i++)
+        {
+            double longitude=i*2.399963229728653,z=1-2*(i+.5)/256d,r=Math.Sqrt(1-z*z);var point=new V(r*Math.Cos(longitude),r*Math.Sin(longitude),z);
+            ForagerProduction.LaterMetalPotential(basalt,point,42,out double basaltTin,out double ironOre);
+            ForagerProduction.LaterMetalPotential(granite,point,42,out double graniteTin,out _);
+            basaltHasTin|=basaltTin>0;foundTin|=graniteTin>0;foundIron|=ironOre>0;
+        }
+        Check(!basaltHasTin&&foundTin&&foundIron,"Tin requires a sparse granitic or metamorphic province while broader iron-bearing hosts remain discoverable");
         Console.WriteLine("Forager development checks PASS: "+checks);
     }
 }

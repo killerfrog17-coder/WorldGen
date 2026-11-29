@@ -1,0 +1,112 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEngine;
+using WorldGen.Core;
+using WorldGen.Presentation;
+using WorldGen.Serialization;
+
+public sealed partial class LocalTerrainExplorer
+{
+    IEnumerator CheckLaterVillageFlow(LivingGroup group,string output,List<string> report)
+    {
+        void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("MEDIEVAL TOWN "+why);report.Add("PASS "+why);Debug.Log("MEDIEVAL TOWN PASS "+why);}
+        Directory.CreateDirectory(output);npcModel??=new NpcModelClient();npcModel.Config.Enabled=false;
+        long band=group.Situation.Band.Id,site=group.Situation.Camp.Id;string historyHash=sourceWorld.Prehistory.Hash;
+        Check(group.CampLoaded&&group.Grounded&&group.Situation.Band.People>600&&group.Situation.Band.Residence==ForagerResidence.SettledVillage&&group.Situation.Camp.BuildingEra>0,"The unmodified current regional world supplies a real occupied later town with over 600 people");
+        bool priorPaused=paused,priorFreeze=livingBenchmarkFreeze;var priorWeather=TestWeatherOverride;var priorCamera=landscapeReviewCamera;var priorRotation=landscapeReviewRotation;
+        var hiddenViewer=humanPlayer?.Root.GetComponentsInChildren<Renderer>(true)??Array.Empty<Renderer>();var viewerEnabled=hiddenViewer.Select(r=>r.enabled).ToArray();
+        CampObject[] Homes()=>Camp.Objects.Where(c=>c.NpcGroup==band&&c.NpcSite==site&&c.NpcHousehold!=0&&c.Blueprint?.BuildingEra>0&&PermanentDwellings.Design(c.Blueprint.Design)&&CampBlueprints.Complete(c.Blueprint)).ToArray();
+        Vector3 At(V point,float height=0){TerrainHandoff.Coordinates(frame,point,out double x,out double z);return new Vector3((float)(x-originX),(float)VisibleGround(x,z,0)+height,(float)(z-originZ));}
+        Vector3 HouseAt(CampObject house,V point)=>transform.InverseTransformPoint(campVisuals[house.Id].Root.transform.TransformPoint(new Vector3((float)point.X,(float)point.Y,(float)point.Z)));
+        string UrbanProof(){var p=UrbanBandRendering(band);return "prepared="+p.Prepared+" admitted="+p.Admitted+" submitted="+p.Submitted+" complete="+p.Complete+"; "+UrbanRenderingDebug;}
+        IEnumerator Shot(string name,Vector3 camera,Vector3 focus,double subjectRadius=0,bool requireFar=false)
+        {
+            paused=false;livingBenchmarkFreeze=true;landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);
+            motion.Place(camera.x+originX,camera.z+originZ,CampFloor(camera.x+originX,camera.z+originZ));motion.Flying=false;UpdateCamera();
+            double needed=Vector3.Distance(camera,focus)+subjectRadius+64,until=Time.unscaledTimeAsDouble+180,statusAt=0;
+            bool ReadyForPhoto()
+            {
+                var p=UrbanBandRendering(band);return InitialViewReady&&CenterReady&&(view.cullingMask&(1<<30))!=0&&(AllReady||terrainRevealRadius>=needed)&&StreamingFogDistance>=needed&&renderedStreamingFog>=needed&&landMaterial.GetFloat("_FogDistance")>=needed&&p.Complete&&p.Prepared>48&&p.Admitted>48&&(!requireFar||p.Submitted>0);
+            }
+            while(!ReadyForPhoto()&&Time.unscaledTimeAsDouble<until)
+            {
+                if(Time.unscaledTimeAsDouble>=statusAt){statusAt=Time.unscaledTimeAsDouble+4;File.WriteAllText(Path.Combine(output,name+"-readiness.txt"),"needed="+needed+" centre="+CenterReady+" initial="+InitialViewReady+" terrain="+terrainRevealRadius+" streamingFog="+StreamingFogDistance+" renderedFog="+renderedStreamingFog+" materialFog="+landMaterial.GetFloat("_FogDistance")+"; "+UrbanProof());}
+                yield return null;
+            }
+            Check(ReadyForPhoto(),"Actual terrain, ordinary fog reveal and completed urban projection cover "+name+(requireFar?" with visible far-house draw submissions":""));
+            Check(livingPeople.Count<=96,"The native town actor population stays within its 96-person limit before "+name);
+            // A detached street-eye camera follows the physical observer. Hide
+            // only that viewer's own model so its scalp cannot fill the lens.
+            foreach(var renderer in hiddenViewer)if(renderer!=null)renderer.enabled=false;
+            UpdateCamera();DrawUrbanBuildings();Capture(Path.Combine(output,name+".png"));
+            File.WriteAllText(Path.Combine(output,name+"-camera.txt"),"camera="+view.transform.localPosition+" focus="+focus+" observer="+motion.X+","+motion.Z+" requiredReveal="+needed+"; "+UrbanProof());
+            Debug.Log("MEDIEVAL TOWN IMAGE "+name);
+        }
+        try
+        {
+            paused=false;livingBenchmarkFreeze=false;TestWeatherOverride=new WeatherFrame(20,.45,0,0,.15,0,1500,500,10000,1,1,2,0);
+            TerrainMapViewport.Degrees(Position,out _,out double longitude);PlayerRules.SetLocalSolarHour(11,longitude);nextDaylightAt=0;SetDaylight(LocalSolarHour,skyYear);
+            report.Add("FIXTURE Untouched world-generated town, households, architecture and goods; clear dry weather/local11 only for readable camera receipts. No practice, history, residents, possessions or buildings are injected; no LLM calls or FPS claim.");
+            var center=At(group.Anchor);motion.Place(center.x+originX,center.z+originZ,center.y);UpdateCamera();
+            double until=Time.unscaledTimeAsDouble+180,status=0;
+            while((Homes().Length<6||Homes().Count(h=>campVisuals.TryGetValue(h.Id,out var v)&&v.Root!=null&&v.Root.activeInHierarchy)<6||!InitialViewReady||!UrbanBandRendering(band).Complete||UrbanBandRendering(band).Admitted<=48)&&Time.unscaledTimeAsDouble<until)
+            {
+                if(Time.unscaledTimeAsDouble>=status){status=Time.unscaledTimeAsDouble+4;File.WriteAllText(Path.Combine(output,"town-load-status.txt"),"homes="+Homes().Length+" visuals="+campVisuals.Count+" people="+livingPeople.Count+" grounded="+group.Grounded+" loaded="+group.CampLoaded+" error="+Error+"; "+UrbanProof());}
+                yield return null;
+            }
+            var homes=Homes();Check(homes.Length>=6&&homes.Count(h=>campVisuals.TryGetValue(h.Id,out var v)&&v.Root!=null&&v.Root.activeInHierarchy)>=6,"At least six complete material-backed household homes have actual active native visuals");
+            Check(UrbanBandRendering(band).Complete&&UrbanBandRendering(band).Prepared>48&&UrbanBandRendering(band).Admitted>48,"The real far-house renderer has completed canonical and resident-terrain admission beyond the 48-household detail page");
+            Check(homes.All(h=>h.Blueprint.FloorHeights?.Length==9&&h.Blueprint.FloorHeights.All(double.IsFinite)&&h.Blueprint.Footprint!=null),"Actual completed homes have finite nine-point ground surveys and real polygon footprints");
+            var home=homes.Where(h=>campVisuals.ContainsKey(h.Id)).OrderBy(h=>h.Blueprint.FloorHeights.Max()-h.Blueprint.FloorHeights.Min()).ThenBy(h=>HumanDistance(h.Position,group.Anchor)).First();
+            var plan=home.Blueprint;var door=PermanentDwellings.Entrance(plan);var outward=PermanentDwellings.EntranceOutward(plan);var eyeDoor=door+new V(0,1.7,0);
+            // Emit a representative ordinary street view before further checks
+            // and exports, after the ordinary street-neighbourhood reveal.
+            yield return Shot("01-real-town-street",HouseAt(home,eyeDoor+outward*8),HouseAt(home,door-outward*3+new V(0,1.4,0)),Math.Min(180,group.Situation.Camp.SettlementRadiusM),true);
+            Camp.Validate();Check(true,"The native town's owned camp validates with complete finite construction parts");
+            Check(homes.All(h=>h.Blueprint.FloorHeights?.Length==9&&h.Blueprint.FloorHeights.All(double.IsFinite)&&h.Blueprint.Footprint!=null&&h.OwnedMaterials().Any()&&h.OwnedMaterials().All(p=>p.MassKg>0&&p.OwnerGroup==band&&p.OwnerHousehold==h.NpcHousehold)),"Actual homes retain finite surveyed footings, polygon plans and household-owned construction materials");
+            Check(livingPeople.Count>0&&livingPeople.Count<=96&&livingPeople.Values.All(a=>a.ResidentId>0&&a.Resident!=null&&a.Resident.Id==a.ResidentId&&a.Routine!=null),"Physical town residents retain actual named identities and schedules within the 96-actor budget");
+            TerrainHandoff.Coordinates(frame,home.Position,out double hx,out double hz);double yaw=home.Heading*Math.PI/180,baseY=VisibleGround(hx,hz,double.NaN);
+            for(int i=0;i<3;i++)for(int j=0;j<3;j++)
+            {
+                double east=(i-1)*plan.WidthM*.5,north=(j-1)*plan.DepthM*.5,x=hx+east*Math.Cos(yaw)+north*Math.Sin(yaw),z=hz+north*Math.Cos(yaw)-east*Math.Sin(yaw);double drawn=VisibleGround(x,z,double.NaN);
+                Check(double.IsFinite(drawn)&&Math.Abs(baseY+plan.FloorHeights[i*3+j]-drawn)<.35,"Representative household footing agrees with actual drawn terrain at survey "+i+","+j);
+            }
+            double radius=Math.Max(40,group.Situation.Camp.SettlementRadiusM);var focus=At(group.Anchor,3);float distance=(float)Math.Min(240,radius*.9+30),rise=(float)Math.Min(75,radius*.3+15);
+            yield return Shot("02-real-town-skyline",focus+new Vector3(distance,rise,distance*.8f),focus,radius,true);
+            // Frame the real open entrance, room partition and wall joinery.
+            Check(CampBlueprints.Components(plan).Any(c=>c.Name=="Door lintel")&&CampBlueprints.Components(plan).Any(c=>c.Name=="Window lintel")&&CampBlueprints.Components(plan).Any(c=>c.Name=="Room partition"),"The actual house has fitted doorway/window frames and a separated inner room");
+            yield return Shot("03-house-interior-doorway",HouseAt(home,eyeDoor-outward*1.1),HouseAt(home,door-outward*5+new V(0,1.5,0)));
+            var outline=plan.Footprint.Vertices;int window=Enumerable.Range(0,outline.Length).First(i=>i!=PermanentDwellings.EntranceEdge(plan)&&(outline[(i+1)%outline.Length]-outline[i]).Length>=3.3);var midpoint=(outline[window]+outline[(window+1)%outline.Length])*.5;var along=(outline[(window+1)%outline.Length]-outline[window]).Unit;var normal=new V(along.Z,0,-along.X);if(plan.Footprint.Contains(midpoint.X+normal.X*.05,midpoint.Z+normal.Z*.05))normal=normal*-1;
+            var windowEye=midpoint+new V(0,PermanentDwellings.Floor(plan)+1.65,0);yield return Shot("04-house-window-frame",HouseAt(home,windowEye+normal*2.2+along*.5),HouseAt(home,windowEye));
+            // Let an existing named person's schedule produce the walking pose;
+            // no resident, clothing or task is manufactured for the receipt.
+            livingBenchmarkFreeze=false;landscapeReviewCamera=null;until=Time.unscaledTimeAsDouble+45;HumanActor walker=null;
+            while(walker==null&&Time.unscaledTimeAsDouble<until)
+            {walker=livingPeople.Values.Where(a=>a.GroupId==band&&a.Resident.AgeYears>=16&&a.Speed>.3f&&a.Belongings?.Items.Any(p=>PaleolithicClothing.Garment(p)&&PortableTechnology.Worn(p.Place))==true).OrderBy(a=>HumanDistance(a.Planet,Position)).FirstOrDefault();yield return null;}
+            Check(walker!=null,"A real scheduled named resident is walking in their actual owned clothing");
+            V before=walker.Planet;until=Time.unscaledTimeAsDouble+1.2;while(Time.unscaledTimeAsDouble<until)yield return null;
+            double travel=HumanDistance(before,walker.Planet);Check(travel>.1,"The photographed resident actually travels through the town rather than receiving a fabricated walking pose");
+            var clothes=walker.Belongings.Items.Where(p=>PaleolithicClothing.Garment(p)&&PortableTechnology.Worn(p.Place)).ToArray();Check(clothes.All(p=>p.OwnerPerson==walker.ResidentId&&p.OwnerGroup==band&&p.OwnerHousehold==walker.Resident.Household),"The walking resident's drawn garments retain their actual person and household ownership");
+            var personFocus=walker.Root.transform.localPosition+Vector3.up*.9f;var personAngle=Quaternion.Euler(0,walker.Yaw,0);yield return Shot("05-owned-npc-clothing-walk",personFocus+personAngle*new Vector3(2.5f,.45f,3.5f),personFocus);
+            paused=true;livingBenchmarkFreeze=true;while(livingWork!=null)yield return null;
+            CaptureLivingHumans();StoreLivingCamp(group);var packet=PlayerRules.Copy();StorePlayer(packet);packet.Validate();var copy=packet.Copy();var json=WorldJson.Read<PlaySession>(WorldJson.Write(packet));
+            string expectedCamp=WorldJson.Write(packet.Camp),expectedHumans=WorldJson.Write(packet.Humans),expectedItems=WorldJson.Write(packet.Inventory);copy.Validate();json.Validate();
+            Check(WorldJson.Write(copy.Camp)==expectedCamp&&WorldJson.Write(json.Camp)==expectedCamp&&WorldJson.Write(json.Humans)==expectedHumans&&WorldJson.Write(json.Inventory)==expectedItems,"Current full-session Copy/Store/JSON retains exact objects, finite materials, local people and possession ownership");
+            var save=Task.Run(()=>new WorldLibrary(Path.GetFullPath(Path.Combine(output,"save-library"))).SaveNew("Natural later town",sourceWorld,play:packet));while(!save.IsCompleted)yield return null;var entry=save.GetAwaiter().GetResult();
+            var read=Task.Run(()=>WorldLibrary.ReadPlaySession(entry.SnapshotPath));while(!read.IsCompleted)yield return null;var cold=read.GetAwaiter().GetResult();cold.Validate();
+            Check(WorldJson.Write(cold.Camp)==expectedCamp&&WorldJson.Write(cold.Humans)==expectedHumans&&WorldJson.Write(cold.Inventory)==expectedItems,"Normal binary save cold-read preserves the exact current town, visited-page provenance, owned people and material ledgers");
+            Check(sourceWorld.Prehistory.Hash==historyHash,"The town review leaves its supplied regional history unchanged");
+            File.WriteAllText(Path.Combine(output,"town-session.json"),WorldJson.Write(packet));File.WriteAllText(Path.Combine(output,"town-community.json"),WorldJson.Write(group.Residents));
+            File.WriteAllText(Path.Combine(output,"town-summary.txt"),"band="+band+" site="+site+" population="+group.Situation.Band.People+" buildingEra="+group.Situation.Camp.BuildingEra+" radius="+radius+" detailedHomes="+homes.Length+" physicalPeople="+livingPeople.Count+" photographedPerson="+walker.ResidentId+" walkedMetres="+travel+" history="+historyHash+"; "+UrbanProof());
+        }
+        finally
+        {
+            for(int i=0;i<hiddenViewer.Length;i++)if(hiddenViewer[i]!=null)hiddenViewer[i].enabled=viewerEnabled[i];
+            paused=priorPaused;livingBenchmarkFreeze=priorFreeze;TestWeatherOverride=priorWeather;landscapeReviewCamera=priorCamera;landscapeReviewRotation=priorRotation;UpdateCamera();
+        }
+    }
+}

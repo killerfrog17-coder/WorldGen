@@ -15,6 +15,7 @@ public sealed partial class LocalTerrainExplorer
             if(PaleolithicClay.Green(p))PaleolithicClay.CatchUp(p,PlayerRules.SolarDays,rain,CurrentWeather.Humidity);
             CopperCrafting.CatchUpGear(p,PlayerRules.SolarDays,rain,CurrentWeather.Humidity);
             CopperCrafting.Cool(p,PlayerRules.SolarDays,CurrentWeather.TemperatureC);
+            LaterCrafting.Cool(p,PlayerRules.SolarDays,CurrentWeather.TemperatureC);
         }
     }
     string DigClayReason()

@@ -19,7 +19,8 @@ namespace WorldGen.Core
         public long Id;public int Index,Cell;public V Position;public double ShelterWidth,ShelterDepth,WaterAccess,FoodOpportunity;
         // Derived local layout size, filled once when real households arrive.
         public double HouseholdRadiusM;
-        public CampDesign Design;public CampCover Cover;public CampWall Wall;public bool FlatRoof,RoofEntry;public string Purpose="";public bool LongStay,PermanentBase,ShelterAvailable,CarryPoles,StoneFootings;
+        public double SettlementRadiusM;
+        public CampDesign Design;public CampCover Cover;public CampWall Wall;public bool FlatRoof,RoofEntry;public int BuildingEra;public string Purpose="";public bool LongStay,PermanentBase,ShelterAvailable,CarryPoles,StoneFootings;
     }
     public sealed class HumanGroupSituation
     {
@@ -47,7 +48,7 @@ namespace WorldGen.Core
         PrehistoryState snapshot;object domain;int planYear=int.MinValue;
         double planScale,planDay,planCalendar;
         ForagerBandSample[] spatialCandidates;V spatialCenter;double spatialRadius;
-        sealed class Plan {public ForagerBandSample Band,Residents;public HumanCampSite[] Sites;public double[] Weights;public bool Permanent;public double Phase,SecurityRisk;}
+        sealed class Plan {public ForagerBandSample Band,Residents;public int[] ResidentSlots;public HumanCampSite[] Sites;public double[] Weights;public bool Permanent;public double Phase,SecurityRisk;}
         public int CachedGroups=>plans.Count;
         public HumanLocalLife(World world,Prehistory history){this.world=world;this.history=history;}
         static double Unit(long id,int seed,string stream,int slot=0)=>Rng.Value(seed,stream,unchecked((int)id^(int)(id>>32)^slot*7919));
@@ -55,7 +56,9 @@ namespace WorldGen.Core
         {
             // Compressing distances must not compress the same world population
             // into a much smaller played area. Thin WHOLE communities, retaining
-            // their normal family/camp size and stable source identities.
+            // their normal family/camp size and stable source identities. Major
+            // settlements bypass this rural thinning at footprint admission;
+            // named cities must not vanish on a smaller played globe.
             return horizontalScale>=1||Unit(band,seed,"human-played-area")<horizontalScale*horizontalScale;
         }
         void Rebase(PrehistoryState state,HumanLifeClock clock)
@@ -90,7 +93,7 @@ namespace WorldGen.Core
                 group.DistanceToPlayerM=Angle(observer,group.Position)*world.Recipe.RadiusKm*1000*clock.HorizontalScale;
                 // Include the camp catchment: a foraging party can be near the
                 // observer even while the hearth is several hundred metres away.
-                if(group.DistanceToPlayerM<=radiusM+ForageRadius(group,clock))found.Add(group);
+                if(group.DistanceToPlayerM<=radiusM+ForageRadius(group,clock)+group.Camp.SettlementRadiusM)found.Add(group);
             }
             foreach(long id in plans.Keys.Where(id=>!retained.Contains(id)).ToArray())plans.Remove(id);
             return found.OrderBy(g=>g.DistanceToPlayerM).ThenBy(g=>g.Band.Id).ToArray();
@@ -100,6 +103,25 @@ namespace WorldGen.Core
             int ordinal=unchecked((int)(uint)group.Band.Id)-1;
             if(plans.TryGetValue(group.Band.Id,out var plan))return plan.Residents??(plan.Residents=history.ForagerBand(snapshot,group.Band.Cohort,ordinal));
             return history.ForagerBand(snapshot,group.Band.Cohort,ordinal);
+        }
+        public ForagerBandSample ResidentsNear(HumanGroupSituation group,HumanLifeClock clock,V observer,double radiusM=220,V? groundedAnchor=null)
+        {
+            if(group.Band.People<=600)return Residents(group);
+            V anchor=groundedAnchor??group.Camp.Position,east=V.Cross(new V(0,0,1),anchor).Unit;
+            if(east.Length<.1)east=new V(0,1,0);var north=V.Cross(anchor,east).Unit;
+            double metres=world.Recipe.RadiusKm*1000*clock.HorizontalScale;V delta=observer-anchor;
+            double Dot(V a,V b)=>a.X*b.X+a.Y*b.Y+a.Z*b.Z;
+            var offset=new V(Dot(delta,east)*metres,0,Dot(delta,north)*metres);
+            // Stable local pages avoid changing admission for every footstep.
+            offset=new V(Math.Round(offset.X/64)*64,0,Math.Round(offset.Z/64)*64);
+            var slots=HumanCampLayout.HouseholdSlotsNear(group.Band,group.Camp,world.Recipe.Seed,offset,radiusM)
+                .GroupBy(slot=>slot/3).OrderBy(court=>(HumanCampLayout.HearthOffset(group.Band,court.Key,group.Camp,world.Recipe.Seed)-offset).Length).ThenBy(court=>court.Key).Take(16)
+                .SelectMany(court=>Enumerable.Range(court.Key*3,Math.Min(3,group.Band.HouseholdSlotCount-court.Key*3))).OrderBy(slot=>slot).ToArray();
+            plans.TryGetValue(group.Band.Id,out var plan);
+            if(plan?.ResidentSlots!=null&&plan.ResidentSlots.SequenceEqual(slots))return plan.Residents;
+            int ordinal=unchecked((int)(uint)group.Band.Id)-1;
+            var residents=history.ForagerBand(snapshot,group.Band.Cohort,ordinal,slots);
+            if(plan!=null){plan.Residents=residents;plan.ResidentSlots=slots;}return residents;
         }
         public HumanGroupSituation Group(PrehistoryState state,HumanLifeClock clock,int cohort,int ordinal)
         {
@@ -116,6 +138,7 @@ namespace WorldGen.Core
             var environment=ForagerEcology.At(world.Recipe.Seed,d,clock.Years,world.ElevationM[d.Cell]);
             if(d.Id<f.Biota.Length)environment=ForagerBiota.Apply(environment,f.Biota[d.Id]);
             permanent|=culture.Residence!=ForagerResidence.ResidentialMobility&&Has(ForagerDevelopment.DurableDwellings)&&cohort!=null&&ForagerDevelopment.CanMaintainPermanentBase(d,environment,cohort);
+            permanent|=culture.Residence==ForagerResidence.SettledVillage;
             int count=permanent?1:Math.Max(2,band.SeasonalCamps.Length);var sites=new HumanCampSite[count];var weights=new double[count];
             double travelShare=culture.Residence==ForagerResidence.ResidentialMobility?.09:culture.Residence==ForagerResidence.SeasonalBaseCamps?.065:.04;
             double budgetKm=clock.YearRealSeconds*1.15*travelShare/(2*count*1000*clock.HorizontalScale);
@@ -134,15 +157,16 @@ namespace WorldGen.Core
                 bool durable=HumanCampLayout.DurableHome(architecture.Design);
                 double width=durable?4+1.8*Unit(band.Id,world.Recipe.Seed,"camp-width",i):2.1+.5*communal+.3*Unit(band.Id,world.Recipe.Seed,"camp-width",i);
                 double depth=durable?5+2*Unit(band.Id,world.Recipe.Seed,"camp-depth",i):2.4+.5*Unit(band.Id,world.Recipe.Seed,"camp-depth",i);
-                sites[i]=new HumanCampSite{Id=SiteId(band.Id,i),Index=i,Cell=cell,Position=position,Design=architecture.Design,Cover=architecture.Cover,Wall=architecture.Wall,FlatRoof=architecture.FlatRoof,RoofEntry=architecture.RoofEntry,LongStay=longStay,PermanentBase=permanent,ShelterAvailable=architecture.Available,CarryPoles=architecture.CarryPoles,StoneFootings=architecture.StoneFootings,
+                sites[i]=new HumanCampSite{Id=SiteId(band.Id,i),Index=i,Cell=cell,Position=position,Design=architecture.Design,Cover=architecture.Cover,Wall=architecture.Wall,FlatRoof=architecture.FlatRoof,RoofEntry=architecture.RoofEntry,BuildingEra=architecture.BuildingEra,LongStay=longStay,PermanentBase=permanent,ShelterAvailable=architecture.Available,CarryPoles=architecture.CarryPoles,StoneFootings=architecture.StoneFootings,
                     ShelterWidth=width,ShelterDepth=depth,
                     WaterAccess=local?.WaterAccess??source.WaterAccess,FoodOpportunity=source.FoodOpportunity,Purpose=permanent?"Permanent forager base with collecting parties":source.Purpose};
+                if(band.People>600)sites[i].SettlementRadiusM=HumanCampLayout.SettlementRadius(band,sites[i],world.Recipe.Seed);
                 weights[i]=.65+.7*Unit(band.Id,world.Recipe.Seed,"camp-stay",i);
                 if(source.Season==3&&cold)weights[i]*=1.3;if(stableWater&&source.Season==1)weights[i]*=1.2;
             }
             double sum=weights.Sum();for(int i=0;i<count;i++)weights[i]/=sum;
             var footprint=new ForagerBandSample{Id=band.Id,Cohort=band.Cohort,District=band.District,Lineage=band.Lineage,Culture=band.Culture,Language=band.Language,Belief=band.Belief,
-                Name=band.Name,Home=band.Home,People=band.People,HomeRangeKm=band.HomeRangeKm,MoveFrequencyPerYear=band.MoveFrequencyPerYear,Aggregation=band.Aggregation,FoodSecurity=band.FoodSecurity,Hospitality=band.Hospitality,
+                Name=band.Name,Home=band.Home,People=band.People,HouseholdSlotCount=band.HouseholdSlotCount,HomeRangeKm=band.HomeRangeKm,MoveFrequencyPerYear=band.MoveFrequencyPerYear,Aggregation=band.Aggregation,FoodSecurity=band.FoodSecurity,Hospitality=band.Hospitality,
                 Residence=band.Residence,Techniques=band.Techniques,RoutineTechniques=band.RoutineTechniques,WinterTechniques=band.WinterTechniques,SeasonalCamps=band.SeasonalCamps,ContactBands=band.ContactBands};
             double predator=0;var biota=band.District<f.Biota.Length?f.Biota[band.District]:null;
             if(biota!=null)for(int j=0;j<biota.Taxa.Length;j++){int t=biota.Taxa[j];if(t<0||t>=world.Ecology.Taxa.Length)continue;var taxon=world.Ecology.Taxa[t];if(taxon.MassKg>=18&&(taxon.Eats&Food.Vertebrate)!=0)predator+=biota.Abundance[j]*Math.Min(1,taxon.MassKg/80);}
@@ -196,6 +220,11 @@ namespace WorldGen.Core
         {
             var f=snapshot.Foragers;var culture=localCulture??f.Cultures[group.Band.Culture];var belief=f.Beliefs[group.Band.Belief];int seed=world.Recipe.Seed;
             double age=person.AgeYears,personality=Unit(person.Id,seed,"human-work-personality"),social=Unit(person.Id,seed,"human-social-personality"),day=HumanDailyLife.LocalDay(clock.SolarDays,group.LocalHour);
+            bool city=residents.People>600;int localCourt=city?HumanCampLayout.HouseholdSlot(residents,person.Household)/3:0;
+            var localMembers=city?residents.Members.Where(p=>(p.HouseholdSlot>=0?p.HouseholdSlot:HumanCampLayout.HouseholdSlot(residents,p.Household))/3==localCourt).ToArray():residents.Members;
+            var localBand=city?new ForagerBandSample{Id=residents.Id,Members=localMembers}:residents;
+            var courtOffset=city?HumanCampLayout.HearthOffset(residents,localCourt,group.Camp,seed):new V();
+            V workCenter=city?Offset(group.Camp.Position,courtOffset.Length/1000/clock.HorizontalScale,Math.Atan2(courtOffset.Z,courtOffset.X)):group.Position;
             var result=new HumanActivitySample{Person=person.Id,Group=group.Band.Id,Position=group.Position,Destination=group.Position,Role=person.Role};
             var homeOffset=HumanCampLayout.HouseholdOffset(residents,person.Household,group.Camp,seed);
             var family=residents.Members.Where(p=>p.Household==person.Household).OrderBy(p=>p.BirthYear).ToArray();
@@ -220,9 +249,9 @@ namespace WorldGen.Core
             var sleep=SleepTiming(group.DaylightHours,age,personality,social,Unit(person.Id,seed,"sleep-onset",(int)day),temperatureC);double wake=sleep.wake;
             double hour=group.LocalHour;
             bool sleeping=(hour-sleep.sleep+24)%24<sleep.duration;
-            string nightRole=HumanDailyLife.NightRole(group,culture,person,residents,clock.SolarDays,sleeping);
+            string nightRole=HumanDailyLife.NightRole(group,culture,person,localBand,clock.SolarDays,sleeping);
             if(nightRole.Length>0)
-            {result.Activity=HumanActivity.Watch;result.Role=nightRole;if(nightRole=="NightWatch")result.Position=result.Destination=Offset(group.Position,.014/clock.HorizontalScale,homeBearing);return result;}
+            {result.Activity=HumanActivity.Watch;result.Role=nightRole;if(nightRole=="NightWatch")result.Position=result.Destination=Offset(workCenter,.014/clock.HorizontalScale,homeBearing);return result;}
             if(sleeping){result.Activity=HumanActivity.Sleep;return result;}
             if(temperatureC>30&&hour>12&&hour<14.4&&personality<.8){result.Activity=age<6?HumanActivity.Sleep:HumanActivity.Rest;return result;}
             if(rainMmHour>3&&personality<.85){result.Activity=age<8?HumanActivity.Play:person.Skills[0]>.3?HumanActivity.Craft:HumanActivity.Socialise;return result;}
@@ -232,7 +261,7 @@ namespace WorldGen.Core
                 if(result.Activity==HumanActivity.FetchWater)
                 {
                     double reach=Math.Min(90,clock.DayMinutes*60/24*.25);
-                    var water=Offset(group.Position,reach/1000/clock.HorizontalScale,Unit(group.Band.Id,seed,"water-direction")*Math.PI*2);
+                    var water=Offset(workCenter,reach/1000/clock.HorizontalScale,Unit(group.Band.Id,seed,"water-direction")*Math.PI*2);
                     WorkTrip(result,home,water,hour,wake,wake+1,clock,HumanActivity.FetchWater,"Water");
                 }
                 return result;
@@ -241,34 +270,34 @@ namespace WorldGen.Core
             {
                 result.Activity=age<6?HumanActivity.Rest:belief.CollectiveRites>.6&&social<.3?HumanActivity.Teach:hour<dusk+1?HumanActivity.PrepareFood:HumanActivity.Socialise;
                 result.Role=result.Activity==HumanActivity.PrepareFood?"HearthMeal":"HearthSocial";
-                var homes=residents.Members.Select(p=>p.Household).Distinct().OrderBy(h=>h).ToArray();int hearth=Array.IndexOf(homes,person.Household)/3;
-                var sharing=homes.Skip(hearth*3).Take(3).ToHashSet();var seats=residents.Members.Where(p=>p.AgeYears>=3&&sharing.Contains(p.Household)).OrderBy(p=>p.Id).ToArray();
+                var homes=residents.Members.Select(p=>p.Household).Distinct().OrderBy(h=>h).ToArray();int hearth=city?localCourt:Array.IndexOf(homes,person.Household)/3;
+                var sharing=homes.Skip(hearth*3).Take(3).ToHashSet();var seats=(city?localMembers:residents.Members.Where(p=>sharing.Contains(p.Household))).Where(p=>p.AgeYears>=3).OrderBy(p=>p.Id).ToArray();
                 int seat=Array.FindIndex(seats,p=>p.Id==person.Id);double bearingAt=seat*Math.PI*2/Math.Max(1,seats.Length);
                 var center=HumanCampLayout.HearthOffset(residents,hearth,group.Camp,seed);double distance=2.1+Math.Max(0,seats.Length-10)*.055;
                 var offset=center+new V(Math.Cos(bearingAt)*distance,0,Math.Sin(bearingAt)*distance);
                 result.Position=result.Destination=Offset(group.Camp.Position,offset.Length/1000/clock.HorizontalScale,Math.Atan2(offset.Z,offset.X));return result;
             }
-            var children=residents.Members.Where(p=>p.AgeYears<7).ToArray();var adults=residents.Members.Where(p=>p.AgeYears>=18&&p.AgeYears<65).OrderBy(p=>Unit(p.Id,seed,"care-duty",(int)day)).ToArray();
+            var children=localMembers.Where(p=>p.AgeYears<7).ToArray();var adults=localMembers.Where(p=>p.AgeYears>=18&&p.AgeYears<65).OrderBy(p=>Unit(p.Id,seed,"care-duty",(int)day)).ToArray();
             int carers=children.Length==0?0:Math.Max(1,(int)Math.Ceiling(children.Length/(2.5+3*culture.ChildcareCooperation)));
             if(age<7)
             {
-                result=HumanDailyLife.Play(group,residents,person,clock,seed);
-                result.Position=result.Destination=Offset(group.Position,(age<6?5:8)/1000/clock.HorizontalScale,result.Progress*Math.PI*2);return result;
+                result=HumanDailyLife.Play(group,localBand,person,clock,seed);
+                result.Position=result.Destination=Offset(workCenter,(age<6?5:8)/1000/clock.HorizontalScale,result.Progress*Math.PI*2);return result;
             }
             if(adults.Take(carers).Any(p=>p.Id==person.Id))
-            {result.Activity=HumanActivity.Childcare;result.Partner=children.FirstOrDefault()?.Id??-1;result.Position=result.Destination=Offset(group.Position,.005/clock.HorizontalScale,homeBearing);return result;}
+            {result.Activity=HumanActivity.Childcare;result.Partner=children.FirstOrDefault()?.Id??-1;result.Position=result.Destination=Offset(workCenter,.005/clock.HorizontalScale,homeBearing);return result;}
             // A daily shared learning interval has an actual teacher and
             // learners at the same work area; expertise is not hereditary rank.
             if(hour>wake+1.15&&hour<wake+2.15)
             {
-                var teacher=residents.Members.Where(p=>p.AgeYears>=30&&p.AgeYears<76&&!adults.Take(carers).Any(a=>a.Id==p.Id))
+                var teacher=localMembers.Where(p=>p.AgeYears>=30&&p.AgeYears<76&&!adults.Take(carers).Any(a=>a.Id==p.Id))
                     .OrderByDescending(p=>p.Skills[0]+p.Skills[3]+p.Skills[7]+p.Skills[6]).ThenBy(p=>p.Id).FirstOrDefault();
                 if(teacher!=null&&(person.Id==teacher.Id||age>=7&&age<17&&personality<culture.ChildcareCooperation*.6+.35))
                 {
                     result.Activity=person.Id==teacher.Id?HumanActivity.Teach:HumanActivity.Rest;result.Role=person.Id==teacher.Id?"Teaching":"Learning";
-                    result.Partner=person.Id==teacher.Id?residents.Members.FirstOrDefault(p=>p.AgeYears>=7&&p.AgeYears<17)?.Id??-1:teacher.Id;
+                    result.Partner=person.Id==teacher.Id?localMembers.FirstOrDefault(p=>p.AgeYears>=7&&p.AgeYears<17)?.Id??-1:teacher.Id;
                     double seat=person.Id==teacher.Id?0:1.1+Unit(person.Id,seed,"learning-seat")*.8;
-                    result.Position=result.Destination=Offset(group.Position,seat/1000/clock.HorizontalScale,Unit(person.Id,seed,"learning-bearing")*Math.PI*2);return result;
+                    result.Position=result.Destination=Offset(workCenter,seat/1000/clock.HorizontalScale,Unit(person.Id,seed,"learning-bearing")*Math.PI*2);return result;
                 }
             }
             // Regional food-production shares alter local work allocation;
@@ -290,17 +319,17 @@ namespace WorldGen.Core
                 double start=wake+1,finish=Math.Max(start+1,dusk-.8),period=(finish-start)/3;
                 int trip=Math.Max(0,Math.Min(2,(int)((hour-start)/period)));
                 double reach=Math.Min(130,period/24*clock.DayMinutes*60*.24);
-                var wood=Offset(group.Position,reach/1000/clock.HorizontalScale,homeBearing+1+.7*trip);
+                var wood=Offset(workCenter,reach/1000/clock.HorizontalScale,homeBearing+1+.7*trip);
                 WorkTrip(result,home,wood,hour,start+trip*period,start+(trip+1)*period,clock,HumanActivity.GatherFuel,"Fuel");return result;
             }
             if(workRank<.34){result.Activity=HumanActivity.RepairShelter;return result;}
-            if(age<13&&workRank>.45){result=HumanDailyLife.Play(group,residents,person,clock,seed);result.Position=result.Destination=Offset(group.Position,.009/clock.HorizontalScale,result.Progress*Math.PI*2);return result;}
+            if(age<13&&workRank>.45){result=HumanDailyLife.Play(group,localBand,person,clock,seed);result.Position=result.Destination=Offset(workCenter,.009/clock.HorizontalScale,result.Progress*Math.PI*2);return result;}
             int party=(int)(Unit(person.Household,seed,"forage-party",(int)day)*group.ForageParties);result.Party=party;
             double begin=wake+1.3+.5*Unit(group.Band.Id,seed,"party-leave",party),end=Math.Max(begin+2,Math.Min(dusk-1,begin+6.5));
             result.DepartureSolarDay=clock.SolarDays+(begin-hour)/24;result.ExpectedReturnSolarDay=clock.SolarDays+(end-hour)/24;result.OutingPurpose="foraging with a party";
             double span=(end-begin)/24*clock.DayMinutes*60,range=Math.Min(ForageRadius(group,clock),span*1.15*.28);
             double direction=Unit(group.Band.Id,seed,"party-bearing",unchecked((int)day*31+party))*Math.PI*2;
-            V target=Offset(group.Position,range/(1000*clock.HorizontalScale),direction);
+            V target=Offset(workCenter,range/(1000*clock.HorizontalScale),direction);
             double journey=range/1.15/(clock.DayMinutes*60)*24,fraction;
             if(hour<begin||hour>end){result.Activity=HumanActivity.PrepareFood;return result;}
             if(hour<begin+journey){fraction=(hour-begin)/Math.Max(.001,journey);result.Activity=HumanActivity.Travel;result.SpeedMps=1.15;result.Position=Interpolate(home,target,fraction);result.Destination=target;}

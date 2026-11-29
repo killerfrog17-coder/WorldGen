@@ -83,14 +83,14 @@ namespace WorldGen.Core
             void Technology(ForagerCohort c,int year,int elapsed)
             {
                 var adjacent=Neighbours(c);var teacher=new double[ForagerTechnology.Count];foreach(var contact in adjacent){var knowledge=ForagerAdoption.Project(f,contact.people).Knowledge;for(int k=0;k<teacher.Length;k++)teacher[k]+=knowledge[k]*contact.relation.Strength;}
-                var previous=f.Adoption[c.District];f.Adoption[c.District]=ForagerAdoption.Review(engine.World.Recipe.Seed,f,c,f.Districts[c.District],Environment(c.District),f.Cultures[c.Culture],elapsed,teacher,out ulong invented);
+                var previous=f.Adoption[c.District];f.Adoption[c.District]=ForagerAdoption.Review(engine.World.Recipe.Seed,f,c,f.Districts[c.District],Environment(c.District),f.Cultures[c.Culture],elapsed,teacher,out var invented);
                 if(!ReferenceEquals(previous,f.Adoption[c.District]))adoption.Add(c.District);
                 var view=ForagerAdoption.Project(f,c);c.Knowledge=(double[])view.Knowledge.Clone();c.Skill=(double[])view.Skill.Clone();c.Use=(double[])view.Use.Clone();
                 for(int k=0;k<ForagerTechnology.Count;k++)
                 {
                     if(c.Knowledge[k]>0&&c.FirstKnownYear[k]<0)c.FirstKnownYear[k]=year;
                     if(c.Skill[k]>=.5&&c.FirstSkilledYear[k]<0)c.FirstSkilledYear[k]=year;
-                    if((invented&(1UL<<k))!=0)
+                    if(invented?.Contains(k)==true)
                     {
                         RecordForagerDiscovery(f,k,c,year);
                         engine.AddRegionalEvent(f,c,year,ForagerEventKind.Innovation,ForagerTechnology.All[k].Name+" is being developed in this region.");

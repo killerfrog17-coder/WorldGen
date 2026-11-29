@@ -21,7 +21,7 @@ public sealed partial class LocalTerrainExplorer
     Material PortableMaterial()
     {
         if(portableItemMaterial!=null)return portableItemMaterial;
-        portableItemMaterial=new Material(Resources.Load<Shader>("WorldGenPortableItem")){name="Portable craft materials",enableInstancing=true};portableItemMaterial.SetTexture("_ItemSurfaces",Resources.Load<Texture2D>("PortableMaterialAtlasV1"));portableItemMaterial.SetTexture("_CampThatch",Resources.Load<Texture2D>("CampThatchV1"));RegisterScatterMaterial(portableItemMaterial);return portableItemMaterial;
+        portableItemMaterial=new Material(Resources.Load<Shader>("WorldGenPortableItem")){name="Portable craft materials",enableInstancing=true};portableItemMaterial.SetTexture("_ItemSurfaces",Resources.Load<Texture2D>("PortableMaterialAtlasV1"));portableItemMaterial.SetTexture("_CampThatch",Resources.Load<Texture2D>("CampThatchV1"));portableItemMaterial.SetTexture("_BuildingAlbedo",Resources.Load<Texture2D>("BuildingAlbedoAtlasV1"));portableItemMaterial.SetTexture("_ClothingAlbedo",Resources.Load<Texture2D>("ClothingAlbedoAtlasV1"));portableItemMaterial.SetTexture("_ClothingNormal",Resources.Load<Texture2D>("ClothingNormalAtlasV1"));RegisterScatterMaterial(portableItemMaterial);return portableItemMaterial;
     }
     void CreatePortableParts(GameObject root,Possession p,int layer)
     {
@@ -57,11 +57,15 @@ public sealed partial class LocalTerrainExplorer
             var r=portableCoatRegions.TryGetValue(p.AppearanceSpecies,out var region)?region.rect:new[]{.2f,.2f,.4f,.4f};portableItemProps.SetVector("_FurRect",new Vector4(r[0],r[1],r[2],r[3]));
         }
         foreach(var renderer in root.GetComponentsInChildren<Renderer>())renderer.SetPropertyBlock(portableItemProps);
+        if(carryVisuals.TryGetValue(root,out var carry)&&carry.Skin!=null)carry.Skin.SetPropertyBlock(portableItemProps);
     }
     void UpdatePortableAppearances()
     {
         if(Time.unscaledTimeAsDouble<portableAppearanceAt)return;portableAppearanceAt=Time.unscaledTimeAsDouble+.5;
-        foreach(var dead in portableRoots.Keys.Where(k=>k==null).ToArray()){portableRoots.Remove(dead);portableAppearanceStamps.Remove(dead);}
+        foreach(var dead in portableRoots.Keys.Where(k=>k==null).ToArray()){portableRoots.Remove(dead);portableAppearanceStamps.Remove(dead);if(carryVisuals.TryGetValue(dead,out var carry)&&carry.Skin!=null)Destroy(carry.Skin.gameObject);carryVisuals.Remove(dead);}
+        foreach(var dead in carryBodies.Keys.Where(k=>k==null).ToArray())carryBodies.Remove(dead);
+        foreach(var dead in carryProfiles.Keys.Where(k=>k==null).ToArray())carryProfiles.Remove(dead);
+        foreach(var dead in garmentMeshes.Keys.Where(k=>k.Item1==null).ToArray()){Destroy(garmentMeshes[dead]);garmentMeshes.Remove(dead);}
         int pins=portableCoatPins.Count;foreach(var pair in portableRoots)if(pair.Key!=null)RefreshPortableRoot(pair.Key,pair.Value);
         if(pins!=portableCoatPins.Count&&inventoryOpen)RenderInventoryPreview();
     }
@@ -71,31 +75,105 @@ public sealed partial class LocalTerrainExplorer
         foreach(var slug in portableCoatPins)if(animalModels.TryGetValue(slug,out var model))model.Users=Math.Max(0,model.Users-1);
         portableCoatPins.Clear();portableCoatWanted.Clear();portableRoots.Clear();portableAppearanceStamps.Clear();DisposePortableIcons();portableItemMaterial=null;
     }
+    sealed class PortableBodyFit
+    {
+        public Vector3 Right,Up,Forward;
+        public Quaternion HeadBind;
+        public float Height,HalfWidth,Front,Back;
+    }
+    sealed class CarryVisual
+    {
+        public SkinnedMeshRenderer Skin,Source;
+        public MeshRenderer Bag;
+        public MeshRenderer[] Original;
+    }
+    readonly Dictionary<Transform,SkinnedMeshRenderer> carryBodies=new Dictionary<Transform,SkinnedMeshRenderer>();
+    readonly Dictionary<Mesh,PortableBodyFit> carryProfiles=new Dictionary<Mesh,PortableBodyFit>();
+    readonly Dictionary<GameObject,CarryVisual> carryVisuals=new Dictionary<GameObject,CarryVisual>();
+    PortableBodyFit CarryProfile(SkinnedMeshRenderer source,Transform body)
+    {
+        var native=HumanNativeMesh(source.sharedMesh);if(carryProfiles.TryGetValue(native,out var fit))return fit;
+        var p=new GarmentPattern(native,source,body);var torso=p.Region(GarmentPattern.Torso);var chest=p.Section(p.Bone("spine_02").y,torso,.045f);var hip=p.Section(p.Bone("pelvis").y,torso,.045f);
+        int head=Array.FindIndex(source.bones,b=>b!=null&&b.name=="head");
+        fit=new PortableBodyFit{Right=p.Right,Up=p.Up,Forward=p.Forward,HeadBind=native.bindposes[head].inverse.rotation,Height=p.Height,HalfWidth=Mathf.Max(chest.x,hip.x),Front=Mathf.Max(chest.y,hip.y),Back=Mathf.Max(chest.z,hip.z)};carryProfiles.Add(native,fit);return fit;
+    }
+    void FitCarryStraps(GameObject root,Possession item,Transform body,SkinnedMeshRenderer source)
+    {
+        var form=PortableTechnology.Item(item.Kind)?.Form;if(form!=PortableForm.Pack&&form!=PortableForm.Satchel)return;
+        if(!carryVisuals.TryGetValue(root,out var visual))
+        {
+            var original=root.GetComponentsInChildren<MeshRenderer>();
+            AddCraftMesh(root,LocalScatterMeshes.BuildPortable(item,false,false),PortableMaterial(),item,root.layer);var bag=root.transform.GetChild(root.transform.childCount-1).GetComponent<MeshRenderer>();
+            var p=new GarmentPattern(HumanNativeMesh(source.sharedMesh),source,body);float h=p.Height;var region=p.Region(GarmentPattern.Torso);var pelvis=p.Bone("pelvis");var neck=p.Bone("neck_01");var shoulder=p.Bone("upperarm_l");var section=p.Section(neck.y-h*.09f,region,.045f);
+            var color=new Color(.52f,.36f,.23f,0);
+            // Shoulder loops are fitted in the same bind space as the body and
+            // deform with its native torso bones, independently of the rigid bag.
+            foreach(float side in form==PortableForm.Pack?new[]{-1f,1f}:new[]{1f})
+            {
+                float x=side*h*.105f,back=-section.z-h*.018f,front=section.y+h*.016f;
+                Vector3[] path=form==PortableForm.Pack?new[]{
+                    new Vector3(x,pelvis.y+h*.09f,back),new Vector3(x,neck.y-h*.065f,back),new Vector3(x,shoulder.y+h*.013f,-h*.025f),
+                    new Vector3(x,shoulder.y+h*.007f,h*.025f),new Vector3(x,neck.y-h*.07f,front),new Vector3(side*h*.16f,pelvis.y+h*.12f,front*.75f),new Vector3(x,pelvis.y+h*.09f,back)
+                }:new[]{
+                    new Vector3(h*.16f,pelvis.y-h*.02f,front),new Vector3(h*.07f,neck.y-h*.13f,front),new Vector3(-h*.1f,shoulder.y+h*.01f,h*.03f),
+                    new Vector3(-h*.1f,shoulder.y+h*.01f,-h*.03f),new Vector3(h*.03f,neck.y-h*.13f,back),new Vector3(h*.16f,pelvis.y-h*.02f,-h*.03f),new Vector3(h*.16f,pelvis.y-h*.02f,front)
+                };
+                p.Surface((path.Length-1)*4+1,1,(row,u)=>
+                {
+                    float t=row/4f;int segment=Mathf.Min(path.Length-2,(int)t);t-=segment;
+                    var a=path[Mathf.Max(0,segment-1)];var b=path[segment];var c=path[segment+1];var d=path[Mathf.Min(path.Length-1,segment+2)];
+                    var center=.5f*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
+                    return center+Vector3.right*((u-.5f)*h*.021f);
+                },region,color);
+            }
+            var mesh=p.Finish(item.Kind);mesh.name="Fitted carrying straps";inventoryCraftMeshes[root].Add(mesh);
+            var child=new GameObject("Fitted shoulder straps");child.layer=root.layer;child.transform.SetParent(source.transform.parent,false);var skin=child.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=source.bones;skin.rootBone=source.rootBone;skin.localBounds=source.localBounds;skin.sharedMaterial=PortableMaterial();skin.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
+            visual=new CarryVisual{Skin=skin,Source=source,Bag=bag,Original=original};carryVisuals.Add(root,visual);
+        }
+        foreach(var renderer in visual.Original)renderer.enabled=false;visual.Bag.enabled=true;visual.Skin.enabled=root.activeInHierarchy;
+        // A sibling of the native skin avoids inheriting the bag's nonuniform
+        // dimensions, which would shear straps when the wearer leans or turns.
+        var tform=visual.Skin.transform;tform.localPosition=source.transform.localPosition;tform.localRotation=source.transform.localRotation;tform.localScale=source.transform.localScale;
+    }
+    void RestoreCarryVisual(GameObject root)
+    {
+        if(!carryVisuals.TryGetValue(root,out var visual))return;
+        visual.Skin.enabled=false;visual.Bag.enabled=false;foreach(var renderer in visual.Original)renderer.enabled=true;
+    }
     void PosePortableWear(GameObject root,Possession p,Transform body,Dictionary<string,Transform> bones)
     {
         if(PaleolithicClothing.Garment(p)){PoseGarment(root,p,body);return;}
-        root.transform.rotation=body.rotation;
-        if(p.Place==PossessionPlace.Neck)
+        if(!carryBodies.TryGetValue(body,out var source)||source==null){source=GarmentBody(body);carryBodies[body]=source;}var fit=source==null?null:CarryProfile(source,body);
+        var up=(bones["spine_02"].position-bones["pelvis"].position).normalized;var right=Vector3.Cross(up,body.forward).normalized;var forward=Vector3.Cross(right,up).normalized;
+        float h=fit==null?1.7f:source.transform.TransformVector(fit.Up*fit.Height).magnitude;
+        float width=fit==null?.22f:source.transform.TransformVector(fit.Right*fit.HalfWidth).magnitude;
+        float front=fit==null?.12f:source.transform.TransformVector(fit.Forward*fit.Front).magnitude;
+        float back=fit==null?.12f:source.transform.TransformVector(fit.Forward*fit.Back).magnitude;
+        float height=(float)p.HeightM,depth=(float)p.DepthM;var waist=bones["pelvis"].position+up*h*.045f;
+        root.transform.rotation=Quaternion.LookRotation(forward,up);
+        if(p.Place==PossessionPlace.Head)
         {
-            var neck=bones.TryGetValue("neck_01",out var anchor)?anchor.position:bones["spine_02"].position+Vector3.up*.18f;
-            root.transform.position=neck-Vector3.up*.27f+body.forward*.03f;
+            if(p.Kind==PossessionKind.MetalHelmet)PoseRigidHelmetHair(root,body);
+            var turn=source==null?Quaternion.identity:bones["head"].rotation*Quaternion.Inverse(source.transform.rotation*fit.HeadBind);
+            root.transform.rotation=turn*Quaternion.LookRotation(body.forward,body.up);root.transform.position=bones["head"].position+turn*body.up*(h*.045f);
         }
+        else if(p.Place==PossessionPlace.Neck)
+        {var neck=bones.TryGetValue("neck_01",out var anchor)?anchor.position:bones["spine_02"].position+up*h*.1f;root.transform.position=neck-up*h*.16f+forward*(front*.55f);}
         else if(p.Place==PossessionPlace.SlungBack)
-        {root.transform.position=bones["spine_02"].position-body.forward*.23f-Vector3.up*(float)p.HeightM*.48f;root.transform.rotation=body.rotation*Quaternion.Euler(0,0,28);}
+        {root.transform.position=bones["spine_02"].position-forward*(back+depth*.45f+h*.012f)-up*height*.48f;root.transform.rotation=Quaternion.LookRotation(-forward,up)*Quaternion.Euler(0,0,28);}
         else if(p.Place==PossessionPlace.Back)
-            root.transform.position=bones["spine_02"].position-body.forward*(.15f+(float)p.DepthM*.5f)-Vector3.up*((float)p.HeightM*.5f+.08f);
+        {root.transform.position=bones["spine_02"].position-forward*(back+depth*.44f+h*.012f)-up*height*.5f;root.transform.rotation=Quaternion.LookRotation(-forward,up);}
         else if(p.Place==PossessionPlace.Shoulder)
-            root.transform.position=bones["spine_02"].position+body.right*.24f+body.forward*.04f-Vector3.up*.46f;
+        {root.transform.position=waist+right*(width*.88f+depth*.3f)+forward*(front*.3f)-up*height*.65f;root.transform.rotation=Quaternion.LookRotation((forward+right*.65f).normalized,up);}
         else if(p.Place==PossessionPlace.Waist)
         {
-            bool belt=PortableTechnology.Belt(p);root.transform.position=bones["spine_02"].position-Vector3.up*.3f+(belt?Vector3.zero:body.right*.21f+body.forward*.09f);
-            if(belt)root.transform.localScale=new Vector3(.43f,.05f,.28f);
+            bool belt=PortableTechnology.Belt(p);root.transform.position=belt?waist:waist+right*width*.72f+forward*(front+depth*.4f+h*.008f)-up*height*.85f;
+            if(belt)root.transform.localScale=new Vector3((width+h*.012f)*2,h*.025f,(front+back+h*.02f));
+            else root.transform.rotation=Quaternion.LookRotation((forward+right*.4f).normalized,up);
         }
         else
-        {
-            root.transform.position=bones["spine_02"].position-Vector3.up*.34f+body.forward*.13f+body.right*((p.X-1.5f)*.065f);
-            root.transform.position-=Vector3.up*(float)p.HeightM*.65f;
-        }
+        {root.transform.position=waist+forward*(front+depth*.45f+h*.008f)+right*((p.X-1.5f)*h*.045f)-up*height*.85f;}
+        if(source!=null&&(p.Place==PossessionPlace.Back||p.Place==PossessionPlace.Shoulder))FitCarryStraps(root,p,body,source);
         RefreshPortableRoot(root,p);
     }
 }

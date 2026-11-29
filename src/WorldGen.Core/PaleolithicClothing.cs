@@ -15,7 +15,12 @@ namespace WorldGen.Core
             Garment(PossessionKind.FurCoat,"Layered fur coat",PossessionPlace.Torso,3.2,.4,.5,.2,"fur coat|coat|insulated clothing"),
             Garment(PossessionKind.HideLeggings,"Hide leggings",PossessionPlace.Legs,1.1,.25,.35,.1,"leggings"),
             Garment(PossessionKind.HideFootwear,"Hide footwear",PossessionPlace.Feet,.55,.2,.25,.1,"shoes|boots|footwear|moccasins"),
-            Garment(PossessionKind.HideHood,"Hide hood",PossessionPlace.Head,.45,.2,.2,.1,"hood")
+            Garment(PossessionKind.HideHood,"Hide hood",PossessionPlace.Head,.45,.2,.2,.1,"hood"),
+            Garment(PossessionKind.WovenTunic,"Linen tunic",PossessionPlace.Torso,.6,.3,.4,.12,"linen tunic|woven tunic"),
+            Garment(PossessionKind.WovenTrousers,"Woven trousers",PossessionPlace.Legs,.65,.25,.35,.1,"trousers"),
+            Garment(PossessionKind.WoolCloak,"Wool cloak",PossessionPlace.Torso,1.8,.4,.5,.15,"wool cloak"),
+            Garment(PossessionKind.LeatherBoots,"Leather boots",PossessionPlace.Feet,.85,.2,.3,.1,"leather boots"),
+            Garment(PossessionKind.MailShirt,"Riveted mail shirt",PossessionPlace.Torso,5,.3,.4,.12,"mail|mail shirt")
         };
         static PortableRecipe Sew(string id,string name,PossessionKind output,double seconds,int hides,int bindings,bool needle=false)
             =>new PortableRecipe{Id=id,Name=name,Output=output,Primary=new[]{PossessionKind.WorkedHide},WorkSeconds=seconds,Yield=.9,
@@ -31,7 +36,7 @@ namespace WorldGen.Core
             Sew("hide-hood","Cut and lace a hide hood",PossessionKind.HideHood,1800,0,1)
         };
         public static bool Place(PossessionPlace place)=>place==PossessionPlace.Torso||place==PossessionPlace.Legs||place==PossessionPlace.Feet||place==PossessionPlace.Head;
-        public static bool Garment(Possession p)=>p!=null&&p.Kind>=PossessionKind.HideWrap&&p.Kind<=PossessionKind.HideHood;
+        public static bool Garment(Possession p)=>p!=null&&p.Kind>=PossessionKind.HideWrap&&p.Kind<=PossessionKind.HideHood||p!=null&&(p.Kind==PossessionKind.WovenTunic||p.Kind==PossessionKind.WovenTrousers||p.Kind==PossessionKind.WoolCloak||p.Kind==PossessionKind.LeatherBoots||p.Kind==PossessionKind.MailShirt);
         // Whole-body effective protection used by the existing thermal model,
         // not literal clo values. The complete outfit remains below immunity.
         public static double Insulation(PlayerInventory inventory)
@@ -40,7 +45,7 @@ namespace WorldGen.Core
             foreach(var p in inventory.Items)
             {
                 if(!Garment(p)||PortableTechnology.Wear(p)!=p.Place)continue;
-                double part=p.Kind==PossessionKind.HideWrap?.28:p.Kind==PossessionKind.HideTunic?.4:p.Kind==PossessionKind.FurCoat?.57:p.Kind==PossessionKind.HideLeggings?.16:p.Kind==PossessionKind.HideFootwear?.07:.10;
+                double part=p.Kind==PossessionKind.WovenTunic?.15:p.Kind==PossessionKind.WovenTrousers?.11:p.Kind==PossessionKind.WoolCloak?.43:p.Kind==PossessionKind.LeatherBoots?.08:p.Kind==PossessionKind.MailShirt?.04:p.Kind==PossessionKind.HideWrap?.28:p.Kind==PossessionKind.HideTunic?.4:p.Kind==PossessionKind.FurCoat?.57:p.Kind==PossessionKind.HideLeggings?.16:p.Kind==PossessionKind.HideFootwear?.07:.10;
                 protection+=part*(1-.5*D.Clamp(p.UseDamage));
             }
             return Math.Min(.9,protection);

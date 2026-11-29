@@ -4,8 +4,9 @@ using WorldGen.Core;
 
 static partial class LocalScatterMeshes
 {
-    public static Mesh BuildPortable(Possession item,bool bowString=true)
+    public static Mesh BuildPortable(Possession item,bool bowString=true,bool carryStraps=true)
     {
+        var manufactured=BuildLaterPortable(item);if(manufactured!=null)return manufactured;
         var d=PortableTechnology.Item(item.Kind);using var b=new Builder();
         Color wood=new Color(.43f,.28f,.13f,0),bone=new Color(.87f,.8f,.59f,0),cord=new Color(.58f,.45f,.25f,0),leather=new Color(.55f,.34f,.19f,0),fur=new Color(.83f,.7f,.53f,1);
         V pigment=ToolStone.Color(item.Variant,new V(.43,.43,.4));Color stone=new Color((float)pigment.X,(float)pigment.Y,(float)pigment.Z,0);
@@ -136,8 +137,8 @@ static partial class LocalScatterMeshes
                 {for(int i=0;i<5;i++){float t=i/5f,q=(i+1)/5f;Quad(new Vector3(-.37f,.9f-t*.35f,.33f+.13f*Mathf.Sin(t*1.57f)),new Vector3(.37f,.9f-t*.35f,.33f+.13f*Mathf.Sin(t*1.57f)),new Vector3(.37f,.9f-q*.35f,.33f+.13f*Mathf.Sin(q*1.57f)),new Vector3(-.37f,.9f-q*.35f,.33f+.13f*Mathf.Sin(q*1.57f)),fur);}}
                 for(int j=0;j<8;j++){float y=.14f+j*.08f;Tube(new Vector3(-.35f,y,.32f),new Vector3(-.31f,y+.025f,.35f),.008f,cord);Tube(new Vector3(.35f,y,.32f),new Vector3(.31f,y+.025f,.35f),.008f,cord);}
                 if(d.Form==PortableForm.Pack||d.Form==PortableForm.Satchel||d.Form==PortableForm.Quiver)
-                    foreach(float x in new[]{-.25f,.25f})for(int j=0;j<8;j++)
-                    {float t=j/8f,q=(j+1)/8f;Vector3 a=new Vector3(x,.84f-.65f*t,-.35f-.3f*Mathf.Sin(t*Mathf.PI)),c=new Vector3(x,.84f-.65f*q,-.35f-.3f*Mathf.Sin(q*Mathf.PI));Quad(a-Vector3.right*.055f,a+Vector3.right*.055f,c+Vector3.right*.055f,c-Vector3.right*.055f,leather);}
+                {if(carryStraps)foreach(float x in new[]{-.25f,.25f})for(int j=0;j<8;j++)
+                    {float t=j/8f,q=(j+1)/8f;Vector3 a=new Vector3(x,.84f-.65f*t,-.35f-.3f*Mathf.Sin(t*Mathf.PI)),c=new Vector3(x,.84f-.65f*q,-.35f-.3f*Mathf.Sin(q*Mathf.PI));Quad(a-Vector3.right*.055f,a+Vector3.right*.055f,c+Vector3.right*.055f,c-Vector3.right*.055f,leather);}}
                 else if(d.Form==PortableForm.Pouch)
                 {Arc(Vector3.zero,.27f,.27f,.86f,cord,.015f,24);Tube(new Vector3(.21f,.86f,.19f),new Vector3(.12f,.55f,.34f),.012f,cord);Tube(new Vector3(.23f,.86f,.18f),new Vector3(.31f,.56f,.25f),.012f,cord);}
                 else {Tube(new Vector3(-.38f,.84f,0),new Vector3(0,1.04f,0),.018f,cord);Tube(new Vector3(0,1.04f,0),new Vector3(.38f,.84f,0),.018f,cord);}

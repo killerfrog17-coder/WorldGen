@@ -5,8 +5,8 @@ namespace WorldGen.Core
     public readonly struct HumanCampStyle
     {
         public readonly CampDesign Design;public readonly CampCover Cover;public readonly bool Available,CarryPoles,StoneFootings;
-        public readonly CampWall Wall;public readonly bool FlatRoof,RoofEntry;
-        public HumanCampStyle(CampDesign design,CampCover cover,bool available,bool carryPoles,bool stoneFootings=false,CampWall wall=CampWall.Wattle,bool flatRoof=false,bool roofEntry=false){Design=design;Cover=cover;Available=available;CarryPoles=carryPoles;StoneFootings=stoneFootings;Wall=wall;FlatRoof=flatRoof;RoofEntry=roofEntry;}
+        public readonly CampWall Wall;public readonly bool FlatRoof,RoofEntry;public readonly int BuildingEra;
+        public HumanCampStyle(CampDesign design,CampCover cover,bool available,bool carryPoles,bool stoneFootings=false,CampWall wall=CampWall.Wattle,bool flatRoof=false,bool roofEntry=false,int buildingEra=0){BuildingEra=buildingEra;Design=design;Cover=cover;Available=available;CarryPoles=carryPoles;StoneFootings=stoneFootings;Wall=wall;FlatRoof=flatRoof;RoofEntry=roofEntry;}
     }
     public static class HumanCampArchitecture
     {
@@ -20,6 +20,17 @@ namespace WorldGen.Core
             bool chilly=temperature<8,hides=Has(6)&&Has(35),mats=Has(36),framed=Has(7)&&(Has(34)||Has(31));
             bool wetland=habitat.Biome==Biome.Freshwater||habitat.Biome==Biome.Peatland||habitat.FloodFractionPermille>100||district.River>.4;
             CampCover cover=chilly&&hides?CampCover.Hide:wetland&&mats?CampCover.Reed:district.Aridity<.4&&hides?CampCover.Hide:district.Canopy>.5&&district.AnnualRainMm>900&&Has(3)?CampCover.Bark:CampCover.Brush;
+            // Regional technique, available timber/stone and rainfall retain
+            // distinct traditions after metalworking; this is not a global
+            // European-building skin attached to a chronological date.
+            int era=Has(ForagerDevelopment.MedievalConstruction)?3:Has(ForagerDevelopment.IronForging)?2:Has(ForagerDevelopment.BronzeCasting)?1:0;
+            if(longStay&&era>0&&Has(ForagerDevelopment.Joinery))
+            {
+                bool arid=district.AnnualRainMm<550&&warm>16;
+                bool masonry=Has(ForagerDevelopment.Masonry)&&district.Stone>.45&&(district.Wood<.45||style>.65);
+                var laterWall=masonry?CampWall.Stone:arid&&Has(ForagerDevelopment.Mudbrick)?CampWall.MudBrick:CampWall.Daub;
+                return new HumanCampStyle(CampDesign.FreeformHouse,CampCover.Reed,true,false,masonry||era>=2,laterWall,arid, false,era);
+            }
             if(!framed)
             {
                 bool stone=district.Stone>.65&&district.Canopy<.2;

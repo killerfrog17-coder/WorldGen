@@ -63,7 +63,7 @@ static partial class LocalScatterMeshes
 
 public sealed partial class LocalTerrainExplorer
 {
-    CampWall neolithicWallChoice;bool neolithicFlatChoice,neolithicHatchChoice;
+    CampWall neolithicWallChoice;bool neolithicFlatChoice,neolithicHatchChoice;int dwellingFrameChoice;
     public void DrawNeolithicHousingChoices()
     {
         GUILayout.Label("Dwelling walls");GUILayout.BeginHorizontal();
@@ -71,11 +71,17 @@ public sealed partial class LocalTerrainExplorer
         {string label=choice==CampWall.MudBrick?"Mudbrick":choice.ToString();if(GUILayout.Toggle(neolithicWallChoice==choice,label,"Button"))neolithicWallChoice=choice;}
         GUILayout.EndHorizontal();neolithicFlatChoice=GUILayout.Toggle(neolithicFlatChoice,"Flat timber and packed-earth roof");
         if(neolithicFlatChoice)neolithicHatchChoice=GUILayout.Toggle(neolithicHatchChoice,"Roof hatch with exterior and interior ladders");else neolithicHatchChoice=false;
+        GUILayout.Label("Timber construction");GUILayout.BeginHorizontal();
+        if(GUILayout.Toggle(dwellingFrameChoice==0,"Earlier post-built","Button"))dwellingFrameChoice=0;
+        if(GUILayout.Toggle(dwellingFrameChoice==1,"Joined hall","Button"))dwellingFrameChoice=1;
+        if(GUILayout.Toggle(dwellingFrameChoice==3,"Braced frame","Button"))dwellingFrameChoice=3;
+        GUILayout.EndHorizontal();
         GUILayout.Label("Wall and roof choices require their actual building materials.");GUILayout.Space(6);
     }
     public void ApplyNeolithicHousingChoices(CampBlueprint plan)
     {
         if(plan==null||!PermanentDwellings.Design(plan.Design))return;plan.Wall=neolithicWallChoice;plan.FlatRoof=neolithicFlatChoice;plan.RoofEntry=neolithicHatchChoice&&neolithicFlatChoice;
+        if(dwellingFrameChoice>0){plan.Design=CampDesign.FreeformHouse;plan.BuildingEra=dwellingFrameChoice;plan.RoofEntry=false;if(plan.Wall==CampWall.Wattle)plan.Wall=CampWall.Daub;plan.StoneFootings=true;}
     }
     CampObject neolithicLadder;Vector3[] neolithicLadderPath;int neolithicLadderStep;
     bool NeolithicLadderBusy=>neolithicLadderPath!=null;

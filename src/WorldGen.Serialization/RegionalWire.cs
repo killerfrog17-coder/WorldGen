@@ -12,7 +12,7 @@ namespace WorldGen.Serialization
     // access once; no per-value reflection, JSON, compression or decimal conversion.
     public static class RegionalWire
     {
-        public const int Version=3;
+        public const int Version=4;
         // Process-owned temporary planet input. Reuse the existing lossless
         // same-version wire codec instead of compressing/parsing a save file
         // again for each worker after fresh generation.

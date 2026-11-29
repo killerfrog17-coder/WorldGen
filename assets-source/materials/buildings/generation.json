@@ -1,0 +1,20 @@
+{
+  "method": "Built-in image_gen",
+  "original": "C:\\Users\\kille\\.codex\\generated_images\\01a0fa13-856b-7f40-ab01-51bc91fe8f33\\exec-a5c07a03-1e45-49f9-9969-7a3feb6753ba.png",
+  "asset": "BuildingAlbedoAtlasV1.png",
+  "sha256": "cced262643c128d6c2e1dc4933a0210ae29f18dfcbb3b7a66e8c7e79a6ba2c1f",
+  "grid": [
+    3,
+    2
+  ],
+  "tags": {
+    "18": "lime plaster",
+    "19": "coursed sandstone ashlar",
+    "20": "dark oak framing",
+    "21": "sawn oak boards",
+    "22": "terracotta tiles",
+    "23": "slate roof"
+  },
+  "prompt": "Production game albedo atlas1536x1024, six seamless512square tiles in3x2grid, straightorthographic flatneutraldiffuselight. Top: agedivory limeplaster, warmgrey thin-mortar sandstoneashlar, darkoak verticaltimber. Bottom: horizontalweathered oakplanks, mutedterracotta overlappingrooftiles, greyblue split slatecourses. Approx1mpertile, earthyrealisticSkyrimlike textures, noobjects/text/gutters/perspective/directionalshadows.",
+  "extent": "Current homes use plaster/stone/timber; roof tile/slate textures reserved, not proof of an implemented roof-tile industry."
+}

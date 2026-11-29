@@ -14,7 +14,7 @@ namespace WorldGen.Presentation
         public static string Name(SettlementMarkerMode mode)=>mode==SettlementMarkerMode.CapitalsOnly?"Capitals only":mode==SettlementMarkerMode.CitiesOnly?"Cities only":mode==SettlementMarkerMode.LargeCitiesOnly?"Large cities only":mode.ToString();
         public static SettlementMarkerMode Next(SettlementMarkerMode mode)=>(SettlementMarkerMode)(((int)mode+1)%5);
         public static string Name(SettlementMarkerMode mode,bool regional)=>!regional?Name(mode):mode switch
-        {SettlementMarkerMode.CapitalsOnly=>"Main settlements",SettlementMarkerMode.All=>"All settlements",SettlementMarkerMode.CitiesOnly=>"Larger villages",SettlementMarkerMode.LargeCitiesOnly=>"Largest settlements",_=>"Off"};
+        {SettlementMarkerMode.CapitalsOnly=>"Main settlements",SettlementMarkerMode.All=>"All settlements",SettlementMarkerMode.CitiesOnly=>"Larger settlements",SettlementMarkerMode.LargeCitiesOnly=>"Largest settlements",_=>"Off"};
         // Renderer publication only, not a simulation census. Filtered arrays are
         // reused between frames, so Off/Capitals do not visit every old settlement.
         public static SettlementMarker[][] Build(PrehistoryState s,Prehistory? engine=null)
@@ -52,7 +52,7 @@ namespace WorldGen.Presentation
             if(cohort==null||cohort.Population<1||f.Cultures[cohort.Culture].Residence!=ForagerResidence.SettledVillage)
             {card.Note="This community is no longer recorded as a permanent settlement.";return card;}
             var c=ForagerAdoption.Project(f,cohort);
-            card.Facts=new[]{new AtlasFact{Label="Village population",Value=mark.Population.ToString("N0")},new AtlasFact{Label="Community",Value=f.Cultures[c.Culture].Name},
+            card.Facts=new[]{new AtlasFact{Label=mark.Population>600?"Settlement population":"Village population",Value=mark.Population.ToString("N0")},new AtlasFact{Label="Community",Value=f.Cultures[c.Culture].Name},
                 new AtlasFact{Label="Local lifeway",Value=ForagerDevelopment.Name(ForagerDevelopment.Classify(c))},new AtlasFact{Label="Language",Value=f.Languages[c.Language].Name},
                 new AtlasFact{Label="Tradition",Value=f.Beliefs[c.Belief].Name},new AtlasFact{Label="Residence",Value="Permanent homes; seasonal work trips"}};
             card.Note="The same deterministic home, community name and population are used by local village generation. A settlement does not imply a state or a capital.";return card;

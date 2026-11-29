@@ -37,7 +37,9 @@ public sealed partial class LocalTerrainExplorer
                 bool visible=item!=null&&(item.Place==PossessionPlace.RightHand||item.Place==PossessionPlace.LeftHand||PortableTechnology.Worn(item.Place));
                 if(!visible||item.Kind!=prop.Kind||item.Kind==PossessionKind.CampBundle&&item.Variant!=prop.Variant)
                 {DestroyInventoryVisual(prop.Root);actor.NpcProps.RemoveAt(i);continue;}
-                prop.Item=item;prop.Side=item.Place==PossessionPlace.LeftHand?"l":"r";prop.Back=PortableTechnology.Worn(item.Place);prop.PoseAge=double.NaN;
+                bool worn=PortableTechnology.Worn(item.Place);
+                if(prop.Back&&!worn){RestoreFoldedGarment(prop.Root);prop.Root.transform.localScale=new Vector3((float)item.WidthM,(float)item.HeightM,(float)item.DepthM);}
+                prop.Item=item;prop.Side=item.Place==PossessionPlace.LeftHand?"l":"r";prop.Back=worn;prop.PoseAge=double.NaN;
             }
             actor.GearVisualHash=signature;actor.PropRole=role;
             foreach(var item in actor.Belongings?.Items??Enumerable.Empty<Possession>())
@@ -59,8 +61,9 @@ public sealed partial class LocalTerrainExplorer
             if(role=="CarryLarge")grip=(Vector3.Lerp(actor.Bones["hand_l"].position,actor.Bones["middle_01_l"].position,.7f)+grip)*.5f;
             var normal=Vector3.Cross(middle.position-hand.position,axis).normalized;
             prop.Root.transform.rotation=normal.sqrMagnitude>.001f?Quaternion.LookRotation(normal,axis):Quaternion.FromToRotation(Vector3.up,axis);
-            float fraction=StoneCrafting.Rock(prop.Item)?.5f:WoodCrafting.Wood(prop.Item)||PortableTechnology.Item(prop.Item.Kind)?.Long==true?.35f:.18f;
+            float fraction=prop.Item.Kind==PossessionKind.WoodenShield?.5f:StoneCrafting.Rock(prop.Item)?.5f:WoodCrafting.Wood(prop.Item)||PortableTechnology.Item(prop.Item.Kind)?.Long==true?.35f:.18f;
             prop.Root.transform.position=grip-axis*(float)prop.Item.HeightM*fraction;
+            if(prop.Item.Kind==PossessionKind.WoodenShield)prop.Root.transform.position+=prop.Root.transform.forward*(float)prop.Item.DepthM*.38f;
         }
     }
 }

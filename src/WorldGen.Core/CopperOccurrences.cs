@@ -2,7 +2,7 @@ using System;
 
 namespace WorldGen.Core
 {
-    public enum CopperOccurrenceKind { None,GreenOre,NativeCopper }
+    public enum CopperOccurrenceKind { None,GreenOre,NativeCopper,TinOre,IronOre }
     public readonly struct CopperOccurrence
     {
         public readonly CopperOccurrenceKind Kind;
@@ -20,15 +20,22 @@ namespace WorldGen.Core
         // Existing tool-stone encodings occupy100..132. These two bounded
         // ranges retain the host and shape, stay within inventory's1000 limit,
         // and add multiples of3 so existing mesh shape selection is unchanged.
-        const int OreOffset=300,NativeOffset=600;
-        public static CopperOccurrenceKind Kind(int variant)=>variant>=400&&variant<433?CopperOccurrenceKind.GreenOre:variant>=700&&variant<733?CopperOccurrenceKind.NativeCopper:CopperOccurrenceKind.None;
-        public static int HostVariant(int variant)=>Kind(variant)==CopperOccurrenceKind.GreenOre?variant-OreOffset:Kind(variant)==CopperOccurrenceKind.NativeCopper?variant-NativeOffset:variant;
+        const int OreOffset=300,NativeOffset=600,TinOffset=399,IronOffset=99;
+        public static CopperOccurrenceKind Kind(int variant)=>variant>=400&&variant<433?CopperOccurrenceKind.GreenOre:variant>=700&&variant<733?CopperOccurrenceKind.NativeCopper:variant>=499&&variant<532?CopperOccurrenceKind.TinOre:variant>=199&&variant<232?CopperOccurrenceKind.IronOre:CopperOccurrenceKind.None;
+        public static int HostVariant(int variant)=>Kind(variant)==CopperOccurrenceKind.GreenOre?variant-OreOffset:Kind(variant)==CopperOccurrenceKind.NativeCopper?variant-NativeOffset:Kind(variant)==CopperOccurrenceKind.TinOre?variant-TinOffset:Kind(variant)==CopperOccurrenceKind.IronOre?variant-IronOffset:variant;
         static double Unit(ulong id,uint salt)=>Rng.Mix(unchecked((uint)id^Rng.Mix((uint)(id>>32))^salt))/4294967296d;
         public static int MarkVariant(int hostVariant,GroundProfile ground,V position,int seed,ulong naturalId,double radiusM)
         {
             if(Kind(hostVariant)!=CopperOccurrenceKind.None)return hostVariant;
             if(naturalId==0||!double.IsFinite(radiusM)||radiusM<=0)return hostVariant;
             var material=ToolStone.Material(hostVariant);var family=ToolStone.Family(hostVariant);
+            ForagerProduction.LaterMetalPotential(ground,position,seed,out double tin,out double iron);
+            int actualHost=ToolStone.Encode(material,hostVariant>=100?(hostVariant-100)%3:hostVariant%3);
+            if(family==ground.Bedrock)
+            {
+                if((family==RockFamily.Granite||family==RockFamily.Metamorphic)&&tin>.025&&Unit(naturalId,0x27dc316b)<.05+.3*tin)return actualHost+TinOffset;
+                if(iron>.08&&Unit(naturalId,0x735d28bc)<.04+.22*iron)return actualHost+IronOffset;
+            }
             // A mineral province in mixed soil does not turn an unrelated
             // granite/chert pebble into ore. Native copper uses basalt hosts;
             // green oxidized ore also occurs in carbonate/sandstone/metamorphic hosts.
@@ -55,6 +62,15 @@ namespace WorldGen.Core
         }
         public static Possession Create(ScatterInstance source)
         {
+            var laterKind=Kind(source.Variant);
+            if(source.Kind==ScatterKind.Stone&&source.Id!=0&&(laterKind==CopperOccurrenceKind.TinOre||laterKind==CopperOccurrenceKind.IronOre))
+            {
+                double body=BodyMassKg(source),grade=laterKind==CopperOccurrenceKind.TinOre?.08+.42*Unit(source.Id,0x639df81a):.25+.35*Unit(source.Id,0x42ac1897);
+                if(!double.IsFinite(body))return null;var laterItem=PortableTechnology.Create(laterKind==CopperOccurrenceKind.TinOre?PossessionKind.TinOre:PossessionKind.IronOre,source.Position);
+                laterItem.Id="rock-"+source.Id.ToString("x16");laterItem.NaturalId=source.Id;laterItem.Variant=source.Variant;laterItem.MassKg=body;laterItem.WidthM=source.WidthM;laterItem.HeightM=source.HeightM;laterItem.DepthM=source.WidthM*.86;
+                laterItem.LaterMetal=new LaterMetalPiece{TinKg=laterKind==CopperOccurrenceKind.TinOre?body*grade:0,IronKg=laterKind==CopperOccurrenceKind.IronOre?body*grade:0,Ore=true};
+                laterItem.CellsWide=Math.Max(1,(int)Math.Ceiling(laterItem.WidthM/.1));laterItem.CellsHigh=Math.Max(1,(int)Math.Ceiling(laterItem.HeightM/.1));return laterItem;
+            }
             var occurrence=Describe(source);if(!occurrence.Present)return null;
             bool native=occurrence.Kind==CopperOccurrenceKind.NativeCopper;
             var item=PortableTechnology.Create(native?PossessionKind.CopperMetal:PossessionKind.CopperOre,source.Position);

@@ -21,7 +21,7 @@ namespace WorldGen.Core
         public int Version=1,Revision;public CampDesign Design;public CampCover Cover;public CampStore Store;
         [System.Runtime.Serialization.OptionalField] public double ScreenHeightM;
         [System.Runtime.Serialization.OptionalField] public bool StoneFootings;
-        public CampWall Wall;public bool FlatRoof,RoofEntry,GateOpen;
+        public CampWall Wall;public bool FlatRoof,RoofEntry,GateOpen;public int BuildingEra;
         public double WidthM=2,DepthM=2;public List<CampPartState> Parts=new List<CampPartState>();
         [System.Runtime.Serialization.OptionalField] public double[] FloorHeights;
         public BuildingFootprint Footprint;public int LayoutSeed,DoorEdge=-1;
@@ -48,7 +48,7 @@ namespace WorldGen.Core
             var plan=new CampBlueprint{Version=2,Design=d,WidthM=width,DepthM=Round(d)?width:depth,Cover=d==CampDesign.SkinBoat?CampCover.Hide:d==CampDesign.ReedRaft?CampCover.Reed:cover,Store=store,LayoutSeed=layoutSeed};
             if(PermanentDwellings.Design(d))plan.Footprint=PermanentDwellings.MakeFootprint(plan);return plan;
         }
-        public static double Height(CampBlueprint p)=>PermanentDwellings.Design(p.Design)?PermanentDwellings.Floor(p)+(p.FlatRoof?2.2:3.1):NominalHeight(p)+Math.Max(0,p.FloorHeights?.Max()??0);
+        public static double Height(CampBlueprint p)=>PermanentDwellings.Design(p.Design)?PermanentDwellings.Floor(p)+(p.BuildingEra>0?(p.FlatRoof?LaterDwellings.Eaves(p):LaterDwellings.Peak(p)):(p.FlatRoof?2.2:3.1)):NominalHeight(p)+Math.Max(0,p.FloorHeights?.Max()??0);
         public static double FloorAt(CampBlueprint p,double x,double z)
         {
             if(PermanentDwellings.Design(p.Design))return PermanentDwellings.Floor(p);
@@ -150,6 +150,7 @@ namespace WorldGen.Core
         {
             if(item==null||item.MassKg<=0||item.UseDamage>=.8)return false;
             if(c.Kind==CampPartKind.Earthwork)return false;
+            if(p.BuildingEra>0&&c.Key.StartsWith("later-footing-",StringComparison.Ordinal))return StoneCrafting.Rock(item);
             if(c.Kind==CampPartKind.Hull)return MesolithicWaterworks.SuitableHull(p,c,item);
             if(c.Kind==CampPartKind.Floor)return item.Kind==PossessionKind.WovenMat||item.Kind==PossessionKind.ReedBundle||item.Kind==PossessionKind.DryGrass;
             if(c.Kind==CampPartKind.Wall)return p.Wall==CampWall.Wattle?CoverMaterial(p,item):NeolithicConstruction.WallMaterial(p.Wall,item);
@@ -274,6 +275,7 @@ namespace WorldGen.Core
         {
             var p=c.Blueprint;if(c.Kind!=CampKind.Blueprint){if(p!=null)throw new ArgumentException("Unexpected construction plan.");return;}
             if(p==null||(p.Version!=1&&p.Version!=2)||!double.IsFinite(p.ScreenHeightM)||p.ScreenHeightM<0||p.ScreenHeightM>2.2||!Enum.IsDefined(typeof(CampDesign),p.Design)||!Enum.IsDefined(typeof(CampCover),p.Cover)||!Enum.IsDefined(typeof(CampStore),p.Store)||p.Parts==null||p.Revision<0||c.Materials.Count>0||(c.CookingItems?.Count??0)>0)throw new ArgumentException("Invalid construction plan.");
+            if(p.BuildingEra<0||p.BuildingEra>3||p.BuildingEra>0&&!PermanentDwellings.Design(p.Design))throw new ArgumentException("Invalid dwelling building tradition.");
             if(p.StoneFootings&&!PermanentDwellings.Design(p.Design))throw new ArgumentException("Low stone footings require a dwelling outline.");
             if(!Enum.IsDefined(typeof(CampWall),p.Wall)||(!PermanentDwellings.Design(p.Design)&&(p.Wall!=CampWall.Wattle||p.FlatRoof||p.RoofEntry))||p.RoofEntry&&!p.FlatRoof)throw new ArgumentException("Invalid dwelling materials or roof access.");
             if(p.RoofEntry&&!NeolithicConstruction.TryHatch(p,out _))throw new ArgumentException("The roof hatch needs clear space within the actual outline.");

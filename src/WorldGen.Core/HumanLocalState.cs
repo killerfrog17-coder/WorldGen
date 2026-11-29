@@ -22,7 +22,7 @@ namespace WorldGen.Core
             foreach(var p in People)if(p.Person<=0||!double.IsFinite(p.Health)||p.Health<0||p.Health>100||!double.IsFinite(p.SolarDays)||p.SolarDays<0||!double.IsFinite(p.Position.Length)||p.Position.Length>0&&Math.Abs(p.Position.Length-1)>1e-5)throw new ArgumentException("Invalid local person memory.");
             foreach(var p in People){p.Inventory?.Validate();p.Nutrition?.Validate();p.Phenotype?.Validate();if(!double.IsFinite(p.NextMealSolarDay)||p.NextMealSolarDay<0)throw new ArgumentException("Invalid local meal time.");}
             foreach(var g in Groups){g.Travel?.Validate();g.Community?.Validate();if(!double.IsFinite(g.Trust)||g.Trust< -1||g.Trust>1||!double.IsFinite(g.Fear)||g.Fear<0||g.Fear>1||!double.IsFinite(g.AlarmUntilSolarDay)||!double.IsFinite(g.FireWoodKg)||g.FireWoodKg<0||g.FireWoodKg>1000||!double.IsFinite(g.SuppliesUpdatedSolarDay)||g.SuppliesUpdatedSolarDay< -1||g.FuelContributions<0)throw new ArgumentException("Invalid group relationship/supply memory.");}
-            foreach(var c in Camps){if(c.Objects==null||!double.IsFinite(c.LastSolarDay)||!double.IsFinite(c.AbandonedCalendarDay)||c.AbandonedCalendarDay< -1||!double.IsFinite(c.LastDecayCalendarDay)||c.LastDecayCalendarDay< -1||!double.IsFinite(c.Position.Length)||Math.Abs(c.Position.Length-1)>1e-5)throw new ArgumentException("Invalid visited camp.");new CampState{Objects=c.Objects}.Validate();}
+            foreach(var c in Camps){if(c.Objects==null||c.ProjectedObjectIds==null||c.ProjectedObjectIds.Any(string.IsNullOrEmpty)||c.ProjectedObjectIds.Distinct().Count()!=c.ProjectedObjectIds.Count||!double.IsFinite(c.LastSolarDay)||!double.IsFinite(c.AbandonedCalendarDay)||c.AbandonedCalendarDay< -1||!double.IsFinite(c.LastDecayCalendarDay)||c.LastDecayCalendarDay< -1||!double.IsFinite(c.Position.Length)||Math.Abs(c.Position.Length-1)>1e-5)throw new ArgumentException("Invalid visited camp.");new CampState{Objects=c.Objects}.Validate();}
         }
     }
     [Serializable] public sealed class HumanPersonMemory
@@ -40,7 +40,10 @@ namespace WorldGen.Core
         public long Site,Group;public V Position;public double LastSolarDay,AbandonedCalendarDay=-1;public bool Disturbed;
         [System.Runtime.Serialization.OptionalField] public double LastDecayCalendarDay=-1;
         public List<CampObject> Objects=new List<CampObject>();
-        public HumanCampMemory Copy(){var c=(HumanCampMemory)MemberwiseClone();c.Objects=Objects.Select(o=>o.Copy()).ToList();return c;}
+        // Only encountered city pages are recorded. An absent known object is
+        // an actual removal, so revisiting cannot regenerate its materials.
+        public List<string> ProjectedObjectIds=new List<string>();
+        public HumanCampMemory Copy(){var c=(HumanCampMemory)MemberwiseClone();c.Objects=Objects.Select(o=>o.Copy()).ToList();c.ProjectedObjectIds=new List<string>(ProjectedObjectIds);return c;}
     }
     [Serializable] public sealed class HumanGroupMemory
     {

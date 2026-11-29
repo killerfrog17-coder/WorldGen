@@ -7,6 +7,9 @@ Shader "WorldGen/PortableItem"
         _SourceCoats("Original animal coats",2DArray)=""{}
         _ItemSurfaces("Shared craft surface atlas",2D)="white"{}
         _CampThatch("Reed thatch albedo",2D)="white"{}
+        _ClothingAlbedo("Shared cloth leather and mail atlas",2D)="white"{}
+        _ClothingNormal("Shared clothing normal atlas",2D)="bump"{}
+        _BuildingAlbedo("Shared plaster stone and timber atlas",2D)="white"{}
         _HasFur("Use original coat",Float)=0 _Coat("Coat",Float)=0
         _FurRect("Torso UV rectangle",Vector)=(0,0,1,1)
         _MarkColour("Ochre marking",Color)=(.65,.24,.1,1) _MarkCoverage("Applied pigment",Float)=0
@@ -27,6 +30,9 @@ Shader "WorldGen/PortableItem"
         TEXTURE2D_ARRAY(_SourceCoats);SAMPLER(sampler_SourceCoats);
         TEXTURE2D(_ItemSurfaces);SAMPLER(sampler_ItemSurfaces);
         TEXTURE2D(_CampThatch);SAMPLER(sampler_CampThatch);
+        TEXTURE2D(_ClothingAlbedo);SAMPLER(sampler_ClothingAlbedo);
+        TEXTURE2D(_ClothingNormal);SAMPLER(sampler_ClothingNormal);
+        TEXTURE2D(_BuildingAlbedo);SAMPLER(sampler_BuildingAlbedo);
         float _SkyExposure,_HuntingClue,_WorldGenHuntingVision;float _HasFur,_Coat,_Preview,_Wearer,_FogDistance,_MarkCoverage;float4 _FurRect,_MarkColour;float _WorldGenFirstPersonHumanId;
         struct A{float4 position:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;float2 surface:TEXCOORD1;half4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID};
         struct O{float4 position:SV_POSITION;float3 world:TEXCOORD0;float3 normal:TEXCOORD1;float2 uv:TEXCOORD2;half4 color:COLOR;nointerpolation float surface:TEXCOORD3;};
@@ -54,6 +60,33 @@ Shader "WorldGen/PortableItem"
                 if(_HasFur>.5&&i.color.a>.5)color=SAMPLE_TEXTURE2D_ARRAY(_SourceCoats,sampler_SourceCoats,lerp(_FurRect.xy,_FurRect.zw,saturate(i.uv)),_Coat).rgb;
                 if(_MarkCoverage>.5)color=lerp(color,_MarkColour.rgb,.8*step(.34,frac(i.uv.y*3)));
                 half3 n=normalize(i.normal)*IS_FRONT_VFACE(face,1,-1);
+                [branch] if(i.surface>17.5&&i.surface<23.5)
+                {
+                    float index=round(i.surface)-18;float2 cell=float2(fmod(index,3),1-floor(index/3));
+                    float2 atlasuv=(cell+lerp(.018,.982,frac(i.uv)))/float2(3,2);
+                    color=SAMPLE_TEXTURE2D_GRAD(_BuildingAlbedo,sampler_BuildingAlbedo,atlasuv,ddx(i.uv)/float2(3,2),ddy(i.uv)/float2(3,2)).rgb*(.65+.45*i.color.rgb);
+                }
+                bool clothing=i.surface>10.5&&i.surface<16.5;
+                bool iron=i.surface>15.5&&i.surface<17.5;
+                [branch] if(clothing)
+                {
+                    float index=round(i.surface)-11;
+                    float2 cell=float2(fmod(index,3),1-floor(index/3));
+                    float2 localuv=frac(i.uv*4);
+                    float2 atlasuv=(cell+lerp(.018,.982,localuv))/float2(3,2);
+                    float2 gx=ddx(i.uv)*4/float2(3,2),gy=ddy(i.uv)*4/float2(3,2);
+                    color=SAMPLE_TEXTURE2D_GRAD(_ClothingAlbedo,sampler_ClothingAlbedo,atlasuv,gx,gy).rgb*(.55+.65*i.color.rgb);
+                    half3 detail=UnpackNormal(SAMPLE_TEXTURE2D_GRAD(_ClothingNormal,sampler_ClothingNormal,atlasuv,gx,gy));
+                    detail.xy*=iron?.55:.22;
+                    detail=normalize(detail);
+                    // Cotangent frame from the sewn surface UVs: shared skinned
+                    // garments need no per-actor tangent or material allocation.
+                    float3 dp1=ddx(i.world),dp2=ddy(i.world);float2 du1=ddx(i.uv),du2=ddy(i.uv);
+                    float3 p2=cross(dp2,n),p1=cross(n,dp1);
+                    float3 tangent=p2*du1.x+p1*du2.x,bitangent=p2*du1.y+p1*du2.y;
+                    float inv=inversesqrt(max(1e-12,max(dot(tangent,tangent),dot(bitangent,bitangent))));
+                    n=normalize(tangent*(detail.x*inv)+bitangent*(detail.y*inv)+n*detail.z);
+                }
                 if(_Preview>.5){half light=.45+.5*saturate(dot(n,normalize(float3(-.5,.8,-.6))));if(copper)light+=.28*pow(saturate(dot(n,normalize(float3(-.3,.5,-1)))),12);return half4(color*light,1);}
                 InputData input=(InputData)0;input.positionWS=i.world;input.normalWS=n;input.viewDirectionWS=GetWorldSpaceNormalizeViewDir(i.world);
                 input.shadowCoord=TransformWorldToShadowCoord(i.world);input.bakedGI=VegetationAmbient(float4(.12,.14,.17,1)).rgb;input.shadowMask=1;
@@ -64,6 +97,8 @@ Shader "WorldGen/PortableItem"
                 // no generated per-item normal/mask textures or reflection maps.
                 material.smoothness=slot<.5?.28:slot<1.5?.16:slot<2.5?.05:slot<3.5?.1:slot<4.5?.14:slot<5.5?.24:.04;
                 if(copper){material.metallic=.8;material.smoothness=.38;}
+                if(clothing)material.smoothness=i.surface>13.5&&i.surface<14.5?.23:.07;
+                if(iron){material.metallic=.85;material.smoothness=.32;}
                 if(_HasFur>.5&&i.color.a>.5)material.smoothness=.04;
                 color=WorldGenCanopyPbr(UniversalFragmentPBR(input,material).rgb,material.albedo,input.bakedGI,1,WorldGenCanopyShadow(1,i.world))+SecondaryCelestialLight(n,material.albedo);
                 color=color*_SkyExposure+CampDiffuseLight(i.world,n,material.albedo);

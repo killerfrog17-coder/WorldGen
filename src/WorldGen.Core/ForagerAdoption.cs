@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 namespace WorldGen.Core
@@ -73,11 +74,11 @@ namespace WorldGen.Core
             =>Math.Abs(from-to)<1e-9?AdoptionCurve.Fixed(to):new AdoptionCurve{Start=year+delay,End=year+delay+Math.Max(1,duration),From=from,To=D.Clamp(to),Shape=shape};
         // Only inventions, new contact or a substantial change of practical
         // context create curves. There is no scheduled integration of percentages.
-        public static ForagerAdoptionPlan Review(int seed,ForagerState f,ForagerCohort c,ForagerDistrict d,ForagerEnvironment e,ForagerCulture culture,int elapsed,double[] teachers,out ulong inventions)
+        public static ForagerAdoptionPlan Review(int seed,ForagerState f,ForagerCohort c,ForagerDistrict d,ForagerEnvironment e,ForagerCulture culture,int elapsed,double[] teachers,out List<int> inventions)
         {
             double year=f.Seconds/(double)SimulationTime.Year;var current=Project(f,c);var old=f.Adoption[c.District]??Seed(c);
             double learningCapacity=ForagerSociality.Capacity(f,c,false),symbolicPotential=ForagerSociality.Capacity(f,c,true);
-            ForagerAdoptionPlan next=null;ForagerAdoptionPlan Touch()=>next??(next=new ForagerAdoptionPlan{Knowledge=(AdoptionCurve[])old.Knowledge.Clone(),Access=(AdoptionCurve[])old.Access.Clone(),Use=(AdoptionCurve[])old.Use.Clone()});inventions=0;
+            ForagerAdoptionPlan next=null;ForagerAdoptionPlan Touch()=>next??(next=new ForagerAdoptionPlan{Knowledge=(AdoptionCurve[])old.Knowledge.Clone(),Access=(AdoptionCurve[])old.Access.Clone(),Use=(AdoptionCurve[])old.Use.Clone()});inventions=null;
             for(int k=0;k<ForagerTechnology.Count;k++)
             {
                 var t=ForagerTechnology.All[k];double known=current.Knowledge[k],access=Access(current,k),use=current.Use[k];
@@ -95,7 +96,7 @@ namespace WorldGen.Core
                     // Start from the current share; one newly trained tribe is
                     // acquired over the opening of the curve, not a region jump.
                     Touch().Knowledge[k]=Spread(year,known,1,duration,k==0||k==2||k==3?AdoptionShape.EarlySpread:AdoptionShape.SocialSpread);
-                    if(c.FirstKnownYear[k]<0)c.FirstKnownYear[k]=(int)year;if(invented)inventions|=1UL<<k;
+                    if(c.FirstKnownYear[k]<0)c.FirstKnownYear[k]=(int)year;if(invented)(inventions??(inventions=new List<int>())).Add(k);
                 }
                 var knowing=next?.Knowledge[k]??old.Knowledge[k];if(knowing.To<=0)continue;
                 double practicalTarget=D.Clamp(materials*2.5),useTarget=D.Clamp(demand*(.65+.7*culture.TechniquePreference[k])*materials);

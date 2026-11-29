@@ -1,8 +1,14 @@
 using WorldGen.Core;
 using WorldGen.Serialization;
 using WorldGen.Presentation;
+if(args.Contains("--later-crafting-only")){LaterCraftingTests.Run();return;}
 if(args.Contains("--weather-season-surface")){WeatherSeasonSurfaceTests.Run();return;}
 if(args.Contains("--terrain-surface-consistency")){TerrainSurfaceConsistencyTests.Run(args[1],args[2]);return;}
+if(args.Contains("--later-scout")){LaterWorldScout.Run(args[1],args[2]);return;}
+if(args.Contains("--later-development-only")){ForagerDevelopmentTests.Run();return;}
+if(args.Contains("--urban-projection-only")){int n=0;UrbanProjectionTests.Run((ok,why)=>{if(!ok)throw new Exception(why);n++;});Console.WriteLine("PASS "+n+" stable urban projection checks");return;}
+if(args.Contains("--urban-projection")){UrbanProjectionTests.Run(args[1],args[2]);return;}
+if(args.Contains("--later-housing-only")){LaterDwellingTests.Run();return;}
 if(args.Contains("--copper-only")){int n=0;CopperWorkingTests.Run((ok,why)=>{if(!ok)throw new Exception(why);n++;});Console.WriteLine("PASS "+n+" finite copper, charcoal and casting checks");return;}
 if(args.Contains("--neolithic-housing-only")){NeolithicConstructionTests.Run();int n=0;LivestockPenTests.Run((ok,why)=>{if(!ok)throw new Exception(why);n++;});Console.WriteLine("PASS "+n+" material-backed pen checks");return;}
 if(args.Contains("--livestock-only")){int n=0;ManagedLivestockTests.Run((ok,why)=>{if(!ok)throw new Exception(why);n++;});Console.WriteLine("PASS "+n+" managed livestock care, reproduction and identity checks");return;}

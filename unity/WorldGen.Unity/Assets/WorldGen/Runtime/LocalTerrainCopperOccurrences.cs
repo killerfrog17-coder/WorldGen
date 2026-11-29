@@ -34,6 +34,8 @@ static partial class LocalScatterMeshes
     {
         var kind=CopperOccurrences.Kind(variant);if(kind==CopperOccurrenceKind.None)return original;
         float seam=CopperSeam(variant,point);
+        if(kind==CopperOccurrenceKind.TinOre)return Color.Lerp(original,new Color(.16f,.12f,.08f,original.a),seam*.8f);
+        if(kind==CopperOccurrenceKind.IronOre)return Color.Lerp(original,new Color(.54f,.17f,.055f,original.a),seam*.8f);
         var mineral=kind==CopperOccurrenceKind.NativeCopper&&seam>.7f?new Color(2.1f,.95f,.4f,original.a):new Color(.12f,1.55f,.64f,original.a);
         return Color.Lerp(original,mineral,seam*.88f);
     }

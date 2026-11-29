@@ -17,7 +17,11 @@ static partial class LocalScatterMeshes
             bool done=CampBlueprints.Done(plan,c);if(!preview&&done!=completed)continue;
             if(omitHide&&(c.Kind==CampPartKind.Cover||c.Kind==CampPartKind.Wall&&plan.Wall==CampWall.Wattle)&&plan.Cover==CampCover.Hide)continue;
             int start=b.V.Count;int surface=1;var points=c.Points.Select(P).ToArray();float weather=(float)(CampBlueprints.State(plan,c)?.Weathering??0);
-            if(c.Kind==CampPartKind.Hull)
+            if(plan.BuildingEra>0)
+            {
+                surface=BuildLaterSurface(b,plan,c,points);
+            }
+            else if(c.Kind==CampPartKind.Hull)
             {
                 surface=2;var hull=MesolithicWaterworks.HullQuads(plan).Select(P).ToArray();
                 for(int face=0;face+3<hull.Length;face+=4)Quad(hull[face],hull[face+1],hull[face+2],hull[face+3],new Color(.56f,.4f,.25f,0));

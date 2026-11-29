@@ -10,7 +10,7 @@ static class ForagerMechanismTests
         Check(originalShare==splitShare,"Resource allocation is invariant to arbitrary record partitions");
         Check(Claim(100,.1)<Claim(100,.8)&&Claim(0,.8)==0,"Real dietary participation affects claims; absent people make none");
         Check(ForagerEcology.ResourceClaim(40,.6,true)+ForagerEcology.ResourceClaim(60,.6,true)>ForagerEcology.ResourceClaim(100,.6,true),"The diagnosed legacy subdivision subsidy remains reproducible for old checkpoints, not silently changed");
-        Check(ForagerTechnology.Count==58&&ForagerTechnology.ValidGraph(),"Expanded toolkit graph is acyclic, with stable original item IDs");
+        Check(ForagerTechnology.Count==89&&ForagerTechnology.ValidGraph(),"Expanded toolkit graph is acyclic, with stable original item IDs");
         Check(!ForagerTechnology.All[17].Prerequisites.Contains(16),"A bow is not incorrectly gated on a pressure-flaked stone arrowhead");
         var dugout=new double[ForagerTechnology.Count];dugout[3]=dugout[5]=dugout[38]=1;
         Check(ForagerTechnology.Prerequisites(dugout,30)==1,"A dugout-making pathway is not incorrectly forced through a raft or hide-container tradition");
@@ -20,8 +20,11 @@ static class ForagerMechanismTests
         var experiment=c.Copy();experiment.Adults=40;experiment.Children=0;experiment.Elders=0;Array.Fill(experiment.Knowledge,.9);Array.Fill(experiment.Skill,.9);experiment.Knowledge[17]=experiment.Skill[17]=experiment.Use[17]=0;
         experiment.FirstKnownYear=Enumerable.Repeat(-1,ForagerTechnology.Count).ToArray();
         var experimentEnvironment=ForagerEcology.At(42,d,0);
-        ulong learned=ForagerTechnology.Advance(42,experiment,d,experimentEnvironment,culture,5,5,null,1e9);
-        Check((learned&(1UL<<17))!=0&&experiment.Skill[17]>0,"An observed invention introduces actual trained makers rather than only knowledge with no possible teacher");
+        var learned=ForagerTechnology.Advance(42,experiment,d,experimentEnvironment,culture,5,5,null,1e9);
+        Check(learned?.Contains(17)==true&&experiment.Skill[17]>0,"An observed invention introduces actual trained makers rather than only knowledge with no possible teacher");
+        var lateExperiment=c.Copy();lateExperiment.Knowledge[ForagerDevelopment.ScholarlyLearning]=lateExperiment.Skill[ForagerDevelopment.ScholarlyLearning]=0;
+        var lateLearned=ForagerTechnology.Advance(42,lateExperiment,d,experimentEnvironment,culture,5,5,null,1e9);
+        Check(lateLearned?.Contains(ForagerDevelopment.ScholarlyLearning)==true&&!lateLearned.Contains(ForagerDevelopment.ScholarlyLearning-64),"An invention above ID63 retains its exact ID without aliasing an earlier technique");
         experiment.FirstKnownYear[17]=5;
         for(int year=10;year<=1500;year+=5)ForagerTechnology.Advance(42,experiment,d,experimentEnvironment,culture,5,year,null,0);
         Check(experiment.Skill[17]>.35,"A useful new practice can become self-sustaining after temporary experimentation support ends");

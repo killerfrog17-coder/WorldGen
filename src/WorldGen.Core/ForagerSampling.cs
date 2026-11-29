@@ -73,6 +73,9 @@ namespace WorldGen.Core
                 ForagerProduction.Use(c,ForagerDevelopment.HerdManagement)*ForagerProduction.Use(c,ForagerDevelopment.BreedingStock)*D.Clamp(d.HerdOpportunity*2));
             double support=.5*D.Clamp(d.Productivity/900d)+.25*D.Clamp(c.FoodSecurity)+.25*managed;
             double tradition=Rng.Value(seed,"settled-community-size",c.Id);
+            var stage=ForagerDevelopment.Classify(c);
+            if(stage>=ForagerDevelopmentStage.BronzeAge&&managed>.45&&support>.55&&c.FoodSecurity>.7&&c.Connectivity>.15)
+                return (stage==ForagerDevelopmentStage.Medieval?12000:stage==ForagerDevelopmentStage.IronAge?6000:2500)*(.75+.5*tradition)*(.65+.35*support);
             double typical=D.Clamp((35+165*managed*support+25*c.Connectivity*culture.ChildcareCooperation)*(.8+.4*tradition),35,250);
             if(managed>.55&&support>.65&&c.Connectivity>.3&&Rng.Value(seed,"settled-major-community",c.Id)>.965)typical=300+50*tradition;
             return typical;
@@ -81,19 +84,37 @@ namespace WorldGen.Core
         {
             int people=(int)Math.Min(int.MaxValue,Math.Max(0,Math.Floor(population)));
             if(people<12)return 0;
+            if(target>600)
+            {
+                int major=people>=2000?Math.Max(1,(int)Math.Round(people*.2/target)):0;
+                return major+Math.Max(1,(int)Math.Round((people-(major>0?(int)Math.Floor(people*.2):0))/150d));
+            }
             int maximum=target>250?600:250;
             return Math.Max((people+maximum-1)/maximum,Math.Min(Math.Max(1,people/35),Math.Max(1,(int)Math.Round(people/target))));
         }
-        public static int SettledCommunityPeople(int seed,int cohort,double population,int count,int ordinal)
+        static int SettledMajorCount(double population,int count,double target)
+            =>target>600&&population>=2000&&count>1?Math.Min(Math.Max(1,count/4),Math.Max(1,(int)Math.Round(population*.2/target))):0;
+        public static int SettledCommunityPeople(int seed,int cohort,double population,int count,int ordinal,double target=0)
         {
             if(count<=0||ordinal<0||ordinal>=count)return 0;
-            int people=(int)Math.Min(int.MaxValue,Math.Max(0,Math.Floor(population)));double mean=people/(double)count;
+            int people=(int)Math.Min(int.MaxValue,Math.Max(0,Math.Floor(population)));
+            int major=SettledMajorCount(population,count,target);
+            if(major>0)
+            {
+                // A finite urban share is concentrated into major centres;
+                // the remaining population still lives in rural communities.
+                double share=.12+.08*Rng.Value(seed,"settled-urban-share",cohort);
+                int urban=(int)Math.Floor(people*share),localCount=ordinal<major?major:count-major,at=ordinal<major?ordinal:ordinal-major,total=ordinal<major?urban:people-urban;
+                long UrbanBoundary(int i)=>i==localCount?total:(long)total*i/localCount;
+                return (int)(UrbanBoundary(at+1)-UrbanBoundary(at));
+            }
+            double mean=people/(double)count;
             double maximum=mean>250?600:250;
             double amplitude=Math.Max(0,Math.Min(mean*.35,Math.Min((mean-35)*.49,(maximum-mean)*.49)));
             int Boundary(int i)=>i==0?0:i==count?people:(int)Math.Floor(mean*i+amplitude*(Rng.Value(seed,"settled-household-boundary",unchecked(cohort*104729+i*7919))*2-1));
             // Jitter cumulative boundaries, not independent population draws:
             // adjacent communities partition one finite regional population.
-            return Math.Max(0,Math.Min(600,Boundary(ordinal+1)-Boundary(ordinal)));
+            return Math.Max(0,Boundary(ordinal+1)-Boundary(ordinal));
         }
         static int SettledHomeCapacity(double radiusKm)=>Math.Max(1,(int)Math.Floor(radiusKm*radiusKm/9)+1);
         static SmallIsland SettledHomeIsland(World world,int cell)
@@ -135,6 +156,14 @@ namespace WorldGen.Core
         // These are demographic candidates, not authoritative spawned NPCs.
         // A host retains people/camp edits once instantiated. Identifiers use
         // ancestry and birth cohorts, never request order, date or frame RNG.
+        // Population-only admission never constructs local people or houses.
+        public int ForagerCommunityPeople(PrehistoryState s,ForagerCohort c,int ordinal,int count=0)
+        {
+            if(count<=0)count=ForagerBandCount(s,c);if(count<=0||ordinal<0||ordinal>=count)return 0;
+            double population=ForagerDemography.Present(s.Foragers,c);var culture=s.Foragers.Cultures[c.Culture];
+            return culture.Residence==ForagerResidence.SettledVillage?SettledCommunityPeople(World.Recipe.Seed,c.Id,population,count,ordinal,SettledCommunityTarget(World.Recipe.Seed,s.Foragers.Districts[c.District],ForagerAdoption.Project(s.Foragers,c),culture)):
+                Math.Max(12,(int)Math.Round(population/count));
+        }
         public int ForagerBandCount(PrehistoryState s,ForagerCohort c)
         {
             double population=ForagerDemography.Present(s.Foragers,c);
@@ -241,7 +270,7 @@ namespace WorldGen.Core
                 var c=ForagerAdoption.Project(f,source);int count=ForagerBandCount(s,c);double population=ForagerDemography.Present(f,c);
                 foreach(var home in SettledHomes(f,c,count))
                     yield return new SettlementSite{Band=ForagerBandId(c.Id,home.ordinal),Cohort=c.Id,Ordinal=home.ordinal,Cell=home.cell,Position=home.position,
-                        Population=SettledCommunityPeople(World.Recipe.Seed,c.Id,population,count,home.ordinal),Name=ForagerHomeName(f,c,home.ordinal)};
+                        Population=SettledCommunityPeople(World.Recipe.Seed,c.Id,population,count,home.ordinal,SettledCommunityTarget(World.Recipe.Seed,f.Districts[c.District],c,f.Cultures[c.Culture])),Name=ForagerHomeName(f,c,home.ordinal)};
             }
         }
         // Quantized V.Dot plus acos has a ~200m numerical floor at Earth
@@ -283,7 +312,7 @@ namespace WorldGen.Core
             double angle=Rng.Value(World.Recipe.Seed,"band-home-bearing",key)*Math.PI*2;
             return(ForagerOffset(cells[cell].Position,distance,angle),cell);
         }
-        public ForagerBandSample ForagerBand(PrehistoryState s,int cohortId,int ordinal=0)
+        public ForagerBandSample ForagerBand(PrehistoryState s,int cohortId,int ordinal=0,IEnumerable<int> householdSlots=null)
         {
             if(!Foraging(s)||ordinal<0)return null;var f=s.Foragers;var c=ForagerResident(f,cohortId);
             if(c==null)return null;c=ForagerAdoption.Project(f,c);int count=ForagerBandCount(s,c);if(ordinal>=count)return null;
@@ -299,9 +328,9 @@ namespace WorldGen.Core
             for(int k=0;k<band.Techniques.Length;k++)band.Techniques[k]=tribalRank<c.Knowledge[k];
             bool[] visited=new bool[band.Techniques.Length];bool Can(int k){if(visited[k])return band.Techniques[k];visited[k]=true;var t=ForagerTechnology.All[k];return band.Techniques[k]=band.Techniques[k]&&t.Prerequisites.All(Can)&&(t.AlternativePaths.Length==0||t.AlternativePaths.Any(path=>path.All(Can)));}
             for(int k=0;k<band.Techniques.Length;k++)Can(k);
-            band.Members=ForagerHouseholds(f,c,band,years,key);
+            band.Members=ForagerHouseholds(f,c,band,years,key,householdSlots);
             var adults=band.Members.Where(p=>p.AgeYears>=18&&p.AgeYears<60).ToArray();
-            if(adults.Length>0)for(int k=0;k<band.Techniques.Length;k++)if(band.Techniques[k]&&!band.Members.Any(p=>p.Skills[k]>=.35)){var teacher=adults[(int)(Rng.Value(World.Recipe.Seed,"band-specialist-"+k,key)*adults.Length)];teacher.Skills[k]=.7;teacher.Knowledge[k]=.9;}
+            if(band.People<=600&&adults.Length>0)for(int k=0;k<band.Techniques.Length;k++)if(band.Techniques[k]&&!band.Members.Any(p=>p.Skills[k]>=.35)){var teacher=adults[(int)(Rng.Value(World.Recipe.Seed,"band-specialist-"+k,key)*adults.Length)];teacher.Skills[k]=.7;teacher.Knowledge[k]=.9;}
             int homeCell=ForagerBandHome(f,c,ordinal).cell;
             var environment=ForagerEcology.At(World.Recipe.Seed,d,years,World.ElevationM[homeCell]);
             var production=ForagerEcology.Livelihood(d,environment,f.Lineages[c.Lineage],c,f.Cultures[c.Culture],f.Resources[d.Id],true);
@@ -331,7 +360,7 @@ namespace WorldGen.Core
             var f=s.Foragers;var d=f.Districts[c.District];var culture=f.Cultures[c.Culture];double years=f.Seconds/(double)SimulationTime.Year;
             int key=unchecked(c.Id*104729+ordinal*7919);long id=ForagerBandId(c.Id,ordinal);var home=preparedHome??ForagerBandHome(f,c,ordinal);
             double population=ForagerDemography.Present(f,c);
-            int people=culture.Residence==ForagerResidence.SettledVillage?SettledCommunityPeople(World.Recipe.Seed,c.Id,population,count,ordinal):Math.Max(12,(int)Math.Round(population/count));
+            int people=culture.Residence==ForagerResidence.SettledVillage?SettledCommunityPeople(World.Recipe.Seed,c.Id,population,count,ordinal,SettledCommunityTarget(World.Recipe.Seed,d,c,culture)):Math.Max(12,(int)Math.Round(population/count));
             double range=Math.Sqrt(Math.Max(20,d.AreaKm2*c.Occupation/count)/Math.PI);
             double moveRank=Rng.Value(World.Recipe.Seed,"community-mobility",key);
             double moves=culture.Residence==ForagerResidence.AquaticResidence?2:culture.Residence==ForagerResidence.CollectorCamps?3+3*d.Seasonality[0]:culture.Residence==ForagerResidence.SeasonalBaseCamps?3+4*d.Seasonality[0]:
@@ -341,7 +370,7 @@ namespace WorldGen.Core
             if(culture.Residence==ForagerResidence.SettledVillage)moves=0;
             var band=new ForagerBandSample{Id=id,Cohort=c.Id,District=d.Id,Lineage=c.Lineage,Culture=c.Culture,Language=c.Language,Belief=c.Belief,PeopleIdentity=c.Identity,Home=home.position,People=people,
                 Name=ForagerHomeName(f,c,ordinal),
-                HomeRangeKm=range,MoveFrequencyPerYear=moves,
+                HouseholdSlotCount=Math.Max(2,(int)Math.Ceiling(people/5d)),HomeRangeKm=range,MoveFrequencyPerYear=moves,
                 Aggregation=D.Clamp(.2+.35*(d.Coast+d.River)+.25*c.Connectivity),FoodSecurity=c.FoodSecurity,Hospitality=culture.GuestAccess,Residence=culture.Residence,Techniques=new bool[ForagerTechnology.Count]};
             band.SeasonalCamps=ForagerSeasonalCamps(s,c,band,home.cell,key);
             int camps=band.SeasonalCamps.Length;double season=((years-59/365d+Rng.Value(World.Recipe.Seed,"camp-calendar-phase",c.Id)*.08)%1+1)%1*camps;int current=(int)season,next=(current+1)%camps;
@@ -383,7 +412,7 @@ namespace WorldGen.Core
             }
             return result;
         }
-        ForagerPersonSample[] ForagerHouseholds(ForagerState f,ForagerCohort c,ForagerBandSample band,double years,int key)
+        ForagerPersonSample[] ForagerHouseholds(ForagerState f,ForagerCohort c,ForagerBandSample band,double years,int key,IEnumerable<int> householdSlots)
         {
             var languageAccess=new Dictionary<int,double>();
             void LanguageAccess(int language,double value)
@@ -402,16 +431,19 @@ namespace WorldGen.Core
                 foreach(var speech in other.Speech)LanguageAccess(speech.Id,contact.Bilingualism*(1-.75*contact.Hostility)*speech.Share);
             }
             var languageOpportunities=languageAccess.OrderBy(p=>p.Key).ToArray();
-            var records=new Dictionary<long,ForagerPersonRecord>();int now=(int)Math.Floor(years);int familyCount=Math.Max(2,(int)Math.Ceiling(band.People/5.0));
+            var records=new Dictionary<long,ForagerPersonRecord>();var recordSlots=new Dictionary<long,int>();int activeFamily=0,now=(int)Math.Floor(years);int familyCount=band.HouseholdSlotCount;
+            bool paged=band.People>600;
+            if(paged&&householdSlots==null)householdSlots=Enumerable.Range(0,Math.Min(48,familyCount));
             ForagerPersonRecord Record(long id,int birth,bool female,long household,bool adultFounder=false,long mother=-1,long father=-1)
             {
                 if(records.TryGetValue(id,out var existing))return existing;
                 double born=birth+Rng.Value(World.Recipe.Seed,"individual-birthday",unchecked((int)id));
                 var record=new ForagerPersonRecord{Id=id,Household=household,Female=female,Mother=mother,Father=father,BirthYear=born,DeathYear=born+ForagerLifeHistory.Lifetime(World.Recipe.Seed,id,adultFounder)};
-                records[id]=record;return record;
+                records[id]=record;recordSlots[id]=activeFamily;return record;
             }
-            for(int family=0;family<familyCount;family++)
+            foreach(int family in householdSlots==null?Enumerable.Range(0,familyCount):householdSlots.Where(i=>i>=0&&i<familyCount).Distinct().OrderBy(i=>i))
             {
+                activeFamily=family;
                 int phase=(int)(Rng.Value(World.Recipe.Seed,"household-generation-phase",key^family*7919)*28);
                 for(int generation=(now-phase-100)/28-1;generation<=(now-phase)/28;generation++)
                 {
@@ -433,7 +465,8 @@ namespace WorldGen.Core
                 }
             }
             var alive=records.Values.Where(p=>p.BirthYear<=years&&p.DeathYear>years).ToArray();
-            var households=alive.GroupBy(p=>p.Household).Where(g=>g.Any(p=>years-p.BirthYear>=18)).OrderBy(g=>Rng.Value(World.Recipe.Seed,"household-resident-rank",unchecked((int)g.Key^(int)(g.Key>>32)))).Take(familyCount).ToArray();
+            var eligible=alive.GroupBy(p=>p.Household).Where(g=>g.Any(p=>years-p.BirthYear>=18)).OrderBy(g=>Rng.Value(World.Recipe.Seed,"household-resident-rank",unchecked((int)g.Key^(int)(g.Key>>32))));
+            var households=(paged?eligible.GroupBy(g=>recordSlots[g.First().Id]).Select(g=>g.First()):eligible.Take(familyCount)).ToArray();
             var selected=households.SelectMany(g=>g).ToList();
             // Children whose parents have died can live with another household;
             // never leave a generated camp consisting solely of orphan children.
@@ -442,7 +475,9 @@ namespace WorldGen.Core
                 var orphaned=alive.GroupBy(p=>p.Household).Where(g=>!g.Any(p=>years-p.BirthYear>=18));
                 foreach(var group in orphaned)
                 {
-                    long guardian=households[(int)(Rng.Value(World.Recipe.Seed,"foster-household",(int)group.Key)*households.Length)].Key;
+                    var available=paged?households.Where(h=>recordSlots[h.First().Id]==recordSlots[group.First().Id]).ToArray():households;
+                    if(available.Length==0)continue;
+                    long guardian=available[(int)(Rng.Value(World.Recipe.Seed,"foster-household",(int)group.Key)*available.Length)].Key;
                     foreach(var child in group){child.Household=guardian;selected.Add(child);}
                 }
             }
@@ -452,7 +487,7 @@ namespace WorldGen.Core
             ForagerPersonSample Person(ForagerPersonRecord record)
             {
                 long id=record.Id;double age=years-record.BirthYear;
-                var person=new ForagerPersonSample{Id=id,Household=record.Household,Mother=record.Mother,Father=record.Father,Partner=age>=18?record.Partner:-1,Female=record.Female,AgeYears=age,BirthYear=record.BirthYear,DeathYear=record.DeathYear,
+                var person=new ForagerPersonSample{Id=id,Household=record.Household,HouseholdSlot=recordSlots[id],Mother=record.Mother,Father=record.Father,Partner=age>=18?record.Partner:-1,Female=record.Female,AgeYears=age,BirthYear=record.BirthYear,DeathYear=record.DeathYear,
                     Name=LanguageGenerator.Capitalize(LanguageGenerator.WordWithRootSeed(f.Languages[band.Language].Sounds,"person",unchecked((int)id)).Text),
                     Role=age<5?"Young child":age<13?"Child and learner":age<19?"Apprentice forager":age>58?"Experienced elder":"Adult forager",Appearance=new double[8],Knowledge=new double[ForagerTechnology.Count],Skills=new double[ForagerTechnology.Count]};
                 var languages=new List<ForagerLanguageKnowledge>{new ForagerLanguageKnowledge{Language=band.Language,Native=true,Fluency=D.Clamp((age-.7)/5)}};
@@ -510,11 +545,11 @@ namespace WorldGen.Core
                     for(int ordinal=0;ordinal<count;ordinal++)
                     {
                         if(homes!=null)homes.MoveNext();
-                        if(admit!=null&&!admit(ForagerBandId(c.Id,ordinal)))continue;
+                        if(admit!=null&&!admit(ForagerBandId(c.Id,ordinal))&&ForagerCommunityPeople(s,c,ordinal,count)<=600)continue;
                         var home=homes!=null?(homes.Current.position,homes.Current.cell):ForagerBandHome(s.Foragers,c,ordinal);
                         double range=Math.Sqrt(Math.Max(20,d.AreaKm2*c.Occupation/count)/Math.PI);
                         if(World.Recipe.RadiusKm*ForagerSpatialAngle(position,home.position)>radiusKm+Math.Max(10,range*1.4)+8.05)continue;
-                        var layout=ForagerBandLayout(s,c,ordinal,count,home);double distance=World.Recipe.RadiusKm*ForagerSpatialAngle(position,layout.Position);
+                        var layout=ForagerBandLayout(s,ForagerAdoption.Project(s.Foragers,c),ordinal,count,home);double distance=World.Recipe.RadiusKm*ForagerSpatialAngle(position,layout.Position);
                         if(!members||distance<=radiusKm)result.Add((c.Id,ordinal,distance,layout));
                     }
                 }

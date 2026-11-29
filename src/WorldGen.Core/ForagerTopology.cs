@@ -39,6 +39,8 @@ namespace WorldGen.Core
                     d.Clay+=weight*D.Clamp(soil.Clay/.35)*D.Clamp(soil.DepthM/.25);
                     ForagerProduction.CopperPotential(soil,cells[cell].Position,World.Recipe.Seed,out double nativeCopper,out double copperOre);
                     d.NativeCopper=Math.Max(d.NativeCopper,nativeCopper);d.CopperOre=Math.Max(d.CopperOre,copperOre);
+                    ForagerProduction.LaterMetalPotential(soil,cells[cell].Position,World.Recipe.Seed,out double tinOre,out double ironOre);
+                    d.TinOre=Math.Max(d.TinOre,tinOre);d.IronOre=Math.Max(d.IronOre,ironOre);
                     double canopy=AnimalEcotypes.Canopy(h)/1000.0,aridity=h.AridityMilli/1000.0;
                     d.Productivity+=weight*h.ProductivityGCM2Year;d.WinterC+=weight*h.ColdTenthsC/10.0;d.SummerC+=weight*h.WarmTenthsC/10.0;d.MeanC+=weight*h.MeanTenthsC/10.0;
                     d.Aridity+=weight*aridity;d.GrowingDays+=weight*h.GrowingDays;d.Canopy+=weight*canopy;d.Coast+=weight*coast;d.River+=weight*river;d.Relief+=weight*h.ReliefM;

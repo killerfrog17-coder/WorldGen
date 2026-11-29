@@ -1,0 +1,94 @@
+using System.Text.Json;
+using WorldGen.Core;
+using WorldGen.Serialization;
+
+static class UrbanProjectionTests
+{
+    public static void Run(Action<bool,string> check)
+    {
+        var district=new ForagerDistrict{Productivity=900,CropSuitability=Enumerable.Repeat(.8,6).ToArray(),HerdOpportunity=.8};
+        var cohort=new ForagerCohort{Id=7,FoodSecurity=.95,Connectivity=.8,Use=Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray()};
+        var culture=new ForagerCulture{Residence=ForagerResidence.SettledVillage,ChildcareCooperation=.8};
+        double target=Prehistory.SettledCommunityTarget(42,district,cohort,culture);
+        check(target>600,"A supported medieval production package can concentrate population into towns and cities.");
+        foreach(double population in new[]{20000.75,100000.25,1000000.5})
+        {
+            int count=Prehistory.SettledCommunityCount(population,target);
+            var people=Enumerable.Range(0,count).Select(i=>Prehistory.SettledCommunityPeople(42,cohort.Id,population,count,i,target)).ToArray();
+            check(people.Sum()==(int)Math.Floor(population)&&people.All(p=>p>=0),"City and rural communities partition one finite regional population at "+population+" people.");
+            check(people.Any(p=>p>600)&&people.Any(p=>p>=35&&p<=250)&&people.Where(p=>p>600).Sum()<=population*.2,"Major centres coexist with a rural majority rather than replacing every village.");
+        }
+        cohort.FoodSecurity=.3;
+        check(Prehistory.SettledCommunityTarget(42,district,cohort,culture)<=350,"Advanced craft knowledge does not bypass insecure regional food support.");
+
+        var site=new HumanCampSite{Id=91,Design=CampDesign.TimberOvalHouse,Cover=CampCover.Reed,Wall=CampWall.Wattle,PermanentBase=true,ShelterAvailable=true,ShelterWidth=4.8,ShelterDepth=6};
+        ForagerBandSample Page(params int[] slots)=>new ForagerBandSample{Id=71,People=10000,HouseholdSlotCount=2000,Residence=ForagerResidence.SettledVillage,Techniques=Enumerable.Repeat(true,ForagerTechnology.Count).ToArray(),Members=slots.Select(i=>new ForagerPersonSample{Id=1000+i,Household=10000+i,HouseholdSlot=i,AgeYears=30}).ToArray()};
+        var a=Page(30,31,32,999);var b=Page(31,32,33,1500);
+        check((HumanCampLayout.HouseholdOffset(a,10031,site,42)-HumanCampLayout.HouseholdOffset(b,10031,site,42)).Length<1e-12,"A shared household keeps the same street position when nearby admissions change.");
+        double radius=HumanCampLayout.SettlementRadius(a,site,42);
+        site.SettlementRadiusM=radius;
+        check(Enumerable.Range(0,a.HouseholdSlotCount).All(i=>HumanCampLayout.HouseholdSlotOffset(a,i,site,42).Length<radius),"The computed city radius bounds every housing slot without depending on admitted members.");
+        var lotPositions=Enumerable.Range(0,a.HouseholdSlotCount).Select(i=>HumanCampLayout.HouseholdSlotOffset(a,i,site,42)).ToArray();
+        check(lotPositions.All(p=>p.Length>24),"The inner three-by-three lots remain available for a public square and hall.");
+        check(Enumerable.Range(0,40).All(i=>lotPositions.All(p=>(p-HumanCampLayout.HearthOffset(a,i,site,42)).Length>=7)),"City hearths occupy street intersections at least seven metres from every house centre.");
+        var nearPlan=HumanCampLayout.HouseholdPlan(site,new[]{a.Members.First(p=>p.HouseholdSlot==31)},42);var farPlan=HumanCampLayout.HouseholdSlotPlan(a,31,site,42);
+        check(WorldJson.Write(nearPlan)==WorldJson.Write(farPlan),"Near household construction and distant slot projection use the same complete plan and footprint.");
+        var grown=Page();grown.HouseholdSlotCount=5000;grown.People=25000;
+        check(Enumerable.Range(0,120).All(i=>(HumanCampLayout.HouseholdSlotOffset(a,i,site,42)-HumanCampLayout.HouseholdSlotOffset(grown,i,site,42)).Length<1e-12),"Existing streets and households do not move as regional population expands.");
+        foreach(var observer in new[]{new V(),HumanCampLayout.HouseholdSlotOffset(a,830,site,42),new V(10000,0,10000)})foreach(double range in new[]{0d,24,85,220})
+        {
+            var expected=Enumerable.Range(0,a.HouseholdSlotCount).Where(i=>(HumanCampLayout.HouseholdSlotOffset(a,i,site,42)-observer).Length<=range).OrderBy(i=>i).ToArray();
+            var actual=HumanCampLayout.HouseholdSlotsNear(a,site,42,observer,range).OrderBy(i=>i).ToArray();
+            check(actual.SequenceEqual(expected),"The bounded inverse street query matches actual nearby lots at radius "+range+"m.");
+        }
+        var group=new HumanGroupSituation{Band=a,Camp=site,Phase=HumanCampPhase.Occupied,LocalHour=12};
+        var first=HumanCampLayout.Create(group,a,new V(1,0,0),6371000,42,supplyMaterials:false).ToDictionary(o=>o.Id);
+        var second=HumanCampLayout.Create(group,b,new V(1,0,0),6371000,42,supplyMaterials:false).ToDictionary(o=>o.Id);
+        var shared=first.Keys.Intersect(second.Keys).ToArray();
+        check(shared.Length>4&&shared.All(id=>(first[id].Position-second[id].Position).Length<1e-12&&first[id].Heading==second[id].Heading),"Shared house, hearth and workplace identities retain their exact positions and headings across pages.");
+        check(first.Keys.Any(id=>id.EndsWith("hearth-10"))&&second.Keys.Any(id=>id.EndsWith("hearth-10")),"Communal hearth identity uses the absolute household court rather than page order.");
+        var memory=new HumanLocalState{Camps=new List<HumanCampMemory>{new HumanCampMemory{Site=91,Group=71,Position=new V(1,0,0),ProjectedObjectIds=new List<string>{"removed-house-31"}}}};
+        var decoded=WorldJson.Read<HumanLocalState>(WorldJson.Write(memory));decoded.Validate();
+        var copy=decoded.Copy();copy.Camps[0].ProjectedObjectIds.Add("other");
+        check(decoded.Camps[0].ProjectedObjectIds.SequenceEqual(new[]{"removed-house-31"})&&memory.Camps[0].ProjectedObjectIds.Count==1,"Current save/load and copies retain visited-page removal tombstones independently.");
+    }
+
+    // The input supplies real accepted world geometry and current regional
+    // people/language data. Only a private copied regional fixture is enriched.
+    public static void Run(string input,string output)
+    {
+        Directory.CreateDirectory(output);var checks=new List<string>();
+        void Check(bool ok,string message){if(!ok)throw new Exception(message);checks.Add("PASS "+message);}
+        Run(Check);var world=WorldFile.ReadFile(input);
+        if(!Prehistory.Foraging(world.Prehistory))throw new Exception("Urban sampling checks require a current regional-history fixture.");
+        var state=world.Prehistory.Copy();var f=state.Foragers;world.Prehistory=state;
+        var source=f.Cohorts.Where(c=>c.Population>=1&&f.Districts[c.District].Cells.Length>0).OrderByDescending(c=>f.Districts[c.District].AreaKm2).First();
+        var cohort=source;ForagerDemography.SetPopulation(cohort,100000);cohort.FoodSecurity=.95;cohort.Connectivity=.8;
+        cohort.Knowledge=Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray();cohort.Skill=Enumerable.Repeat(.25,ForagerTechnology.Count).ToArray();cohort.Use=Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray();
+        f.PopulationAt[cohort.District]=f.Seconds;f.Districts=(ForagerDistrict[])f.Districts.Clone();var d=f.Districts[cohort.District]=f.Districts[cohort.District].Copy();
+        d.Productivity=900;d.CropSuitability=Enumerable.Repeat(.8,6).ToArray();d.HerdOpportunity=.8;
+        f.Cultures[cohort.Culture].Residence=ForagerResidence.SettledVillage;
+        f.Adoption[cohort.District]=new ForagerAdoptionPlan{Knowledge=Enumerable.Range(0,ForagerTechnology.Count).Select(_=>AdoptionCurve.Fixed(1)).ToArray(),Access=Enumerable.Range(0,ForagerTechnology.Count).Select(_=>AdoptionCurve.Fixed(1)).ToArray(),Use=Enumerable.Range(0,ForagerTechnology.Count).Select(_=>AdoptionCurve.Fixed(1)).ToArray()};
+        var history=new Prehistory(world);string hash=state.ComputeHash();
+        var a=history.ForagerBand(state,cohort.Id,0,Enumerable.Range(0,12));var b=history.ForagerBand(state,cohort.Id,0,Enumerable.Range(6,12));
+        Check(a.People>600&&a.HouseholdSlotCount>48,"The fixture projects an actual city footprint while admitting only selected household slots.");
+        Check(a.Members.Select(p=>p.HouseholdSlot).Distinct().Count()<=12&&b.Members.Select(p=>p.HouseholdSlot).Distinct().Count()<=12,"Explicit city pages materialize only their requested family slots.");
+        var overlapA=a.Members.Where(p=>p.HouseholdSlot>=6&&p.HouseholdSlot<12).OrderBy(p=>p.Id).ToArray();
+        var overlapB=b.Members.Where(p=>p.HouseholdSlot>=6&&p.HouseholdSlot<12).OrderBy(p=>p.Id).ToArray();
+        Check(overlapA.Length>0&&WorldJson.Write(overlapA)==WorldJson.Write(overlapB),"Overlapping city pages preserve exact person identities, names, family links, appearance and skills.");
+        var clock=new HumanLifeClock(f.Seconds,0,60,1,1);var life=new HumanLocalLife(world,history);var group=life.Group(state,clock,cohort.Id,0);
+        foreach(double hour in new[]{2d,8,13,20})
+        {
+            group.LocalHour=hour;
+            Check(overlapA.Take(8).All(person=>WorldJson.Write(life.Activity(group,a,person,clock))==WorldJson.Write(life.Activity(group,b,overlapB.First(p=>p.Id==person.Id),clock))),"Local court routines, companions and destinations remain identical across overlapping pages at hour "+hour+".");
+        }
+        var defaultPage=history.ForagerBand(state,cohort.Id);
+        Check(defaultPage.Members.Select(p=>p.HouseholdSlot).Distinct().Count()<=48,"The ordinary city sampling API cannot materialize every city household by accident.");
+        var admitted=history.ForagerBandFootprintsNear(state,a.Home,2,_=>false);
+        Check(admitted.Any(p=>p.Id==a.Id&&p.People>600),"A major city remains locally present when rural scale-thinning rejects every small community.");
+        Check(state.ComputeHash()==hash,"Local city, household and person projection does not alter authoritative regional history.");
+        File.WriteAllLines(Path.Combine(output,"urban-projection-checks.txt"),checks);
+        File.WriteAllText(Path.Combine(output,"urban-projection.json"),JsonSerializer.Serialize(new{checks=checks.Count,cityPopulation=a.People,householdSlots=a.HouseholdSlotCount,pagePeople=a.Members.Length,overlapPeople=overlapA.Length},new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine("Urban projection PASS: "+checks.Count+" checks.");
+    }
+}

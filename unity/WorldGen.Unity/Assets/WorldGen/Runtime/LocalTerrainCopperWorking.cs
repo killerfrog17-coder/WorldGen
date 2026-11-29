@@ -6,14 +6,14 @@ using WorldGen.Core;
 
 public sealed partial class LocalTerrainExplorer
 {
-    CampObject copperCareCamp;WorldToolWork copperCareWork;double copperCareProcessed;
+    CampObject copperCareCamp;WorldToolWork copperCareWork;double copperCareProcessed;PossessionKind? copperCareForgeKind;
     int copperSurveyCursor;
     sealed class CopperScene {public GameObject Root,Parent;public int Signature;}
     readonly Dictionary<string,CopperScene> copperScenes=new Dictionary<string,CopperScene>();
     bool CopperReach(CampObject c)=>c!=null&&Camp.Objects.Contains(c)&&PlayerCampSpace(c)&&(c.Position-Position).Length*frame.RadiusM<4;
     Possession[] CopperAvailable()=>CraftAccessible().Where(p=>!Inventory.Crafts.Any(j=>PortableCrafting.Affects(j,p.Id))).ToArray();
     Possession CopperDigTool()=>CopperAvailable().FirstOrDefault(p=>p.Kind==PossessionKind.DiggingStick&&ItemUseRules.Condition(p)>0);
-    Possession CopperPipe()=>CopperAvailable().FirstOrDefault(p=>p.Kind==PossessionKind.ReedBundle&&p.HeightM>=.35&&p.MassKg>=.03);
+    Possession CopperPipe()=>CopperAvailable().FirstOrDefault(p=>p.Kind==PossessionKind.LeatherBellows&&ItemUseRules.Condition(p)>0)??CopperAvailable().FirstOrDefault(p=>p.Kind==PossessionKind.ReedBundle&&p.HeightM>=.35&&p.MassKg>=.03);
     Possession CopperGear(CampObject c,PossessionKind kind)=>c?.Copper?.Gear?.FirstOrDefault(p=>p.Kind==kind);
     bool CopperLiveIgnition(CampObject c)=>c.Burning&&c.FuelKg>0||c.EmberSeconds>0&&c.AshKg>.001||CopperAvailable().Any(PortableFire.Burning);
     void OwnCopperGear(CampObject c,Possession item)
@@ -30,6 +30,7 @@ public sealed partial class LocalTerrainExplorer
         double old=actual.MassKg,take=Math.Min(kg,old);var portion=actual.Copy();portion.Id="copper-stock-"+Guid.NewGuid().ToString("N");portion.ContainerId="";
         Foraging.Resize(portion,take);Foraging.Resize(actual,old-take);
         if(actual.Copper!=null){portion.Copper.CopperKg=actual.Copper.CopperKg*take/old;actual.Copper.CopperKg*=actual.MassKg/old;}
+        if(actual.LaterMetal!=null){portion.LaterMetal.Scale(take/old);actual.LaterMetal.Scale(actual.MassKg/old);}
         RefreshChangedPossession(actual);return portion;
     }
     bool CopperHave(Func<Possession,bool> accepts,double kg)=>CopperAvailable().Where(accepts).Sum(p=>p.MassKg)+1e-8>=kg;
@@ -96,9 +97,10 @@ public sealed partial class LocalTerrainExplorer
         if(kind==PossessionKind.Charcoal)accepted=CopperWorking.LoadCharcoal(s,request);
         else if(kind==PossessionKind.CopperMetal&&source.Copper!=null)accepted=CopperWorking.LoadMetal(s,request,CurrentWeather.TemperatureC);
         else if(kind==PossessionKind.CrushedCopperOre&&source.Copper!=null)accepted=CopperWorking.LoadOre(s,request,source.Copper.CopperKg*request/source.MassKg,source.Copper.Crushed,CurrentWeather.TemperatureC);
+        else if(source.LaterMetal!=null)accepted=LaterMetallurgy.Load(s,source,request,CurrentWeather.TemperatureC);
         if(accepted<=0){InventoryFeedback("There is no room for that charge.");return;}
         double old=source.MassKg,left=Math.Max(0,old-accepted);
-        if(left<.00001){Inventory.Items.Remove(source);RemoveDroppedBody(source.Id);}else{Foraging.Resize(source,left);if(source.Copper!=null)source.Copper.CopperKg*=left/old;}
+        if(left<.00001){Inventory.Items.Remove(source);RemoveDroppedBody(source.Id);}else{Foraging.Resize(source,left);if(source.Copper!=null)source.Copper.CopperKg*=left/old;if(source.LaterMetal!=null)source.LaterMetal.Scale(left/old);}
         RefreshChangedPossession(source);campUpdateAt=0;InventoryFeedback("Deposited "+accepted.ToString("0.###")+" kg into the finite charge.");
     }
     void CoverCopperCharge(CampObject c)
@@ -119,23 +121,27 @@ public sealed partial class LocalTerrainExplorer
         if(!c.Copper.Burning||c.Copper.CharcoalKg<=0)return "Ignite a real charcoal charge first.";
         if(!CopperCrafting.NozzleReady(CopperGear(c,PossessionKind.FiredTuyere)))return "Install a dry, fired clay nozzle.";
         if(CopperPipe()==null)return "Hold a real reed stem bundle to use as the blowpipe.";
+        if(c.Copper.Later?.IronOreKg>0&&CopperPipe()?.Kind!=PossessionKind.LeatherBellows)return "Bring actual wood and leather bellows for the iron bloomery charge.";
         if(product.HasValue&&(!CopperCrafting.CrucibleReady(CopperGear(c,PossessionKind.FiredCrucible))||!CopperCrafting.MoldReady(CopperGear(c,PossessionKind.StoneCastingMold),product.Value)))return "Install a dry fired crucible and a dry stone mold with the matching cavity before the combined pour.";
         if(product.HasValue&&c.Copper.MoldCopperKg>0)return "Remove the previous casting first.";
         return "";
     }
-    void BeginCopperBlowing(CampObject c,CopperProduct? pour=null)
+    void BeginCopperBlowing(CampObject c,CopperProduct? pour=null,PossessionKind? forge=null)
     {
         string why=CopperBlowReason(c,pour);if(why.Length>0){InventoryFeedback(why);return;}
         AdvanceCopperWorkshop(c);var pipe=CopperPipe();if(Inventory.Find(pipe.Id)==null&&!MovePossession(pipe.Id,PossessionPlace.Ground))return;
-        BeginWorldToolWork(pipe,pour.HasValue?"Blowing the charcoal charge and pouring "+(pour==CopperProduct.Awl?"an awl":"a flat axe head"):"Blowing a reed pipe through the clay nozzle",3600,()=>
+        if(forge.HasValue){why=LaterForgeReason(c,forge.Value);if(why.Length>0){InventoryFeedback(why);return;}LaterMetallurgy.BeginForge(c.Copper,forge.Value);}
+        double work=forge.HasValue?LaterMetallurgy.ForgeWork(forge.Value)+2400:3600;
+        BeginWorldToolWork(pipe,forge.HasValue?"Working the bellows and hot forging "+PortableTechnology.Item(forge.Value)?.Name:pour.HasValue?"Blowing the charcoal charge and pouring "+(pour==CopperProduct.Awl?"an awl":"a flat axe head"):"Working the furnace air through the clay nozzle",work,()=>
         {
             AdvanceCopperWorkshop(c,true);if(pour.HasValue)PourCopper(c,pour.Value);
+            if(forge.HasValue){var output=LaterMetallurgy.TakeForge(c.Copper,c.Position);if(output!=null)GiveCopperOutput(c,output);else InventoryFeedback("Continue the actual hot work: the charge needs enough reduced metal, heat and forging time.");}
             StopCopperCare(c);InventoryFeedback(pour.HasValue?"The blowing and pour attempt is complete; let the actual casting cool.":"Air work stopped; the finite fuel and charge retain their actual heat.");
         },()=>{AdvanceCopperWorkshop(c,true);StopCopperCare(c);});
-        if(worldToolWork==null)return;copperCareCamp=c;copperCareWork=worldToolWork;copperCareProcessed=0;c.Copper.AirUntilCampSeconds=Camp.SimulatedSeconds+.5;campMenu=null;CaptureMouse();
+        if(worldToolWork==null)return;copperCareCamp=c;copperCareWork=worldToolWork;copperCareProcessed=0;copperCareForgeKind=forge;c.Copper.AirRate=pipe.Kind==PossessionKind.LeatherBellows?.9:.8;c.Copper.AirUntilCampSeconds=Camp.SimulatedSeconds+.5;campMenu=null;CaptureMouse();
     }
     void StopCopperCare(CampObject c)
-    {if(c?.Copper!=null)c.Copper.AirUntilCampSeconds=Camp.SimulatedSeconds;if(copperCareCamp==c){copperCareCamp=null;copperCareWork=null;copperCareProcessed=0;}}
+    {if(c?.Copper!=null)c.Copper.AirUntilCampSeconds=Camp.SimulatedSeconds;if(copperCareCamp==c){copperCareCamp=null;copperCareWork=null;copperCareProcessed=0;copperCareForgeKind=null;}}
     void PourCopper(CampObject c,CopperProduct product)
     {
         if(!CopperReach(c)||c.Copper==null)return;var mold=CopperGear(c,PossessionKind.StoneCastingMold);var crucible=CopperGear(c,PossessionKind.FiredCrucible);
@@ -214,15 +220,15 @@ public sealed partial class LocalTerrainExplorer
         if(active&&nozzle)
         {
             double nominal=Math.Min(copperCareWork.Required-copperCareProcessed,Math.Max(elapsed,Math.Max(0,Math.Min(copperCareWork.Done,copperCareWork.Required)-copperCareProcessed)));
-            CopperWorking.Advance(s,nominal,ambient,s.AirRate,s.Covered,crucible,true);copperCareProcessed+=nominal;
-            if(elapsed>nominal)CopperWorking.Advance(s,elapsed-nominal,ambient,0,s.Covered,crucible,nozzle);
+            LaterMetallurgy.Advance(s,nominal,ambient,s.AirRate,s.Covered,crucible,true,copperCareForgeKind.HasValue&&LaterForgeTools());copperCareProcessed+=nominal;
+            if(elapsed>nominal)LaterMetallurgy.Advance(s,elapsed-nominal,ambient,0,s.Covered,crucible,nozzle);
             s.AirUntilCampSeconds=now+.5;
         }
         else
         {
             double air=Math.Min(elapsed,Math.Max(0,s.AirUntilCampSeconds-s.LastCampSeconds));
-            if(air>0)CopperWorking.Advance(s,air,ambient,s.AirRate,s.Covered,crucible,nozzle);
-            if(elapsed>air)CopperWorking.Advance(s,elapsed-air,ambient,0,s.Covered,crucible,nozzle);
+            if(air>0)LaterMetallurgy.Advance(s,air,ambient,s.AirRate,s.Covered,crucible,nozzle);
+            if(elapsed>air)LaterMetallurgy.Advance(s,elapsed-air,ambient,0,s.Covered,crucible,nozzle);
         }
         AdvanceCopperCharcoal(s,elapsed,ambient);s.LastCampSeconds=now;
     }
@@ -281,6 +287,7 @@ public sealed partial class LocalTerrainExplorer
         if(s.Charcoal!=null)GUILayout.Label("Charcoal batch: "+Math.Round(s.Charcoal.ProcessSeconds/21600*100)+"% | "+Math.Max(0,s.Charcoal.CharcoalProducedKg-s.Charcoal.CollectedKg).ToString("0.###")+" kg charcoal | "+s.Charcoal.TemperatureC.ToString("0")+" C");
         Button("Collect cooled bulk charcoal",permission.Length>0?permission:s.Charcoal==null||s.Charcoal.CharcoalProducedKg<=s.Charcoal.CollectedKg?"No produced charcoal remains.":s.Charcoal.TemperatureC>80?"The charcoal is still hot.":"",()=>TakeCopperCharcoal(c));
         Button("Empty cooled ore residue",permission.Length>0?permission:s.TemperatureC>80||s.MetalKg>=.001||s.MoldCopperKg>0?"Recover and cool the metal first.":"",()=>{if(CopperWorking.EmptyResidue(s)){InventoryFeedback("The spent residue is emptied; its copper loss stays recorded.");campUpdateAt=0;}});
+        DrawLaterCampActions(c,allowed);
     }
     void RetireCopperScene(CopperScene scene)
     {

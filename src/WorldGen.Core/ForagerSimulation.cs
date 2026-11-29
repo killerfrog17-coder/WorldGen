@@ -86,7 +86,7 @@ namespace WorldGen.Core
             }
             var materials=f.Cohorts.Where(c=>c.Population>=1).Select(c=>c.District).Distinct().ToDictionary(id=>id,id=>Enumerable.Range(0,ForagerTechnology.Count).Select(k=>ForagerTechnology.Materials(f.Districts[id],environment[id],k)).ToArray());
             var active=f.Cohorts.Where(c=>c.Population>=1).ToArray();
-            var changes=new (ulong inventions,ulong gained,ulong lost)[active.Length];
+            var changes=new (List<int> inventions,List<int> gained,List<int> lost)[active.Length];
             int workers=active.Length>=1024?Math.Min(4,Environment.ProcessorCount):1;
             void Work(int worker)
             {
@@ -95,13 +95,13 @@ namespace WorldGen.Core
                 {
                     var c=active[index];if((c.Id&63)==0)token.ThrowIfCancellationRequested();Array.Copy(c.Skill,previous,previous.Length);
                     communication.TryGetValue(c.Id,out var access);double comprehension=access.weight>0?access.score/access.weight:1;
-                    ulong inventions=ForagerTechnology.Advance(World.Recipe.Seed,c,f.Districts[c.District],environment[c.District],f.Cultures[c.Culture],elapsed,year,c.TeachingFrom,c.TeachingAdults,c.ContactTeaching,f.Languages[c.Language].TechnicalRegister,ForagerSociality.Capacity(f,c,false),ForagerSociality.Capacity(f,c,true),materials[c.District],comprehension,f.Version=="foragers-4"||f.Version==ForagerState.RegionalVersion,f.Version==ForagerState.RegionalVersion),gained=0,lost=0;
+                    var inventions=ForagerTechnology.Advance(World.Recipe.Seed,c,f.Districts[c.District],environment[c.District],f.Cultures[c.Culture],elapsed,year,c.TeachingFrom,c.TeachingAdults,c.ContactTeaching,f.Languages[c.Language].TechnicalRegister,ForagerSociality.Capacity(f,c,false),ForagerSociality.Capacity(f,c,true),materials[c.District],comprehension,f.Version=="foragers-4"||f.Version==ForagerState.RegionalVersion,f.Version==ForagerState.RegionalVersion);List<int> gained=null,lost=null;
                     for(int k=0;k<previous.Length;k++)
                     {
                         if(c.Knowledge[k]>=.2&&c.FirstKnownYear[k]<0)c.FirstKnownYear[k]=year;
                         if(c.Skill[k]>=.5&&c.FirstSkilledYear[k]<0)c.FirstSkilledYear[k]=year;
-                        if(previous[k]<.5&&c.Skill[k]>=.5)gained|=1UL<<k;
-                        if(previous[k]>=.25&&c.Skill[k]<.25){c.LastLossYear[k]=year;lost|=1UL<<k;}
+                        if(previous[k]<.5&&c.Skill[k]>=.5)(gained??(gained=new List<int>())).Add(k);
+                        if(previous[k]>=.25&&c.Skill[k]<.25){c.LastLossYear[k]=year;(lost??(lost=new List<int>())).Add(k);}
                     }
                     changes[index]=(inventions,gained,lost);
                 }
@@ -115,9 +115,9 @@ namespace WorldGen.Core
                 var c=active[index];var change=changes[index];
                 for(int k=0;k<ForagerTechnology.Count;k++)
                 {
-                    if((change.inventions&(1UL<<k))!=0)RecordForagerDiscovery(f,k,c,year);
-                    if((change.gained&(1UL<<k))!=0)AddForagerEvent(f,ForagerEventKind.Innovation,year,c,ForagerTechnology.All[k].Name+" is becoming a trained local practice.");
-                    if((change.lost&(1UL<<k))!=0)AddForagerEvent(f,ForagerEventKind.KnowledgeLoss,year,c,"Trained practice in "+ForagerTechnology.All[k].Name.ToLowerInvariant()+" has become scarce.");
+                    if(change.inventions?.Contains(k)==true)RecordForagerDiscovery(f,k,c,year);
+                    if(change.gained?.Contains(k)==true)AddForagerEvent(f,ForagerEventKind.Innovation,year,c,ForagerTechnology.All[k].Name+" is becoming a trained local practice.");
+                    if(change.lost?.Contains(k)==true)AddForagerEvent(f,ForagerEventKind.KnowledgeLoss,year,c,"Trained practice in "+ForagerTechnology.All[k].Name.ToLowerInvariant()+" has become scarce.");
                 }
             }
         }

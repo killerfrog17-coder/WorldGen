@@ -303,7 +303,8 @@ public sealed partial class LocalTerrainExplorer
                 {
                     root.transform.rotation=body.rotation*Quaternion.Euler(35,0,0);
                 }
-                root.transform.position=grip-root.transform.up*(float)item.HeightM*(StoneCrafting.Rock(item)||item.Kind==PossessionKind.Bow?.5f:WoodCrafting.Wood(item)||PortableTechnology.Item(item.Kind)?.Long==true?.35f:.18f);
+                root.transform.position=grip-root.transform.up*(float)item.HeightM*(item.Kind==PossessionKind.WoodenShield?.5f:StoneCrafting.Rock(item)||item.Kind==PossessionKind.Bow?.5f:WoodCrafting.Wood(item)||PortableTechnology.Item(item.Kind)?.Long==true?.35f:.18f);
+                if(item.Kind==PossessionKind.WoodenShield)root.transform.position+=root.transform.forward*(float)item.DepthM*.38f;
                 if(item.Kind==PossessionKind.Bow)UpdateBowString(root,item);
             }
         }

@@ -30,6 +30,20 @@ namespace WorldGen.Core
             ore=D.Clamp(occurrence*host*(.35+.65*soil.Weathering));
             nativeCopper=D.Clamp(occurrence*soil.RockWeight((int)RockFamily.Basalt)*.65);
         }
+        public static void LaterMetalPotential(GroundProfile soil,V point,int seed,out double tinOre,out double ironOre)
+        {
+            // Tin is confined to sparse mineral provinces with granitic or
+            // metamorphic source rock. Weathered alluvium can retain placers;
+            // an arbitrary clay bed or basalt is not a cassiterite deposit.
+            double tinProvince=D.Clamp((.5+.5*SphereNoise.Sample(point,seed^0x63a27,37)-.68)/.2);
+            double tinHost=D.Clamp((soil.RockWeight((int)RockFamily.Granite)+.65*soil.RockWeight((int)RockFamily.Metamorphic)-.25)/.65);
+            double placer=soil.Deposit==ParentDeposit.Alluvium?D.Clamp(soil.Gravel+soil.Sand)*soil.Weathering:0;
+            tinOre=D.Clamp(tinProvince*tinHost*(.35+.45*soil.Weathering+.2*placer));
+            double ironProvince=D.Clamp((.5+.5*SphereNoise.Sample(point,seed^0x4d183,29)-.4)/.35);
+            double ironHost=.85*soil.RockWeight((int)RockFamily.Basalt)+.65*soil.RockWeight((int)RockFamily.Metamorphic)+.45*soil.RockWeight((int)RockFamily.Sandstone)+.4*soil.RockWeight((int)RockFamily.Mudstone);
+            double bog=D.Clamp((soil.Organic-.08)/.2)*D.Clamp((.45-soil.Drainage)/.4)*D.Clamp(soil.Iron*3)*ironProvince;
+            ironOre=D.Clamp(Math.Max(ironProvince*ironHost*(.3+.7*D.Clamp(soil.Iron*2)),bog));
+        }
         public static double CropOpportunity(ForagerDistrict d,ForagerEnvironment e)
         {
             double fit=0;foreach(double value in d.CropSuitability)fit=Math.Max(fit,value);
@@ -48,12 +62,15 @@ namespace WorldGen.Core
             double storage=Math.Max(Use(c,23),Use(c,32));
             // Net food after seed reserve/processing and animal maintenance.
             // Comparative person-support/km2 priors, not measured crop yields.
-            double cropReturn=.8*cultivation*selected*(.55+.45*storage);
+            double improvements=1+.2*Use(c,ForagerDevelopment.ArdPloughs)*Use(c,ForagerDevelopment.AnimalTraction)+.3*Use(c,ForagerDevelopment.IronAgriculture)+.3*Use(c,ForagerDevelopment.CropRotation)+.2*Math.Max(Use(c,ForagerDevelopment.WaterMills),Use(c,ForagerDevelopment.WindMills));
+            double cropReturn=.8*cultivation*selected*(.55+.45*storage)*improvements;
             double herdReturn=.24*herding*breeding*(.55+.45*storage);
             return new ForagerManagedProduction(cultivation,herding,cropReturn,herdReturn,D.Clamp(.45*cultivation+.2*herding,0,.65));
         }
         public static double Materials(ForagerDistrict d,ForagerEnvironment e,int k)
         {
+            double wood=D.Clamp(d.Wood*2),clay=D.Clamp(d.Clay*3),fiber=D.Clamp(d.Fiber*2),stone=D.Clamp(d.Stone*1.5);
+            double copper=D.Clamp(Math.Max(d.NativeCopper,d.CopperOre)*4),tin=D.Clamp(d.TinOre*5),iron=D.Clamp(d.IronOre*4),water=D.Clamp(e.Water/.3);
             switch(k)
             {
                 case ForagerDevelopment.Cultivation:case ForagerDevelopment.SeedSelection:return CropOpportunity(d,e);
@@ -64,12 +81,40 @@ namespace WorldGen.Core
                 case ForagerDevelopment.CharcoalHearths:return D.Clamp(d.Wood*(.4+.6*d.Clay));
                 case ForagerDevelopment.CopperSmelting:return D.Clamp(d.CopperOre*4)*D.Clamp(d.Wood*2)*D.Clamp(d.Clay*3);
                 case ForagerDevelopment.CopperCasting:return D.Clamp(Math.Max(d.NativeCopper,d.CopperOre)*4)*D.Clamp(d.Wood*2)*D.Clamp(d.Clay*3);
+                case ForagerDevelopment.Spinning:return fiber;
+                case ForagerDevelopment.Weaving:return fiber*D.Clamp(.25+wood);
+                case ForagerDevelopment.WoolProcessing:return HerdOpportunity(d,e)*water;
+                case ForagerDevelopment.AnimalTraction:return HerdOpportunity(d,e)*D.Clamp(.3+.7*fiber);
+                case ForagerDevelopment.ArdPloughs:return CropOpportunity(d,e)*wood;
+                case ForagerDevelopment.Wheels:return wood*D.Clamp(1-d.Relief/1800);
+                case ForagerDevelopment.TinSourcing:return tin*wood*clay;
+                case ForagerDevelopment.BronzeAlloying:case ForagerDevelopment.BronzeCasting:return copper*tin*wood*clay;
+                case ForagerDevelopment.Bellows:return wood*clay*D.Clamp(Math.Max(d.HerdOpportunity,e.Food[1]+e.Food[2])*2);
+                case ForagerDevelopment.IronOrePreparation:return iron*stone;
+                case ForagerDevelopment.BloomerySmelting:return iron*wood*clay;
+                case ForagerDevelopment.IronForging:case ForagerDevelopment.CarburizedSteel:return iron*wood*stone;
+                case ForagerDevelopment.QuenchedSteel:return iron*wood*stone*water;
+                case ForagerDevelopment.IronAgriculture:return iron*wood*CropOpportunity(d,e);
+                case ForagerDevelopment.SawnBoards:case ForagerDevelopment.Joinery:return wood*D.Clamp(Math.Max(copper*tin,iron)*2);
+                case ForagerDevelopment.LimeMortar:return stone*wood*water;
+                case ForagerDevelopment.Masonry:return stone*D.Clamp(Math.Max(copper*tin,iron)*2)*water;
+                case ForagerDevelopment.WrittenAccounts:return D.Clamp(Math.Max(clay,fiber));
+                case ForagerDevelopment.MarketExchange:return D.Clamp(.25+.75*Math.Max(CropOpportunity(d,e),HerdOpportunity(d,e)));
+                case ForagerDevelopment.SailingNavigation:return wood*fiber*D.Clamp(d.Coast+d.River);
+                case ForagerDevelopment.WaterMills:return wood*stone*D.Clamp(d.River*2)*water;
+                case ForagerDevelopment.WindMills:return wood*fiber*stone*D.Clamp(1-e.Canopy*.7);
+                case ForagerDevelopment.MailArmour:case ForagerDevelopment.PlateArmour:return iron*wood*stone;
+                case ForagerDevelopment.TailoredClothing:return fiber*water;
+                case ForagerDevelopment.MedievalConstruction:return wood*iron*D.Clamp(Math.Max(d.Clay,d.Stone)*2)*water;
+                case ForagerDevelopment.CropRotation:return CropOpportunity(d,e);
+                case ForagerDevelopment.ScholarlyLearning:return D.Clamp(Math.Max(clay,fiber))*water;
                 default:return 0;
             }
         }
         public static double Demand(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,int k)
         {
             double pressure=D.Clamp(c.ResourcePressure),stored=Math.Max(Use(c,23),Use(c,32));
+            double production=Math.Max(Use(c,ForagerDevelopment.Cultivation),Use(c,ForagerDevelopment.HerdManagement)),connected=D.Clamp(c.Connectivity),cold=D.Clamp((15-e.WinterC)/30);
             switch(k)
             {
                 case ForagerDevelopment.Cultivation:return D.Clamp(.35+.35*pressure+.3*stored);
@@ -81,10 +126,34 @@ namespace WorldGen.Core
                 case ForagerDevelopment.CharcoalHearths:return D.Clamp(.25+.4*Use(c,39)+.35*Use(c,ForagerDevelopment.NativeCopper));
                 case ForagerDevelopment.CopperSmelting:return D.Clamp(.2+.8*Use(c,ForagerDevelopment.NativeCopper));
                 case ForagerDevelopment.CopperCasting:return D.Clamp(.2+.4*Use(c,ForagerDevelopment.NativeCopper)+.4*Use(c,ForagerDevelopment.CopperSmelting));
+                case ForagerDevelopment.Spinning:case ForagerDevelopment.Weaving:return D.Clamp(.3+.3*production+.25*cold+.15*connected);
+                case ForagerDevelopment.WoolProcessing:return D.Clamp(.15+.5*cold+.35*Use(c,ForagerDevelopment.Weaving));
+                case ForagerDevelopment.AnimalTraction:case ForagerDevelopment.Wheels:return D.Clamp(.15+.5*production+.35*connected);
+                case ForagerDevelopment.ArdPloughs:case ForagerDevelopment.IronAgriculture:case ForagerDevelopment.CropRotation:return D.Clamp(.2+.5*Use(c,ForagerDevelopment.Cultivation)+.3*pressure);
+                case ForagerDevelopment.TinSourcing:case ForagerDevelopment.BronzeAlloying:return D.Clamp(.2+.45*Use(c,ForagerDevelopment.CopperCasting)+.35*connected);
+                case ForagerDevelopment.BronzeCasting:return D.Clamp(.3+.4*production+.3*Use(c,ForagerDevelopment.BronzeAlloying));
+                case ForagerDevelopment.Bellows:case ForagerDevelopment.IronOrePreparation:case ForagerDevelopment.BloomerySmelting:return D.Clamp(.2+.4*production+.4*pressure);
+                case ForagerDevelopment.IronForging:return D.Clamp(.3+.45*production+.25*connected);
+                case ForagerDevelopment.SawnBoards:case ForagerDevelopment.Joinery:case ForagerDevelopment.LimeMortar:case ForagerDevelopment.Masonry:case ForagerDevelopment.MedievalConstruction:return D.Clamp(.2+.5*production+.3*stored);
+                case ForagerDevelopment.WrittenAccounts:case ForagerDevelopment.MarketExchange:return D.Clamp(.1+.5*connected+.4*stored*production);
+                case ForagerDevelopment.SailingNavigation:return D.Clamp(d.Coast+d.River)*D.Clamp(.15+.5*connected+.35*stored);
+                case ForagerDevelopment.WaterMills:case ForagerDevelopment.WindMills:return D.Clamp(.1+.65*Use(c,ForagerDevelopment.Cultivation)+.25*pressure);
+                case ForagerDevelopment.CarburizedSteel:case ForagerDevelopment.QuenchedSteel:return D.Clamp(.2+.5*Use(c,ForagerDevelopment.IronForging)+.3*production);
+                case ForagerDevelopment.MailArmour:case ForagerDevelopment.PlateArmour:return D.Clamp(.05+.7*c.ConflictPressure+.25*connected);
+                case ForagerDevelopment.TailoredClothing:return D.Clamp(.3+.4*cold+.3*connected);
+                case ForagerDevelopment.ScholarlyLearning:return D.Clamp(.05+.5*connected+.45*Use(c,ForagerDevelopment.WrittenAccounts));
                 default:return 0;
             }
         }
         public static bool Allowed(ForagerState f,int technique)
-            =>technique<ForagerDevelopment.Cultivation||f.DevelopmentCap>=(technique<ForagerDevelopment.NativeCopper?ForagerDevelopmentStage.Neolithic:ForagerDevelopmentStage.CopperAge);
+            =>technique>=0&&technique<ForagerTechnology.Count&&(technique<ForagerDevelopment.Cultivation||f.DevelopmentCap>=RequiredStage(technique));
+        public static ForagerDevelopmentStage RequiredStage(int technique)
+            =>technique==ForagerDevelopment.Bellows||technique>=ForagerDevelopment.SawnBoards&&technique<=ForagerDevelopment.SailingNavigation||technique==ForagerDevelopment.TailoredClothing?ForagerDevelopmentStage.BronzeAge:
+                technique==ForagerDevelopment.WaterMills||technique==ForagerDevelopment.CarburizedSteel||technique==ForagerDevelopment.QuenchedSteel||technique==ForagerDevelopment.MailArmour||technique==ForagerDevelopment.CropRotation?ForagerDevelopmentStage.IronAge:
+                technique<ForagerDevelopment.Cultivation?ForagerDevelopmentStage.MiddlePaleolithic:
+                technique<ForagerDevelopment.NativeCopper?ForagerDevelopmentStage.Neolithic:
+                technique<ForagerDevelopment.Spinning?ForagerDevelopmentStage.CopperAge:
+                technique<=ForagerDevelopment.BronzeCasting?ForagerDevelopmentStage.BronzeAge:
+                technique<ForagerDevelopment.WaterMills?ForagerDevelopmentStage.IronAge:ForagerDevelopmentStage.Medieval;
     }
 }

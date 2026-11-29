@@ -28,7 +28,7 @@ public sealed partial class LocalTerrainExplorer
     readonly Queue<InitialNpcCrop> initialNpcCrops=new Queue<InitialNpcCrop>();
     readonly HashSet<string> npcInitialSeedPending=new HashSet<string>();
     static bool NpcCultivates(LivingGroup group)=>group.Residents?.RoutineTechniques?.Length>ForagerDevelopment.Cultivation&&group.Residents.RoutineTechniques[ForagerDevelopment.Cultivation];
-    static bool NpcNeedsFarmAccess(LivingGroup group)=>!group.TraceOnly&&group.Situation.PermanentBase&&NpcCultivates(group)&&group.Residents.Members.Length>0;
+    static bool NpcNeedsFarmAccess(LivingGroup group)=>!group.TraceOnly&&group.Situation.Band.People<=600&&group.Situation.PermanentBase&&NpcCultivates(group)&&group.Residents.Members.Length>0;
     BuildingFootprint NpcCropOutline(LivingGroup group,long household)
     {
         double people=group.Residents.Members.Where(p=>p.Household==household).Sum(p=>p.AgeYears<3?.15:p.AgeYears<13?.6:1);

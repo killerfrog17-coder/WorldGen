@@ -57,7 +57,7 @@ namespace WorldGen.Core
                 double rank=rng.NextDouble()*total;var chosen=cohorts[cohorts.Length-1];
                 foreach(var entry in cohorts){rank-=entry.count;if(rank<0){chosen=entry;break;}}
                 int ordinal=rng.Next(chosen.count);long id=((long)(chosen.cohort.Id+1)<<32)|(uint)(ordinal+1);
-                if(!HumanLocalLife.SpatialAdmission(world.Recipe.Seed,id,play.Settings.HorizontalScale))continue;
+                if(!HumanLocalLife.SpatialAdmission(world.Recipe.Seed,id,play.Settings.HorizontalScale)&&history.ForagerCommunityPeople(state,chosen.cohort,ordinal,chosen.count)<=600)continue;
                 var group=planner.Group(state,clock,chosen.cohort.Id,ordinal);if(group==null)continue;
                 var residents=planner.Residents(group);
                 var adults=residents.Members.Where(p=>p.AgeYears>=18&&!play.Humans.People.Any(m=>m.Person==p.Id&&(m.Dead||m.Health<=0))).ToArray();

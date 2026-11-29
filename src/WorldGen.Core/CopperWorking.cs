@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace WorldGen.Core
 {
-    public enum CopperProduct { Awl,FlatAxe }
+    public enum CopperProduct { Awl,FlatAxe,Sword }
     [Serializable] public sealed class CopperPiece
     {
         public double CopperKg,TemperatureC=20,Hardness,WorkSeconds;
@@ -35,6 +35,7 @@ namespace WorldGen.Core
         public CopperProduct MoldProduct;
         public string MoldId="";
         public CharcoalBatch Charcoal;
+        public LaterHearth Later;
         public List<Possession> Gear=new List<Possession>();
         public bool Lined,Covered,CharcoalCovered,CharcoalLit;
         public double LastCampSeconds=-1,AirUntilCampSeconds,AirRate=.8;
@@ -43,7 +44,7 @@ namespace WorldGen.Core
         {
             get{double mass=ThermalMassKg+CharcoalKg+MoldCopperKg;foreach(var p in OwnedMaterials())mass+=p.MassKg;if(Charcoal!=null)mass+=Charcoal.WoodKg+Math.Max(0,Charcoal.CharcoalProducedKg-Charcoal.CollectedKg);return mass;}
         }
-        public CopperHearth Copy(){var s=(CopperHearth)MemberwiseClone();s.Charcoal=Charcoal?.Copy();s.Gear=new List<Possession>();foreach(var p in OwnedMaterials())s.Gear.Add(p.Copy());return s;}
+        public CopperHearth Copy(){var s=(CopperHearth)MemberwiseClone();s.Charcoal=Charcoal?.Copy();s.Later=Later?.Copy();s.Gear=new List<Possession>();foreach(var p in OwnedMaterials())s.Gear.Add(p.Copy());return s;}
         public void Validate()
         {
             foreach(double n in new[]{ChargedCopperKg,OreCopperKg,GangueKg,MetalKg,MoldCopperKg,RecoveredCopperKg,LostCopperKg,CharcoalKg,CharcoalLoadedKg,CharcoalBurnedKg,ThermalMassKg,ReductionSeconds})
@@ -53,6 +54,8 @@ namespace WorldGen.Core
                 Math.Abs(CharcoalLoadedKg-CharcoalKg-CharcoalBurnedKg)>1e-7*Math.Max(1,CharcoalLoadedKg)||MoldId==null||MoldCopperKg>0&&(string.IsNullOrEmpty(MoldId)||!Enum.IsDefined(typeof(CopperProduct),MoldProduct)||MoldCopperKg>CopperWorking.MaximumCastingKg(MoldProduct)+1e-8))
                 throw new ArgumentException("Invalid copper hearth mass or casting ledger.");
             Charcoal?.Validate();
+            Later?.Validate();
+            if(Later!=null&&Later.StoredMassKg>ThermalMassKg+1e-7)throw new ArgumentException("Later charge exceeds the hearth's actual stored mass.");
             if(!double.IsFinite(LastCampSeconds)||LastCampSeconds< -1||!NonnegativeClock(AirUntilCampSeconds)||!double.IsFinite(AirRate)||AirRate<0||AirRate>1)throw new ArgumentException("Invalid workshop care clocks.");
             Gear=Gear??new List<Possession>();var ids=new HashSet<string>();foreach(var p in Gear)
             {if(p==null||string.IsNullOrEmpty(p.Id)||!ids.Add(p.Id)||!double.IsFinite(p.MassKg)||p.MassKg<=0)throw new ArgumentException("Invalid owned copper-working gear.");CopperCrafting.ValidateItem(p);}
@@ -198,7 +201,7 @@ namespace WorldGen.Core
         }
         public static bool EmptyResidue(CopperHearth s)
         {
-            if(s==null||s.TemperatureC>80||s.MoldCopperKg>0||s.MetalKg>=.001)return false;
+            if(s==null||s.TemperatureC>80||s.MoldCopperKg>0||s.MetalKg>=.001||s.Later?.StoredMassKg>1e-8)return false;
             s.LostCopperKg+=s.MetalKg+s.OreCopperKg;s.MetalKg=s.OreCopperKg=s.GangueKg=s.ThermalMassKg=0;return true;
         }
         public static bool StartCharcoal(CopperHearth s,double dryWoodKg)

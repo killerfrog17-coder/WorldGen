@@ -100,7 +100,8 @@ public sealed partial class LocalTerrainExplorer
             var gear=CreatePossessionVisual(item,29);gear.transform.SetParent(inventoryPreviewRoot.transform,true);inventoryPreviewGear.Add(gear);
             if(PortableTechnology.Item(item.Kind)!=null&&(PortableTechnology.Worn(item.Place)||item.Place==PossessionPlace.Container)){PosePortableWear(gear,item,inventoryPreviewActor.Root.transform,bones);}
             else if(item.Place==PossessionPlace.Back){gear.transform.position=bones["spine_02"].position-inventoryPreviewActor.Root.transform.forward*.18f-Vector3.up*.2f;gear.transform.rotation=inventoryPreviewActor.Root.transform.rotation;}
-            else {gear.transform.position=(item.Hands==2?(bones["hand_r"].position+bones["hand_l"].position)*.5f:bones["hand_"+(item.Place==PossessionPlace.RightHand?"r":"l")].position)-Vector3.up*(float)item.HeightM*.35f;gear.transform.rotation=inventoryPreviewActor.Root.transform.rotation;}
+            else {gear.transform.position=(item.Hands==2?(bones["hand_r"].position+bones["hand_l"].position)*.5f:bones["hand_"+(item.Place==PossessionPlace.RightHand?"r":"l")].position)-Vector3.up*(float)item.HeightM*(item.Kind==PossessionKind.WoodenShield?.5f:.35f);gear.transform.rotation=inventoryPreviewActor.Root.transform.rotation;}
+            if(item.Kind==PossessionKind.WoodenShield&&(item.Place==PossessionPlace.RightHand||item.Place==PossessionPlace.LeftHand))gear.transform.position+=gear.transform.forward*(float)item.DepthM*.38f;
             if(!PortableTechnology.Worn(item.Place)&&(WoodCrafting.Wood(item)||PortableTechnology.Item(item.Kind)?.Long==true)){gear.transform.rotation=inventoryPreviewActor.Root.transform.rotation*Quaternion.Euler(35,0,0);gear.transform.position=bones["hand_"+(item.Place==PossessionPlace.RightHand?"r":"l")].position-gear.transform.up*(float)item.HeightM*.35f;}
             if(item.Kind!=PossessionKind.TestBag&&PortableTechnology.Item(item.Kind)==null)
             {

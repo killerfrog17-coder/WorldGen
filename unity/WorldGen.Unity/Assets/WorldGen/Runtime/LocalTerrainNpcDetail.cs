@@ -37,9 +37,10 @@ public sealed partial class LocalTerrainExplorer
         }
         EnsureHumanDetail();double distance=NpcViewDistance(actor);
         bool hood=actor.Belongings?.Items.Exists(p=>p.Place==WorldGen.Core.PossessionPlace.Head&&p.Kind==WorldGen.Core.PossessionKind.HideHood)==true;
+        bool helmet=actor.Belongings?.Items.Exists(p=>p.Place==WorldGen.Core.PossessionPlace.Head&&p.Kind==WorldGen.Core.PossessionKind.MetalHelmet)==true;
         for(int i=0;i<actor.DetailRenderers.Length;i++)
         {
-            var renderer=actor.DetailRenderers[i];byte kind=actor.DetailKinds[i];bool visible=kind==3&&hood?false:kind==4?distance<6:kind==1?distance<12:kind==2?distance<40:true;
+            var renderer=actor.DetailRenderers[i];byte kind=actor.DetailKinds[i];bool visible=kind==3&&(hood||helmet&&!GarmentBeard(renderer.name))?false:kind==4?distance<6:kind==1?distance<12:kind==2?distance<40:true;
             if(renderer.enabled!=visible)renderer.enabled=visible;
             if(kind==0&&humanDetailMeshes.TryGetValue(renderer.sharedMesh,out var mesh))
             {

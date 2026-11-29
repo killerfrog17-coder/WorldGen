@@ -48,6 +48,7 @@ namespace WorldGen.Core
         }
         public static double Roof(CampBlueprint p,V at)
         {
+            if(p.BuildingEra>0)return LaterDwellings.Roof(p,at);
             if(p.FlatRoof)return Floor(p)+2.2;
             if(p.Design==CampDesign.FreeformHouse)return Floor(p)+1.85+1.25*Math.Max(0,1-Math.Abs(at.X)/(p.WidthM*.5));
             double length=Math.Sqrt(at.X*at.X+at.Z*at.Z);if(length<1e-8)return Floor(p)+3.1;
@@ -74,6 +75,7 @@ namespace WorldGen.Core
         }
         public static List<CampComponent> Components(CampBlueprint p)
         {
+            if(p.BuildingEra>0)return LaterDwellings.Components(p);
             if(p.Wall!=CampWall.Wattle||p.FlatRoof||p.RoofEntry)return NeolithicConstruction.Components(p);
             p.Footprint??=MakeFootprint(p);p.Footprint.Validate();var vertices=p.Footprint.Vertices;var triangles=p.Footprint.Triangulate();var result=new List<CampComponent>();int sequence=0;double floor=Floor(p),eaves=floor+1.85;
             V At(V a,double y)=>new V(a.X,y,a.Z);
