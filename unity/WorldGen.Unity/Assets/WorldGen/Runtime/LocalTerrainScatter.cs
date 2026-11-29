@@ -119,7 +119,7 @@ public sealed partial class LocalTerrainExplorer
     void InitializeScatter()
     {
         var initialization=WorldGenPerformance.TraceEnabled?System.Diagnostics.Stopwatch.StartNew():null;
-        scatter=new LocalScatter(terrain,HorizontalScale);artSet=Resources.Load<LocalTerrainArtSet>("LocalTerrainArtSet");
+        scatter=scatter??new LocalScatter(terrain,HorizontalScale);artSet=Resources.Load<LocalTerrainArtSet>("LocalTerrainArtSet");
         if(artSet!=null&&artSet.Scatter!=null)foreach(var binding in artSet.Scatter)
             if(binding!=null&&(binding.Near!=null||binding.Middle!=null||binding.Far!=null))prefabScatterKinds.Add(binding.Kind);
         if(artSet!=null&&artSet.GroundMaterial!=null){var replacement=new Material(artSet.GroundMaterial);Destroy(landMaterial);landMaterial=replacement;SetFog();}
@@ -299,11 +299,11 @@ public sealed partial class LocalTerrainExplorer
         PrepareScatterGroups(chunk,frame);chunk.Born=Math.Max(.001f,Time.time);if(scatterChunks.TryGetValue(installingScatterKey,out var replaced)&&!ReferenceEquals(replaced,chunk))replaced.Burst?.Dispose();scatterChunks[installingScatterKey]=chunk;
         canopySourceRevision++;scatterDirty=true;installingScatter=null;installingScatterDirty=null;
     }
-    void RequestScatter(ScatterKey key)
+    void RequestScatter(ScatterKey key,bool? treesOverride=null)
     {
         // Capture job inputs only for actual requests. An in-loop lambda used
         // to allocate a closure even when the resident-chunk check continued.
-        var source=scatter;var producer=meshProcess;var token=cancellation.Token;bool trees=ScatterNeedsTrees(key);
+        var source=scatter;var producer=meshProcess;var token=cancellation.Token;bool trees=treesOverride??ScatterNeedsTrees(key);
         scatterJobs.Add(new ScatterWork{Key=key,TreesIncluded=trees,Task=Task.Run(()=>producer==null?source.Build(key,token,trees):producer.Scatter(key,token,trees),token)});
     }
     bool ScatterNeedsTrees(ScatterKey key)

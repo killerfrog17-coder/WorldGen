@@ -123,6 +123,13 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     {
         building=source;meshProcess=worker;startingPoint=session!=null&&session.HasPlayer?session.PlayerPosition:position;close=onClose;deathExit=onDeathExit;this.sourceWorld=sourceWorld;playState=session;drawPause=pauseMenu;explorationSettings=session?.Settings.Copy()??new PlaySettings{HorizontalScale=1};
         if(history!=null)livingPlanner=new HumanLocalLife(sourceWorld,history);
+        // The destination is already known. Start its two nearest canonical
+        // packets before camera/material setup, using the ordinary job list.
+        if(source.IsCompletedSuccessfully&&session?.HasPlayer==true&&session.HeightAboveGround<160&&TerrainVideoOptions.GeneratedTrees&&SystemInfo.processorCount>=4)
+        {
+            scatter=new LocalScatter(source.Result,HorizontalScale);
+            foreach(var key in scatter.Around(startingPoint,128).Where(k=>!k.Detail).OrderBy(k=>(scatter.Position(k)-startingPoint).Length).ThenBy(k=>k).Take(2))RequestScatter(key,true);
+        }
         mapViewport.Longitude=session?.PrimeMeridianLongitude??0;
         var cameraRoot=new GameObject("Exploration camera",typeof(Camera),typeof(UnityEngine.Rendering.Universal.UniversalAdditionalCameraData));
         cameraRoot.transform.SetParent(transform,false);cameraRoot.layer=30;view=cameraRoot.GetComponent<Camera>();
@@ -247,7 +254,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
             Teleport(startingPoint);double groundMs=initialization.Elapsed.TotalMilliseconds;
             // Start the canonical tree packets alongside ground, before rig,
             // camp and weather setup. Keep two lanes available for terrain.
-            int entryScatterSlots=Math.Min(2,Math.Max(0,WorkerLimit-2)),entryScatterStarted=0;
+            int entryScatterSlots=Math.Min(2,Math.Max(0,WorkerLimit-2)),entryScatterStarted=scatterJobs.Count;
             foreach(var key in scatterPriority)
             {
                 if(entryScatterStarted>=entryScatterSlots)break;if(key.Detail)continue;
