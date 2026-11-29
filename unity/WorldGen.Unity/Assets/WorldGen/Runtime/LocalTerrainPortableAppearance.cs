@@ -78,7 +78,7 @@ public sealed partial class LocalTerrainExplorer
     sealed class PortableBodyFit
     {
         public Vector3 Right,Up,Forward;
-        public Quaternion HeadBind;
+        public Quaternion HeadBind,SpineBind;
         public float Height,HalfWidth,Front,Back;
     }
     sealed class CarryVisual
@@ -94,8 +94,8 @@ public sealed partial class LocalTerrainExplorer
     {
         var native=HumanNativeMesh(source.sharedMesh);if(carryProfiles.TryGetValue(native,out var fit))return fit;
         var p=new GarmentPattern(native,source,body);var torso=p.Region(GarmentPattern.Torso);var chest=p.Section(p.Bone("spine_02").y,torso,.045f);var hip=p.Section(p.Bone("pelvis").y,torso,.045f);
-        int head=Array.FindIndex(source.bones,b=>b!=null&&b.name=="head");
-        fit=new PortableBodyFit{Right=p.Right,Up=p.Up,Forward=p.Forward,HeadBind=native.bindposes[head].inverse.rotation,Height=p.Height,HalfWidth=Mathf.Max(chest.x,hip.x),Front=Mathf.Max(chest.y,hip.y),Back=Mathf.Max(chest.z,hip.z)};carryProfiles.Add(native,fit);return fit;
+        int head=Array.FindIndex(source.bones,b=>b!=null&&b.name=="head"),spine=Array.FindIndex(source.bones,b=>b!=null&&b.name=="spine_02");
+        fit=new PortableBodyFit{Right=p.Right,Up=p.Up,Forward=p.Forward,HeadBind=native.bindposes[head].inverse.rotation,SpineBind=native.bindposes[spine].inverse.rotation,Height=p.Height,HalfWidth=Mathf.Max(chest.x,hip.x),Front=Mathf.Max(chest.y,hip.y),Back=Mathf.Max(chest.z,hip.z)};carryProfiles.Add(native,fit);return fit;
     }
     void FitCarryStraps(GameObject root,Possession item,Transform body,SkinnedMeshRenderer source)
     {
@@ -105,15 +105,17 @@ public sealed partial class LocalTerrainExplorer
             var original=root.GetComponentsInChildren<MeshRenderer>();
             AddCraftMesh(root,LocalScatterMeshes.BuildPortable(item,false,false),PortableMaterial(),item,root.layer);var bag=root.transform.GetChild(root.transform.childCount-1).GetComponent<MeshRenderer>();
             var p=new GarmentPattern(HumanNativeMesh(source.sharedMesh),source,body);float h=p.Height;var region=p.Region(GarmentPattern.Torso);var pelvis=p.Bone("pelvis");var neck=p.Bone("neck_01");var shoulder=p.Bone("upperarm_l");var section=p.Section(neck.y-h*.09f,region,.045f);
+            var layer=GarmentMesh(source,PossessionKind.FurCoat,body);var above=p.UpperSurface(layer);var outsideFront=p.DepthSurface(layer,true);var outsideBack=p.DepthSurface(layer,false);
+            float sideWidth=p.Section(pelvis.y+h*.1f,region,.04f).x+h*.02f;var spineWeight=p.Joint("spine_02");
             var color=new Color(.52f,.36f,.23f,0);
             // Shoulder loops are fitted in the same bind space as the body and
             // deform with its native torso bones, independently of the rigid bag.
             foreach(float side in form==PortableForm.Pack?new[]{-1f,1f}:new[]{1f})
             {
-                float x=side*h*.105f,back=-section.z-h*.018f,front=section.y+h*.016f;
+                float x=side*h*.085f,back=-section.z-h*.024f,front=section.y+h*.024f;
                 Vector3[] path=form==PortableForm.Pack?new[]{
                     new Vector3(x,pelvis.y+h*.09f,back),new Vector3(x,neck.y-h*.065f,back),new Vector3(x,shoulder.y+h*.013f,-h*.025f),
-                    new Vector3(x,shoulder.y+h*.007f,h*.025f),new Vector3(x,neck.y-h*.07f,front),new Vector3(side*h*.16f,pelvis.y+h*.12f,front*.75f),new Vector3(x,pelvis.y+h*.09f,back)
+                    new Vector3(x,shoulder.y+h*.007f,h*.025f),new Vector3(x,neck.y-h*.07f,front),new Vector3(x,pelvis.y+h*.11f,front*.8f),new Vector3(side*sideWidth,pelvis.y+h*.09f,0),new Vector3(x,pelvis.y+h*.09f,back)
                 }:new[]{
                     new Vector3(h*.16f,pelvis.y-h*.02f,front),new Vector3(h*.07f,neck.y-h*.13f,front),new Vector3(-h*.1f,shoulder.y+h*.01f,h*.03f),
                     new Vector3(-h*.1f,shoulder.y+h*.01f,-h*.03f),new Vector3(h*.03f,neck.y-h*.13f,back),new Vector3(h*.16f,pelvis.y-h*.02f,-h*.03f),new Vector3(h*.16f,pelvis.y-h*.02f,front)
@@ -123,8 +125,11 @@ public sealed partial class LocalTerrainExplorer
                     float t=row/4f;int segment=Mathf.Min(path.Length-2,(int)t);t-=segment;
                     var a=path[Mathf.Max(0,segment-1)];var b=path[segment];var c=path[segment+1];var d=path[Mathf.Min(path.Length-1,segment+2)];
                     var center=.5f*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
-                    return center+Vector3.right*((u-.5f)*h*.021f);
-                },region,color);
+                    var point=center+Vector3.right*((u-.5f)*h*.018f);
+                    if(segment>=1&&segment<=3)point.y=Mathf.Max(point.y,above(point.x,point.z)+h*.005f);
+                    point.z=point.z>=0?Mathf.Max(point.z,outsideFront(point.x,point.y)+h*.005f):Mathf.Min(point.z,outsideBack(point.x,point.y)-h*.005f);
+                    return point;
+                },region,color,skin:(row,u)=>spineWeight);
             }
             var mesh=p.Finish(item.Kind);mesh.name="Fitted carrying straps";inventoryCraftMeshes[root].Add(mesh);
             var child=new GameObject("Fitted shoulder straps");child.layer=root.layer;child.transform.SetParent(source.transform.parent,false);var skin=child.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=source.bones;skin.rootBone=source.rootBone;skin.localBounds=source.localBounds;skin.sharedMaterial=PortableMaterial();skin.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
@@ -162,7 +167,10 @@ public sealed partial class LocalTerrainExplorer
         else if(p.Place==PossessionPlace.SlungBack)
         {root.transform.position=bones["spine_02"].position-forward*(back+depth*.45f+h*.012f)-up*height*.48f;root.transform.rotation=Quaternion.LookRotation(-forward,up)*Quaternion.Euler(0,0,28);}
         else if(p.Place==PossessionPlace.Back)
-        {root.transform.position=bones["spine_02"].position-forward*(back+depth*.44f+h*.012f)-up*height*.5f;root.transform.rotation=Quaternion.LookRotation(-forward,up);}
+        {
+            var turn=source==null?Quaternion.identity:bones["spine_02"].rotation*Quaternion.Inverse(source.transform.rotation*fit.SpineBind);var backForward=turn*body.forward;var backUp=turn*body.up;
+            root.transform.position=bones["spine_02"].position-backForward*(back+depth*.44f+h*.012f)-backUp*height*.5f;root.transform.rotation=Quaternion.LookRotation(-backForward,backUp);
+        }
         else if(p.Place==PossessionPlace.Shoulder)
         {root.transform.position=waist+right*(width*.88f+depth*.3f)+forward*(front*.3f)-up*height*.65f;root.transform.rotation=Quaternion.LookRotation((forward+right*.65f).normalized,up);}
         else if(p.Place==PossessionPlace.Waist)

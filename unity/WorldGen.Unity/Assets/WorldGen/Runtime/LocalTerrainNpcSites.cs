@@ -47,7 +47,7 @@ public sealed partial class LocalTerrainExplorer
                 // The fire itself needs clearance; a forest camp can keep trees.
                 V delta=o.Position-center;return new NpcSiteShape{Position=o.Position,X=Dot(delta,east)*planet,Z=Dot(delta,north)*planet,Heading=o.Heading,Cos=Math.Cos(o.Heading*Math.PI/180),Sin=Math.Sin(o.Heading*Math.PI/180),Width=o.Blueprint?.WidthM??2.4,Depth=o.Blueprint?.DepthM??2.4,Hearth=o.Kind==CampKind.Fire};
             }).Where(shape=>people.People<=600||shape.X*shape.X+shape.Z*shape.Z<24*24).ToArray();
-            double footprint=people.People>600?24:shapes.Select(s=>Math.Sqrt(s.X*s.X+s.Z*s.Z)+Math.Sqrt(s.Width*s.Width+s.Depth*s.Depth)*.5).DefaultIfEmpty(10).Max()+2;
+            double footprint=shapes.Select(s=>Math.Sqrt(s.X*s.X+s.Z*s.Z)+Math.Sqrt(s.Width*s.Width+s.Depth*s.Depth)*.5).DefaultIfEmpty(10).Max()+2;
             // A chart change only reprojects the immutable obstacles; it does not
             // regenerate a kilometre of scatter or project it on the main thread.
             var solids=previous?.Solids??source.SettlementSolids(center,radius,token);

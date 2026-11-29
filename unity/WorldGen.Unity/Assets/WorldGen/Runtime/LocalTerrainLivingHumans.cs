@@ -14,6 +14,7 @@ public sealed partial class LocalTerrainExplorer
         public V Anchor;public bool Grounded,CampLoaded,TraceOnly;public int PlacementAttempt,ConstructionStep=-1;public double LastSeen,TraceAge;
         public bool CampPageDirty;public double CampPageRetryAt;public readonly HashSet<string> UrbanObjectIds=new HashSet<string>();
         public CampObject[] UrbanProjection;public bool UrbanPageReady;
+        public string GroundRejectReason="awaiting survey";public int GroundRejectedWater,GroundRejectedSlope,GroundRejectedSolid,GroundMissingTerrain;
         public bool BandHas(int k)=>(Residents?.Techniques??Situation.Band.Techniques)[k];
         public HumanActivitySample TenderDuty;public CampObject TendedFire;public double TendUntil,NextTend;
         public NpcResourceSites Resources;
@@ -268,9 +269,9 @@ public sealed partial class LocalTerrainExplorer
     bool TryLivingCampGround(LivingGroup group,out V anchor)
     {
         var memory=LivingState.Camps.FirstOrDefault(c=>c.Site==group.Situation.Camp.Id);
-        if(memory!=null){anchor=memory.Position;return true;}
+        if(memory!=null){anchor=memory.Position;group.GroundRejectReason="accepted saved site";return true;}
         anchor=default;var at=group.Situation.Camp.Position;TerrainHandoff.Coordinates(frame,at,out double cx,out double cz);
-        if(group.SiteSurvey==null||group.SiteSurvey.ProjectionFrame!=frame)return false;
+        if(group.SiteSurvey==null||group.SiteSurvey.ProjectionFrame!=frame){group.GroundRejectReason="awaiting current-chart solid survey";return false;}
         if(group.FarmCandidate.HasValue)
         {
             var candidate=group.FarmCandidate.Value;
@@ -286,24 +287,44 @@ public sealed partial class LocalTerrainExplorer
         for(int step=0;step<16&&(step==0||ElapsedHumanMs(searchStarted)<.35);step++)
         {
             int attempt=group.PlacementAttempt++;double bearing=attempt*2.399963229728653;
-            // Adjacent seven-metre village candidates mostly resample the
-            // same full-size farm. Cultivation bases survey at half-field scale.
-            double stride=group.Situation.Band.People>600?64:NpcNeedsFarmAccess(group)?Math.Max(16,Math.Min(28,Math.Sqrt(group.FarmOutline?.Area??1600)*.5)):7;
+            // Town candidates follow their actual square's scale so nearby
+            // clearings are sampled. Farms retain their wider field-scale stride.
+            double stride=group.Situation.Band.People>600?Math.Max(7,Math.Min(16,group.SiteSurvey.FootprintRadius*.5)):NpcNeedsFarmAccess(group)?Math.Max(16,Math.Min(28,Math.Sqrt(group.FarmOutline?.Area??1600)*.5)):7;
             double range=attempt==0?0:Math.Sqrt(attempt)*stride;
             if(range+group.SiteSurvey.FootprintRadius+10>group.SiteSurvey.Radius)
-            {if(group.SiteSurveyRadius<1200){group.SiteSurveyRadius=Math.Min(1200,group.SiteSurveyRadius*2);group.SiteSurvey=null;}group.PlacementAttempt--;return false;}
+            {group.GroundRejectReason=group.SiteSurveyRadius<1200?"expanding solid survey":"solid survey search radius exhausted";if(group.SiteSurveyRadius<1200){group.SiteSurveyRadius=Math.Min(1200,group.SiteSurveyRadius*2);group.SiteSurvey=null;}group.PlacementAttempt--;return false;}
             double x=cx+Math.Sin(bearing)*range,z=cz+Math.Cos(bearing)*range;var position=frame.Position(x,z);
-            if(!LivingSiteClear(group,x,z))continue;
-            double center=VisibleGround(x,z,double.NaN);if(double.IsNaN(center)){group.PlacementAttempt--;return false;}
-            var sample=walkingPatch.Sample(position);
-            if(sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM-.15)continue;
+            if(!LivingSiteClear(group,x,z)){group.GroundRejectedSolid++;group.GroundRejectReason="solid overlaps surveyed occupied footprint";continue;}
+            double center=VisibleGround(x,z,double.NaN);if(double.IsNaN(center)){group.GroundMissingTerrain++;group.GroundRejectReason="candidate terrain not resident";group.PlacementAttempt--;return false;}
+            var sample=walkingPatch.Geometry(position);
+            if(LivingSiteWet(sample)){group.GroundRejectedWater++;group.GroundRejectReason="candidate intersects actual water footprint";continue;}
             double spread=0;bool suitable=true;
             double campRadius=group.SiteSurvey?.FootprintRadius??16;
-            for(int k=0;k<8;k++)
+            if(group.Situation.Band.People>600)
             {
-                double a=k*Math.PI/4,px=x+Math.Sin(a)*campRadius,pz=z+Math.Cos(a)*campRadius;var edge=walkingPatch.Sample(frame.Position(px,pz));
+                // Admit the actual surveyed square, not an unrelated circle
+                // extending past its occupied corners into adjacent terrain.
+                foreach(var shape in group.SiteSurvey.Shapes)
+                {
+                    for(int ix=-1;ix<=1&&suitable;ix++)for(int iz=-1;iz<=1;iz++)
+                    {
+                        double localX=ix*shape.Width*.5,localZ=iz*shape.Depth*.5;
+                        double px=x+shape.X+localX*shape.Cos+localZ*shape.Sin,pz=z+shape.Z+localZ*shape.Cos-localX*shape.Sin;
+                        var edge=walkingPatch.Geometry(frame.Position(px,pz));double h=VisibleGround(px,pz,double.NaN);spread=Math.Max(spread,Math.Abs(h-center));
+                        if(double.IsNaN(h)){group.GroundMissingTerrain++;group.GroundRejectReason="occupied footing terrain not resident";suitable=false;break;}
+                        if(LivingSiteWet(edge)){group.GroundRejectedWater++;group.GroundRejectReason="occupied footing intersects actual water footprint";suitable=false;break;}
+                        if(Math.Abs(h-center)>2.7||Math.Abs(edge.ElevationM-sample.ElevationM)>2.7){group.GroundRejectedSlope++;group.GroundRejectReason="occupied footing exceeds 2.7m actual/drawn height spread";suitable=false;break;}
+                    }
+                    if(!suitable)break;
+                }
+            }
+            else for(int k=0;k<8;k++)
+            {
+                double a=k*Math.PI/4,px=x+Math.Sin(a)*campRadius,pz=z+Math.Cos(a)*campRadius;var edge=walkingPatch.Geometry(frame.Position(px,pz));
                 double h=VisibleGround(px,pz,double.NaN);spread=Math.Max(spread,Math.Abs(h-center));
-                if(double.IsNaN(h)||edge.Underwater||Math.Abs(h-center)>2.7){suitable=false;break;}
+                if(double.IsNaN(h)){group.GroundMissingTerrain++;group.GroundRejectReason="camp edge terrain not resident";suitable=false;break;}
+                if(edge.Underwater){group.GroundRejectedWater++;group.GroundRejectReason="camp edge intersects actual water footprint";suitable=false;break;}
+                if(Math.Abs(h-center)>2.7){group.GroundRejectedSlope++;group.GroundRejectReason="camp edge exceeds 2.7m height spread";suitable=false;break;}
             }
             if(!suitable)continue;
             if(NpcNeedsFarmAccess(group))
@@ -311,12 +332,14 @@ public sealed partial class LocalTerrainExplorer
                 if(!BeginNpcFarmAccess(group,position))continue;
                 return false;
             }
-            anchor=position;return true;
+            anchor=position;group.GroundRejectReason="accepted occupied footprint";return true;
         }
         // No unsafe fallback after a fixed attempt count. The next frame
         // continues searching rather than placing houses under water/on cliffs.
         return false;
     }
+    static bool LivingSiteWet(LocalTerrainSample sample)
+        =>sample.Underwater||sample.WaterMaskM>=0&&!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM-.15;
     void LoadLivingCamp(LivingGroup group)
     {
         if(group.Situation.Band.People>600){LoadUrbanCamp(group);return;}

@@ -1,0 +1,31 @@
+{
+  "sources": [
+    {
+      "url": "https://www.metmuseum.org/essays/the-decoration-of-european-armor",
+      "institution": "The Metropolitan Museum of Art",
+      "used_for": "Historical forms and materials of European armour; qualitative coverage, not injury coefficients."
+    },
+    {
+      "url": "https://www.metmuseum.org/essays/arms-and-armor-common-misconceptions-and-frequently-asked-questions",
+      "institution": "The Metropolitan Museum of Art",
+      "used_for": "Mail/plate and actual armour use; does not establish numerical damage resistance."
+    }
+  ],
+  "implementation": "Existing actual worn possessions, skinned hit triangle bone weights and visible open-helmet rim determine coverage. One shared route reduces player/NPC health loss and open wounds after blocking. Absorbed impacts increase existing saved UseDamage. Bleeding deterioration bypasses armour.",
+  "coverage": [
+    "Mail torso and upper sleeves",
+    "Helmet bowl above fitted rim",
+    "Face, lower arms and legs remain exposed",
+    "Packed or broken armour provides no protection"
+  ],
+  "gameplay_priors": "All resistance, penetration response and wear coefficients are explicit gameplay approximations, not medically or mechanically validated injury predictions.",
+  "limits": [
+    "No padded underlayer or complete plate harness",
+    "No separate collision interception for the tiny nasal guard",
+    "No full energy/penetration/material deformation model"
+  ],
+  "validation": {
+    "core": "existing item-use-only PASS94 after Core build",
+    "native": "Dedicated no-animal player/NPC contact review pending. Do not claim a native pass until its receipt is complete."
+  }
+}

@@ -67,10 +67,13 @@ public sealed partial class LocalTerrainExplorer
         if(Time.unscaledTimeAsDouble>=survivalEnvironmentAt)
         {
             survivalEnvironmentAt=Time.unscaledTimeAsDouble+.5;
+            // Ground refreshes the indexed walking patch after relocation or
+            // fast movement. Sampling the previous patch first can throw before
+            // the ordinary refresh has a chance to run.
+            double feetAboveGround=motion.Y-TerrainMotion.EyeHeightM-Ground(motion.X,motion.Z);
             var at=Position;var sample=walkingPatch.Sample(at);
             // Ecology, not shadow/vegetation quality settings, determines shelter.
             double canopy=TreeFlora.CanopyShade(sample.Forest,at,terrain.SourceSeed,terrain.RadiusM*HorizontalScale);
-            double feetAboveGround=motion.Y-TerrainMotion.EyeHeightM-Ground(motion.X,motion.Z);
             double water=sample.WaterSurfaceM;
             if(sample.Underwater&&double.IsNaN(water)&&sourceWorld.Hydrology.OceanConnected[sample.Cell])water=0;
             double daylight=SkyFrame?.Daylight??0;

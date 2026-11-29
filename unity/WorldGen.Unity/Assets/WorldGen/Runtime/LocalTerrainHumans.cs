@@ -309,9 +309,9 @@ public sealed partial class LocalTerrainExplorer
             {
                 double angle=(heading-65+humanRandom.NextDouble()*130)*Math.PI/180,distance=7+humanRandom.NextDouble()*10;
                 double x=motion.X+Math.Sin(angle)*distance,z=motion.Z+Math.Cos(angle)*distance;
-                var point=frame.Position(x,z);var sample=walkingPatch.Sample(point);
-                if(sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM+.1)continue;
-                double ground=Ground(x,z);if(Math.Abs(Ground(x+1,z)-ground)>.65||Math.Abs(Ground(x,z+1)-ground)>.65)continue;
+                double ground=Ground(x,z);var point=frame.Position(x,z);var sample=walkingPatch.Sample(point);
+                if(sample.Underwater)continue;
+                if(Math.Abs(Ground(x+1,z)-ground)>.65||Math.Abs(Ground(x,z+1)-ground)>.65)continue;
                 var actor=CreateHuman(humanRandom.Next(humanLibrary.People.Length),humanNextId++);actor.Motor=new TerrainMotion();actor.Motor.Place(x,z,ground);
                 actor.Planet=point;actor.Yaw=actor.TargetYaw=(float)(angle*180/Math.PI+180);actor.Decision=Time.unscaledTime+1+humanRandom.NextDouble()*3;
                 actor.Root.transform.localPosition=new Vector3((float)(x-originX),(float)ground,(float)(z-originZ));actor.Root.transform.localRotation=Quaternion.Euler(0,actor.Yaw,0);

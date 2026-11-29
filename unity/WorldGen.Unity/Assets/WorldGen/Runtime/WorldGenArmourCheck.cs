@@ -47,6 +47,30 @@ public sealed partial class LocalTerrainExplorer
         {
             paused=true;combatGuarding=false;SetInventoryOpen(false);
             ClearHumanBlood(humanPlayer);PlayerRules.Inventory=new PlayerInventory{PlayerName=oldInventory.PlayerName};PlayerRules.Survival=new PlayerSurvival();PlayerRules.Mode=GameMode.Survival;Vitals.Restore();ApplyPlayerMode();
+            double searchX=motion.X,searchZ=motion.Z,siteDeadline=Time.unscaledTimeAsDouble+90;bool drySite=false;int wetSites=0,steepSites=0;
+            for(int site=0;site<56&&!drySite&&Time.unscaledTimeAsDouble<siteDeadline;site++)
+            {
+                double angle=site*2.399963229728653,radius=4+Math.Sqrt(site)*39.8,x=searchX+Math.Sin(angle)*radius,z=searchZ+Math.Cos(angle)*radius;
+                bool wet=false,steep=false;
+                // Ordinary Ground refreshes the indexed walking patch before
+                // samples. Check the observer and the ordinary 7–17m spawn
+                // neighbourhood, without inventing terrain or a human floor.
+                for(int probe=0;probe<9&&!wet&&!steep;probe++)
+                {
+                    double a=(probe-1)*Math.PI/4,px=x+(probe==0?0:Math.Sin(a)*18),pz=z+(probe==0?0:Math.Cos(a)*18);
+                    double floor=Ground(px,pz);var sample=walkingPatch.Sample(frame.Position(px,pz));wet=sample.Underwater;
+                    if(!wet)steep=Math.Abs(Ground(px+1,pz)-floor)>.35||Math.Abs(Ground(px,pz+1)-floor)>.35;
+                }
+                if(wet){wetSites++;continue;}if(steep){steepSites++;continue;}
+                double siteFloor=Ground(x,z);motion.Place(x,z,siteFloor);paused=false;UpdateCamera();yield return null;
+                double readyUntil=Math.Min(siteDeadline,Time.unscaledTimeAsDouble+45);
+                while((!CenterReady||!double.IsFinite(VisibleGround(x,z,double.NaN,out int level))||level>0)&&Time.unscaledTimeAsDouble<readyUntil)yield return null;
+                paused=true;Ground(x,z);
+                if(!CenterReady||!double.IsFinite(VisibleGround(x,z,double.NaN,out int readyLevel))||readyLevel>0||walkingPatch.Sample(frame.Position(x,z)).Underwater)continue;
+                motion.Place(x,z,Ground(x,z));PreparePlayerSolids();UpdateCamera();drySite=true;
+            }
+            File.WriteAllText(Path.Combine(output,"armour-site.txt"),"dry="+drySite+" wetSites="+wetSites+" steepSites="+steepSites+" relative="+(motion.X-searchX)+","+(motion.Z-searchZ));
+            Check(drySite,"A bounded ordinary terrain search finds a dry, rendered spawn neighbourhood within300m");
             Check(SpawnHumans(1)==1,"One ordinary native human is spawned on the current dry walking patch");npc=humanNpcs.Last();npc.Belongings=new PlayerInventory();
             report.Add("FIXTURE catalogue mail, open helmet and sword stocks are supplied to test combat, without animals or the metallurgy bootstrap. Resistance coefficients are gameplay priors.");
             Possession Stock(PlayerInventory stock,PossessionKind kind,PossessionPlace place){var p=PortableTechnology.Create(kind,Position);p.Place=place;stock.Items.Add(p);return p;}

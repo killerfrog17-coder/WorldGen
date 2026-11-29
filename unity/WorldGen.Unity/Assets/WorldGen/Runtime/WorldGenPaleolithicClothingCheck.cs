@@ -21,7 +21,7 @@ public sealed partial class LocalTerrainExplorer
             var pixels=capture.GetPixels32();bool visible=pixels.Any(p=>p.r>45||p.g>45||p.b>45);
             Check(visible,"Native camera image contains rendered content: "+name);File.WriteAllBytes(Path.Combine(output,name+".png"),capture.EncodeToPNG());Destroy(capture);
         }
-        void CheckCoverage(Possession item,bool feet)
+        void CheckCoverage(Possession item,bool feet,bool legs=false)
         {
             var root=inventoryPreviewGear.First(g=>portableRoots.TryGetValue(g,out var p)&&p==item);var visual=garmentVisuals[root];var native=HumanNativeMesh(visual.Source.sharedMesh);var fit=new GarmentPattern(native,visual.Source,inventoryPreviewActor.Root.transform);
             var bodyMesh=new Mesh();var clothMesh=new Mesh();visual.Source.BakeMesh(bodyMesh);visual.Skin.BakeMesh(clothMesh);var points=bodyMesh.vertices;var normals=bodyMesh.normals;
@@ -33,19 +33,25 @@ public sealed partial class LocalTerrainExplorer
                 Physics.queriesHitBackfaces=true;Physics.SyncTransforms();int tested=0;
                 foreach(string side in new[]{"l","r"})
                 {
-                    float shoulderX=Mathf.Abs(fit.Bone("upperarm_"+side).x),shoulderY=fit.Bone("upperarm_"+side).y,footY=fit.Bone("foot_"+side).y;
-                    var candidates=Enumerable.Range(0,fit.Body.Length).Where(i=>feet?
+                    float shoulderX=Mathf.Abs(fit.Bone("upperarm_"+side).x),shoulderY=fit.Bone("upperarm_"+side).y,footY=fit.Bone("foot_"+side).y,kneeY=fit.Bone("calf_"+side).y,thighY=fit.Bone("thigh_"+side).y;
+                    var candidates=Enumerable.Range(0,fit.Body.Length).Where(i=>legs?
+                        (fit.Dominant[i]=="thigh_"+side||fit.Dominant[i]=="calf_"+side)&&fit.Body[i].y>footY+fit.Height*.035f&&fit.Body[i].y<thighY-fit.Height*.025f:feet?
                         (fit.Dominant[i]=="foot_"+side||fit.Dominant[i]=="ball_"+side||fit.Dominant[i].StartsWith("toe")&&fit.Dominant[i].EndsWith("_"+side))&&fit.Body[i].y<footY+fit.Height*.025f:
                         (fit.Dominant[i]=="clavicle_"+side||fit.Dominant[i]=="upperarm_"+side)&&Mathf.Abs(fit.Body[i].x)>fit.Height*.075f&&Mathf.Abs(fit.Body[i].x)<shoulderX+fit.Height*.025f&&fit.Body[i].y>shoulderY-fit.Height*.025f).ToArray();
-                    Check(candidates.Length>0,"The native body supplies actual "+(feet?"foot":"shoulder")+" coverage landmarks: "+side);
-                    var landmarks=new[]{candidates.OrderBy(i=>fit.Body[i].x).First(),candidates.OrderByDescending(i=>fit.Body[i].x).First(),candidates.OrderBy(i=>fit.Body[i].z).First(),candidates.OrderByDescending(i=>fit.Body[i].z).First(),candidates.OrderByDescending(i=>fit.Body[i].y).First()}.Distinct();
-                    foreach(int index in landmarks)
+                    string label=legs?"knee/calf":feet?"foot":"shoulder";Check(candidates.Length>0,"The native body supplies actual "+label+" coverage landmarks: "+side);
+                    var groups=legs?new[]{candidates.Where(i=>Mathf.Abs(fit.Body[i].y-kneeY)<fit.Height*.025f).ToArray(),candidates.Where(i=>Mathf.Abs(fit.Body[i].y-(kneeY+footY)*.5f)<fit.Height*.03f).ToArray()}:new[]{candidates};
+                    foreach(var sample in groups)
                     {
-                        Vector3 point=visual.Source.transform.TransformPoint(points[index]),normal=visual.Source.transform.TransformDirection(normals[index]).normalized;
-                        Check(collider.Raycast(new Ray(point+normal*.06f,-normal),out _, .061f),"Actual posed skin landmark remains inside fitted "+item.Kind+" ("+side+", vertex "+index+")");tested++;
+                        Check(sample.Length>0,"Actual native "+label+" sample is present: "+side);
+                        var landmarks=new[]{sample.OrderBy(i=>fit.Body[i].x).First(),sample.OrderByDescending(i=>fit.Body[i].x).First(),sample.OrderBy(i=>fit.Body[i].z).First(),sample.OrderByDescending(i=>fit.Body[i].z).First(),sample.OrderByDescending(i=>fit.Body[i].y).First()}.Distinct();
+                        foreach(int index in landmarks)
+                        {
+                            Vector3 point=visual.Source.transform.TransformPoint(points[index]),normal=visual.Source.transform.TransformDirection(normals[index]).normalized;
+                            Check(collider.Raycast(new Ray(point+normal*.06f,-normal),out _, .061f),"Actual posed skin landmark remains inside fitted "+item.Kind+" ("+side+", vertex "+index+")");tested++;
+                        }
                     }
                 }
-                Check(tested>=6,"Coverage uses both native "+(feet?"feet":"shoulders")+" in the current rendered pose");
+                Check(tested>=(legs?12:6),"Coverage uses both native "+(legs?"knees and calves":feet?"feet":"shoulders")+" in the current rendered pose");
             }
             finally{Physics.queriesHitBackfaces=priorBackfaces;collider.enabled=false;Destroy(probe);Destroy(bodyMesh);Destroy(clothMesh);}
         }
@@ -70,7 +76,7 @@ public sealed partial class LocalTerrainExplorer
         Check(MovePossession(garments[3].Id,PossessionPlace.Ground)&&MovePossession(garments[0].Id,PossessionPlace.Ground),"Clear actual head and torso attachments for the armor review");
         Check(MovePossession(helmet.Id,PossessionPlace.Head)&&MovePossession(earlyMail.Id,PossessionPlace.Torso)&&MovePossession(shield.Id,PossessionPlace.LeftHand),"Equip actual helmet, mail and shield possessions");UpdateInventoryVisuals();
         inventoryPreviewYaw=180;RenderInventoryPreview();yield return Shot("clothes-00-equipped-full");
-        CheckCoverage(earlyMail,false);CheckCoverage(garments[2],true);
+        CheckCoverage(earlyMail,false);CheckCoverage(garments[2],true);CheckCoverage(garments[1],false,true);
         var scalp=inventoryPreviewActor.Root.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r=>GarmentHair(r.name)&&!GarmentBeard(r.name)).ToArray();
         Check(scalp.Length>0&&scalp.All(r=>!r.enabled),"The actual native scalp hairstyle is covered by the worn helmet");
         Check(faceState.All(p=>p.Key==null||p.Key.enabled==p.Value),"Helmet preserves the original beard and eyebrow visibility");
@@ -83,7 +89,7 @@ public sealed partial class LocalTerrainExplorer
         inventoryPreviewCamera.transform.localPosition=new Vector3(0,armorHeight*.91f,-armorHeight*.7f);inventoryPreviewCamera.transform.LookAt(inventoryPreviewRoot.transform.position+Vector3.up*armorHeight*.87f);yield return Shot("clothes-01-helmet-front-close");
         inventoryPreviewYaw=90;RenderInventoryPreview();inventoryPreviewCamera.transform.localPosition=new Vector3(0,armorHeight*.78f,-armorHeight*.9f);inventoryPreviewCamera.transform.LookAt(inventoryPreviewRoot.transform.position+Vector3.up*armorHeight*.71f);yield return Shot("clothes-02-helmet-shield-side-close");
         for(int frame=0;frame<18;frame++)AnimateHuman(inventoryPreviewActor,2.5f,false,false,1f/30);inventoryPreviewYaw=145;RenderInventoryPreview();yield return Shot("clothes-03-equipped-walking");
-        CheckCoverage(earlyMail,false);CheckCoverage(garments[2],true);
+        CheckCoverage(earlyMail,false);CheckCoverage(garments[2],true);CheckCoverage(garments[1],false,true);
         previewShield=inventoryPreviewGear.First(g=>portableRoots.TryGetValue(g,out var item)&&item==shield);Check(Vector3.Distance(previewShield.transform.TransformPoint(new Vector3(0,.5f,-.38f)),previewBones["hand_l"].position)<.015f,"Walking pose preserves native shield grip attachment");
         Check(MovePossession(helmet.Id,PossessionPlace.Ground)&&MovePossession(earlyMail.Id,PossessionPlace.Ground)&&MovePossession(shield.Id,PossessionPlace.Ground),"Remove reviewed armor without losing the actual items");
         Check(MovePossession(garments[3].Id,PossessionPlace.Head)&&MovePossession(garments[0].Id,PossessionPlace.Torso),"Restore winter clothing for fitted garment lifecycle checks");UpdateInventoryVisuals();
@@ -135,7 +141,7 @@ public sealed partial class LocalTerrainExplorer
         foreach(var item in new[]{linen,trousers,boots}){Inventory.Items.Add(item);Check(MovePossession(item.Id,PortableTechnology.Wear(item).Value),"Equip actual textile outfit: "+item.Kind);}UpdateInventoryVisuals();
         inventoryPreviewYaw=160;RenderInventoryPreview();inventoryPreviewCamera.transform.localPosition=new Vector3(detailHeight*.12f,detailHeight*.18f,-detailHeight*.65f);inventoryPreviewCamera.transform.LookAt(inventoryPreviewRoot.transform.position+Vector3.up*detailHeight*.13f);yield return Shot("clothes-leather-boots-detail");
         foreach(var pose in new[]{(180f,"front"),(0f,"back"),(90f,"side")}){inventoryPreviewYaw=pose.Item1;RenderInventoryPreview();yield return Shot("clothes-linen-"+pose.Item2);}
-        for(int frame=0;frame<18;frame++)AnimateHuman(inventoryPreviewActor,2.5f,false,false,1f/30);inventoryPreviewYaw=145;RenderInventoryPreview();yield return Shot("clothes-linen-walking");
+        for(int frame=0;frame<18;frame++)AnimateHuman(inventoryPreviewActor,2.5f,false,false,1f/30);inventoryPreviewYaw=145;RenderInventoryPreview();yield return Shot("clothes-linen-walking");CheckCoverage(trousers,false,true);
         var cloak=PortableTechnology.Create(PossessionKind.WoolCloak,Position);Inventory.Items.Add(cloak);Check(MovePossession(cloak.Id,PossessionPlace.OuterTorso),"Equip the actual wool cloak over the linen tunic");UpdateInventoryVisuals();
         Check(linen.Place==PossessionPlace.Torso&&cloak.Place==PossessionPlace.OuterTorso&&Inventory.Items.Contains(linen)&&Inventory.Items.Contains(cloak),"Linen tunic and outer cloak retain separate real equipment attachments");
         inventoryPreviewYaw=180;RenderInventoryPreview();
