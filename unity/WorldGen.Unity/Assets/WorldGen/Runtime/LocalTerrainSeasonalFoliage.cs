@@ -14,6 +14,12 @@ public sealed partial class LocalTerrainExplorer
     int seasonalLeafSources,seasonalLeafSequence,seasonalLeafShape;double nextSeasonalLeafSources;
     float seasonalLeafCredit;double seasonalLeafOriginX,seasonalLeafOriginZ;
     public int SeasonalLeafParticleCount=>seasonalLeaves==null?0:seasonalLeaves.particleCount;
+    public int SeasonalLeafEmitterCount=>seasonalLeafSources;
+    public int SeasonalLeafNearbyCandidates {get;private set;}
+    public int SeasonalLeafKnownCandidates {get;private set;}
+    public int SeasonalLeafColdCandidates {get;private set;}
+    public int SeasonalLeafDeciduousCandidates {get;private set;}
+    public int SeasonalLeafForestEmitters {get;private set;}
 
     // A render prototype can serve several regions. These inherited capability
     // flags must never change when the observer crosses a climate boundary.
@@ -86,8 +92,50 @@ public sealed partial class LocalTerrainExplorer
     }
     void FindSeasonalLeafSources()
     {
-        seasonalLeafSources=0;int examined=0;var eye=view.transform.position;
+        seasonalLeafSources=0;SeasonalLeafNearbyCandidates=SeasonalLeafKnownCandidates=SeasonalLeafColdCandidates=SeasonalLeafDeciduousCandidates=SeasonalLeafForestEmitters=0;
+        int examined=0;var eye=view.transform.position;
         if(SeasonalState.LeafFall<.002&&SeasonalState.Dryness<.15)return;
+        // The canonical renderer owns planting blocks, not thousands of scene
+        // objects. Read its already-admitted masks and shared deterministic
+        // child decoding; never sample a new planting population for particles.
+        var chartEye=eye+new Vector3((float)originX,0,(float)originZ);
+        double blockRadius=scatter==null?0:scatter.TreeLatticeStep*LocalScatter.ForestPlantingSide*1.5;
+        if(scatter!=null&&TerrainVideoOptions.GeneratedTrees&&TerrainVideoOptions.TreeDensity>0)
+        foreach(var field in forestFields.Values)
+        {
+            if(!field.RenderReady||field.Source.Key.Level!=0||field.Bounds.SqrDistance(chartEye)>36*36)continue;
+            int face=field.Source.Key.Face;
+            foreach(var source in field.Source.Roots)
+            {
+                var prototype=source.Tree;
+                TerrainHandoff.Coordinates(frame,prototype.Position,out double bx,out double bz);
+                double dx=bx-chartEye.x,dz=bz-chartEye.z;if(dx*dx+dz*dz>(32+blockRadius)*(32+blockRadius))continue;
+                felledForestBlocks.TryGetValue((face,source.CellX,source.CellY),out var cuts);
+                for(int child=0;child<LocalScatter.ForestStandTreeCount;child++)
+                {
+                    if(!source.AllowedMask.Contains(child)||cuts.Contains(child))continue;
+                    if(++examined>2048)goto ScatterFallback;
+                    int gx=source.CellX+child%LocalScatter.ForestPlantingSide,gy=source.CellY+child/LocalScatter.ForestPlantingSide;
+                    if(gx>=scatter.TreeLatticeCount||gy>=scatter.TreeLatticeCount)continue;
+                    uint hash=LocalScatter.PlantingHash(face,gx,gy,terrain.SourceSeed);
+                    LocalScatter.PlantingOffset(hash,out float ox,out float oy);
+                    float u=(child%LocalScatter.ForestPlantingSide+ox)/LocalScatter.ForestPlantingSide,v=(child/LocalScatter.ForestPlantingSide+oy)/LocalScatter.ForestPlantingSide;
+                    float probability=(source.P00+(source.P10-source.P00)*u)*(1-v)+(source.P01+(source.P11-source.P01)*u)*v;
+                    if(LocalScatter.PlantingUnit(hash^0x27d4eb2du)>=probability*TerrainVideoOptions.TreeDensity)continue;
+                    var at=scatter.ForestPosition(face,gx+ox,gy+oy);
+                    TerrainHandoff.Coordinates(frame,at,out double x,out double z);
+                    var root=new Vector3((float)(x-originX),0,(float)(z-originZ));
+                    if((new Vector2(root.x-eye.x,root.z-eye.z)).sqrMagnitude>32*32)continue;
+                    double ground=VisibleGround(x,z,double.NaN);if(double.IsNaN(ground))continue;root.y=(float)ground;
+                    LocalScatter.PlantingDimensions(hash,prototype.Variant,out float height,out float width,out _,out _);
+                    var plant=prototype;plant.Position=at;plant.HeightM*=height;plant.WidthM*=width;
+                    AddSeasonalLeafSource(plant,root,true);
+                    if(seasonalLeafSources==SeasonalEmitterLimit)return;
+                }
+            }
+        }
+        ScatterFallback:
+        examined=0;
         foreach(var chunk in scatterChunks.Values)
         {
             if(chunk.Roots==null||chunk.Groups==null||chunk.AllBounds.SqrDistance(eye)>36*36)continue;
@@ -99,18 +147,28 @@ public sealed partial class LocalTerrainExplorer
                     if(++examined>2048)return;
                     var plant=chunk.Source.Instances[index];if(plant.Kind!=ScatterKind.GeneratedTree)continue;
                     var root=chunk.Roots[index];if((root-eye).sqrMagnitude>32*32)continue;
-                    TreeLeafHabit habit=TreeLeafHabit.Evergreen;int code=TreeFlora.RenderCode(plant.Variant);
-                    var flora=terrain.FloraRegion(walkingPatch.CommunityCell(plant.Position));
-                    foreach(var species in flora.Trees)if(TreeFlora.RenderCode(species.MorphologyCode)==code){habit=species.LeafHabit;break;}
-                    float fall=habit==TreeLeafHabit.ColdDeciduous?(float)SeasonalState.LeafFall:habit==TreeLeafHabit.DroughtDeciduous?(float)SeasonalState.Dryness*.35f:0;
-                    if(fall<.01f)continue;
-                    int at=seasonalLeafSources++;seasonalLeafRoots[at]=root;
-                    seasonalLeafSizes[at]=new Vector2((float)plant.WidthM,(float)plant.HeightM);seasonalLeafWeights[at]=fall;
-                    if(at==0){seasonalLeafShape=(int)new TreeMorphology(plant.Variant).LeafShape;if(seasonalLeafMaterial!=null)seasonalLeafMaterial.SetFloat("_TreeLeafShape",seasonalLeafShape);}
+                    AddSeasonalLeafSource(plant,root,false);
                     if(seasonalLeafSources==SeasonalEmitterLimit)return;
                 }
             }
         }
+    }
+    void AddSeasonalLeafSource(ScatterInstance plant,Vector3 root,bool forest)
+    {
+        if((root-view.transform.position).sqrMagnitude>32*32)return;
+        for(int i=0;i<seasonalLeafSources;i++)if((seasonalLeafRoots[i]-root).sqrMagnitude<.04f)return;
+        SeasonalLeafNearbyCandidates++;
+        TreeLeafHabit habit=TreeLeafHabit.Evergreen;int code=TreeFlora.RenderCode(plant.Variant);
+        var flora=terrain.FloraRegion(walkingPatch.CommunityCell(plant.Position));
+        foreach(var species in flora.Trees)if(TreeFlora.RenderCode(species.MorphologyCode)==code){habit=species.LeafHabit;SeasonalLeafKnownCandidates++;break;}
+        if(habit==TreeLeafHabit.ColdDeciduous)SeasonalLeafColdCandidates++;
+        if(habit!=TreeLeafHabit.Evergreen)SeasonalLeafDeciduousCandidates++;
+        float fall=habit==TreeLeafHabit.ColdDeciduous?(float)SeasonalState.LeafFall:habit==TreeLeafHabit.DroughtDeciduous?(float)SeasonalState.Dryness*.35f:0;
+        if(fall<.01f)return;
+        int at=seasonalLeafSources++;seasonalLeafRoots[at]=root;
+        seasonalLeafSizes[at]=new Vector2((float)plant.WidthM,(float)plant.HeightM);seasonalLeafWeights[at]=fall;
+        if(forest)SeasonalLeafForestEmitters++;
+        if(at==0){seasonalLeafShape=(int)new TreeMorphology(plant.Variant).LeafShape;if(seasonalLeafMaterial!=null)seasonalLeafMaterial.SetFloat("_TreeLeafShape",seasonalLeafShape);}
     }
     void CreateSeasonalLeaves()
     {

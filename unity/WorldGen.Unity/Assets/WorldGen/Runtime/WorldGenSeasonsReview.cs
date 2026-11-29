@@ -85,10 +85,14 @@ public sealed partial class WorldGenRuntime
             };
             bool roofOnly=Environment.GetCommandLineArgs().Contains("--worldgen-seasons-roof-only");
             bool roofClouds=Environment.GetCommandLineArgs().Contains("--worldgen-seasons-roof-clouds");
+            bool cloudOnly=Environment.GetCommandLineArgs().Contains("--worldgen-seasons-cloud-only");
+            bool foliageClouds=Environment.GetCommandLineArgs().Contains("--worldgen-seasons-foliage-clouds");
             foreach(var shot in cases)
             {
                 if(roofOnly&&shot.Name!="03-winter-snow")continue;
                 if(roofClouds&&shot.Name!="03-winter-snow"&&shot.Name!="05b-broken-cloud")continue;
+                if(cloudOnly&&shot.Name!="05b-broken-cloud")continue;
+                if(foliageClouds&&shot.Name!="02-autumn"&&shot.Name!="05b-broken-cloud")continue;
                 e.TestSeasonalOverride=shot.Season;e.TestSurfaceWeatherOverride=shot.Surface;
                 play.CalendarOffsetSeconds=shot.Day*SimulationTime.Day-SimulationTime.Seconds(world.Prehistory)-play.PendingHistorySeconds;
                 play.SetLocalSolarHour(shot.Hour,longitude);
@@ -101,8 +105,26 @@ public sealed partial class WorldGenRuntime
                 e.TestView(shot.Name.StartsWith("05")||shot.Name.StartsWith("06")?60:cameraHeight,yaw,shotTilt);
                 e.ResetSeasonReviewParticles();
                 yield return new WaitForSecondsRealtime(2);
+                if(foliageClouds&&shot.Name=="02-autumn")
+                {
+                    deadline=Time.realtimeSinceStartupAsDouble+6;
+                    while(e.SeasonalLeafParticleCount==0&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+                    string leaves="Autumn actual sources: nearby="+e.SeasonalLeafNearbyCandidates+" catalogued="+e.SeasonalLeafKnownCandidates+" cold="+e.SeasonalLeafColdCandidates+" deciduous="+e.SeasonalLeafDeciduousCandidates+" emitters="+e.SeasonalLeafEmitterCount+" forest="+e.SeasonalLeafForestEmitters+" particles="+e.SeasonalLeafParticleCount;
+                    File.WriteAllText(Path.Combine(output,"leaf-sources.txt"),leaves);
+                    if(e.SeasonalLeafForestEmitters==0||e.SeasonalLeafParticleCount==0)throw new InvalidOperationException(leaves+"; review requires a natural deciduous source, not forced evergreen shedding.");
+                    report.Add("PASS "+leaves);
+                }
                 if(e.StreamingFogDistance<subjectDistance+64)throw new InvalidOperationException("Seasons subject became hidden by loading fog before "+shot.Name);
                 e.Capture(Path.Combine(output,shot.Name+".png"));
+                if(cloudOnly)
+                {
+                    e.WeatherScreen.DebugDepth=3;e.Capture(Path.Combine(output,"cloud-low-flat-light.png"));
+                    e.WeatherScreen.DebugDepth=2;e.Capture(Path.Combine(output,"cloud-low-opacity.png"));
+                    e.WeatherScreen.DebugDepth=0;weather.Clouds=3;
+                    e.Capture(Path.Combine(output,"cloud-high-light.png"));
+                    e.WeatherScreen.DebugDepth=3;e.Capture(Path.Combine(output,"cloud-high-flat-light.png"));
+                    e.WeatherScreen.DebugDepth=0;weather.Clouds=1;
+                }
                 report.Add(shot.Name+" calendarDay="+shot.Day+" localHour="+shot.Hour+" pitch="+shotTilt+"; fixture leaf="+shot.Season.LeafAmount+" autumn="+shot.Season.Autumn+" fall="+shot.Season.LeafFall+
                     "; snow="+shot.Surface.SnowDepthM+"m SWE="+shot.Surface.SnowWaterMm+"mm density="+shot.Surface.SnowDensityKgM3+"kg/m3 wet="+shot.Surface.SurfaceWetness+" puddlePotential="+shot.Surface.PuddlePotential+
                     "; actual leaves="+e.SeasonalLeafParticleCount+" particles="+e.WeatherParticleCount+" fog="+e.StreamingFogDistance+"; "+e.PerformanceForestState);
@@ -110,7 +132,7 @@ public sealed partial class WorldGenRuntime
                 {if(!roofOnly&&!roofClouds)yield return e.CheckSeasonSnowTrail(output,report);yield return e.CheckSeasonShelterSnow(output,report);}
             }
             report.Add("Night uses naturally selected source-seed aurora activity at this same location; predicted strength="+nightStrength.ToString("F3",CultureInfo.InvariantCulture)+". A weak value is not proof of visible aurora.");
-            if(!roofOnly&&!roofClouds)yield return CheckExtraSeasonSkies(e,output,report);
+            if(!roofOnly&&!roofClouds&&!cloudOnly&&!foliageClouds)yield return CheckExtraSeasonSkies(e,output,report);
             if(StateHash.Compute(world)!=hash)throw new InvalidOperationException("Seasons review changed authoritative world/history.");
             if(errors.Count>0)throw new InvalidOperationException(string.Join(" | ",errors));
             report.Add("PASS unchanged source "+hash+"; actual-camera seasonal, shelter and sky captures. Visual inspection still required.");
