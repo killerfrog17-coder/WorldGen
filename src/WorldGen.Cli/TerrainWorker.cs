@@ -21,12 +21,26 @@ static class TerrainWorker
         else{int size=reader.ReadInt32();if(size<0||size>WorldFile.MaximumFileBytes)throw new InvalidDataException("Invalid terrain source size.");var bytes=reader.ReadBytes(size);if(bytes.Length!=size)throw new EndOfStreamException();world=WorldFile.ReadPlanetary(bytes);}
         if(world.Stages.Last().Hash!=expected)throw new InvalidDataException("Terrain worker received a different source world.");
         double sourceMs=preparation.Elapsed.TotalMilliseconds;
-        var terrain=LocalTerrainDerivationCache.Create(world,horizontalScale:scale);
+        var terrain=LocalTerrainDerivationCache.Create(world,horizontalScale:scale,deferRiverFitting:true);
         var samples=new TerrainSampleCache();
         var scatter=new LocalScatter(terrain,scale);
         string profilePath=Environment.GetEnvironmentVariable("WORLDGEN_TERRAIN_PROFILE");var profileGate=new object();
         var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();
         writer.Write(TerrainMeshWire.Version);writer.Write(typeof(LocalTerrain).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion??"");writer.Write(LocalTerrain.Version);writer.Write(((IPEndPoint)listener.LocalEndpoint).Port);writer.Write("source="+sourceMs.ToString("F0")+"ms "+terrain.PreparationDiagnostics);writer.Flush();
+        // Urgent mesh/sample requests complete only their river systems. One
+        // paced background lane finishes the remaining controls for later use.
+        _=Task.Run(async()=>
+        {
+            try
+            {
+                if(terrain.Amplification==null||terrain.Amplification.UsedCachedRiverDatums)return;
+                while(!terrain.Amplification.RiverControlsComplete)
+                {exit.Token.ThrowIfCancellationRequested();terrain.Amplification.StepRiverFitting(3,exit.Token);await Task.Delay(12,exit.Token);}
+                LocalTerrainDerivationCache.SaveCompleted(terrain,world);
+            }
+            catch(OperationCanceledException){}
+            catch(Exception error){Console.Error.WriteLine("Background river preparation: "+error.Message);}
+        });
         // The player reserves capacity according to its loading-effort setting.
         // Maximum scales to the host while retaining a bounded queue and
         // leaving two logical processors for rendering and other applications.
@@ -51,24 +65,32 @@ static class TerrainWorker
                     try
                     {
                     if(r.ReadString()!=token)throw new InvalidDataException("Invalid terrain session token.");
-                    byte command=r.ReadByte();if(command>5)throw new InvalidDataException("Unknown terrain worker command.");
+                    byte command=r.ReadByte();if(command>6)throw new InvalidDataException("Unknown terrain worker command.");
                     double east=0,north=0,size=0;int segments=0;double[] edges=null;LocalTerrainFrame frame=null;ScatterKey key=default;
                     int revision=0,mapWidth=0;Layer mapLayer=default;TerrainMapViewport mapView=null;
-                    ForestPageKey forest=default;
+                    ForestPageKey forest=default;int riverComponent=-1;
                     if(command==0||command==5)frame=TerrainMeshWire.ReadRequest(r,out east,out north,out size,out segments,out edges);
                     else if(command==1||command==4)key=TerrainMeshWire.ReadScatterKey(r);
                     else if(command==2)mapView=TerrainMapWire.ReadRequest(r,out revision,out mapLayer,out mapWidth);
-                    else forest=TerrainMeshWire.ReadForestKey(r);
+                    else if(command==3)forest=TerrainMeshWire.ReadForestKey(r);
+                    else riverComponent=r.ReadInt32();
                     request=command==0||command==5
                         ?FormattableString.Invariant($"{(command==5?"coverage":"terrain")} east={east:R} north={north:R} size={size:R} segments={segments} origin=({frame.Origin.X:R},{frame.Origin.Y:R},{frame.Origin.Z:R})")
                         :command==1||command==4?$"scatter face={key.Face} x={key.X} y={key.Y} trees={command==1}"
                         :command==2?$"map revision={revision} width={mapWidth} layer={mapLayer}"
-                        :$"forest face={forest.Face} x={forest.X} y={forest.Y} level={forest.Level}";
+                        :command==3?$"forest face={forest.Face} x={forest.X} y={forest.Y} level={forest.Level}":$"river component={riverComponent}";
                     requestRead=true;
                     // One connection per request. Closing/cancelling it also
                     // cancels queued or active Core work, preserving near-first
                     // scheduling rather than leaving abandoned CPU jobs running.
                     _=Task.Run(async()=>{try{var b=new byte[1];int n=await stream.ReadAsync(b);if(n==0||b[0]!=0)cancellation.Cancel();}catch{try{cancellation.Cancel();}catch(ObjectDisposedException){}}});
+                    if(command==6)
+                    {
+                        // Do not queue this behind terrain lanes: those lanes
+                        // may themselves need these final shared river levels.
+                        var levels=terrain.Amplification?.CompleteRiverComponent(riverComponent,cancellation.Token)??throw new InvalidOperationException("This world has no river control graph.");
+                        responseStarted=true;w.Write(true);w.Write(levels.Length);foreach(double level in levels)w.Write(level);w.Flush();return;
+                    }
                     if(command==2)
                     {
                         await mapGate.WaitAsync(cancellation.Token);int acquired=0;

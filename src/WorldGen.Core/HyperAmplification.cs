@@ -15,7 +15,7 @@ namespace WorldGen.Core
     /// </summary>
     public sealed partial class HyperAmplification
     {
-        public const string Version = "hyper-amplification-channel-domain-profiles-104";
+        public const string Version = "hyper-amplification-component-rivers-105";
         public const double FinestSpacingM = 8;
         const int WorkingSet = 32768;
         readonly object gate = new object();
@@ -33,7 +33,7 @@ namespace WorldGen.Core
         readonly CellLocator landscapeLocator;
         public readonly VolcanicTerrain Volcanoes;
         public readonly BedrockRemnants Remnants;
-        public readonly CanyonValleys Canyons;
+        public CanyonValleys Canyons {get;private set;}
         public GlacialValleys Glaciers {get;private set;}
         public readonly FjordCoasts Fjords;
         readonly SmallWaterBodies smallWater,wetlandWater;
@@ -240,10 +240,11 @@ namespace WorldGen.Core
         static double Random(ulong key, uint stream) => (Rng.Mix((uint)key ^ Rng.Mix((uint)(key >> 32)) ^ stream) >> 8) / 16777216.0;
         static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
-        internal HyperAmplification(World world, LocalTerrainProfile[] profiles, double horizontalScale, CancellationToken token,CellLocator landscapeLocator,double[] cachedRiverDatums=null)
+        internal HyperAmplification(World world, LocalTerrainProfile[] profiles, double horizontalScale, CancellationToken token,CellLocator landscapeLocator,double[] cachedRiverDatums=null,bool deferRiverFitting=false,Func<int,double[]> resolveRiverComponent=null)
         {
             var watch = Stopwatch.StartNew(); radius = world.Recipe.RadiusKm * 1000; scale = horizontalScale; seed = world.Recipe.Seed;
             this.landscapeLocator=landscapeLocator;
+            riverComponentResolver=resolveRiverComponent;
             smallWater=new SmallWaterBodies(seed,radius*scale,complexRegion:p=>profiles[landscapeLocator.Nearest(p)].Landscape.Wet>=.6);
             wetlandWater=new SmallWaterBodies(seed^0x31b47,radius*scale,true,smallWater);
             int count = profiles.Length; var nodes = rootNodes = new RootVertexData[count];rootVertices=new Vertex[count];var hydro = world.Hydrology;
@@ -369,8 +370,7 @@ namespace WorldGen.Core
             ConditionLakeSpills(world,token);
             ReconcileLakeBackwater(world,token);
             Fjords=new FjordCoasts(world,profiles,scale,landscapeLocator,token);
-            BuildRiverscapes(world,profiles,token,cachedRiverDatums);
-            Canyons=new CanyonValleys(world,profiles,scale,riverDatums,riverNodeWidths,token);
+            BuildRiverscapes(world,profiles,token,cachedRiverDatums,deferRiverFitting);
             PreparationMilliseconds = watch.Elapsed.TotalMilliseconds;
         }
 

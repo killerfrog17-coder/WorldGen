@@ -29,6 +29,9 @@ public sealed partial class WorldGenRuntime
     void PrepareLocalStartingArt()
     {
         if(localStartingArt!=null)return;
+        // Fixed 128KiB shader data, independent of planet or entry position.
+        // Keep its CPU construction out of the camera's first Awake.
+        LocalWeatherScreen.PrepareNoise();LocalTerrainExplorer.PrepareWaterSlopes();
         localStartingArt=new[]{Resources.LoadAsync<LocalTerrainArtSet>("LocalTerrainArtSet"),
             Resources.LoadAsync<WorldGenHumanLibrary>("HumanAppearance/Library"),
             Resources.LoadAsync<WorldGenHumanMotionBank>("HumanKimodo/Library"),
@@ -68,13 +71,8 @@ public sealed partial class WorldGenRuntime
             var preparingWorker=terrainMeshProcess;
             localTerrainTask = Task.Run(() =>
             {
-                Action<CancellationToken> prepareDatums=preparingWorker==null?null:(Action<CancellationToken>)(preparingToken=>
-                {
-                    try{preparingWorker.Prepare(preparingToken);}
-                    catch(OperationCanceledException){throw;}
-                    catch(Exception ex){preparingToken.ThrowIfCancellationRequested();Debug.LogWarning("Terrain worker preparation failed; using local sampler: "+ex.Message);} // Same local fallback if worker startup fails.
-                });
-                return LocalTerrainDerivationCache.Create(source,token,scale,prepareRiverDatums:prepareDatums);
+                Func<int,double[]> resolve=preparingWorker==null?null:(Func<int,double[]>)(component=>preparingWorker.RiverComponent(component,token));
+                return LocalTerrainDerivationCache.Create(source,token,scale,deferRiverFitting:true,resolveRiverComponent:resolve);
             }, token);
             if(Environment.GetCommandLineArgs().Contains("--worldgen-item-use-check"))
                 Debug.Log("TERRAIN CHECK derive "+source.Surface.Cells.Length+" scaleBits="+BitConverter.DoubleToInt64Bits(scale).ToString("X16")+" cache="+LocalTerrainDerivationCache.FileFor(source,scale,LocalTerrainDerivationCache.DefaultDirectory));

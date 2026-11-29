@@ -87,14 +87,23 @@ public sealed class TerrainMeshProcess : IDisposable
             finally{bootstrap?.Stop();bootstrap=null;}
         },lifetime.Token);
     }
-    public void Prepare(CancellationToken token)
+    public double[] RiverComponent(int component,CancellationToken token)
     {
-        // The worker derives cold river-bank levels on CoreCLR, then publishes
-        // their checked cache before acknowledging readiness. Let that finish
-        // before Unity constructs its sampler, avoiding a slow Mono fit winning
-        // the file lease and making the worker repeat it after its wait timeout.
         using(var linked=CancellationTokenSource.CreateLinkedTokenSource(token,lifetime.Token))
-        {while(!ready.Wait(50,linked.Token)){}ready.GetAwaiter().GetResult();}
+        {
+            while(!ready.Wait(50,linked.Token)){}var connection=ready.GetAwaiter().GetResult();
+            using(var client=new TcpClient{NoDelay=true})using(linked.Token.Register(()=>client.Close()))
+            {
+                client.Connect(IPAddress.Loopback,connection.Port);
+                using(var stream=client.GetStream())using(var r=new BinaryReader(stream))using(var w=new BinaryWriter(stream,System.Text.Encoding.UTF8,true))
+                {
+                    w.Write(connection.Token);w.Write((byte)6);w.Write(component);w.Flush();
+                    if(!r.ReadBoolean())throw new InvalidOperationException("River worker: "+r.ReadString());
+                    int count=r.ReadInt32();if(count<0||count>20000000)throw new InvalidDataException("Invalid river component length.");
+                    var levels=new double[count];for(int i=0;i<count;i++)levels[i]=r.ReadDouble();linked.Token.ThrowIfCancellationRequested();w.Write((byte)0);w.Flush();return levels;
+                }
+            }
+        }
     }
     public LocalTerrainMesh Build(LocalTerrainFrame frame,double east,double north,double size,int segments,CancellationToken token,double[] edges,bool coverageOnly=false)
     {

@@ -18,6 +18,7 @@ namespace WorldGen.Core
         bool FixedRiverNode(int node)=>rootNodes[node].Type==Kind.Lake||rootNodes[node].Type==Kind.Ocean||lakeOutletOwners[node]>=0||Fjords.OceanNode(node);
         RiverNodeStage ActualRiverNode(int node)
         {
+            EnsureRiverComponent(RiverComponentForNode(node),default);
             if(actualRiverNodes.TryGetValue(node,out var value))return value;
             lock(riverGate)
             {

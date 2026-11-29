@@ -64,7 +64,6 @@ public sealed partial class WorldGenRuntime
         if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated"))Check(ReferenceEquals(terrainSnapshotWorld,world)&&File.Exists(terrainSnapshotPath),"Fresh generation retains the same completed planet for terrain/history workers instead of regenerating its recipe");
         selectedCell=Enumerable.Range(0,world.Surface.Cells.Length).Where(i=>world.ElevationM[i]>10&&world.ElevationM[i]<900&&Math.Abs(world.Surface.Cells[i].Position.Z)<.85&&world.Surface.Cells[i].Neighbors.Any(j=>world.ElevationM[j]<0)).First();
         var coastPoint=world.Surface.Cells[selectedCell].Position;selectedCell=45257<world.Surface.Cells.Length&&world.ElevationM[45257]>0?45257:selectedCell;
-        if(entryCheck&&Environment.GetCommandLineArgs().Contains("--worldgen-entry-forest"))selectedCell=Enumerable.Range(0,world.Surface.Cells.Length).First(i=>world.ElevationM[i]>20&&world.ElevationM[i]<900&&Math.Abs(world.Surface.Cells[i].Position.Z)<.8&&world.Ecology.Habitat[i].Biome==Biome.TemperateForest);
         var point=world.Surface.Cells[selectedCell].Position;
         double entryStarted=Time.realtimeSinceStartupAsDouble,nextEntryLog=entryStarted;bool aiDisabled=false;
         if(entryCheck){ChooseWorldEntry();StartWorldEntry(false);}else ExploreTerrain(point);

@@ -138,6 +138,11 @@ namespace WorldGen.Core
         int[] riverReceivers,riverFaceOffsets,riverFaces,riverPrevious;
         bool[] riverActive;
         int[] riverIncoming;
+        readonly object riverPreparationGate=new object();
+        readonly Func<int,double[]> riverComponentResolver;
+        int[] riverComponentByNode,riverComponentOffsets,riverComponentMembers,riverComponentProgress,riverComponentReady;
+        double[] riverPreparedLevels;
+        int completedRiverComponents,backgroundRiverComponent,riverPreparationDemands;
         readonly object riverGate=new object();
         readonly System.Collections.Concurrent.ConcurrentDictionary<int,WeakReference<RiverscapeSpan[]>> riverCache=new System.Collections.Concurrent.ConcurrentDictionary<int,WeakReference<RiverscapeSpan[]>>();
         readonly Queue<RiverscapeSpan[]> riverRetained=new Queue<RiverscapeSpan[]>();
@@ -146,14 +151,141 @@ namespace WorldGen.Core
         public int RiverscapeReachCount {get;private set;}
         public double RiverscapeFittingMilliseconds {get;private set;}
         public bool UsedCachedRiverDatums {get;private set;}
-        public double[] ExportRiverDatums()=>(double[])riverDatums.Clone();
+        public int RiverComponentCount=>riverComponentReady.Length;
+        public bool RiverControlsComplete=>Volatile.Read(ref completedRiverComponents)==RiverComponentCount;
+        public int RiverComponentForNode(int node)=>node>=0&&node<riverComponentByNode.Length?riverComponentByNode[node]:-1;
+        public double[] ExportRiverDatums()
+        {
+            if(!RiverControlsComplete)throw new InvalidOperationException("River controls are not complete.");
+            return (double[])riverDatums.Clone();
+        }
+        public double[] CompleteRiverComponent(int component,CancellationToken token=default)
+        {
+            if(component<0||component>=RiverComponentCount)throw new ArgumentOutOfRangeException(nameof(component));
+            EnsureRiverComponent(component,token);
+            int start=riverComponentOffsets[component],count=riverComponentOffsets[component+1]-start;
+            var result=new double[count];for(int i=0;i<count;i++)result[i]=riverDatums[riverComponentMembers[start+i]];return result;
+        }
+        void EnsureRiverComponent(int component,CancellationToken token)
+        {
+            if(component<0||Volatile.Read(ref riverComponentReady[component])!=0)return;
+            Interlocked.Increment(ref riverPreparationDemands);
+            try
+            {
+                if(riverComponentResolver!=null)
+                {
+                    lock(riverPreparationGate)
+                    {
+                        if(riverComponentReady[component]!=0)return;
+                        token.ThrowIfCancellationRequested();var levels=riverComponentResolver(component);token.ThrowIfCancellationRequested();
+                        ApplyRiverComponent(component,levels);
+                    }
+                }
+                else while(Volatile.Read(ref riverComponentReady[component])==0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    lock(riverPreparationGate)if(riverComponentReady[component]==0)AdvanceRiverComponent(component,token);
+                }
+            }
+            finally{Interlocked.Decrement(ref riverPreparationDemands);}
+        }
+        public void ApplyRiverComponent(int component,double[] levels)
+        {
+            if(component<0||component>=RiverComponentCount)throw new ArgumentOutOfRangeException(nameof(component));
+            int start=riverComponentOffsets[component],end=riverComponentOffsets[component+1];
+            if(levels==null||levels.Length!=end-start)throw new ArgumentException("River component payload has the wrong length.",nameof(levels));
+            lock(riverPreparationGate)
+            {
+                for(int i=0;i<levels.Length;i++)
+                {
+                    if(!double.IsFinite(levels[i]))throw new ArgumentException("River component levels must be finite.",nameof(levels));
+                    if(riverComponentReady[component]!=0&&BitConverter.DoubleToInt64Bits(levels[i])!=BitConverter.DoubleToInt64Bits(riverDatums[riverComponentMembers[start+i]]))
+                        throw new InvalidOperationException("An admitted river component cannot change.");
+                }
+                if(riverComponentReady[component]!=0)return;
+                for(int i=start;i<end;i++)riverDatums[riverComponentMembers[i]]=levels[i-start];
+                // Readers enter only after this release; no provisional stage or
+                // span can survive a component's one final publication.
+                Volatile.Write(ref riverComponentReady[component],1);Interlocked.Increment(ref completedRiverComponents);
+            }
+        }
+        public bool StepRiverFitting(double milliseconds,CancellationToken token=default)
+        {
+            if(RiverControlsComplete||riverComponentResolver!=null||milliseconds<=0)return RiverControlsComplete;
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            do
+            {
+                token.ThrowIfCancellationRequested();if(Volatile.Read(ref riverPreparationDemands)>0)break;
+                lock(riverPreparationGate)
+                {
+                    if(Volatile.Read(ref riverPreparationDemands)>0)break;
+                    while(backgroundRiverComponent<RiverComponentCount&&riverComponentReady[backgroundRiverComponent]!=0)backgroundRiverComponent++;
+                    if(backgroundRiverComponent==RiverComponentCount)break;
+                    AdvanceRiverComponent(backgroundRiverComponent,token);
+                }
+            }while(watch.Elapsed.TotalMilliseconds<milliseconds);
+            return RiverControlsComplete;
+        }
+        void AdvanceRiverComponent(int component,CancellationToken token)
+        {
+            int start=riverComponentOffsets[component],end=riverComponentOffsets[component+1];
+            int at=start+riverComponentProgress[component];
+            if(at<end)
+            {
+                int node=riverComponentMembers[at];
+                if(NeedsRiverFit(node))
+                {
+                    var watch=System.Diagnostics.Stopwatch.StartNew();riverPreparedLevels[node]=FitRiverNode(node,token);
+                    RiverscapeFittingMilliseconds+=watch.Elapsed.TotalMilliseconds;
+                }
+                riverComponentProgress[component]++;if(at+1<end)return;
+            }
+            // A component includes both ends of every active edge, including
+            // shared receiving bodies. Reconcile only its topological members.
+            for(int i=start;i<end;i++)
+            {
+                int node=riverComponentMembers[i],next=riverReceivers[node];if(!riverActive[node]||next<0)continue;
+                if(rootNodes[next].Type!=Kind.Lake&&rootNodes[next].Type!=Kind.Ocean&&lakeOutletOwners[next]<0)
+                    riverPreparedLevels[next]=Math.Min(riverPreparedLevels[next],riverPreparedLevels[node]);
+            }
+            for(int i=end-1;i>=start;i--)
+            {int node=riverComponentMembers[i],next=riverReceivers[node];if(riverActive[node]&&next>=0)riverPreparedLevels[node]=Math.Max(riverPreparedLevels[node],riverPreparedLevels[next]);}
+            for(int i=start;i<end;i++){int node=riverComponentMembers[i];riverDatums[node]=riverPreparedLevels[node];}
+            Volatile.Write(ref riverComponentReady[component],1);Interlocked.Increment(ref completedRiverComponents);
+        }
+        void BuildRiverComponents(World world,CancellationToken token)
+        {
+            int count=rootNodes.Length;var parents=new int[count];var rank=new byte[count];
+            for(int i=0;i<count;i++)parents[i]=riverIncidentOffsets[i+1]>riverIncidentOffsets[i]?i:-1;
+            int Find(int node)
+            {int root=node;while(parents[root]!=root)root=parents[root];while(node!=root){int next=parents[node];parents[node]=root;node=next;}return root;}
+            for(int node=0;node<count;node++)
+            {
+                if((node&4095)==0)token.ThrowIfCancellationRequested();if(!riverActive[node])continue;
+                int a=Find(node),b=Find(riverReceivers[node]);if(a==b)continue;
+                if(rank[a]<rank[b])parents[a]=b;else{parents[b]=a;if(rank[a]==rank[b])rank[a]++;}
+            }
+            var rootComponents=new int[count];for(int i=0;i<count;i++)rootComponents[i]=-1;
+            riverComponentByNode=new int[count];int components=0;
+            for(int node=0;node<count;node++)
+            {
+                if(parents[node]<0){riverComponentByNode[node]=-1;continue;}int root=Find(node);
+                if(rootComponents[root]<0)rootComponents[root]=components++;riverComponentByNode[node]=rootComponents[root];
+            }
+            riverComponentOffsets=new int[components+1];
+            foreach(int component in riverComponentByNode)if(component>=0)riverComponentOffsets[component+1]++;
+            for(int i=1;i<riverComponentOffsets.Length;i++)riverComponentOffsets[i]+=riverComponentOffsets[i-1];
+            riverComponentMembers=new int[riverComponentOffsets[components]];var cursor=(int[])riverComponentOffsets.Clone();
+            foreach(int node in world.Hydrology.VisitOrder){int component=riverComponentByNode[node];if(component>=0)riverComponentMembers[cursor[component]++]=node;}
+            riverComponentProgress=new int[components];riverComponentReady=new int[components];
+        }
         public int CachedRiverscapeReaches {get{lock(riverGate)return riverRetained.Count;}}
         // Exact drainage-graph profile for inspection and render validation.
         // Return a copy so callers cannot mutate the cached world derivation.
         public RiverscapeSpan[] RiverReach(int source)
             =>source<0||source>=riverActive.Length||!riverActive[source]?Array.Empty<RiverscapeSpan>():(RiverscapeSpan[])PrepareRiverscape(source).Clone();
 
-        void BuildRiverscapes(World world,LocalTerrainProfile[] profiles,CancellationToken token,double[] cachedDatums)
+        void BuildRiverscapes(World world,LocalTerrainProfile[] profiles,CancellationToken token,double[] cachedDatums,bool deferRiverFitting)
         {
             int count=rootNodes.Length;riverReceivers=world.Hydrology.Receiver;
             riverDatums=new double[count];riverNodeWidths=new double[count];riverNodeDepths=new double[count];riverActive=new bool[count];riverIncoming=new int[count];
@@ -195,10 +327,13 @@ namespace WorldGen.Core
             for(int i=0;i<count;i++)if(riverActive[i]){int next=riverReceivers[i];riverIncidents[cursor[i]++]=next;riverIncidents[cursor[next]++]=i;}
             riverCollarRadii=new double[count];
             for(int node=0;node<count;node++)riverCollarRadii[node]=RiverscapeKernel.JunctionRadius(riverNodeWidths[node]);
-            // Construct the inherited troughs BEFORE bank fitting. Cached and
-            // freshly derived water levels then sample exactly the same ground.
-            // Final reconciled levels remain the shared trough-floor reference.
-            Glaciers=new GlacialValleys(world,profiles,scale,riverDatums,riverNodeWidths,token);
+            // Geology uses immutable provisional controls. Fitted water levels
+            // must never move previously sampled troughs or canyon walls, or
+            // make a bank fit depend on which distant node was visited first.
+            var geologyLevels=(double[])riverDatums.Clone();
+            Glaciers=new GlacialValleys(world,profiles,scale,geologyLevels,riverNodeWidths,token);
+            Canyons=new CanyonValleys(world,profiles,scale,geologyLevels,riverNodeWidths,token);
+            BuildRiverComponents(world,token);
             // Wide junctions must fit their available valley walls BEFORE the
             // graph levels are reconciled. Fitting the ribbons afterwards cannot
             // repair a fixed node datum that stands above an outer bank hollow.
@@ -215,22 +350,16 @@ namespace WorldGen.Core
                 // array checksum. These are FINAL graph-reconciled levels;
                 // comparing them to the provisional pre-fit lake datums would
                 // reject valid cached graph corrections and repeat the work.
-                Array.Copy(cachedDatums,riverDatums,count);RiverscapeFittingMilliseconds=fitting.Elapsed.TotalMilliseconds;return;
+                Array.Copy(cachedDatums,riverDatums,count);
+                for(int i=0;i<RiverComponentCount;i++)riverComponentReady[i]=1;
+                completedRiverComponents=RiverComponentCount;RiverscapeFittingMilliseconds=fitting.Elapsed.TotalMilliseconds;return;
             }
-            for(int node=0;node<count;node++)
-            {if((node&1023)==0)token.ThrowIfCancellationRequested();if(NeedsRiverFit(node))riverDatums[node]=FitRiverNode(node);}
-            RiverscapeFittingMilliseconds=fitting.Elapsed.TotalMilliseconds;
-            // Reconcile ONLY actual graph junctions, once. Standing receiving
-            // bodies retain their exact accepted datum. No terrain raising.
-            var order=world.Hydrology.VisitOrder;
-            for(int k=0;k<order.Length;k++)
+            if(riverComponentResolver==null)riverPreparedLevels=(double[])riverDatums.Clone();
+            if(!deferRiverFitting)
             {
-                int i=order[k],next=riverReceivers[i];if(!riverActive[i]||next<0)continue;
-                if(rootNodes[next].Type!=Kind.Lake&&rootNodes[next].Type!=Kind.Ocean&&lakeOutletOwners[next]<0)
-                    riverDatums[next]=Math.Min(riverDatums[next],riverDatums[i]);
+                for(int component=0;component<RiverComponentCount;component++)EnsureRiverComponent(component,token);
+                RiverscapeFittingMilliseconds=fitting.Elapsed.TotalMilliseconds;
             }
-            for(int k=order.Length-1;k>=0;k--)
-            {int i=order[k],next=riverReceivers[i];if(riverActive[i]&&next>=0)riverDatums[i]=Math.Max(riverDatums[i],riverDatums[next]);}
         }
 
         bool ThroughRiverNode(int node)
@@ -247,7 +376,7 @@ namespace WorldGen.Core
             return (tangent-at*RiverDot(tangent,at)).Unit;
         }
         bool NeedsRiverFit(int node)=>riverIncoming[node]>0&&!ThroughRiverNode(node)&&riverNodeWidths[node]>=16&&rootNodes[node].Type!=Kind.Lake&&rootNodes[node].Type!=Kind.Ocean&&lakeOutletOwners[node]<0&&!Fjords.OceanNode(node);
-        double FitRiverNode(int node)
+        double FitRiverNode(int node,CancellationToken token=default)
         {
             var faceSet=new SortedSet<int>();
             for(int k=riverFaceOffsets[node];k<riverFaceOffsets[node+1];k++)
@@ -263,6 +392,7 @@ namespace WorldGen.Core
             foreach(double r in new[]{RiverscapeKernel.JunctionRadius(width)})
             for(int direction=0;direction<16;direction++)
             {
+                token.ThrowIfCancellationRequested();
                 var p=RiverscapeKernel.JunctionPoint(rootNodes[node].Position,r,direction*Math.PI/8,radius*scale);
                 ceiling=Math.Min(ceiling,bare.Sample(p,true).Height-RiverHydraulics.BankFreeboard(width));
             }
@@ -286,6 +416,7 @@ namespace WorldGen.Core
 
         RiverscapeSpan[] PrepareRiverscape(int source)
         {
+            EnsureRiverComponent(RiverComponentForNode(source),default);
             // Published spans are immutable. A resident river must not wait
             // behind another thread fitting an unrelated, newly visited reach.
             // Only misses, construction and bounded retention need riverGate.

@@ -31,8 +31,9 @@ static class RiverColdPreparationAudit
         var type=core.GetType("WorldGen.Core.LocalTerrain",true)!;
         Console.WriteLine("Cold river preparation: "+type.GetField("Version")!.GetRawConstantValue());
         watch.Restart();
-        var constructor=type.GetConstructors().Single(c=>c.GetParameters().Length==4||c.GetParameters().Length==5);
-        var arguments=constructor.GetParameters().Length==5?new object[]{world!,CancellationToken.None,.1,null!,null!}:new object[]{world!,CancellationToken.None,.1,null!};
+        var constructor=type.GetConstructors().Single();
+        var arguments=constructor.GetParameters().Select(_=>(object)Type.Missing).ToArray();
+        arguments[0]=world!;arguments[1]=CancellationToken.None;arguments[2]=.1;arguments[3]=null!;
         var terrain=constructor.Invoke(arguments);
         double seconds=watch.Elapsed.TotalSeconds;
         var amplification=type.GetField("Amplification")!.GetValue(terrain)!;

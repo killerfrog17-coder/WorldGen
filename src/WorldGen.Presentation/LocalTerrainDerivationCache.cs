@@ -30,14 +30,11 @@ namespace WorldGen.Presentation
             using var hash=SHA256.Create();var key=hash.ComputeHash(Encoding.UTF8.GetBytes(LocalTerrain.Version+"|"+Version+"|"+scaleKey+"|"+source));
             return Path.Combine(directory,BitConverter.ToString(key).Replace("-","").ToLowerInvariant()+".river");
         }
-        public static LocalTerrain Create(World world,CancellationToken token=default,double horizontalScale=1,string? directory=null,Action<CancellationToken>? prepareRiverDatums=null)
+        public static LocalTerrain Create(World world,CancellationToken token=default,double horizontalScale=1,string? directory=null,bool deferRiverFitting=false,Func<int,double[]>? resolveRiverComponent=null)
         {
             token.ThrowIfCancellationRequested();directory=directory??DefaultDirectory;string file=FileFor(world,horizontalScale,directory);int count=world.Surface.Cells.Length;
             double[]? cached=Read(file,count);if(cached!=null)return new LocalTerrain(world,token,horizontalScale,cached);
-            // Unity can prepare its immutable regional profiles/index while the
-            // CoreCLR worker fits cold river levels. Wait only at their actual
-            // dependency, so Mono never wins/repeats the expensive fitting.
-            if(prepareRiverDatums!=null)return new LocalTerrain(world,token,horizontalScale,null,()=>{prepareRiverDatums(token);token.ThrowIfCancellationRequested();return Read(file,count);});
+            if(deferRiverFitting)return new LocalTerrain(world,token,horizontalScale,deferRiverFitting:true,resolveRiverComponent:resolveRiverComponent);
             FileStream? lease=null;
             try
             {
@@ -57,6 +54,13 @@ namespace WorldGen.Presentation
             catch(UnauthorizedAccessException){return new LocalTerrain(world,token,horizontalScale);}
             catch(IOException){return new LocalTerrain(world,token,horizontalScale);}
             finally{lease?.Dispose();}
+        }
+        public static void SaveCompleted(LocalTerrain terrain,World world,string? directory=null)
+        {
+            if(terrain.Amplification==null||!terrain.Amplification.RiverControlsComplete)return;
+            directory=directory??DefaultDirectory;
+            try{Directory.CreateDirectory(directory);Write(FileFor(world,terrain.HorizontalScale,directory),terrain.Amplification.ExportRiverDatums());}
+            catch(IOException){}catch(UnauthorizedAccessException){}
         }
         static double[]? Read(string file,int count)
         {

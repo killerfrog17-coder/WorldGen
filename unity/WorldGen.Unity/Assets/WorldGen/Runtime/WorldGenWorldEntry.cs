@@ -19,7 +19,7 @@ public sealed partial class WorldGenRuntime
     {
         if(worldEntryWork!=null||humanStep!=null)return;
         var source=world;var history=humans;var session=play.Copy();int seed=Guid.NewGuid().GetHashCode();if(int.TryParse(Argument("--worldgen-entry-seed",""),out int requestedEntrySeed))seed=requestedEntrySeed;
-        PrepareLocalTerrain();var preparing=localTerrainTask;worldEntryError="";bool diagnostic=Environment.GetCommandLineArgs().Contains("--worldgen-entry-check");
+        PrepareLocalTerrain();var preparing=localTerrainTask;worldEntryError="";bool diagnostic=Environment.GetCommandLineArgs().Contains("--worldgen-entry-check"),forestFixture=Environment.GetCommandLineArgs().Contains("--worldgen-entry-forest");
         if(diagnostic)Debug.Log("ENTRY preparing scale="+session.Settings.HorizontalScale+" / terrain="+preparing.Status);
         worldEntryWork=Task.Run(async()=>
         {
@@ -36,6 +36,7 @@ public sealed partial class WorldGenRuntime
                     point=local.Position(Math.Cos(a)*r,Math.Sin(a)*r);
                 }
                 if(source.Hydrology.OceanConnected[terrain.NearestCell(point)])continue;
+                if(entry==null&&forestFixture&&source.Ecology.Habitat[terrain.NearestCell(point)].Biome!=Biome.TemperateForest)continue;
                 var patch=terrain.Patch(point,2000);var sample=patch.Sample(point);
                 if(sample.Underwater||sample.ElevationM<=sample.WaterSurfaceM+.15)continue;
                 var frame=new LocalTerrainFrame(point,terrain.RadiusM,sample.ElevationM,session.Settings.HorizontalScale);

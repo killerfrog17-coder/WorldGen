@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using UnityEngine;
 using WorldGen.Core;
 using WorldGen.Presentation;
@@ -13,9 +14,16 @@ public sealed class LocalWeatherScreen:MonoBehaviour
     public Texture2D FieldConditions,FieldLayers;public WeatherFieldTile Field;public bool UseField;public double GroundM;
     public Texture2D PreviousConditions,PreviousLayers;public WeatherFieldTile PreviousField;public float FieldBlend=1;
     Texture3D noise;double eye=-1;
+    static Task<Color32[]> noiseData;
+    public static void PrepareNoise(){if(noiseData==null)noiseData=Task.Run(BuildNoiseData);}
     void Awake()
     {
         var shader=Resources.Load<Shader>("WorldGenWeather");if(shader==null||!shader.isSupported)throw new InvalidOperationException("Weather shader unavailable.");Material=new Material(shader);
+        PrepareNoise();
+        noise=new Texture3D(32,32,32,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear};noise.SetPixels32(noiseData.GetAwaiter().GetResult());noise.Apply(true,true);Material.SetTexture("_WeatherNoise",noise);
+    }
+    static Color32[] BuildNoiseData()
+    {
         // Small, tileable volume: one creation, no per-frame texture uploads.
         const int size=32;var data=new Color32[size*size*size];
         double Lattice(int x,int y,int z,int period){uint h=Rng.Mix(unchecked((uint)((x%period)*73856093^(y%period)*19349663^(z%period)*83492791)^0x735d391u));return h/4294967295d;}
@@ -37,7 +45,7 @@ public sealed class LocalWeatherScreen:MonoBehaviour
         }
         byte Byte(double n)=>(byte)Mathf.Clamp((float)(n*255),0,255);
         for(int z=0;z<size;z++)for(int y=0;y<size;y++)for(int x=0;x<size;x++)data[(z*size+y)*size+x]=new Color32(Byte(Noise(x,y,z,4)*.65+Noise(x,y,z,8)*.25+Noise(x,y,z,16)*.1),Byte(Billow(x,y,z)),0,255);
-        noise=new Texture3D(size,size,size,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear};noise.SetPixels32(data);noise.Apply(true,true);Material.SetTexture("_WeatherNoise",noise);
+        return data;
     }
     public void Prepare(Camera camera,Matrix4x4 inverseViewProjection)
     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using WorldGen.Core;
@@ -19,12 +20,20 @@ public sealed partial class LocalTerrainExplorer
     readonly double[] waterSampleX=new double[2],waterSampleZ=new double[2];
     readonly LocalTerrainSample[] waterSamples=new LocalTerrainSample[2];
     sealed class WaterTarget {public Vector3 Point;public float Distance;public WaterQuality Quality;}
+    static Task<Color[]> waterSlopeData;
+    public static void PrepareWaterSlopes(){if(waterSlopeData==null)waterSlopeData=Task.Run(BuildWaterSlopes);}
     void InitializePlayerWater()
     {
         var shader=Resources.Load<Shader>("WorldGenWaterSurface");if(shader==null||!shader.isSupported)throw new InvalidOperationException("Water surface shader unavailable");
         waterMaterial=new Material(shader);waterMaterial.SetFloat("_Water",1);
         // A periodic slope DATA texture, not an image projected onto the sea.
         waterNormalField=new Texture2D(128,128,TextureFormat.RGBA32,true,true){name="Periodic water slopes",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=2};
+        PrepareWaterSlopes();waterNormalField.SetPixels(waterSlopeData.GetAwaiter().GetResult());waterNormalField.Apply(true,true);waterMaterial.SetTexture("_WaterNormals",waterNormalField);
+        var data=view.GetUniversalAdditionalCameraData();data.requiresDepthTexture=true;data.requiresColorTexture=true;
+        waterScreen=view.gameObject.AddComponent<LocalWaterScreen>();
+    }
+    static Color[] BuildWaterSlopes()
+    {
         const int harmonics=24;var random=new System.Random(734911);var kx=new int[harmonics];var ky=new int[harmonics];var phases=new double[harmonics];var amplitudes=new double[harmonics];
         for(int k=0;k<harmonics;k++){kx[k]=random.Next(2,25);ky[k]=random.Next(-23,24);phases[k]=random.NextDouble()*Math.PI*2;amplitudes[k]=.06/Math.Pow(Math.Sqrt(kx[k]*kx[k]+ky[k]*ky[k]),.8);}
         var pixels=new Color[128*128];
@@ -37,9 +46,7 @@ public sealed partial class LocalTerrainExplorer
             double flecks=D.Clamp((height/Math.Sqrt(harmonics*.5)-1.2)*.65);
             pixels[y*128+x]=new Color((float)(.5+.22*sx),(float)(.5+.22*sz),(float)flecks,1);
         }
-        waterNormalField.SetPixels(pixels);waterNormalField.Apply(true,true);waterMaterial.SetTexture("_WaterNormals",waterNormalField);
-        var data=view.GetUniversalAdditionalCameraData();data.requiresDepthTexture=true;data.requiresColorTexture=true;
-        waterScreen=view.gameObject.AddComponent<LocalWaterScreen>();
+        return pixels;
     }
     LocalTerrainSample PlayerWaterSample(double x,double z)
     {
