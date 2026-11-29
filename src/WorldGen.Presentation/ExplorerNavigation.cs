@@ -27,13 +27,5 @@ namespace WorldGen.Presentation
             double z=rng.Unit()*2-1,lon=rng.Unit()*Math.PI*2,r=Math.Sqrt(Math.Max(0,1-z*z));
             return new V(r*Math.Cos(lon),r*Math.Sin(lon),z);
         }
-        public static bool SafeLanding(LocalTerrain terrain,V point)
-        {
-            var patch=terrain.Patch(point,32/terrain.HorizontalScale);var sample=patch.Geometry(point);
-            if(sample.Underwater||sample.ElevationM<=sample.WaterSurfaceM+.15)return false;
-            var frame=new LocalTerrainFrame(point,terrain.RadiusM,sample.ElevationM,terrain.HorizontalScale);
-            return Math.Abs(patch.Elevation(frame.Position(2,0))-sample.ElevationM)<=.9&&
-                Math.Abs(patch.Elevation(frame.Position(0,2))-sample.ElevationM)<=.9;
-        }
     }
 }

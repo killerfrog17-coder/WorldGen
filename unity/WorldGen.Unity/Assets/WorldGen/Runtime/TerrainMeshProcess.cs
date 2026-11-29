@@ -87,23 +87,6 @@ public sealed class TerrainMeshProcess : IDisposable
             finally{bootstrap?.Stop();bootstrap=null;}
         },lifetime.Token);
     }
-    public bool SafeLanding(V point,CancellationToken token)
-    {
-        using(var linked=CancellationTokenSource.CreateLinkedTokenSource(token,lifetime.Token))
-        {
-            while(!ready.Wait(50,linked.Token)){}var connection=ready.GetAwaiter().GetResult();
-            using(var client=new TcpClient{NoDelay=true})using(linked.Token.Register(()=>client.Close()))
-            {
-                client.Connect(IPAddress.Loopback,connection.Port);
-                using(var stream=client.GetStream())using(var r=new BinaryReader(stream))using(var w=new BinaryWriter(stream,System.Text.Encoding.UTF8,true))
-                {
-                    w.Write(connection.Token);w.Write((byte)7);w.Write(point.X);w.Write(point.Y);w.Write(point.Z);w.Flush();
-                    if(!r.ReadBoolean())throw new InvalidOperationException("Landing worker: "+r.ReadString());
-                    bool safe=r.ReadBoolean();linked.Token.ThrowIfCancellationRequested();w.Write((byte)0);w.Flush();return safe;
-                }
-            }
-        }
-    }
     public double[] RiverComponent(int component,CancellationToken token)
     {
         using(var linked=CancellationTokenSource.CreateLinkedTokenSource(token,lifetime.Token))
