@@ -1,7 +1,7 @@
 """One final screenshot handoff, using curated accepted native evidence only."""
 from pathlib import Path
 from html import escape
-import json, sys
+import io, json, sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools/reporting/python'))
@@ -13,6 +13,7 @@ from reportlab.platypus import Paragraph
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.utils import ImageReader
+from PIL import Image
 
 DEST = ROOT / 'docs/reports/medieval-20261129'
 E = DEST / 'evidence'
@@ -56,7 +57,14 @@ def page(n, title, subtitle):
     c.drawRightString(W-M, 24, f'{n} / 6')
 
 def photo(path, caption, y, height, x=M, width=CW):
-    im = ImageReader(str(path))
+    # Original native PNGs remain untouched beside the report. Export only
+    # the page-sized copy as JPEG rather than embedding huge lossless captures.
+    with Image.open(path) as source:
+        reduced = source.convert('RGB')
+        reduced.thumbnail((round(width*2.5), round(height*2.5)), Image.Resampling.LANCZOS)
+        encoded = io.BytesIO()
+        reduced.save(encoded, format='JPEG', quality=90, subsampling=0)
+    im = ImageReader(encoded)
     iw, ih = im.getSize()
     scale = min(width/iw, height/ih)
     c.drawImage(im, x+(width-iw*scale)/2, y-ih*scale, iw*scale, ih*scale)
@@ -72,6 +80,7 @@ y = pair([(WE/'summer.png', 'Summer: full deciduous crowns.'), (WE/'autumn.png',
 y = pair([(WE/'winter.png', 'Winter: bare deciduous branches and retained conifers.'), (WE/'evergreen-winter.png', 'A separate evergreen forest keeps its foliage.')], y, 177)
 y = para('Seasonal foliage uses each tree’s leaf habit. Falling leaves have a small, wind-driven particle budget. Weather systems retain physical dimensions on smaller playable planets, avoiding miniature storms.', y)
 y = para('These are controlled seasonal fixtures. They demonstrate appearance and contact; they do not establish natural snow depth or seasonal timing in every biome.', y, True)
+para(escape(proof['scopeOverview']), y, True)
 c.showPage()
 
 page(2, 'Snow, shelter and wet ground', 'Recent weather leaves persistent local effects, including places the player has not visited.')
@@ -92,7 +101,7 @@ c.showPage()
 
 page(4, 'Towns you can enter', 'Deterministic streets, real households and terrain-supported buildings.')
 y = photo(E/'town-skyline.png', 'The actual history-generated town after normal terrain and neighbourhood admission.', H-113, 218)
-y = pair([(E/'town-street.png', 'Street-level houses with real entrances and windows.'), (E/'town-interior.png', 'Accessible interior, room partition and working door.')], y, 176)
+y = pair([(E/'town-window.png', 'Timber framing, plaster and an actual window opening.'), (E/'town-interior.png', 'Accessible interior, room partition and working door.')], y, 176)
 y = para(escape(proof['townSummary']), y)
 y = para('Major centres coexist with a rural majority. Global history retains regional population; streets, households and local people are generated on demand. Nearby houses and distant instances share their plans and world positions. Historical clearance removes the exact saved tree identities.', y)
 para(escape(proof['townPerformance']), y, True)

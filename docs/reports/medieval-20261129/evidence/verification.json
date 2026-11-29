@@ -1,0 +1,28 @@
+{
+  "deliveryReady": true,
+  "selectedBuild": {
+    "slot": "slot-b",
+    "fullAssetBuild": "c205b51e",
+    "runtimeSource": "ae66bf22",
+    "backend": "Mono",
+    "development": false,
+    "shortcutReceipt": "evidence/shortcut.json"
+  },
+  "townSummary": "A real 6,381-person historical community supplies 48 detailed nearby household homes and up to 96 physical named residents. Surrounding homes use shared instances of the same plans and world positions. Door operation, collision, partitioned interiors, owned clothing and full-session cold save/load passed.",
+  "townPerformance": "Focused 1080p, 6 km scenic orbit with 96 residents: construction caching reduced NPC-update p99 from 42.6 to 6.7 ms, whole-frame p99 from 50.3 to 23.9 ms, and worst frame from 61.3 to 32.0 ms. Average rose from about 67 to 76 FPS. Fauna and model inference were off; PC isolation was not confirmed. Forest counts differed by 0.13%. The100 FPS floor target remains unmet.",
+  "clothingSummary": "Independent tunics, trousers, boots, hoods, cloaks, mail and fitted carrying straps use the native body measurements and skeleton. Two real body variants were inspected in standing/walking poses; the simple open-front rear mantle keeps the tunic visible without the former chest clipping.",
+  "metallurgySummary": "Actual player controls turn finite copper/tin charge into bronze, and ore into solid iron below its melting point; hot working and real handles/bindings produce usable axes. Tools, charge, fuel and recovered element balances survive normal save/load. Images show primitive lined hearths, not a finished medieval forge. Spinning uses real owned fibre and tools.",
+  "simulationSummary": "The regional technology tree now extends through Bronze, Iron and pre-firearm medieval practices. Regional governments and major centres coexist with procedurally sampled rural communities. Broad history remains regional; people and household streets are generated locally on demand.",
+  "scopeLimits": "Full medieval industry/economy, fortifications, multistorey/civic architecture, larger-city expansion and historical-trend calibration remain. Random-resident entry joins bands or villages; direct city-resident entry is pending. First-encounter city planning still takes about 23 seconds on a background worker. Performance remains below the 100 FPS floor target.",
+  "deliverySummary": "The normal root shortcut selects tested slot B (Mono, non-development). Slot A retains the weather/Copper fallback. Use Creative for prototype town visits, or join a band/village as a resident. Direct city-resident entry and full medieval-era content remain later work.",
+  "scope": "Weather completed; bounded medieval foundations prototype. No complete-medieval or calibrated-history claim.",
+  "blockedCleanup": "Historical blocked deletion targets and three obsolete weather review receipts remain untouched.",
+  "scopeOverview": "Weather and seasons are complete for this update. Medieval content is a playable foundation: full industry, architecture and historical balancing remain. The dense 96-person town still falls below the 100 FPS floor target.",
+  "performanceTargetMet": false,
+  "performanceEvidence": {
+    "before": "town-performance/before/performance.json",
+    "acceptedConstructionFix": "town-performance/construction-fix/performance.json",
+    "sourceRuntimeEquivalence": "Final garment, human, NPC camp-work/life and focused performance runtime sources exactly match measured b727398a; remaining code change limits world-entry selection and updates its menu.",
+    "shadowTrial": "Rejected: about1% average gain, higher worst-frame samples; c3a8e6ba reverted by ae66bf22."
+  }
+}

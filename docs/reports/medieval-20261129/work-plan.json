@@ -1,7 +1,7 @@
 {
-  "phase": "Weather, clothing and finite bronze/iron acceptance complete. Town native integration remains in progress; chart-invariant footing fix building in B.",
-  "baseline": "A SELECTED/PROTECTED FULL4c3ad554+ScriptsOnly927dc3be; normal root shortcut unchanged.",
-  "candidate": "B FULLc205b51e; ScriptsOnly4f61cc60 building. A weather remains SELECTED/PROTECTED; no medieval shortcut handoff yet.",
+  "phase": "Playable weather + medieval foundations handed off; selected B. Full medieval content and historical trend audit unfinished.",
+  "baseline": "A weather/Copper fallback retained; B now SELECTED/PROTECTED. Do not overwrite selected or running slot.",
+  "candidate": "B FULLc205b51e + ScriptsOnlyae66bf22; Mono non-development; normal root shortcut target/WD/icon verified with empty arguments.",
   "acceptance": [
     "Actual history-generated >600-person town on canonical terrain, stable near/far houses, bounded actors, usable door/interior and saved state.",
     "Independent fitted garments and carried gear on two native bodies; inspect standing and walking.",
@@ -13,21 +13,26 @@
     "armour": "Native armour-v2 EXIT0 PASS15; focused item-use PASS94. Actual worn player/NPC health, bleeding and wear.",
     "clothes": "v6 EXIT0,226 assertions; two native bodies inspected. Open-front rear mantle, layered tunic, trousers, boots, hood, pack and mail/helmet/shield accepted as prototype foundation; curated evidence/clothing.",
     "workshop": "v8 EXIT0,46 assertions. Actual finite bronze and iron axes via contextual controls; normal world-library cold-read equals decoded camp/inventory and direct element ledger checks. Curated evidence/metalworking.",
-    "city": "v9 native street and skyline visible, actual footings and same-house readmission pass; door fixture aimed outside while physical observer remained at house centre, now fixed. v10 medium6000m exposed raw chart-Y vs radial footing mismatch; no residents and no FPS result. Exact inverse added to existing LocalTerrainFrame; regression and urban checks PASS44. Next native required.",
-    "focused_core": "Urban44 including12km chart inverse regression; prior housing41/crafting24/development37/politics17/food26/forager53/NPC belongings22 unchanged."
+    "city": "town-v13 EXIT0: actual6381-person community,48 detailed homes/96 actors plus instanced neighbourhoods; canonical footings, native street/skyline/interior/window, normal doorway/collision, owned moving NPC and full-session/world-library cold-read all pass. No global per-person history.",
+    "focused_core": "Urban44 including12km chart inverse regression; prior housing41/crafting24/development37/politics17/food26/forager53/NPC belongings22 unchanged.",
+    "performance": "Focused same-town before/after NPC construction correction: normal14.97?13.23ms avg, p99frame50.31?23.88ms, max61.30?31.99ms; p99NPC42.59?6.67ms. Actual96actors,~594k roots,1080p,6km,focus0badframes,one presented camera. Shared-PC isolation notconfirmed; fauna/LLMoff.100FPS floor NOT met. Rendering-only~105FPS. Shadow trial~1% gain rejected and reverted; final runtime paths match accepted b727 source.",
+    "entry": "Current89-tech regional fixture:132 identity/equipment/selection/save assertions pass across12seed cases. Fresh direct city-resident entry would spawn at oldmetadata point; explicitly restricted prototype entry to bands/villages<=600 with matching menu/error. Cities/populations unchanged; Creative visits supported."
   },
   "next": [
-    "Run native town-v11 including actual doorway, interior, real scheduled clothed walker, full-session/world-library save and qualified frame times.",
-    "Do not repeat unchanged clothes/metals/armour chains. Inspect actual town images before acceptance.",
-    "After usable medieval checkpoint, continue authorized priorities; broad historical trend audit remains not started.",
-    "Generate and inspect one concise final PDF; only select B/update root shortcut after actual acceptance."
+    "Owner playtest: weather, fitted clothing, finite Bronze/Iron working and prototype towns; final concise screenshot PDF beside checkpoint.",
+    "Implement correct fast city-resident entry, stable city founding/expansion and larger-city capacity before claiming full medieval support.",
+    "Continue medieval industry/economy, richer urban jobs, fortifications and multistorey/civic architecture.",
+    "Only after medieval content, perform requested multi-world historical trend audit. No calibrated-era-duration/spread/empire claim yet.",
+    "Further performance work: steady NPC preparation/movement, rendering cost at96people/6km, remaining~32ms frames. Never claim100FPS floor from these measurements."
   ],
   "limits": [
     "Not a complete medieval economy: many simulation techs lack physical machines, advanced urban occupations, upper storeys, fortifications and rich civic architecture remain.",
     "Political ownership is regional, not continuous river borders.",
     "Bounded city survey can reject insufficient terrain; no silent household loss. Saved city centre is fixed; large subsequent expansion requires further work.",
     "Historical trend audit NOT STARTED; no calibrated-global-history claim.",
-    "No isolated medieval FPS result yet."
+    "No isolated medieval FPS result yet.",
+    "Prototype direct resident entry excludes major cities; no hidden teleport or23s entry block.",
+    "Unvisited town candidate can depend on requiredcapacity; visited centres/addresses persist. Larger-city growth and complete continuous redevelopment remain."
   ],
   "owner_paths": "AGENTS.md, deleted WorldGen_OneShot_Prompt.md, ai-settings layout, start_codex.bat, deer scripts untouched/unstaged.",
   "blocked_cleanup": "Historical blocked targets and three obsolete weather review receipts remain; do not retry."

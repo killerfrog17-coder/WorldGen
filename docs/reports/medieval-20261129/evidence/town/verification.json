@@ -2,7 +2,7 @@
   "case": "town-v13",
   "source": "FULLc205b51e + ScriptsOnly47ebe0e9",
   "exit": 0,
-  "scope": "Functional and native visual acceptance; initial performance unacceptable and correction in progress. No overall delivery acceptance yet.",
+  "scope": "Functional and visual acceptance complete. Construction-cache correction accepted separately; performance remains below100FPS-floor target. See ../verification.json.",
   "functionalAssertions": 43,
   "imagesInspected": [
     "01-real-town-street.png",
@@ -22,6 +22,6 @@
     "Low-rise prototype architecture; no full medieval civic/fortification/multistorey system.",
     "Only one native medieval town fixture accepted, not every biome/culture.",
     "Functional captures use controlled clear weather/hour11 and normal visibility gates. Capture render targets differ from the1920x1080 presented performance camera.",
-    "Initial full-check timing averaged~61FPS with~170ms worstframes; NOT acceptable performance, fix/recheck pending."
+    "Initial full-check timing was~61FPS with~170ms worstframes. The accepted focused construction correction runs~75FPS, p99~24ms; no100FPS-floor claim."
   ]
 }

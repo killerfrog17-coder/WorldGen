@@ -1,0 +1,6 @@
+PASS The medieval review uses current-version regional history directly, without a history-generation fallback
+PASS An admitted untouched settled town with over 600 people and later architecture exists
+PASS Actual local terrain and centre tiles are ready
+PASS Natural residents stream from world history, without a spawn command
+PASS Natural camp passes local ground validation and is loaded
+PASS Timing-only actual town has96 residents, completed city projection, supplied objects and loaded clothing materials

@@ -1,0 +1,13 @@
+PASS The medieval review uses current-version regional history directly, without a history-generation fallback
+PASS An admitted untouched settled town with over 600 people and later architecture exists
+PASS Actual local terrain and centre tiles are ready
+PASS Natural residents stream from world history, without a spawn command
+PASS Natural camp passes local ground validation and is loaded
+PASS Timing-only actual town has96 residents, completed city projection, supplied objects and loaded clothing materials
+PASS An actual loaded complete household shelter supplies the completion-cache regression
+PASS The complete house has one finite fitted component that can be removed and restored without new material
+PASS The actual complete shelter warms its runtime completion result
+PASS Normal finite removal invalidates completion and makes real camp work necessary
+PASS The same recovered stock is supplied through ordinary component admission: 
+PASS Supplying the material alone does not falsely mark unfinished work complete
+PASS Normal work completion restores the house and its original finite identities and mass

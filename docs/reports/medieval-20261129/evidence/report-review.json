@@ -1,0 +1,20 @@
+{
+  "verifiedUtc": "2026-11-29T17:46:20.483302+00:00",
+  "pages": 6,
+  "renderedPagesInspected": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "refreshedPagesInspected": [
+    4,
+    5
+  ],
+  "pdfBytes": 1658681,
+  "pdfSha256": "5da727b25a9e4b3b7d55402f1099d589a9b5b48ab7b583f6d5ae3b2fbbae130b",
+  "scope": "Original native PNGs retained; page-sized JPEG export only. Explicit performance target shortfall and unfinished medieval content stated.",
+  "opened": "New Chrome tab/window on leftmost monitor; see command result."
+}

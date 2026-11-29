@@ -1,0 +1,13 @@
+﻿{
+    "VerifiedUtc":  "2026-11-29T17:40:30.0272037Z",
+    "Shortcut":  "C:\\Users\\kille\\Desktop\\WorldGen\\WorldGen.exe - Shortcut.lnk",
+    "Target":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-b\\WorldGen.exe",
+    "WorkingDirectory":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-b",
+    "Arguments":  "",
+    "Icon":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-b\\WorldGen.exe,0",
+    "RuntimeSource":  "ae66bf22e5bcbce9f136bcbf8d271a49e84f2ae1",
+    "Backend":  "Mono",
+    "Development":  false,
+    "FullAssetBuild":  "c205b51e",
+    "SelectedSlot":  "slot-b"
+}
