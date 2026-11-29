@@ -219,7 +219,8 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         ClearInventoryPhysics();CancelPreparedFrame();
         ResetStreamingReuse(true);
         generation++;startingPoint=point;walkingPatch=null;originX=originZ=0;
-        frame=new LocalTerrainFrame(point,terrain.RadiusM,terrain.Patch(point).Sample(0,0).ElevationM,HorizontalScale);
+        walkingPatch=terrain.Patch(point,(InitialViewReady?128:32)/HorizontalScale);
+        frame=new LocalTerrainFrame(point,terrain.RadiusM,walkingPatch.Elevation(point),HorizontalScale);
         motion.Place(0,0,Ground(0,0),motion.Flying);ResetFootsteps();landMaterial.SetVector("_LocalOrigin",Vector4.zero);
         foreach(var tile in tiles.Values)DestroyTile(tile);tiles.Clear();if(terrainRoot!=null)Destroy(terrainRoot);terrainRoot=NewTerrainRoot(true);
         ResetDetailFrame();plannedX=double.NaN;RefreshWanted();UpdateCamera();ResetScatterFrame();ResetWeatherFrame();
