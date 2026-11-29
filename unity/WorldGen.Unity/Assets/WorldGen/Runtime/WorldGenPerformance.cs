@@ -844,7 +844,7 @@ public sealed partial class LocalTerrainExplorer
     }
     double PerformanceFloor(double x,double z)
     {
-        double floor=Ground(x,z);if(!WorldGenPerformance.WaterSurfaceCamera)return floor;
+        double floor=SurfaceGround(x,z);if(!WorldGenPerformance.WaterSurfaceCamera)return floor;
         double water=SampleMotionWater(x,z).Surface;
         return double.IsFinite(water)?Math.Max(floor,water):floor;
     }
@@ -1741,6 +1741,14 @@ public sealed partial class WorldGenRuntime
                     yield return new WaitForSecondsRealtime(2);terrainExplorer.PerformanceCapture(Path.Combine(output,site.Item1+".png"));yield return new WaitForSecondsRealtime(1);
                 }
                 if(item.Name=="flying-60m"){terrainExplorer.PerformanceCapture(Path.Combine(output,site.Item1+"-flying.png"));yield return new WaitForSecondsRealtime(1);}
+                if(item.Name.StartsWith("travel-whip-weather-",StringComparison.Ordinal))
+                {
+                    int weatherDraws=terrainExplorer.WeatherScreen.DrawCount;
+                    yield return new WaitForSecondsRealtime(2);
+                    File.AppendAllText(Path.Combine(output,"weather-fixture.txt"),item.Name+" "+terrainExplorer.PerformanceSeasonWeatherProof(weatherDraws)+"\n");
+                    terrainExplorer.PerformanceCapture(Path.Combine(output,site.Item1+"-"+item.Name+"-fixture.png"));
+                    yield return new WaitForSecondsRealtime(1);
+                }
                 if(item.Name=="human-review")yield return terrainExplorer.PerformanceHumanReview(output);
                 WorldGenPerformance.ProfileRenderCompletion=item.Name=="forest-community-review"||item.Name=="foliage-proxy-compare";
                 // Diagnostic only: finish normal warmup before holding resources.
