@@ -31,6 +31,7 @@ public sealed partial class WorldGenRuntime
     void StartGeneration()
     {
         if(Busy)return;
+        PrepareLocalStartingArt();
         try
         {
             ValidateInputs();var source=recipe.Clone();ClimateCalibration.Upgrade(source);var resolved=setup.Resolve(source);

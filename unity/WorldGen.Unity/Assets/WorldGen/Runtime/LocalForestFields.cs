@@ -196,7 +196,9 @@ public sealed partial class LocalTerrainExplorer
                 gap=Math.Min(gap,distance);
             }
         }
-        if(ForestNeededForReveal)
+        // Inside the near-mesh band, the complete CPU tree chunks above own
+        // every visible tree. Distant forest pages cannot block that disk.
+        if(ForestNeededForReveal&&limit>VegetationQuality.ForestStart(ForestHandoffReach))
         {
             if(!forestCoveragePlanned)return 100;
             if(forestFootprint==null||forestFootprintEpoch!=forestOwnershipEpoch)

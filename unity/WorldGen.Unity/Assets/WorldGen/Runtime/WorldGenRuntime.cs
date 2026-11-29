@@ -247,6 +247,7 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
             cancel?.Dispose(); cancel = new CancellationTokenSource(); var token = cancel.Token;
             var snapshot = recipe.Clone(); var existing = world;
             loadingSnapshot = snapshotPath != null;
+            if(loadingSnapshot)PrepareLocalStartingArt();
             reusePendingGeometry=!generate && snapshotPath==null && displayedWorld!=null && globe!=null &&
                 ReferenceEquals(displayedWorld.Surface,world.Surface) && ReferenceEquals(displayedWorld.ElevationM,world.ElevationM) &&
                 ReferenceEquals(displayedWorld.Hydrology.Waters,world.Hydrology.Waters) && ReferenceEquals(displayedWorld.Hydrology.Rivers,world.Hydrology.Rivers) &&
