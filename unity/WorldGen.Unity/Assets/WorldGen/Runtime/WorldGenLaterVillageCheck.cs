@@ -3,6 +3,10 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Globalization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+using System.Xml;
 using System.Threading.Tasks;
 using UnityEngine;
 using WorldGen.Core;
@@ -11,10 +15,45 @@ using WorldGen.Serialization;
 
 public sealed partial class LocalTerrainExplorer
 {
+    // Native JSON can spell the same binary double differently after reading.
+    // Compare the streaming JSON infosets, with exact parsed numeric equality;
+    // field names, types, strings, array order and every other value stay strict.
+    static bool SameTownJson(string expected,string actual)
+    {
+        using var a=JsonReaderWriterFactory.CreateJsonReader(Encoding.UTF8.GetBytes(expected),XmlDictionaryReaderQuotas.Max);
+        using var b=JsonReaderWriterFactory.CreateJsonReader(Encoding.UTF8.GetBytes(actual),XmlDictionaryReaderQuotas.Max);
+        bool number=false;
+        while(a.Read())
+        {
+            if(!b.Read()||a.NodeType!=b.NodeType||a.LocalName!=b.LocalName||a.NamespaceURI!=b.NamespaceURI)return false;
+            if(a.NodeType==XmlNodeType.Element)
+            {
+                number=a.GetAttribute("type")=="number";
+                int attributes=a.AttributeCount;if(attributes!=b.AttributeCount)return false;
+                for(int i=0;i<attributes;i++)
+                {a.MoveToAttribute(i);if(b.GetAttribute(a.LocalName,a.NamespaceURI)!=a.Value)return false;}
+                a.MoveToElement();
+            }
+            else if(a.NodeType==XmlNodeType.Text&&number)
+            {
+                if(a.Value==b.Value)continue;
+                bool integers=a.Value.IndexOfAny(new[]{'.','e','E'})<0&&b.Value.IndexOfAny(new[]{'.','e','E'})<0;
+                if(integers)
+                {
+                    // IDs are 64-bit integers, often above double precision.
+                    if(!decimal.TryParse(a.Value,NumberStyles.Integer,CultureInfo.InvariantCulture,out var x)||!decimal.TryParse(b.Value,NumberStyles.Integer,CultureInfo.InvariantCulture,out var y)||x!=y)return false;
+                }
+                else if(double.Parse(a.Value,NumberStyles.Float,CultureInfo.InvariantCulture)!=double.Parse(b.Value,NumberStyles.Float,CultureInfo.InvariantCulture))return false;
+            }
+            else if(a.Value!=b.Value)return false;
+        }
+        return !b.Read();
+    }
     IEnumerator CheckLaterVillageFlow(LivingGroup group,string output,List<string> report)
     {
         void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("MEDIEVAL TOWN "+why);report.Add("PASS "+why);Debug.Log("MEDIEVAL TOWN PASS "+why);}
         Directory.CreateDirectory(output);npcModel??=new NpcModelClient();npcModel.Config.Enabled=false;
+        Check(SameTownJson("{\"mass\":28.888992,\"id\":9007199254740993}","{\"mass\":28.888991999999998,\"id\":9007199254740993}")&&!SameTownJson("{\"id\":9007199254740993}","{\"id\":9007199254740992}")&&!SameTownJson("{\"mass\":28.888992}","{\"mass\":28.88}")&&!SameTownJson("{\"a\":1}","{}"),"JSON comparison accepts equivalent double spelling but rejects changed 64-bit IDs, masses and missing fields");
         long band=group.Situation.Band.Id,site=group.Situation.Camp.Id;string historyHash=sourceWorld.Prehistory.Hash;
         Check(group.CampLoaded&&group.Grounded&&group.Situation.Band.People>600&&group.Situation.Band.Residence==ForagerResidence.SettledVillage&&group.Situation.Camp.BuildingEra>0,"The unmodified current regional world supplies a real occupied later town with over 600 people");
         bool priorPaused=paused,priorFreeze=livingBenchmarkFreeze;var priorWeather=TestWeatherOverride;var priorCamera=landscapeReviewCamera;var priorRotation=landscapeReviewRotation;
@@ -25,8 +64,10 @@ public sealed partial class LocalTerrainExplorer
         string UrbanProof(){var p=UrbanBandRendering(band);return "prepared="+p.Prepared+" admitted="+p.Admitted+" submitted="+p.Submitted+" complete="+p.Complete+"; "+UrbanRenderingDebug;}
         IEnumerator Shot(string name,Vector3 camera,Vector3 focus,double subjectRadius=0,bool requireFar=false)
         {
-            paused=false;livingBenchmarkFreeze=true;landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);
+            paused=false;livingBenchmarkFreeze=false;landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);
             motion.Place(camera.x+originX,camera.z+originZ,CampFloor(camera.x+originX,camera.z+originZ));motion.Flying=false;UpdateCamera();
+            double settle=Time.unscaledTimeAsDouble+.6;while(Time.unscaledTimeAsDouble<settle)yield return null;
+            livingBenchmarkFreeze=true;
             double needed=Vector3.Distance(camera,focus)+subjectRadius+64,until=Time.unscaledTimeAsDouble+180,statusAt=0;
             bool ReadyForPhoto()
             {
@@ -116,14 +157,15 @@ public sealed partial class LocalTerrainExplorer
             paused=true;livingBenchmarkFreeze=true;while(livingWork!=null)yield return null;
             CaptureLivingHumans();StoreLivingCamp(group);var packet=PlayerRules.Copy();StorePlayer(packet);packet.Validate();var copy=packet.Copy();var json=WorldJson.Read<PlaySession>(WorldJson.Write(packet));
             string expectedCamp=WorldJson.Write(packet.Camp),expectedHumans=WorldJson.Write(packet.Humans),expectedItems=WorldJson.Write(packet.Inventory);copy.Validate();json.Validate();
-            File.WriteAllText(Path.Combine(output,"town-session-before.json"),WorldJson.Write(packet));
-            File.WriteAllText(Path.Combine(output,"town-session-copy.json"),WorldJson.Write(copy));
-            File.WriteAllText(Path.Combine(output,"town-session-decoded.json"),WorldJson.Write(json));
+            string expectedSession=WorldJson.Write(packet),copiedSession=WorldJson.Write(copy),decodedSession=WorldJson.Write(json);
+            File.WriteAllText(Path.Combine(output,"town-session-before.json"),expectedSession);
+            File.WriteAllText(Path.Combine(output,"town-session-copy.json"),copiedSession);
+            File.WriteAllText(Path.Combine(output,"town-session-decoded.json"),decodedSession);
             File.WriteAllText(Path.Combine(output,"town-save-comparison.txt"),"copyCamp="+(WorldJson.Write(copy.Camp)==expectedCamp)+" decodedCamp="+(WorldJson.Write(json.Camp)==expectedCamp)+" decodedHumans="+(WorldJson.Write(json.Humans)==expectedHumans)+" decodedInventory="+(WorldJson.Write(json.Inventory)==expectedItems));
-            Check(WorldJson.Write(copy.Camp)==expectedCamp&&WorldJson.Write(json.Camp)==expectedCamp&&WorldJson.Write(json.Humans)==expectedHumans&&WorldJson.Write(json.Inventory)==expectedItems,"Current full-session Copy/Store/JSON retains exact objects, finite materials, local people and possession ownership");
+            Check(copiedSession==expectedSession&&SameTownJson(expectedSession,decodedSession),"Current full-session Copy/Store/JSON retains every field, exact IDs, objects, finite materials, local people and possession ownership");
             var save=Task.Run(()=>new WorldLibrary(Path.GetFullPath(Path.Combine(output,"save-library"))).SaveNew("Natural later town",sourceWorld,play:packet));while(!save.IsCompleted)yield return null;var entry=save.GetAwaiter().GetResult();
             var read=Task.Run(()=>WorldLibrary.ReadPlaySession(entry.SnapshotPath));while(!read.IsCompleted)yield return null;var cold=read.GetAwaiter().GetResult();cold.Validate();
-            Check(WorldJson.Write(cold.Camp)==expectedCamp&&WorldJson.Write(cold.Humans)==expectedHumans&&WorldJson.Write(cold.Inventory)==expectedItems,"Normal world-library save cold-read preserves the exact current town, visited-page provenance, owned people and material ledgers");
+            Check(SameTownJson(expectedSession,WorldJson.Write(cold)),"Normal world-library save cold-read preserves the full current session, town, visited-page provenance, owned people and material ledgers");
             Check(sourceWorld.Prehistory.Hash==historyHash,"The town review leaves its supplied regional history unchanged");
             File.WriteAllText(Path.Combine(output,"town-session.json"),WorldJson.Write(packet));File.WriteAllText(Path.Combine(output,"town-community.json"),WorldJson.Write(group.Residents));
             File.WriteAllText(Path.Combine(output,"town-summary.txt"),"band="+band+" site="+site+" population="+group.Situation.Band.People+" buildingEra="+group.Situation.Camp.BuildingEra+" radius="+radius+" detailedHomes="+homes.Length+" physicalPeople="+livingPeople.Count+" photographedPerson="+walker.ResidentId+" walkedMetres="+travel+" history="+historyHash+"; "+UrbanProof());
