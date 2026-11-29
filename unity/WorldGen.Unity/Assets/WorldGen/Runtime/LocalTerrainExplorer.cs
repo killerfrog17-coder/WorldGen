@@ -216,7 +216,12 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     }
     void Update()
     {
-        long started=WorldGenPerformance.TraceBegin();try{UpdateBody();}finally{WorldGenPerformance.TraceEnd(0,started);}
+        bool firstReadyUpdate=terrain==null&&building?.IsCompleted==true;
+        long started=WorldGenPerformance.TraceBegin();try{UpdateBody();}finally
+        {
+            WorldGenPerformance.TraceEnd(0,started);
+            if(firstReadyUpdate&&WorldGenPerformance.TraceEnabled)entryInitialization+="; first-frame-ms "+string.Join(",",WorldGenPerformance.TraceMilliseconds.Select((v,i)=>(Value:v,Slot:i)).Where(p=>p.Slot!=0&&p.Value>1).OrderByDescending(p=>p.Value).Take(12).Select(p=>p.Slot+"="+p.Value.ToString("F1")));
+        }
     }
     void UpdateBody()
     {
