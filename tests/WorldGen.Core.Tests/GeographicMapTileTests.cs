@@ -6,6 +6,25 @@ using System.Text.Json;
 
 static class GeographicMapTileTests
 {
+    public static void Lookup()
+    {
+        var pages=new GeographicMapLookup();
+        var tiles=new Dictionary<GeographicMapKey,int>{{new(0,0,0),0},{new(0,1,0),1},{new(3,8,3),2}};
+        int At(double lon,double lat)
+        {
+            double u=(lon+180)/360,v=(90-lat)/180;
+            int x=(int)Math.Floor(((u-pages.X/(double)pages.Columns)%1+1)%1*pages.Columns),y=(int)Math.Floor(v*pages.Rows-pages.Y);
+            return x<0||x>=pages.Width||y<0||y>=pages.Height?-1:pages.Pixels[(y*GeographicMapLookup.Side+x)*4]-1;
+        }
+        pages.Build(tiles,-180,180,-90,90,2);
+        if(At(-80,20)!=0||At(100,-30)!=1||At(10,10)!=2)throw new Exception("Page lookup must retain full parent coverage and resident fine geography");
+        pages.Build(tiles,-180,180,-90,90,1);
+        if(At(10,10)!=2)throw new Exception("One zoom step out must retain completed finer geography");
+        pages.Build(tiles,170,190,-30,30,3);
+        if(At(179,0)!=1||At(-179,0)!=0)throw new Exception("Dateline page lookup must wrap continuous coverage");
+        if(pages.Width>GeographicMapLookup.Side||pages.Height>GeographicMapLookup.Side)throw new Exception("Page lookup exceeds bounded viewport texture");
+        Console.WriteLine("PASS full parent coverage, retained zoom detail, dateline wrap and bounded direct map lookup");
+    }
     public static void Run(string input,string output)
     {
         Directory.CreateDirectory(output);var checks=new List<string>();void Check(bool ok,string text){if(!ok)throw new Exception(text);checks.Add("PASS "+text);}

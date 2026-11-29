@@ -183,8 +183,19 @@ public sealed partial class WorldGenRuntime
     void DrawSocietyMarks(bool interactive=true)
     {
         var s=world?.Prehistory?.Society;if(s==null||interactive&&humanOverlayOpacity<=0)return;float opacity=interactive?humanOverlayOpacity:1;var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=12,fontStyle=FontStyle.Normal};style.normal.textColor=new Color(.07f,.09f,.11f);GUI.color=new Color(1,1,1,opacity);
-        var labelRects=new System.Collections.Generic.List<Rect>();
-        foreach(var c in (interactive||humanOverlayOpacity>0?cachedMapLabels:Array.Empty<HistoryLegendEntry>()).Take(80))if(SocietyPosition(c.LabelCell>=0?c.LabelCell:c.Cell,out var p)){string name=c.LabelName.Length>0?c.LabelName:c.Name;float width=style.CalcSize(new GUIContent(name)).x+8;var r=new Rect(p.x-width/2,p.y-11,width,22);if(labelRects.Any(previous=>previous.Overlaps(r)))continue;labelRects.Add(r);var shadow=new Rect(r.x+1,r.y+1,r.width,r.height);style.normal.textColor=Color.white;GUI.Label(shadow,name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(r,name,style);}
+        var labelBins=new System.Collections.Generic.HashSet<long>();int labelCount=0;
+        bool ReserveLabel(Rect rect,bool chosen=false)
+        {
+            int left=(int)Math.Floor(rect.xMin/16),right=(int)Math.Floor(rect.xMax/16),top=(int)Math.Floor(rect.yMin/16),bottom=(int)Math.Floor(rect.yMax/16);
+            if(!chosen)
+            {
+                if(labelCount>=Math.Max(40,Screen.width*Screen.height/9000))return false;
+                for(int y=top;y<=bottom;y++)for(int x=left;x<=right;x++)if(labelBins.Contains(((long)x<<32)|(uint)y))return false;
+            }
+            for(int y=top;y<=bottom;y++)for(int x=left;x<=right;x++)labelBins.Add(((long)x<<32)|(uint)y);
+            labelCount++;return true;
+        }
+        foreach(var c in (interactive||humanOverlayOpacity>0?cachedMapLabels:Array.Empty<HistoryLegendEntry>()).Take(80))if(SocietyPosition(c.LabelCell>=0?c.LabelCell:c.Cell,out var p)){string name=c.LabelName.Length>0?c.LabelName:c.Name;float width=style.CalcSize(new GUIContent(name)).x+8;var r=new Rect(p.x-width/2,p.y-11,width,22);if(!ReserveLabel(r))continue;var shadow=new Rect(r.x+1,r.y+1,r.width,r.height);style.normal.textColor=Color.white;GUI.Label(shadow,name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(r,name,style);}
         if(cachedSettlementMarkers.Length==5&&settlementMarkerMode!=SettlementMarkerMode.Off)
         {
             settlementPixels.Clear();
@@ -202,7 +213,7 @@ public sealed partial class WorldGenRuntime
                 GUI.color=t.Capital||chosen?new Color(1,.84f,.39f,opacity):new Color(.95f,.95f,.91f,opacity);GUI.DrawTexture(new Rect(p.x-radius,p.y-radius,2*radius,2*radius),settlementDot);
                 if(interactive&&t.Site!=null&&GUI.Button(new Rect(p.x-6,p.y-6,12,12),new GUIContent("",t.Name+" · "+t.Population.ToString("N0")+" people"),GUIStyle.none))SelectMapSettlement(t);
                 bool names=chosen||(VisibleProjection==Projection.Map?mapZoom<(t.Capital?.32f:.16f):globeDistance<(t.Capital?1.9f:1.55f));if(!names)continue;
-                float width=style.CalcSize(new GUIContent(t.Name)).x+8;var label=new Rect(p.x-width/2,p.y+radius+2,width,18);if(!chosen&&labelRects.Any(r=>r.Overlaps(label)))continue;labelRects.Add(label);
+                float width=style.CalcSize(new GUIContent(t.Name)).x+8;var label=new Rect(p.x-width/2,p.y+radius+2,width,18);if(!ReserveLabel(label,chosen))continue;
                 GUI.color=new Color(1,1,1,opacity);style.normal.textColor=Color.white;GUI.Label(new Rect(label.x+1,label.y+1,label.width,label.height),t.Name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(label,t.Name,style);
             }
         }

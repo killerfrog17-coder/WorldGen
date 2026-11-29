@@ -38,25 +38,25 @@ namespace WorldGen.Presentation
                 double width = 2 * RiverscapeKernel.HalfWidth(channel.WidthM * channel.WidthM / (4.8 * 4.8), terrain.HorizontalScale);
                 if (width < minimumWidth) continue;
                 int steps = (int)Math.Max(4, Math.Min(96, Math.Ceiling(channel.LengthM / (spacing * 2))));
-                bool amplified = terrain.Amplification != null;
-                V Point(double t) => amplified
-                    ? terrain.Amplification!.RiverPoint(channel.From, t) : channel.Position(t);
+                V[]? plan=null;double[]? widths=null;
+                if(terrain.Amplification!=null)
+                    try{plan=terrain.Amplification.MapRiverPlan(channel.From,out widths);steps=plan.Length-1;}
+                    catch(ArgumentOutOfRangeException){}
+                V Point(int i)=>plan!=null?plan[i]:channel.Position(i/(double)steps);
                 V initial;
-                try { initial = Point(0); }
-                // Legacy lake-outlet connectors need not own an amplification root.
-                catch (ArgumentOutOfRangeException) { amplified = false; initial = channel.Position(0); }
+                initial=Point(0);
                 Project(initial, out double previousU, out double previousV);
                 previousU += Math.Round(centerU - previousU);
                 for (int i = 1; i <= steps; i++)
                 {
                     token.ThrowIfCancellationRequested();
-                    Project(Point(i / (double)steps), out double u, out double v);
+                    Project(Point(i), out double u, out double v);
                     u += Math.Round(previousU - u);
                     double a = previousU, b = previousV, c = u, d = v;
                     previousU = u; previousV = v;
                     // Clip before packing; off-tile reaches consume none of the segment budget.
                     if (!Clip(ref a, ref b, ref c, ref d, west, north, east, south)) continue;
-                    double taperedWidth = width * (channel.Headwater
+                    double taperedWidth = widths!=null?widths[i-1]+widths[i]:width * (channel.Headwater
                         ? OrogenMorphology.Smooth(0, .3, (i - .5) / steps) : 1);
                     if (taperedWidth < minimumWidth) continue;
                     segments.Add((float)a); segments.Add((float)b);

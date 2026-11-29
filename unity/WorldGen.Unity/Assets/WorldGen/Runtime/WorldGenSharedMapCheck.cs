@@ -91,16 +91,38 @@ public sealed partial class WorldGenRuntime
         }
         Check(terrainExplorer!=null&&terrainExplorer.Ready&&terrainExplorer.InitialViewReady&&terrainExplorer.Error=="","Actual explorer opens without adopting an NPC");
         if(entryCheck){Check(errors.Count==0,"Entry has no runtime or shader errors");Application.logMessageReceived-=record;Application.Quit(0);yield break;}
-        double at=Time.realtimeSinceStartupAsDouble;terrainExplorer.OpenSharedWorldMap();yield return new WaitForEndOfFrame();
+        double at=Time.realtimeSinceStartupAsDouble;terrainExplorer.OpenSharedWorldMap();if(hiddenReview)yield return null;else yield return new WaitForEndOfFrame();
         double firstMs=(Time.realtimeSinceStartupAsDouble-at)*1000;
         Check(SharedWorldMapActive&&cameraView.enabled&&globe.activeSelf,"Gameplay M-map uses the retained world camera and scene immediately");
-        var openingImage=ScreenCapture.CaptureScreenshotAsTexture();var openingColors=new HashSet<Color32>();
+        var openingImage=hiddenReview?MapFrame():ScreenCapture.CaptureScreenshotAsTexture();var openingColors=new HashSet<Color32>();
         for(int y=1;y<=8;y++)for(int x=1;x<=12;x++)openingColors.Add(openingImage.GetPixel(openingImage.width*x/13,openingImage.height*y/10));Destroy(openingImage);
         Check(openingColors.Count>20,"First map frame contains rendered geography rather than a loading panel or empty camera");
         Check(firstMs<500,"Map opening renders a resident base within 500 ms (functional/shared-PC ceiling)");
         receipts.Add("Open-to-rendered-base: "+firstMs.ToString("F2")+" ms; capped60/shared workload, not isolated FPS.");
         Check(SocietyPosition(terrainExplorer.Position,out var playerPixel)&&cameraView.pixelRect.Contains(new Vector2(playerPixel.x,Screen.height-playerPixel.y)),"Player location projects inside the actual shared gameplay map");
         yield return Shot("02-gameplay-map-first-frame");
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-map-navigation"))
+        {
+            centerLongitude=(float)(Math.Atan2(coastPoint.Y,coastPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(coastPoint.Z)*2/Math.PI);mapZoom=.12f;
+            yield return Detail();yield return Shot("03-coast-satellite");
+            var beforeZoom=geographicSlots.Keys.ToArray();mapZoom*=Mathf.Exp(.22f);yield return null;
+            Check(beforeZoom.All(geographicSlots.ContainsKey),"One zoom step out retains resident geographic tiles");
+            yield return Shot("04-one-step-out");
+            int missing=0;for(int y=0;y<geographicLookup.Height;y++)for(int x=0;x<geographicLookup.Width;x++)if(geographicLookup.Pixels[(y*GeographicMapLookup.Side+x)*4]==0)missing++;
+            Check(missing==0,"The zoomed viewport retains complete geographic parent coverage");
+            var target=RenderTexture.GetTemporary(1440,900,24);var barrier=new Texture2D(1,1,TextureFormat.RGB24,false);var times=new List<double>();
+            var priorTarget=cameraView.targetTexture;int priorCap=Application.targetFrameRate;Application.targetFrameRate=-1;
+            for(int frame=0;frame<90;frame++)
+            {
+                centerLongitude+=.025f;yield return null;var watch=System.Diagnostics.Stopwatch.StartNew();var active=RenderTexture.active;
+                cameraView.targetTexture=target;cameraView.Render();RenderTexture.active=target;barrier.ReadPixels(new Rect(0,0,1,1),0,0,false);RenderTexture.active=active;
+                cameraView.targetTexture=priorTarget;times.Add(watch.Elapsed.TotalMilliseconds);
+            }
+            Application.targetFrameRate=priorCap;Destroy(barrier);RenderTexture.ReleaseTemporary(target);times.Sort();
+            receipts.Add("Hidden actual-map render plus GPU readback during pan: median="+times[times.Count/2].ToString("F2")+"ms p95="+times[(int)(times.Count*.95)].ToString("F2")+"ms max="+times.Last().ToString("F2")+"ms. Excludes IMGUI labels; not whole-game FPS.");
+            yield return Shot("05-after-pan");layer=preferredLayer=Layer.Terrain;Refresh();yield return null;yield return Shot("06-terrain-relief");
+            Check(errors.Count==0,"Navigation has no runtime or shader errors");File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts);Application.logMessageReceived-=record;Application.Quit(0);yield break;
+        }
         yield return Detail();yield return Shot("03-gameplay-satellite");
         mapZoom=.012f;centerLongitude=(float)(Math.Atan2(coastPoint.Y,coastPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(coastPoint.Z)*2/Math.PI);yield return Detail();yield return Shot("04-coast-detail");
         layer=preferredLayer=Layer.Terrain;Refresh();yield return null;yield return Shot("04b-terrain-detail");

@@ -36,7 +36,7 @@ namespace WorldGen.Presentation
     // jobs; no work queue continuing across the planet after the map is closed.
     public sealed class GeographicMapTiles : IDisposable
     {
-        const int Version=3,Magic=0x57474d54,MemoryLimit=160;
+        const int Version=4,Magic=0x57474d54,MemoryLimit=160;
         public const long DiskBudgetBytes=32L*1024*1024;
         readonly World world;readonly Task<LocalTerrain> terrainTask;readonly string directory,root;
         readonly CancellationTokenSource lifetime=new CancellationTokenSource();readonly object gate=new object();
@@ -88,7 +88,7 @@ namespace WorldGen.Presentation
                 {
                     if(busy[lane]||lifetime.IsCancellationRequested)continue;
                     GeographicMapKey selected=default;bool found=false;
-                    foreach(var key in keys)
+                    foreach(var key in keys.OrderBy(k=>k.Level))
                     {
                         if(ready.ContainsKey(key)){lru.Remove(key);lru.AddLast(key);continue;}
                         if(pending.Contains(key))continue;
@@ -134,25 +134,20 @@ namespace WorldGen.Presentation
             var watch=System.Diagnostics.Stopwatch.StartNew();int side=GeographicMapTile.Side,n=GeographicMapTile.Intervals;
             double radius=terrain.RadiusM*terrain.HorizontalScale,spacing=key.Height*Math.PI*radius/n;
             var tile=new GeographicMapTile{Key=key,Fields=new float[side*side*4],Colors=new byte[side*side*4],SpacingM=spacing};
-            // Farther than source-cell precision, sample the existing source
-            // field. Never construct full soil/vegetation patches for map pixels.
+            // All zoom levels share the same continuous material field. The
+            // height cursor stops at the map footprint; no metre-scale demand
+            // is introduced by rendering the whole planet.
             var materialScratch=new List<int>();
             bool macro=spacing>Math.Sqrt(4*Math.PI/world.Surface.Cells.Length)*radius*.65;
             for(int y=0;y<side;y++)for(int x=0;x<side;x++)
             {
                 token.ThrowIfCancellationRequested();double u=key.West+(x-1d)/n*key.Width,v=key.North+(y-1d)/n*key.Height;
                 double latitude=Math.Max(-89.999999,Math.Min(89.999999,90-v*180));var p=TerrainMapViewport.FromDegrees(latitude,u*360-180);
-                LocalTerrainSample s;
-                if(macro)
-                {
-                    int cell=terrain.NearestCell(p);double h=terrain.SourceField(p,world.ElevationM);
-                    s=new LocalTerrainSample{Cell=cell,ElevationM=h,WaterKind=h<0?LocalWaterKind.Ocean:LocalWaterKind.None,WaterMaskM=h<0?1:-1,WaterSurfaceM=0};
-                }
-                else s=cursor.Sample(p,spacing*.45);
-                int at=(y*side+x)*4;double depth=s.WaterKind==LocalWaterKind.None?-Math.Max(1,Math.Abs(s.ElevationM)):Math.Min(s.WaterMaskM,s.WaterSurfaceM-s.ElevationM);
-                tile.Fields[at]=(float)(s.ElevationM/16384);tile.Fields[at+1]=(float)(depth/16384);tile.Fields[at+2]=s.WaterKind==LocalWaterKind.Ocean?1:0;tile.Fields[at+3]=macro?0:1;
-                if(!macro)terrain.FillMapMaterials(p,ref s,materialScratch);
-                var profile=terrain.Profile(s.Cell);var ground=macro?profile.Ground:s.Ground;var plants=macro?profile.Cover:s.Cover;var trees=macro?profile.Forest:s.Forest;
+                var s=cursor.Sample(p,spacing*.45);
+                int at=(y*side+x)*4;double depth=s.WaterKind==LocalWaterKind.None||s.WaterKind==LocalWaterKind.River?-Math.Max(1,Math.Abs(s.ElevationM)):Math.Min(s.WaterMaskM,s.WaterSurfaceM-s.ElevationM);
+                tile.Fields[at]=(float)(s.ElevationM/16384);tile.Fields[at+1]=(float)(depth/16384);tile.Fields[at+2]=s.WaterKind==LocalWaterKind.Ocean?1:0;tile.Fields[at+3]=1;
+                terrain.FillMapMaterials(p,ref s,materialScratch);
+                var ground=s.Ground;var plants=s.Cover;var trees=s.Forest;
                 double cover=D.Clamp(plants.Coverage/.45),forest=D.Clamp(trees.Coverage*TreeFlora.Stand(trees,p,terrain.SourceSeed,radius)*.8);
                 var color=ground.SoilColor*(1-cover)+plants.Color*(cover*.9);color=color*(1-forest)+trees.Color*forest;
                 tile.Colors[at]=(byte)(255*D.Clamp(color.X));tile.Colors[at+1]=(byte)(255*D.Clamp(color.Y));tile.Colors[at+2]=(byte)(255*D.Clamp(color.Z));tile.Colors[at+3]=255;

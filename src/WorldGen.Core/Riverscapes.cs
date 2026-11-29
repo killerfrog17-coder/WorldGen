@@ -414,6 +414,16 @@ namespace WorldGen.Core
             return points;
         }
 
+        public V[] MapRiverPlan(int source,out double[] widths)
+        {
+            if(source<0||source>=riverActive.Length||!riverActive[source])throw new ArgumentOutOfRangeException(nameof(source));
+            lock(riverGate)
+            {
+                var points=RiverPlanPoints(source);RiverDimensions(source,points,out widths,out _);
+                return (V[])points.Clone();
+            }
+        }
+
         bool NearPlannedRiverscape(V point,int source)
         {
             lock(riverGate)

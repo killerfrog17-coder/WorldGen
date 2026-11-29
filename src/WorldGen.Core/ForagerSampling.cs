@@ -37,10 +37,12 @@ namespace WorldGen.Core
                 CampBoundsKm=new double[f.Districts.Length];VillageHomeSlots=new int[f.Districts.Length];
                 foreach(var d in f.Districts)foreach(int cell in d.Cells)
                 {
-                    var ground=world.Surface.Cells[cell];double clearance=ground.DistanceM.Length>0?ground.DistanceM.Min()/1000.0*.35:5;
-                    double homeRadius=Math.Min(clearance,Math.Max(1,Math.Sqrt(ground.AreaM2/1e6/Math.PI)*.7));
+                    var ground=world.Surface.Cells[cell];var home=SettledHomeGround(world,cell);double homeRadius=home.radius;
                     VillageHomeSlots[d.Id]+=SettledHomeCapacity(homeRadius);
-                    CampBoundsKm[d.Id]=Math.Max(CampBoundsKm[d.Id],world.Recipe.RadiusKm*ForagerSpatialAngle(d.Center,ground.Position)+homeRadius+8.05);
+                    CampBoundsKm[d.Id]=Math.Max(CampBoundsKm[d.Id],world.Recipe.RadiusKm*ForagerSpatialAngle(d.Center,home.center)+homeRadius+8.05);
+                    // Mobile camps still use their existing whole-cell home range.
+                    double mobileRadius=Math.Min(ground.DistanceM.Length>0?ground.DistanceM.Min()/1000d*.35:5,Math.Max(1,Math.Sqrt(ground.AreaM2/1e6/Math.PI)*.7));
+                    CampBoundsKm[d.Id]=Math.Max(CampBoundsKm[d.Id],world.Recipe.RadiusKm*ForagerSpatialAngle(d.Center,ground.Position)+mobileRadius+8.05);
                 }
             }
         }
@@ -83,6 +85,20 @@ namespace WorldGen.Core
             return Math.Max(0,Math.Min(600,Boundary(ordinal+1)-Boundary(ordinal)));
         }
         static int SettledHomeCapacity(double radiusKm)=>Math.Max(1,(int)Math.Floor(radiusKm*radiusKm/9)+1);
+        static (V center,double radius) SettledHomeGround(World world,int cell)
+        {
+            var ground=world.Surface.Cells[cell];double clearance=ground.DistanceM.Length>0?ground.DistanceM.Min()/1000d*.35:5;
+            double radius=Math.Min(clearance,Math.Max(1,Math.Sqrt(ground.AreaM2/1e6/Math.PI)*.7));V center=ground.Position;
+            // An island district occupies real saved islands, not its ocean cell centre.
+            var islands=world.Hydrology.OceanConnected[cell]?SubcellGeography.Find(world,cell):null;
+            if(islands!=null)
+            {
+                var island=world.Subcells.Islands.Skip(islands.FirstIsland).Take(islands.IslandCount).OrderByDescending(x=>x.AreaM2).ThenBy(x=>x.Id).First();
+                center=island.Center;
+                radius=Math.Min(radius,island.Outline.Min(p=>ForagerSpatialAngle(center,p))*world.Recipe.RadiusKm*.6);
+            }
+            return(center,radius);
+        }
         public static V SettledHomeOffset(int seed,int cohort,int cell,int slot)
         {
             double angle=slot*2.399963229728653+Rng.Value(seed,"settled-home-orientation",unchecked(cohort*104729+cell))*Math.PI*2;
@@ -133,19 +149,39 @@ namespace WorldGen.Core
         }
         IEnumerable<(V position,int cell,int ordinal)> SettledHomes(ForagerState f,ForagerCohort c,int count)
         {
-            var d=f.Districts[c.District];var cells=World.Surface.Cells;int first=Math.Max(0,Array.IndexOf(d.Cells,c.HomeCell)),ordinal=0;
-            for(int slot=0;ordinal<count;slot++)for(int i=0;i<d.Cells.Length&&ordinal<count;i++)
+            var d=f.Districts[c.District];var cells=World.Surface.Cells;int seed=World.Recipe.Seed;
+            var candidates=new (int cell,V center,double radius,int capacity,double weight,int start,int stride)[d.Cells.Length];
+            var queue=new SortedSet<(double time,int index,int slot)>();
+            int Gcd(int a,int b){while(b!=0){int remainder=a%b;a=b;b=remainder;}return a;}
+            double Delay(int cell,int slot,double weight)=>-Math.Log(Math.Max(1e-12,Rng.Value(seed,"settled-home-arrival",unchecked(c.Id*104729+cell*193+slot*7919))))/weight;
+            for(int i=0;i<d.Cells.Length;i++)
             {
-                int at=d.Cells[(first+i)%d.Cells.Length];var ground=cells[at];
-                double clearance=ground.DistanceM.Length>0?ground.DistanceM.Min()/1000d*.35:5;
-                double radius=Math.Min(clearance,Math.Max(1,Math.Sqrt(ground.AreaM2/1e6/Math.PI)*.7));
-                if(slot>=SettledHomeCapacity(radius))continue;
-                var offset=SettledHomeOffset(World.Recipe.Seed,c.Id,at,slot);
-                yield return(ForagerOffset(ground.Position,offset.Length,Math.Atan2(offset.Z,offset.X)),at,ordinal++);
+                int at=d.Cells[i],key=unchecked(c.Id*104729+at);var ground=cells[at];var home=SettledHomeGround(World,at);var h=World.Ecology.Habitat[at];
+                int capacity=SettledHomeCapacity(home.radius),start=(int)(Rng.Value(seed,"settled-home-first-slot",key)*capacity);
+                int stride=1+(int)(Rng.Value(seed,"settled-home-slot-stride",key)*Math.Max(1,capacity-1));while(Gcd(stride,capacity)!=1)stride++;
+                double water=D.Clamp(h.AridityMilli/1000d+HistoricalRiverAccess(at)*8+(ground.Neighbors.Any(n=>World.Hydrology.OceanConnected[n])?.2:0));
+                double suitable=(.15+.85*D.Clamp(h.ProductivityGCM2Year/800d))*(.25+.75*water)*(.3+.7*D.Clamp((h.GrowingDays+30)/270d))/(1+h.ReliefM/900d);
+                if(h.Biome==Biome.Ice)suitable*=.03;
+                double area=World.Hydrology.OceanConnected[at]?(SubcellGeography.Find(World,at)?.LargestIslandAreaM2??ground.AreaM2):ground.AreaM2*(1-World.Hydrology.LakeCoverageFraction[at]);
+                double weight=Math.Max(1e-6,area/1e6*suitable);
+                candidates[i]=(at,home.center,home.radius,capacity,weight,start,stride);queue.Add((Delay(at,0,weight),i,0));
+            }
+            // A seeded weighted arrival sequence visits suitable land by area,
+            // independent of numeric cell order, date, or the requested count.
+            // Permuting the full separated lattice spreads even sparse villages
+            // across their cell instead of filling a tiny central spiral first.
+            for(int ordinal=0;ordinal<count&&queue.Count>0;ordinal++)
+            {
+                var next=queue.Min;queue.Remove(next);var at=candidates[next.index];
+                int slot=(int)((at.start+(long)next.slot*at.stride)%at.capacity);
+                var offset=SettledHomeOffset(seed,c.Id,at.cell,slot);
+                if(at.capacity==1)offset=new V(at.radius*.5,0,0);
+                yield return(ForagerOffset(at.center,offset.Length,Math.Atan2(offset.Z,offset.X)),at.cell,ordinal);
+                if(next.slot+1<at.capacity)queue.Add((next.time+Delay(at.cell,next.slot+1,at.weight),next.index,next.slot+1));
             }
         }
         // Observer projection of permanent homes, not saved per-band history.
-        // One linear pass over home slots; no people, households or itineraries.
+        // One ordered pass over home slots; no people, households or itineraries.
         public IEnumerable<SettlementSite> ForagerSettlementSites(PrehistoryState s)
         {
             if(!Foraging(s))yield break;var f=s.Foragers;
@@ -240,10 +276,10 @@ namespace WorldGen.Core
         }
         // Spatial queries need current itineraries, not thousands of fully
         // generated households. This layout is shared with full band sampling.
-        ForagerBandSample ForagerBandLayout(PrehistoryState s,ForagerCohort c,int ordinal,int count)
+        ForagerBandSample ForagerBandLayout(PrehistoryState s,ForagerCohort c,int ordinal,int count,(V position,int cell)? preparedHome=null)
         {
             var f=s.Foragers;var d=f.Districts[c.District];var culture=f.Cultures[c.Culture];double years=f.Seconds/(double)SimulationTime.Year;
-            int key=unchecked(c.Id*104729+ordinal*7919);long id=ForagerBandId(c.Id,ordinal);var home=ForagerBandHome(f,c,ordinal);
+            int key=unchecked(c.Id*104729+ordinal*7919);long id=ForagerBandId(c.Id,ordinal);var home=preparedHome??ForagerBandHome(f,c,ordinal);
             double population=ForagerDemography.Present(f,c);
             int people=culture.Residence==ForagerResidence.SettledVillage?SettledCommunityPeople(World.Recipe.Seed,c.Id,population,count,ordinal):Math.Max(12,(int)Math.Round(population/count));
             double range=Math.Sqrt(Math.Max(20,d.AreaKm2*c.Occupation/count)/Math.PI);
@@ -420,13 +456,15 @@ namespace WorldGen.Core
                 {
                     if(c.Population<12)continue;
                     int count=ForagerBandCount(s,c);
+                    using(var homes=s.Foragers.Cultures[c.Culture].Residence==ForagerResidence.SettledVillage?SettledHomes(s.Foragers,c,count).GetEnumerator():null)
                     for(int ordinal=0;ordinal<count;ordinal++)
                     {
+                        if(homes!=null)homes.MoveNext();
                         if(admit!=null&&!admit(ForagerBandId(c.Id,ordinal)))continue;
-                        var home=ForagerBandHome(s.Foragers,c,ordinal);
+                        var home=homes!=null?(homes.Current.position,homes.Current.cell):ForagerBandHome(s.Foragers,c,ordinal);
                         double range=Math.Sqrt(Math.Max(20,d.AreaKm2*c.Occupation/count)/Math.PI);
                         if(World.Recipe.RadiusKm*ForagerSpatialAngle(position,home.position)>radiusKm+Math.Max(10,range*1.4)+8.05)continue;
-                        var layout=ForagerBandLayout(s,c,ordinal,count);double distance=World.Recipe.RadiusKm*ForagerSpatialAngle(position,layout.Position);
+                        var layout=ForagerBandLayout(s,c,ordinal,count,home);double distance=World.Recipe.RadiusKm*ForagerSpatialAngle(position,layout.Position);
                         if(!members||distance<=radiusKm)result.Add((c.Id,ordinal,distance,layout));
                     }
                 }
