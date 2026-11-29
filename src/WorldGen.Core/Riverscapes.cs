@@ -835,8 +835,12 @@ namespace WorldGen.Core
                         double t=D.Clamp(RiverDot(p,d)/Math.Max(1e-30,RiverDot(d,d)));
                         double width=Math.Max(owner.riverNodeWidths[id],owner.riverNodeWidths[next]);
                         if((p-d*t).Length*physical>d.Length*physical*.4+width*5+4)continue;
-                        if(!owner.NearPlannedRiverscape(point,id))continue;
-                        var reach=owner.PrepareRiverscape(id);
+                        RiverscapeSpan[] reach;
+                        if(!owner.riverCache.TryGetValue(id,out var cached)||!cached.TryGetTarget(out reach))
+                        {
+                            if(!owner.NearPlannedRiverscape(point,id))continue;
+                            reach=owner.PrepareRiverscape(id);
+                        }
                         for(int i=0;i<reach.Length;i++){ref readonly var span=ref reach[i];Apply(in span,ref current,guards,ref count,ref overflow,applying);Pool(span.From,span.A,span.WidthA,span.PoolA,ref current,guards,ref count,ref overflow,applying);Pool(span.To,span.B,span.WidthB,span.PoolB,ref current,guards,ref count,ref overflow,applying);}
                     }
                 }
