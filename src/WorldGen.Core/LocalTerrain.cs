@@ -396,7 +396,7 @@ namespace WorldGen.Core
                     WaterSpeedMPerS=s.Speed,WaterTurbulence=s.Turbulence,ContinuousWaterSurface=s.Kind==LocalWaterKind.River,
                     WaterMinimumM=s.Minimum,WaterMaximumM=s.Maximum,Province=s.Landscape};
             }
-            /// <summary>Physical source-surface derivative shared by terrain LODs.
+            /// <summary>Filtered physical source-surface derivative shared by terrain LODs.
             /// Uses cached source controls, without neighbouring height queries.</summary>
             public V SurfaceGradient(V point,double water,double height)=>amplified==null?default:amplified.SurfaceGradient(point,water,height);
             /// <summary>Display-only sampling of the SAME terrain hierarchy at a

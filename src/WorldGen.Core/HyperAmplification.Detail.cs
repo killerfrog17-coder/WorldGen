@@ -78,7 +78,12 @@ namespace WorldGen.Core
                 var previous=last;
                 try
                 {
-                    var fine=Locate(point,out double fa,out double fb,out double fc);
+                    // Surface materials/light follow a fixed physical source
+                    // band, not every terminal8m crease. Keep several levels
+                    // of local hill relief beyond the foundation; sharp actual
+                    // landforms use their own geometric normals in the caller.
+                    int depth=Math.Min(owner.terminalDepth,owner.foundationDepth+3);
+                    var fine=Locate(point,out double fa,out double fb,out double fc,maximumDepth:depth);
                     double raw=fa*fine.A.Height+fb*fine.B.Height+fc*fine.C.Height;
                     var rawGradient=fine.FieldGradient(point,fine.A.Height,fine.B.Height,fine.C.Height);
                     last=foundationLast;
@@ -88,9 +93,8 @@ namespace WorldGen.Core
                     double fade=t*t*(3-2*t),fadeDerivative=6*t*(1-t)/2.75;
                     gradient=rawGradient*(1+(cubic-linear)*fadeDerivative)
                         +(gradient-f.FieldGradient(point,f.A.Height,f.B.Height,f.C.Height))*fade;
-                    // Retain the derivative of the same bounded terminal
-                    // reconstruction as the height field, not just its broad
-                    // foundation: otherwise small hills become flat-lit.
+                    // Retain the bounded reconstruction in this surface band,
+                    // rather than flattening all local hills to the foundation.
                     double detail=CubicSurface(fine,fa,fb,fc,true,out var detailGradient),delta=(detail-raw)*.85;
                     if(delta> -1.5&&delta<1.5)
                     {
