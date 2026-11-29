@@ -161,7 +161,7 @@ namespace WorldGen.Presentation
             // Grouped horizon products keep the old 32-segment product's
             // material lattice as well as its height spacing.
             double materialStep=coverageOnly?Math.Max(128,step*4):distant?step*2:32;
-            bool sparseMaterials=terrain.Amplification!=null&&(coverageOnly||distant||step<16);
+            bool sparseMaterials=terrain.Amplification!=null;
             var materials=new System.Collections.Generic.Dictionary<(int,int,double),LocalTerrainSample>();
             LocalTerrainSample MaterialNode(int x,int z,double nodeStep=0)
             {
@@ -177,13 +177,32 @@ namespace WorldGen.Presentation
             {
                 // Narrow channels and wet boundaries retain full local material
                 // queries; do not blur river gravel or a shoreline across land.
-                if(!sparseMaterials||!distant&&(geometry.Underwater||geometry.WaterKind==LocalWaterKind.River&&geometry.WaterFootprintM> -materialStep))
+                if(!sparseMaterials||!distant&&geometry.Underwater)
                 {if(timing!=null)timing.SurfaceFallbacks++;return Sample(x,z,frame.Position(x,z),knownGeometry:geometry);}
                 int ix=(int)Math.Floor(x/materialStep),iz=(int)Math.Floor(z/materialStep);
                 var a=MaterialNode(ix,iz);var b=MaterialNode(ix+1,iz);var c=MaterialNode(ix,iz+1);var d=MaterialNode(ix+1,iz+1);
-                if(!distant&&(a.Biome!=b.Biome||a.Biome!=c.Biome||a.Biome!=d.Biome||a.Underwater||b.Underwater||c.Underwater||d.Underwater))
-                {if(timing!=null)timing.SurfaceFallbacks++;return Sample(x,z,frame.Position(x,z),knownGeometry:geometry);}
-                return LocalTerrain.LocalTerrainPatch.BlendEcology(a,b,c,d,x/materialStep-ix,z/materialStep-iz,geometry);
+                var surface=LocalTerrain.LocalTerrainPatch.BlendEcology(a,b,c,d,x/materialStep-ix,z/materialStep-iz,geometry);
+                // A categorical corner-biome/water test switched entire32m
+                // squares between exact and interpolated material functions.
+                // Only real local riverbanks need the exact alluvial surface;
+                // blend continuously into them in physical metres.
+                if(!distant&&geometry.WaterKind==LocalWaterKind.River&&geometry.WaterFootprintM> -materialStep)
+                {
+                    double t=D.Clamp((geometry.WaterFootprintM+materialStep)/materialStep);t=t*t*(3-2*t);
+                    var exact=Sample(x,z,frame.Position(x,z),knownGeometry:geometry);
+                    surface=LocalTerrain.LocalTerrainPatch.BlendEcology(surface,exact,surface,exact,t,0,geometry);
+                }
+                return surface;
+            }
+            bool SharedSlope(V point,LocalTerrainSample sample,out double nx,out double nz)
+            {
+                nx=nz=0;
+                if(terrain.Amplification==null||patch==null||step>64||sample.Province.ExposedRock>.01
+                    ||sample.Province.Sand>.08||sample.WaterKind==LocalWaterKind.River||sample.Underwater)return false;
+                var normal=(point-patch.SurfaceGradient(point,sample.WaterSurfaceM,sample.PreWaterElevationM)).Unit;
+                double vertical=Math.Max(.1,V.Dot(normal,frame.Origin));
+                nx=V.Dot(normal,frame.East)/vertical;nz=V.Dot(normal,frame.North)/vertical;
+                return true;
             }
             int side = segments + 1, halo = side + normalStride*2, ground = side * side;
             mesh.GroundVertices = ground;
@@ -232,8 +251,11 @@ namespace WorldGen.Presentation
                 mesh.WaterPositions[i * 3] = (float)(x * step); mesh.WaterPositions[i * 3 + 1] = (float)frame.SurfaceY(frame.Position(eastM + x * step, northM + z * step), 0); mesh.WaterPositions[i * 3 + 2] = (float)(z * step);
                 mesh.WaterColors[i * 4] = .13f; mesh.WaterColors[i * 4 + 1] = .37f; mesh.WaterColors[i * 4 + 2] = .46f; mesh.WaterColors[i * 4 + 3] = (float)sample.OceanInfluence;
                 double nx = (heights[at - 1] - heights[at + 1]) / (2 * step), nz = (heights[at - halo] - heights[at + halo]) / (2 * step);
-                var vertex=TerrainSurfaceVertex.Evaluate(terrain,frame,frame.Position(eastM+x*step,northM+z*step),sample,nx,nz);
-                if(terrain.Amplification!=null&&step<=64)
+                var point=frame.Position(eastM+x*step,northM+z*step);
+                bool shared=SharedSlope(point,sample,out double sharedX,out double sharedZ);
+                if(shared){nx=sharedX;nz=sharedZ;}
+                var vertex=TerrainSurfaceVertex.Evaluate(terrain,frame,point,sample,nx,nz);
+                if(!shared&&terrain.Amplification!=null&&step<=64)
                 {
                     // Average transverse and axial slopes over the same footprint
                     // on fine and coarse grids. Physical/ecological slopes above
@@ -278,9 +300,11 @@ namespace WorldGen.Presentation
                     double At(double xx,double zz){var at=frame.Position(xx,zz);return frame.SurfaceY(at,cursor.Sample(at,Math.Max(256,h*.5)).ElevationM);}
                     return TerrainSurfaceVertex.Evaluate(terrain,frame,p,coarse,(At(x-h,z)-At(x+h,z))/(2*h),(At(x,z-h)-At(x,z+h))/(2*h));
                 }
-                var sample=h<16&&sparseMaterials?SurfaceSample(x,z,Sample(x,z,p,true)):Sample(x,z,p);
-                var vertex=TerrainSurfaceVertex.Evaluate(terrain,frame,p,sample,(Height(x-h,z)-Height(x+h,z))/(2*h),(Height(x,z-h)-Height(x,z+h))/(2*h));
-                if(terrain.Amplification!=null&&h<=64)
+                var sample=sparseMaterials?SurfaceSample(x,z,Sample(x,z,p,true)):Sample(x,z,p);
+                bool shared=SharedSlope(p,sample,out double nx,out double nz);
+                if(!shared){nx=(Height(x-h,z)-Height(x+h,z))/(2*h);nz=(Height(x,z-h)-Height(x,z+h))/(2*h);}
+                var vertex=TerrainSurfaceVertex.Evaluate(terrain,frame,p,sample,nx,nz);
+                if(!shared&&terrain.Amplification!=null&&h<=64)
                 {
                     double radius=h*Math.Max(1,Math.Ceiling(HyperAmplification.FinestSpacingM/h));
                     double nw=ShadingHeight(x-radius,z-radius),ne=ShadingHeight(x+radius,z-radius),sw=ShadingHeight(x-radius,z+radius),se=ShadingHeight(x+radius,z+radius);

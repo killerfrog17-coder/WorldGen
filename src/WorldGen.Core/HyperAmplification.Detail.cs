@@ -53,6 +53,8 @@ namespace WorldGen.Core
                 }
             }
             double CubicHeight(Face f,double a,double b,double c)
+                =>CubicSurface(f,a,b,c,false,out _);
+            double CubicSurface(Face f,double a,double b,double c,bool derivative,out V gradient)
             {
                 V ga=DetailGradient(f.A),gb=DetailGradient(f.B),gc=DetailGradient(f.C);
                 double ha=f.A.Height,hb=f.B.Height,hc=f.C.Height;
@@ -61,7 +63,43 @@ namespace WorldGen.Core
                 double ac=Control(ha,hc,ga,f.A.Position,f.C.Position),ca=Control(hc,ha,gc,f.C.Position,f.A.Position);
                 double bc=Control(hb,hc,gb,f.B.Position,f.C.Position),cb=Control(hc,hb,gc,f.C.Position,f.B.Position);
                 double center=(ab+ba+ac+ca+bc+cb)/6;
+                gradient=default;
+                if(derivative)
+                {
+                    double da=3*a*a*ha+6*a*b*ab+3*b*b*ba+6*a*c*ac+3*c*c*ca+6*b*c*center;
+                    double db=3*b*b*hb+3*a*a*ab+6*a*b*ba+6*b*c*bc+3*c*c*cb+6*a*c*center;
+                    double dc=3*c*c*hc+3*a*a*ac+6*a*c*ca+3*b*b*bc+6*b*c*cb+6*a*b*center;
+                    gradient=f.FieldGradient((f.A.Position*a+f.B.Position*b+f.C.Position*c).Unit,da,db,dc);
+                }
                 return a*a*a*ha+b*b*b*hb+c*c*c*hc+3*(a*a*b*ab+a*b*b*ba+a*a*c*ac+a*c*c*ca+b*b*c*bc+b*c*c*cb)+6*a*b*c*center;
+            }
+            public V SurfaceGradient(V point,double water,double height)
+            {
+                var previous=last;
+                try
+                {
+                    var fine=Locate(point,out double fa,out double fb,out double fc);
+                    double raw=fa*fine.A.Height+fb*fine.B.Height+fc*fine.C.Height;
+                    var rawGradient=fine.FieldGradient(point,fine.A.Height,fine.B.Height,fine.C.Height);
+                    last=foundationLast;
+                    var f=Locate(point,out double a,out double b,out double c,maximumDepth:owner.foundationDepth);
+                    double cubic=CubicSurface(f,a,b,c,true,out var gradient),linear=a*f.A.Height+b*f.B.Height+c*f.C.Height;
+                    double shore=double.IsNaN(water)?0:Math.Max(0,water),t=D.Clamp((raw-shore-.25)/2.75);
+                    double fade=t*t*(3-2*t),fadeDerivative=6*t*(1-t)/2.75;
+                    gradient=rawGradient*(1+(cubic-linear)*fadeDerivative)
+                        +(gradient-f.FieldGradient(point,f.A.Height,f.B.Height,f.C.Height))*fade;
+                    // Retain the derivative of the same bounded terminal
+                    // reconstruction as the height field, not just its broad
+                    // foundation: otherwise small hills become flat-lit.
+                    double detail=CubicSurface(fine,fa,fb,fc,true,out var detailGradient),delta=(detail-raw)*.85;
+                    if(delta> -1.5&&delta<1.5)
+                    {
+                        double protection=double.IsNaN(water)?1:OrogenMorphology.Smooth(10,30,height-water);
+                        gradient+=(detailGradient-rawGradient)*(.85*protection);
+                    }
+                    return gradient/(owner.radius*owner.scale);
+                }
+                finally{foundationLast=last;last=previous;}
             }
             double SmoothFoundation(V point,Face fine,double raw,double water)
             {

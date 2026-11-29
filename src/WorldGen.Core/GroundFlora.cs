@@ -142,7 +142,9 @@ namespace WorldGen.Core
             double local=.5+.5*SphereNoise.Sample(physical,seed^0x55a31,38);
             double site=D.Clamp(.72*stand+.28*local+.10*(D.Clamp(ground.WaterCapacityMm/120)-ground.Gravel));
             double Smooth(double low,double high,double value){double t=D.Clamp((value-low)/(high-low));return t*t*(3-2*t);}
-            double patch=.84+.28*(local*2-1);
+            // Open grassland retains the same mean cover, with subtler local
+            // density variation. Climate/soil and real exclusions still govern it.
+            double patch=.84+(biome==Biome.Grassland?.08:.28)*(local*2-1);
             // Rooted foliage needs soil-bearing slopes. Crusts can persist on
             // exposed rock; never apply the old permissive moss slope to grass.
             double altitude=D.Clamp((2200-(elevationM-sourceElevationM))/1800);

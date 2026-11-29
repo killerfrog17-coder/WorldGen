@@ -321,6 +321,9 @@ half4 ShadeTerrainSurface(O i,float distance,float3 farColor,float3 fogColor)
     // Keep the physical area fractions so soil/litter remains visible between
     // plants and transitions stay as gradual as the ecological field itself.
     float3 mix=max(0,float3(flora.a,flora.g,flora.b))*_GroundFlora;
+    // Vertex alpha includes the rooted grass mat between physical shoots;
+    // flora.r remains their actual total coverage. No extra blades or fetches.
+    mix.x+=max(0,cover-flora.r)*_GroundFlora;
     // Low plants/moss can coexist with litter. The old full-opacity green mat
     // erased every soil texture under a canopy even when stems were sparse.
     mix*=1-floorWeight*float3(.85,.25,.35);

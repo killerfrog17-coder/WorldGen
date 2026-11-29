@@ -13,7 +13,7 @@ namespace WorldGen.Presentation
         public GroundCoverProfile Cover;
         public MidCoverProfile Mid;
         public ForestCoverProfile Forest;
-        public double Coverage,MidAmount,Height;
+        public double Coverage,SurfaceCoverage,MidAmount,Height;
 
         public static TerrainSurfaceVertex Evaluate(LocalTerrain terrain,LocalTerrainFrame frame,V point,LocalTerrainSample sample,double nx,double nz)
         {
@@ -24,21 +24,29 @@ namespace WorldGen.Presentation
             double canopy=sample.Underwater?0:TreeFlora.CanopyShade(sample.Forest,point,terrain.SourceSeed,terrain.RadiusM*frame.HorizontalScale)*TreeFlora.SlopeAdmission(up);
             var cover=GroundFlora.Surface(sample.Cover,point,terrain.SourceSeed,terrain.RadiusM*frame.HorizontalScale,sample.Ground,
                 sample.ElevationM,sample.BaseElevationM,up,sample.Underwater,snow,sample.Biome,canopy);
-            double coverage=D.Clamp(cover.Coverage),visible=D.Clamp(coverage/.45);
+            double coverage=D.Clamp(cover.Coverage);
+            // A rooted grass mat/litter can cover the gaps between individual
+            // shoots. Keep this visual surface separate from physical plants.
+            double grass=sample.Cover.Grasses.X+sample.Cover.Grasses.Y+sample.Cover.Grasses.Z;
+            double share=grass/Math.Max(.001,sample.Cover.Coverage);
+            double turf=sample.Underwater?0:.92*share*D.Clamp(grass/.28)*D.Clamp(sample.Ground.DepthM/.25)
+                *(1-sample.Ground.Salinity)*(1-snow)*GroundFlora.GrassSlopeAdmission(up)*(1-.9*canopy)
+                *(1-D.Clamp(sample.Province.ExposedRock))*(1-D.Clamp(sample.RiverSand+sample.RiverGravel));
+            double surfaceCoverage=Math.Max(coverage,D.Clamp(turf)),visible=D.Clamp(surfaceCoverage/.45);
             var mid=sample.MidCover;
             double midAmount=sample.Underwater||sample.ElevationM<2?0:mid.Coverage*MidFlora.StandDensity(point,terrain.SourceSeed,terrain.RadiusM*frame.HorizontalScale)*D.Clamp((up-.65)/.25);
             var biome=TreeFlora.TidalCode(sample.Forest.MorphologyCode)?terrain.Profile(sample.Cell).Biome:sample.Biome;
             var forest=TreeFlora.Surface(sample.Forest,point,terrain.SourceSeed,terrain.RadiusM*frame.HorizontalScale,sample.ElevationM,up,
                 sample.Underwater,sample.Underwater?sample.WaterSurfaceM-sample.ElevationM:0,biome);
             return new TerrainSurfaceVertex{Normal=new V(nx/length,up,nz/length),Color=material.Color*(1-visible)+cover.Color*(.90*visible),
-                Material=material,Ground=sample.Ground,Cover=cover,Mid=mid,Forest=forest,Coverage=coverage,MidAmount=midAmount,Height=frame.SurfaceY(point,sample.ElevationM)};
+                Material=material,Ground=sample.Ground,Cover=cover,Mid=mid,Forest=forest,Coverage=coverage,SurfaceCoverage=surfaceCoverage,MidAmount=midAmount,Height=frame.SurfaceY(point,sample.ElevationM)};
         }
         static float Mix(double a,double b,double t)=>(float)((float)a*(1-t)+(float)b*t);
         static void Vector(float[] target,int at,V a,V b,double t)
         {target[at]=Mix(a.X,b.X,t);target[at+1]=Mix(a.Y,b.Y,t);target[at+2]=Mix(a.Z,b.Z,t);}
         public static void Write(LocalTerrainMesh mesh,int i,TerrainSurfaceVertex a,TerrainSurfaceVertex b,double t)
         {
-            Vector(mesh.Normals,i*3,a.Normal,b.Normal,t);Vector(mesh.Colors,i*4,a.Color,b.Color,t);mesh.Colors[i*4+3]=Mix(a.Coverage,b.Coverage,t);
+            Vector(mesh.Normals,i*3,a.Normal,b.Normal,t);Vector(mesh.Colors,i*4,a.Color,b.Color,t);mesh.Colors[i*4+3]=Mix(a.SurfaceCoverage,b.SurfaceCoverage,t);
             for(int k=0;k<4;k++){mesh.SurfaceWeights[i*4+k]=Mix(a.Material.Weight(k),b.Material.Weight(k),t);mesh.GroundWeightsB[i*4+k]=Mix(a.Material.Weight(k+4),b.Material.Weight(k+4),t);}
             for(int k=0;k<6;k++)mesh.Lithology[i*6+k]=Mix(a.Ground.RockWeight(k),b.Ground.RockWeight(k),t);
             Vector(mesh.GroundCover,i*16,a.Cover.Color,b.Cover.Color,t);mesh.GroundCover[i*16+3]=Mix(a.Coverage,b.Coverage,t);
