@@ -1,0 +1,27 @@
+{
+  "case": "town-v13",
+  "source": "FULLc205b51e + ScriptsOnly47ebe0e9",
+  "exit": 0,
+  "scope": "Functional and native visual acceptance; initial performance unacceptable and correction in progress. No overall delivery acceptance yet.",
+  "functionalAssertions": 43,
+  "imagesInspected": [
+    "01-real-town-street.png",
+    "02-real-town-skyline.png",
+    "03-house-interior-doorway.png",
+    "04-house-window-frame.png",
+    "05-owned-npc-clothing-walk.png"
+  ],
+  "proof": [
+    "Untouched current-history town, canonical street/house placement and bounded96 real named residents.",
+    "Actual owned complete buildings, nine-point footings against rendered ground, near/far street/skyline.",
+    "Actual doorway interaction and collision opening, accessible partitioned interior/window.",
+    "Actual scheduled clothed resident travels with person/household-owned clothing; refreshed normal detail at camera.",
+    "Full-session copy, JSON and normal world-library save/cold-read preserve fields and exact identities, with numeric value equality. History hash unchanged."
+  ],
+  "limits": [
+    "Low-rise prototype architecture; no full medieval civic/fortification/multistorey system.",
+    "Only one native medieval town fixture accepted, not every biome/culture.",
+    "Functional captures use controlled clear weather/hour11 and normal visibility gates. Capture render targets differ from the1920x1080 presented performance camera.",
+    "Initial full-check timing averaged~61FPS with~170ms worstframes; NOT acceptable performance, fix/recheck pending."
+  ]
+}

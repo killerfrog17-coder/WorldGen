@@ -1,0 +1,20 @@
+{
+  "literalDifferenceCount": 3,
+  "differences": [
+    {
+      "path": "/Camp/Objects/7/Blueprint/Parts/35/Materials/0/MassKg",
+      "before": "28.888992",
+      "decoded": "28.888991999999998"
+    },
+    {
+      "path": "/Humans/Camps/0/Objects/110/Blueprint/Parts/33/Materials/0/MassKg",
+      "before": "28.888992",
+      "decoded": "28.888991999999998"
+    },
+    {
+      "path": "/Humans/Camps/0/Objects/178/Blueprint/Parts/35/Materials/0/MassKg",
+      "before": "28.888992",
+      "decoded": "28.888991999999998"
+    }
+  ]
+}

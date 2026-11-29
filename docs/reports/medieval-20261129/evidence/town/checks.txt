@@ -1,0 +1,44 @@
+PASS The medieval review uses current-version regional history directly, without a history-generation fallback
+PASS An admitted untouched settled town with over 600 people and later architecture exists
+PASS Actual local terrain and centre tiles are ready
+PASS Natural residents stream from world history, without a spawn command
+PASS Natural camp passes local ground validation and is loaded
+PASS JSON comparison accepts equivalent double spelling but rejects changed 64-bit IDs, masses and missing fields
+PASS The unmodified current regional world supplies a real occupied later town with over 600 people
+FIXTURE Untouched world-generated town, households, architecture and goods; clear dry weather/local11 only for readable camera receipts. No practice, history, residents, possessions or buildings are injected; no LLM calls or FPS claim.
+PASS At least six complete material-backed household homes have actual active native visuals
+PASS The real far-house renderer has completed canonical and resident-terrain admission beyond the 48-household detail page
+PASS Actual completed homes have finite nine-point ground surveys and real polygon footprints
+PASS Actual terrain, ordinary fog reveal and completed urban projection cover 01-real-town-street with visible far-house draw submissions
+PASS The native town actor population stays within its 96-person limit before 01-real-town-street
+PASS The native town's owned camp validates with complete finite construction parts
+PASS Actual homes retain finite surveyed footings, polygon plans and household-owned construction materials
+PASS Physical town residents retain actual named identities and schedules within the 96-actor budget
+PASS Representative household footing agrees with actual drawn terrain at survey 0,0
+PASS Representative household footing agrees with actual drawn terrain at survey 0,1
+PASS Representative household footing agrees with actual drawn terrain at survey 0,2
+PASS Representative household footing agrees with actual drawn terrain at survey 1,0
+PASS Representative household footing agrees with actual drawn terrain at survey 1,1
+PASS Representative household footing agrees with actual drawn terrain at survey 1,2
+PASS Representative household footing agrees with actual drawn terrain at survey 2,0
+PASS Representative household footing agrees with actual drawn terrain at survey 2,1
+PASS Representative household footing agrees with actual drawn terrain at survey 2,2
+PASS Actual terrain, ordinary fog reveal and completed urban projection cover 02-real-town-skyline with visible far-house draw submissions
+PASS The native town actor population stays within its 96-person limit before 02-real-town-skyline
+PASS Returning from the skyline camera restores the same normal nearby house page
+PASS Player aim identifies the actual fitted plank door and its collider
+PASS The normal player interaction opens the same finite supplied door
+PASS Opening removes collision from the real doorway passage instead of only changing appearance
+PASS The actual house has fitted doorway/window frames and a separated inner room
+PASS Actual terrain, ordinary fog reveal and completed urban projection cover 03-house-interior-doorway
+PASS The native town actor population stays within its 96-person limit before 03-house-interior-doorway
+PASS Actual terrain, ordinary fog reveal and completed urban projection cover 04-house-window-frame
+PASS The native town actor population stays within its 96-person limit before 04-house-window-frame
+PASS A real scheduled named resident is walking in their actual owned clothing
+PASS The photographed resident actually travels through the town rather than receiving a fabricated walking pose
+PASS The walking resident's drawn garments retain their actual person and household ownership
+PASS Actual terrain, ordinary fog reveal and completed urban projection cover 05-owned-npc-clothing-walk
+PASS The native town actor population stays within its 96-person limit before 05-owned-npc-clothing-walk
+PASS Current full-session Copy/Store/JSON retains every field, exact IDs, objects, finite materials, local people and possession ownership
+PASS Normal world-library save cold-read preserves the full current session, town, visited-page provenance, owned people and material ledgers
+PASS The town review leaves its supplied regional history unchanged

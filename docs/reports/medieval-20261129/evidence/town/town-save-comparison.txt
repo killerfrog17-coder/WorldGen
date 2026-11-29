@@ -1,0 +1,1 @@
+copyCamp=True decodedCamp=True decodedHumans=False decodedInventory=True

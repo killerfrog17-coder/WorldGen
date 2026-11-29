@@ -1,0 +1,1 @@
+installed=True observerDistance=6.19888756607088 camera=(655.32, -388.68, 790.94) focus=(656.26, -389.27, 789.52) colliderHit=True distance=1.786469 reach=True

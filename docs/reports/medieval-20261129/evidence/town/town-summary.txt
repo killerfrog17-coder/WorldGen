@@ -1,0 +1,1 @@
+band=695784701953 site=4336630580764053696 population=6381 buildingEra=3 radius=1562.699628611 detailedHomes=48 physicalPeople=96 photographedPerson=4088234806526644551 walkedMetres=1.1166767046653 history=21f4ba15927dc12738e571e50a64688f64412a98d981ea6a26276d92187483f3; prepared=567 admitted=567 submitted=255 complete=True; 567 prepared city houses / 255 drawn / 2 shared shells
