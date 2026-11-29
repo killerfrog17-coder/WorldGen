@@ -105,7 +105,7 @@ public sealed partial class WorldGenRuntime
             {
                 var source=worldEntryScatterSource=new LocalScatter(localTerrainTask.Result,play.Settings.HorizontalScale);
                 var producer=terrainMeshProcess;var token=localTerrainCancellation.Token;
-                worldEntryScatterWork=source.Around(worldEntryArtPoint,128).Where(k=>!k.Detail).OrderBy(k=>(source.Position(k)-worldEntryArtPoint).Length).ThenBy(k=>k).Take(4)
+                worldEntryScatterWork=source.Around(worldEntryArtPoint,128).Where(k=>!k.Detail).OrderBy(k=>(source.Position(k)-worldEntryArtPoint).Length).ThenBy(k=>k).Take(2)
                     .ToDictionary(k=>k,k=>Task.Run(()=>producer==null?source.Build(k,token,true):producer.Scatter(k,token,true),token));
             }
         }

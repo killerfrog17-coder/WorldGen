@@ -128,7 +128,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         if(source.IsCompletedSuccessfully&&session?.HasPlayer==true&&session.HeightAboveGround<160&&TerrainVideoOptions.GeneratedTrees&&SystemInfo.processorCount>=4)
         {
             scatter=startingScatter??new LocalScatter(source.Result,HorizontalScale);
-            foreach(var key in scatter.Around(startingPoint,128).Where(k=>!k.Detail).OrderBy(k=>(scatter.Position(k)-startingPoint).Length).ThenBy(k=>k).Take(startingScatterWork==null?2:4))
+            foreach(var key in scatter.Around(startingPoint,128).Where(k=>!k.Detail).OrderBy(k=>(scatter.Position(k)-startingPoint).Length).ThenBy(k=>k).Take(2))
                 if(startingScatterWork!=null&&startingScatterWork.TryGetValue(key,out var prepared))scatterJobs.Add(new ScatterWork{Key=key,Task=prepared,TreesIncluded=true});
                 else RequestScatter(key,true);
         }
