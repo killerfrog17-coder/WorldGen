@@ -1,7 +1,7 @@
 {
-  "phase": "v2 source frozen; focused Core checks passed; inactive B scripts-only candidate next",
+  "phase": "Current v6 candidate built; actual town-v2 native review running; final fitted-clothing revision in progress",
   "baseline": "Weather selected A FULL4c3ad554+ScriptsOnly927dc3be; never overwrite selected A",
-  "candidate": "B FULL3090887b successful; NOT selected, A weather remains protected",
+  "candidate": "B FULL3090887b + ScriptsOnlyd593e009, successful build; NOT selected. A weather remains protected.",
   "acceptance": [
     "Real current89regional town >600 people; matching stable near/far houses, bounded nearby actors, visible native street/skyline/interior",
     "Independent fitted clothes/hood/boots and carried gear; native front/side/walking inspection",
@@ -18,25 +18,28 @@
   "evidence_so_far": {
     "CoreCompile": "pass; one known vegetation nullable warning",
     "development": 37,
-    "housing": 33,
+    "housing": 41,
     "crafting": 24,
     "urban_unmodified_fixture_and_private_paging_case": 39,
-    "visual": "NOT YET CHECKED",
-    "performance": "NOT YET CHECKED"
+    "visual": "clothes-v2 native functional PASS126/exit0, photos inspected: shoulder/toe/hair repairs work; hood/fabric scale/layering NOT yet accepted. Town-v2 and working-v2 pending.",
+    "performance": "NOT YET CHECKED for medieval candidate",
+    "urban_street_projection": 32,
+    "regional_politics": 17
   },
-  "fixture": "artifacts/medieval-20261129/world-89/regional58.world: fresh current history on reused static planet,200000 years,89 techniques; no compatibility upgrade",
+  "fixture": "artifacts/medieval-20261129/world-89-v6/regional58.world: fresh v6 history on reused static planet, 200000 years, 89 techniques; not realism calibration or old-save conversion.",
   "next": [
-    "Finish fitted-garment/boot/headhair/material-loader repairs, native review again",
-    "Authoritative transient terrain-backed street/frontage layout + canonical historical clearing, recheck actual town",
-    "Finite process native integration rerun",
-    "Regional aggregate politics (no legacy global city ledger) and current-version save/map/capital checks",
-    "Representative frame-time tests only after valid scenes; later broad historical trends",
-    "One final concise screenshot PDF + tested shortcut selection"
+    "Inspect actual town-v2 street/skyline/interior and door/ground/ownership/save results; repair actual failures.",
+    "Complete fitted hood, physically consistent fabric scale, true cloak-over-tunic slot; focused native review.",
+    "Rerun finite metallurgy native integration with bounded terrain survey.",
+    "Finish additional playable medieval content in priority order; do not claim all listed techniques have full loops.",
+    "Representative performance comparison only after scene validity; broad trends only after content is satisfactory.",
+    "One final concise screenshot PDF; select tested playable build and verify normal shortcut."
   ],
   "limits_pending": [
-    "No claim of full medieval state/empire simulation yet; active Forager engine currently has no polity ledger",
-    "Prototype building styles are low-rise joined halls/townhouses; upper floors, fortifications and rich civic architecture not yet present",
-    "No paid/cloud/GPU work by agents; root owns builds/reviews"
+    "Regional aggregate politics implemented; current native map/capital presentation still pending. Borders remain coarse regional ownership, not continuous river boundaries.",
+    "Prototype building styles are low-rise joined halls/townhouses; upper floors, fortifications and rich civic architecture not yet present.",
+    "Many simulated techniques lack complete physical machine/gameplay loops.",
+    "Historical trend audit not started; no calibrated-global-trends claim."
   ],
   "preserve_owner_paths": "AGENTS.md, deletedWorldGen_OneShot_Prompt.md, ai-settings layout, start_codex.bat, deer scripts untouched/unstaged",
   "blocked_cleanup": "Historical blocked cleanup and3obsoleteweatherreportreceipts remain untouched; do not retry",
@@ -104,5 +107,22 @@
     "Many simulated techniques (mills/traction/plate etc) still lack full physical machine/gameplay loops",
     "Historical trend audit remains after native content acceptance; no realistic-global-trends claim yet",
     "Political borders currentlyregional; continuous river-based territorial borders not implemented"
-  ]
+  ],
+  "clothes_v2": {
+    "source": "FULL3090887b + ScriptsOnlyd593e009",
+    "exit": 0,
+    "functional_checks": 126,
+    "accepted_fixes": [
+      "Closed shoulder seams",
+      "Native toes contained",
+      "Approved scalp hair hidden under helmet",
+      "Lazy original fur material loading without wildlife simulation"
+    ],
+    "remaining_visual_fixes": [
+      "Hood shoulder cowl stiff/pointed with back holes",
+      "Inconsistent cloth texel scale",
+      "Cloak replaces tunic instead of layering",
+      "Shield grain direction across planks"
+    ]
+  }
 }

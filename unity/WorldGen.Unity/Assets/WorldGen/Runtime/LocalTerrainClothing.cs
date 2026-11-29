@@ -91,12 +91,21 @@ public sealed partial class LocalTerrainExplorer
         }
         public void Surface(int rows,int columns,Func<int,float,Vector3> point,int[] region,Color color,Func<Vector3,Vector3> weightPoint=null,float surface=-1)
         {
-            int[] previous=null;
+            int[] previous=null;Vector3[] previousPoints=null;var lengths=new float[columns+1];float tag=surface<0?SurfaceTag:surface;
+            bool textile=tag>=11&&tag<=16;
             for(int row=0;row<rows;row++)
             {
-                var ring=new int[columns+1];
-                for(int i=0;i<=columns;i++){float u=i/(float)columns;var p=point(row,u);ring[i]=Add(p,new Vector2(u,row/(float)(rows-1)),region,color,surface,weightPoint==null?(Vector3?)null:weightPoint(p));}
-                if(previous!=null)Join(previous,ring);previous=ring;
+                var ring=new int[columns+1];var points=new Vector3[columns+1];float across=0;
+                for(int i=0;i<=columns;i++)
+                {
+                    float u=i/(float)columns;var p=points[i]=point(row,u);
+                    if(i>0)across+=Vector3.Distance(points[i-1],p);if(previousPoints!=null)lengths[i]+=Vector3.Distance(previousPoints[i],p);
+                    // One physical texture density across collars, panels,
+                    // sleeves and trousers; close rows do not magnify the weave.
+                    var tex=textile?new Vector2(across*4,lengths[i]*4):new Vector2(u,row/(float)(rows-1));
+                    ring[i]=Add(p,tex,region,color,surface,weightPoint==null?(Vector3?)null:weightPoint(p));
+                }
+                if(previous!=null)Join(previous,ring);previous=ring;previousPoints=points;
             }
         }
         public void Tube(Vector3[] centers,float[] radiiX,float[] radiiZ,Vector3 across,int[] region,Color color,float surface=-1)
@@ -107,6 +116,21 @@ public sealed partial class LocalTerrainExplorer
                 var x=(across-axis*Vector3.Dot(axis,across)).normalized;var z=Vector3.Cross(x,axis).normalized;float a=u*Mathf.PI*2;
                 return centers[row]+x*(Mathf.Cos(a)*radiiX[row])+z*(Mathf.Sin(a)*radiiZ[row]);
             },region,color,surface:surface);
+        }
+        public Func<float,float,float> UpperSurface(Mesh garment)
+        {
+            var layer=garment.vertices.Select(ToPattern).ToArray();var faces=garment.triangles;
+            return (x,z)=>
+            {
+                float y=float.NegativeInfinity;
+                for(int i=0;i<faces.Length;i+=3)
+                {
+                    var a=layer[faces[i]];var b=layer[faces[i+1]];var c=layer[faces[i+2]];float det=(b.z-c.z)*(a.x-c.x)+(c.x-b.x)*(a.z-c.z);if(Mathf.Abs(det)<1e-10f)continue;
+                    float u=((b.z-c.z)*(x-c.x)+(c.x-b.x)*(z-c.z))/det,v=((c.z-a.z)*(x-c.x)+(a.x-c.x)*(z-c.z))/det,w=1-u-v;
+                    if(u>=-.00001f&&v>=-.00001f&&w>=-.00001f)y=Mathf.Max(y,a.y*u+b.y*v+c.y*w);
+                }
+                return y;
+            };
         }
         public Mesh Finish(PossessionKind kind)
         {
@@ -130,14 +154,15 @@ public sealed partial class LocalTerrainExplorer
             // the arms and legs instead of duplicating a sleeved body shell.
             var shoulder=p.Bone("upperarm_l");var hip=p.Section(pelvis.y,torso,.04f);var chest=p.Section(neck.y-h*.08f,torso,.04f);
             float hem=p.Floor+h*.25f;var ys=new[]{neck.y+h*.014f,neck.y+h*.009f,shoulder.y-h*.012f,neck.y-h*.09f,pelvis.y+h*.03f,hem+h*.016f,hem,hem+h*.004f};
-            var wool=new Color(.42f,.39f,.33f,0);
+            var wool=new Color(.42f,.39f,.33f,0);var underLayer=p.UpperSurface(GarmentMesh(source,PossessionKind.FurCoat,body));
             p.Surface(ys.Length,40,(row,u)=>
             {
                 float opening=row<2?.25f:Mathf.Lerp(.3f,.72f,(row-2)/5f);float a=Mathf.Lerp(opening,Mathf.PI*2-opening,u);
                 float width=row<2?h*.07f:row==2?Mathf.Abs(shoulder.x)+h*.032f:Mathf.Lerp(chest.x+h*.045f,hip.x+h*.115f,(row-3)/4f);
                 float depth=row<2?h*.055f:row==2?chest.y+h*.025f:Mathf.Lerp(Mathf.Max(chest.y,chest.z)+h*.035f,hip.y+h*.1f,(row-3)/4f);
                 float fold=row<2?0:h*.009f*Mathf.Cos(a*9)*(row<4?.3f:1);float yy=ys[row];if(row==2)yy=Mathf.Lerp(neck.y-h*.005f,yy,Mathf.Abs(Mathf.Sin(a)));
-                return new Vector3(Mathf.Sin(a)*(width+fold),yy,Mathf.Cos(a)*(depth+fold));
+                float x=Mathf.Sin(a)*(width+fold),z=Mathf.Cos(a)*(depth+fold);if(row<4)yy=Mathf.Max(yy,underLayer(x,z)+h*.006f);
+                return new Vector3(x,yy,z);
             },torso,wool,v=>new Vector3(v.x,Mathf.Max(pelvis.y,v.y),v.z));
         }
         else if(kind==PossessionKind.HideTunic||kind==PossessionKind.HideWrap||kind==PossessionKind.FurCoat)
@@ -171,25 +196,34 @@ public sealed partial class LocalTerrainExplorer
         }
         else if(kind==PossessionKind.HideHood)
         {
-            var head=p.Bone("head");var region=p.Region(n=>n=="head"||n.StartsWith("neck")||n.StartsWith("spine")||n.StartsWith("clavicle"));var skull=p.Region(n=>n=="head");
-            float top=skull.Max(i=>p.Body[i].y)+h*.012f;float bottom=head.y-h*.03f;var section=p.Section(head.y+h*.04f,skull,.045f);float rx=section.x+h*.019f,rz=(section.y+section.z)*.5f+h*.016f,hoodCenter=(section.y-section.z)*.5f;
-            var ys=new[]{neck.y-h*.065f,neck.y-h*.018f,bottom,head.y+h*.025f,top-h*.055f,top-h*.022f,top};
-            var openings=new[]{0f,.12f,.95f,1.02f,.86f,.48f,0f};
+            var head=p.Bone("head");var region=p.Region(n=>n=="head"||n.StartsWith("neck")||GarmentPattern.Torso(n)||n.StartsWith("upperarm")||n.StartsWith("lowerarm"));var skull=p.Region(n=>n=="head");
+            float top=skull.Max(i=>p.Body[i].y)+h*.012f,bottom=head.y-h*.03f;var section=p.Section(head.y+h*.04f,skull,.045f);
+            float rx=section.x+h*.019f,rz=(section.y+section.z)*.5f+h*.016f,centerZ=(section.y-section.z)*.5f,neckX=h*.068f,neckZ=h*.06f;
+            // Fit the shoulder drape over the same canonical sewn coat volume.
+            // This is a cloth pattern, not a broad horizontal collar plate.
+            var layerTop=p.UpperSurface(GarmentMesh(source,PossessionKind.FurCoat,body));
+            Vector3 NeckSeam(float a)
+            {float x=Mathf.Sin(a)*neckX,z=centerZ+Mathf.Cos(a)*neckZ;return new Vector3(x,Mathf.Max(neck.y+h*.008f,layerTop(x,z)+h*.012f),z);}
+            var chest=p.Section(neck.y-h*.12f,torso,.04f);float outerX=Mathf.Max(Mathf.Abs(p.Bone("upperarm_l").x),Mathf.Abs(p.Bone("upperarm_r").x))+h*.045f;
+            p.Surface(9,36,(row,u)=>
+            {
+                float t=row/8f,a=Mathf.Lerp(.12f,Mathf.PI*2-.12f,u);if(row==8)return NeckSeam(a);
+                float x=Mathf.Sin(a)*Mathf.Lerp(outerX,neckX,t),z=centerZ+Mathf.Cos(a)*Mathf.Lerp((Mathf.Cos(a)>0?chest.y:chest.z)+h*.025f,neckZ,t);
+                float y=Mathf.Lerp(neck.y-h*.17f,NeckSeam(a).y,t);y=Mathf.Max(y,layerTop(x,z)+h*.012f);
+                return new Vector3(x,y,z);
+            },region,leather);
+            var ys=new[]{0f,bottom,head.y+h*.025f,top-h*.055f,top-h*.022f,top};var openings=new[]{.12f,.95f,1.02f,.86f,.48f,0f};
             p.Surface(ys.Length,36,(row,u)=>
             {
-                float a=Mathf.Lerp(openings[row],Mathf.PI*2-openings[row],u);float x=rx,z=rz;
-                if(row<2){x=h*(row==0?.19f:.11f);z=h*(row==0?.115f:.09f);}
-                if(row==5){x*=.78f;z*=.82f;}if(row==6){x=0;z=0;}
-                return new Vector3(Mathf.Sin(a)*x,ys[row],hoodCenter+Mathf.Cos(a)*z-h*.008f);
+                float a=Mathf.Lerp(openings[row],Mathf.PI*2-openings[row],u);if(row==0)return NeckSeam(a);
+                float x=rx,z=rz;if(row==4){x*=.78f;z*=.82f;}if(row==5){x=0;z=0;}
+                return new Vector3(Mathf.Sin(a)*x,ys[row],centerZ+Mathf.Cos(a)*z-h*.008f);
             },region,leather);
-            // A turned face edge gives the aperture a sewn rim rather than the
-            // ragged outline of a removed face-shaped patch of body polygons.
-            foreach(bool left in new[]{false,true})
-                p.Surface(5,1,(row,u)=>
-                {
-                    int r=row+1;float a=left?openings[r]:Mathf.PI*2-openings[r],scale=r==5?.8f:1;
-                    return new Vector3(Mathf.Sin(a)*(rx*scale-h*.003f*u),ys[r],hoodCenter+Mathf.Cos(a)*(rz*scale-h*.003f*u)-h*.008f);
-                },region,leather);
+            foreach(bool left in new[]{false,true})p.Surface(5,1,(row,u)=>
+            {
+                float a=left?openings[row]:Mathf.PI*2-openings[row];if(row==0){var seam=NeckSeam(a);return seam-Vector3.forward*h*.003f*u;}
+                float scale=row==4?.8f:1;return new Vector3(Mathf.Sin(a)*(rx*scale-h*.003f*u),ys[row],centerZ+Mathf.Cos(a)*(rz*scale-h*.003f*u)-h*.008f);
+            },region,leather);
         }
         else if(kind==PossessionKind.HideFootwear)
         {

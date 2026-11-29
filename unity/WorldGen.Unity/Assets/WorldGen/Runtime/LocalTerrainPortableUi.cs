@@ -10,8 +10,8 @@ public sealed partial class LocalTerrainExplorer
     void DrawEquipmentStorage(Rect middle,float y,float inset,float cell,float scale)
     {
         var clip=new Rect(middle.x+inset,y,middle.width-2*inset-14*scale,middle.yMax-y-13*scale);float height=0;
-        // Only equipment actually being worn creates entries. The portrait is the equip target.
-        foreach(var worn in Inventory.Items.Where(p=>PortableTechnology.Worn(p.Place)))
+        // Worn equipment and its separate outer layer remain easy to equip or remove.
+        foreach(var worn in Inventory.Items.Where(p=>PortableTechnology.Worn(p.Place)&&p.Place!=PossessionPlace.OuterTorso))
         {
             float row=clip.y+height-inventoryMiddleScroll;
             if(row>=clip.y&&row+54*scale<=clip.yMax)
@@ -21,6 +21,15 @@ public sealed partial class LocalTerrainExplorer
             }
             height+=65*scale;
         }
+        var outer=Inventory.Items.FirstOrDefault(p=>p.Place==PossessionPlace.OuterTorso);float outerY=clip.y+height-inventoryMiddleScroll;
+        var outerSlot=new Rect(clip.x,outerY,clip.width,54*scale);
+        if(outerY>=clip.y&&outerY+54*scale<=clip.yMax)
+        {
+            InventoryFill(outerSlot,new Color(.08f,.11f,.12f));InventoryOutline(outerSlot,InventoryLine);inventoryZones.Add(new InventoryZone{Rect=outerSlot,Clip=clip,Place=PossessionPlace.OuterTorso});
+            if(outer!=null)DrawInventoryItem(new Rect(clip.x,outerY,54*scale,54*scale),new NearbyPossession{Item=outer},scale);
+            InventoryLabel(new Rect(clip.x+64*scale,outerY+5*scale,clip.width-64*scale,44*scale),"Outer layer\n"+(outer?.Name??"Drop a cloak here"),Mathf.RoundToInt(14*scale),InventoryGold);
+        }
+        height+=65*scale;
         var containers=Inventory.WornContainers.Concat(Inventory.Items.Where(p=>p.ContainerWidth>0&&(p.Place==PossessionPlace.LeftHand||p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.Container&&PortableTechnology.Belt(Inventory.Find(p.ContainerId))&&Inventory.Carried(p)))).Distinct().ToArray();
         foreach(var bag in containers)
         {
@@ -131,7 +140,7 @@ public sealed partial class LocalTerrainExplorer
         ActionButton("Hold in right hand",true,"",()=>{RequestPossession(p.Id,PossessionPlace.RightHand);inventoryContext=null;});
         ActionButton("Hold in left hand",true,"",()=>{RequestPossession(p.Id,PossessionPlace.LeftHand);inventoryContext=null;});
         ActionButton("Stow in worn carrier",true,"",()=>{RequestPossession(p.Id,PossessionPlace.Container,autoStow:true);inventoryContext=null;});
-        var slot=PortableTechnology.Wear(p);if(slot.HasValue)ActionButton("Wear on "+slot.Value.ToString().ToLowerInvariant(),true,"",()=>{RequestPossession(p.Id,slot.Value);inventoryContext=null;});
+        var slot=PortableTechnology.Wear(p);if(slot.HasValue)ActionButton(slot.Value==PossessionPlace.OuterTorso?"Wear as an outer layer":"Wear on "+slot.Value.ToString().ToLowerInvariant(),true,"",()=>{RequestPossession(p.Id,slot.Value);inventoryContext=null;});
         ActionButton("Put on ground",true,"",()=>{RequestPossession(p.Id,PossessionPlace.Ground);inventoryContext=null;});
         GUILayout.EndScrollView();GUILayout.EndArea();
         if(blockedTooltip.Length>0)

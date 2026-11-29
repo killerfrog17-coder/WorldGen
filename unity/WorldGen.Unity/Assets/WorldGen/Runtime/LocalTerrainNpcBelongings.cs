@@ -63,6 +63,7 @@ public sealed partial class LocalTerrainExplorer
     {
         actor.GearAt=actor.SimulationAge+.5;actor.TaskWaiting=false;actor.FetchingGear=false;
         string desired=HumanEquipment.Role(actor.Resident,routine,actor.CurrentActivity,group.Residents.Techniques);actor.GearRole=desired??"";
+        if(routine.Activity==HumanActivity.Craft&&NpcBelongings.Spinner(actor.Resident,group.Residents))desired=actor.GearRole="SpinYarn";
         if(desired==null)
         {
             if(routine.Activity==HumanActivity.Sleep&&HumanDistance(actor.Planet,target)<1.5){NpcBelongings.Equip(actor.Belongings,Array.Empty<Possession>(),actor.Planet);PublishNpcGroundGoods(actor);}
@@ -70,7 +71,7 @@ public sealed partial class LocalTerrainExplorer
         }
         var stock=actor.Belongings;var wanted=NpcBelongings.ForTask(stock,desired);
         // Consider actual nearby owned/shared goods, never a newly-made prop.
-        if(wanted.Length==0||desired=="WorkKnapping"&&wanted.Length<2)
+        if(wanted.Length==0||(desired=="WorkKnapping"||desired=="SpinYarn")&&wanted.Length<2)
         {
             var nearby=Inventory.Items.Where(p=>NpcBelongings.TaskItem(p,desired)&&NpcCanUseWorldItem(actor,p)).OrderBy(p=>HumanDistance(NpcWorldItemPosition(p),actor.Planet)).ToList();
             var viewOfGoods=new PlayerInventory{Items=nearby};var needed=NpcBelongings.ForTask(viewOfGoods,desired);
@@ -85,15 +86,18 @@ public sealed partial class LocalTerrainExplorer
         NpcBelongings.Equip(stock,wanted,actor.Planet);PublishNpcGroundGoods(actor);
         bool ready=desired==null||wanted.Length>0&&wanted.All(p=>stock.Carried(p));
         if(desired=="WorkKnapping")ready=wanted.Length==2&&wanted.All(p=>p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.LeftHand);
+        if(desired=="SpinYarn")ready=wanted.Length==2&&wanted.All(p=>p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.LeftHand);
         if(desired=="Drink"&&(group.Resources?.HasWater!=true||HumanDistance(actor.Planet,group.Resources.Water)>2.5))ready=false;
         actor.TaskWaiting=!ready&&(routine.Activity==HumanActivity.Craft||routine.Activity==HumanActivity.PrepareFood||routine.Activity==HumanActivity.FetchWater||routine.Activity==HumanActivity.TendFire);
         actor.TaskDetail=actor.TaskWaiting?desired=="Eat"?"looking for food; no meal is available":desired=="WorkKnapping"?"needs suitable stones before knapping":desired=="Drink"?"looking for reachable drinking water":"waiting for the actual required material":NpcActivityText(actor.CurrentActivity);
+        if(desired=="SpinYarn")actor.TaskDetail=actor.TaskWaiting?"needs an actual spindle and prepared fibre before spinning":"spinning prepared plant fibres with the spindle";
         if(actor.TaskWaiting)actor.GearRole="";
     }
     string ActualNpcCarryRole(HumanActor actor)
     {
         var stock=actor.Belongings;if(stock==null)return null;var held=stock.AtHand(PossessionPlace.RightHand)??stock.AtHand(PossessionPlace.LeftHand);
         if(held==null)return null;
+        if(actor.CurrentActivity==HumanActivity.Craft&&stock.Items.Any(p=>p.Kind==PossessionKind.Spindle&&(p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.LeftHand))&&stock.Items.Any(p=>p.Kind==PossessionKind.PreparedFibre&&(p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.LeftHand)))return "WorkTwist";
         if(StoneCrafting.Rock(held)&&StoneCrafting.Rock(stock.AtHand(PossessionPlace.LeftHand)))return "WorkKnapping";
         if(held.Kind==PossessionKind.WoodenSpear||held.Kind==PossessionKind.StoneTippedSpear||held.Kind==PossessionKind.BoneTippedSpear)return "SpearReady1";
         if(Foraging.Food(held))return actor.CurrentActivity==HumanActivity.PrepareFood?"Eat":"ToolReady";

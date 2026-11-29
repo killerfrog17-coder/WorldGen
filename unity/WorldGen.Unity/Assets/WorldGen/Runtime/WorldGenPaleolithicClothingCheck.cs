@@ -136,9 +136,16 @@ public sealed partial class LocalTerrainExplorer
         inventoryPreviewYaw=160;RenderInventoryPreview();inventoryPreviewCamera.transform.localPosition=new Vector3(detailHeight*.12f,detailHeight*.18f,-detailHeight*.65f);inventoryPreviewCamera.transform.LookAt(inventoryPreviewRoot.transform.position+Vector3.up*detailHeight*.13f);yield return Shot("clothes-leather-boots-detail");
         foreach(var pose in new[]{(180f,"front"),(0f,"back"),(90f,"side")}){inventoryPreviewYaw=pose.Item1;RenderInventoryPreview();yield return Shot("clothes-linen-"+pose.Item2);}
         for(int frame=0;frame<18;frame++)AnimateHuman(inventoryPreviewActor,2.5f,false,false,1f/30);inventoryPreviewYaw=145;RenderInventoryPreview();yield return Shot("clothes-linen-walking");
-        Check(MovePossession(linen.Id,PossessionPlace.Ground),"Remove linen before cloak");var cloak=PortableTechnology.Create(PossessionKind.WoolCloak,Position);Inventory.Items.Add(cloak);Check(MovePossession(cloak.Id,PossessionPlace.Torso),"Equip actual open-front wool cloak");UpdateInventoryVisuals();
-        inventoryPreviewYaw=180;RenderInventoryPreview();yield return Shot("clothes-wool-cloak-front");inventoryPreviewYaw=0;RenderInventoryPreview();yield return Shot("clothes-wool-cloak-back");
-        Check(MovePossession(cloak.Id,PossessionPlace.Ground),"Remove cloak before mail");var mail=earlyMail;Check(MovePossession(mail.Id,PossessionPlace.Torso),"Equip actual mail shirt");UpdateInventoryVisuals();
+        var cloak=PortableTechnology.Create(PossessionKind.WoolCloak,Position);Inventory.Items.Add(cloak);Check(MovePossession(cloak.Id,PossessionPlace.OuterTorso),"Equip the actual wool cloak over the linen tunic");UpdateInventoryVisuals();
+        Check(linen.Place==PossessionPlace.Torso&&cloak.Place==PossessionPlace.OuterTorso&&Inventory.Items.Contains(linen)&&Inventory.Items.Contains(cloak),"Linen tunic and outer cloak retain separate real equipment attachments");
+        inventoryPreviewYaw=180;RenderInventoryPreview();
+        foreach(var layer in new[]{linen,cloak})
+        {
+            var layeredRoot=inventoryPreviewGear.First(g=>portableRoots.TryGetValue(g,out var p)&&p==layer);
+            Check(garmentVisuals.TryGetValue(layeredRoot,out var actualLayer)&&actualLayer.Skin.enabled&&actualLayer.Skin.gameObject.activeInHierarchy,"The native portrait retains a rendered clothing layer: "+layer.Kind);
+        }
+        yield return Shot("clothes-wool-cloak-front");inventoryPreviewYaw=0;RenderInventoryPreview();yield return Shot("clothes-wool-cloak-back");
+        Check(MovePossession(cloak.Id,PossessionPlace.Ground)&&MovePossession(linen.Id,PossessionPlace.Ground),"Remove both actual layered garments before mail");var mail=earlyMail;Check(MovePossession(mail.Id,PossessionPlace.Torso),"Equip actual mail shirt");UpdateInventoryVisuals();
         inventoryPreviewYaw=180;RenderInventoryPreview();yield return Shot("clothes-mail-front");inventoryPreviewYaw=120;RenderInventoryPreview();yield return Shot("clothes-mail-walking");
         foreach(var item in new[]{trousers,boots,mail})
         {

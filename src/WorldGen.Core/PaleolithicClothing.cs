@@ -18,7 +18,7 @@ namespace WorldGen.Core
             Garment(PossessionKind.HideHood,"Hide hood",PossessionPlace.Head,.45,.2,.2,.1,"hood"),
             Garment(PossessionKind.WovenTunic,"Linen tunic",PossessionPlace.Torso,.6,.3,.4,.12,"linen tunic|woven tunic"),
             Garment(PossessionKind.WovenTrousers,"Woven trousers",PossessionPlace.Legs,.65,.25,.35,.1,"trousers"),
-            Garment(PossessionKind.WoolCloak,"Wool cloak",PossessionPlace.Torso,1.8,.4,.5,.15,"wool cloak"),
+            Garment(PossessionKind.WoolCloak,"Wool cloak",PossessionPlace.OuterTorso,1.8,.4,.5,.15,"wool cloak"),
             Garment(PossessionKind.LeatherBoots,"Leather boots",PossessionPlace.Feet,.85,.2,.3,.1,"leather boots"),
             Garment(PossessionKind.MailShirt,"Riveted mail shirt",PossessionPlace.Torso,5,.3,.4,.12,"mail|mail shirt")
         };
@@ -35,7 +35,7 @@ namespace WorldGen.Core
             Sew("hide-footwear","Cut and lace hide footwear",PossessionKind.HideFootwear,1800,0,1),
             Sew("hide-hood","Cut and lace a hide hood",PossessionKind.HideHood,1800,0,1)
         };
-        public static bool Place(PossessionPlace place)=>place==PossessionPlace.Torso||place==PossessionPlace.Legs||place==PossessionPlace.Feet||place==PossessionPlace.Head;
+        public static bool Place(PossessionPlace place)=>place==PossessionPlace.Torso||place==PossessionPlace.OuterTorso||place==PossessionPlace.Legs||place==PossessionPlace.Feet||place==PossessionPlace.Head;
         public static bool Garment(Possession p)=>p!=null&&p.Kind>=PossessionKind.HideWrap&&p.Kind<=PossessionKind.HideHood||p!=null&&(p.Kind==PossessionKind.WovenTunic||p.Kind==PossessionKind.WovenTrousers||p.Kind==PossessionKind.WoolCloak||p.Kind==PossessionKind.LeatherBoots||p.Kind==PossessionKind.MailShirt);
         // Whole-body effective protection used by the existing thermal model,
         // not literal clo values. The complete outfit remains below immunity.

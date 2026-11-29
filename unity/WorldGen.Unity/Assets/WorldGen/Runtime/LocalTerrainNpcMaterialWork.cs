@@ -324,6 +324,16 @@ public sealed partial class LocalTerrainExplorer
             }
         }
         if(routine.Activity!=HumanActivity.Craft)return;
+        if(NpcBelongings.Spinner(actor.Resident,group.Residents))
+        {
+            var fibre=stock.Items.FirstOrDefault(p=>p.Kind==PossessionKind.PreparedFibre&&stock.Carried(p));if(fibre==null)return;
+            var spinning=stock.Crafts.FirstOrDefault(j=>j.RecipeId=="later-spin-plant"&&j.WorkpieceId==fibre.Id);
+            if(spinning==null&&PortableCrafting.Plan(stock,stock.Items.Where(stock.Carried),PortableCrafting.Recipe("later-spin-plant"),fibre.Id,out var plan,out _))spinning=PortableCrafting.Start(stock,plan);
+            if(spinning==null){actor.TaskWaiting=true;actor.TaskDetail="needs usable prepared fibre and a spindle";return;}
+            var yarn=PortableCrafting.Advance(stock,spinning,dt,PlayerRules.Settings);
+            if(yarn!=null){NpcOwnership.Assign(yarn,actor.Resident,actor.GroupId);yarn.Position=actor.Planet;NpcBelongings.Pack(stock,yarn);PublishNpcGroundGoods(actor);NpcMemoryFor(actor.ResidentId).Did(NpcDeedKind.Made,yarn.Id,yarn.Name,PlayerRules.SolarDays);actor.TaskDetail="finished spinning the actual fibre into plant yarn";}
+            return;
+        }
         if(stock.Items.Count(p=>p.Kind==PossessionKind.StoneFlake)>=3){actor.TaskDetail="finished the needed cutting flakes";return;}
         var stones=NpcBelongings.ForTask(stock,"WorkKnapping");if(stones.Length!=2)return;
         var job=stock.Crafts.FirstOrDefault(j=>j.Action==ItemCraftAction.Flake)??StoneCrafting.Start(stock,stones[0].Id,stones[1].Id,out _);if(job==null)return;

@@ -58,14 +58,26 @@ public sealed partial class LocalTerrainExplorer
             // The ordinary entry patch is deliberately tiny. This review's
             // wider site search must request its own bounded worker patch,
             // rather than sampling outside that indexed entry footprint.
-            var surveyWork=System.Threading.Tasks.Task.Run(()=>terrain.Patch(frame.Position(px,pz),200/HorizontalScale));
+            var surveyWork=System.Threading.Tasks.Task.Run(()=>terrain.Patch(frame.Position(px,pz),1200/HorizontalScale));
             while(!surveyWork.IsCompleted)yield return null;var survey=surveyWork.GetAwaiter().GetResult();
-            for(int i=0;i<160&&!dry;i++)
+            int wet=0,steep=0,unready=0;double bestSlope=double.PositiveInfinity;
+            double SurveyFloor(double x,double z){var point=frame.Position(x,z);return frame.SurfaceY(point,survey.Geometry(point).ElevationM);}
+            for(int i=0;i<320&&!dry;i++)
             {
-                double a=i*2.399963229728653,r=4+Math.Sqrt(i)*12,x=px+Math.Sin(a)*r,z=pz+Math.Cos(a)*r,floor=CampFloor(x,z);
-                if(survey.Geometry(frame.Position(x,z)).Underwater||survey.Geometry(frame.Position(x+1.8,z)).Underwater||Math.Abs(CampFloor(x+1.8,z)-floor)>.35||Math.Abs(CampFloor(x,z+1)-CampFloor(x,z-1))>.3)continue;
-                var water=SampleMotionWater(x,z);if(double.IsFinite(water.Surface)&&water.Surface>floor-.05)continue;motion.Place(x,z,floor);PreparePlayerSolids();UpdateCamera();dry=true;
+                double a=i*2.399963229728653,r=4+Math.Sqrt(i)*40,x=px+Math.Sin(a)*r,z=pz+Math.Cos(a)*r,floor=SurveyFloor(x,z);
+                if(survey.Geometry(frame.Position(x,z)).Underwater||survey.Geometry(frame.Position(x+1.8,z)).Underwater){wet++;continue;}
+                double slope=Math.Max(Math.Abs(SurveyFloor(x+1.8,z)-floor)/1.8,Math.Abs(SurveyFloor(x,z+1)-SurveyFloor(x,z-1))/2);bestSlope=Math.Min(bestSlope,slope);
+                if(slope>.15){steep++;continue;}
+                // Survey canonical terrain first. Distant resident meshes may
+                // be deliberately coarse; do not mistake their interpolated
+                // bank for the final local workshop surface.
+                paused=false;motion.Place(x,z,floor);UpdateCamera();double readyUntil=Time.unscaledTimeAsDouble+45;
+                while((!CenterReady||!double.IsFinite(VisibleGround(x+1.8,z,double.NaN,out int level))||level>0)&&Time.unscaledTimeAsDouble<readyUntil)yield return null;
+                paused=true;floor=CampFloor(x,z);var water=SampleMotionWater(x,z);
+                if(!CenterReady||Math.Abs(CampFloor(x+1.8,z)-floor)>.35||Math.Abs(CampFloor(x,z+1)-CampFloor(x,z-1))>.3||double.IsFinite(water.Surface)&&water.Surface>floor-.05){unready++;continue;}
+                motion.Place(x,z,floor);PreparePlayerSolids();UpdateCamera();dry=true;
             }
+            File.WriteAllText(Path.Combine(output,"workshop-site.txt"),"dry="+dry+" wet="+wet+" steep="+steep+" rejectedRendered="+unready+" bestCanonicalSlope="+bestSlope+" actual="+motion.X+","+motion.Z);
             Check(dry,"A dry bank supports the actual player workshop");
             report.Add("FIXTURE finite prepared crucible/nozzle/axe mold, live wood hearth, tool blanks and charcoal are supplied; earlier copper review owns their bootstrap. No bronze, reduced iron, forging heat or process progress is granted. One-minute solar day and0.1 craft multiplier accelerate real timed controls; no FPS measurement.");
             foreach(var item in Inventory.Items.Where(p=>p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.LeftHand).ToArray())MovePossession(item.Id,PossessionPlace.Ground);

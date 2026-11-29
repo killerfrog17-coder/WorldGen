@@ -24,7 +24,7 @@ static partial class LocalScatterMeshes
         {int i=Add(a,color,surface,new Vector2(0,0)),j=Add(c,color,surface,new Vector2(1,0)),k=Add(d,color,surface,new Vector2(.5f,1));b.Triangle(i,j,k);}
         void Quad(Vector3 a,Vector3 c,Vector3 d,Vector3 e,Color color,int surface)
         {
-            Vector2 UV(Vector3 p,float u,float v)=>surface==21?new Vector2(p.x/.3f,p.y/.8f):new Vector2(u,v);
+            Vector2 UV(Vector3 p,float u,float v)=>surface==21?new Vector2(p.y/.8f,-p.x/.3f):new Vector2(u,v);
             int i=Add(a,color,surface,UV(a,0,0)),j=Add(c,color,surface,UV(c,1,0)),k=Add(d,color,surface,UV(d,1,1)),l=Add(e,color,surface,UV(e,0,1));b.Triangle(i,j,k);b.Triangle(i,k,l);
         }
         void Box(Vector3 center,Vector3 half,Color color,int surface)
