@@ -111,11 +111,11 @@ public sealed partial class WorldGenRuntime
         if(play.HasPlayer&&MenuButton("Resume current character")){worldEntryOpen=false;RequestTerrain();}
         if(MenuButton("Random land · Creative"))StartWorldEntry(false);
         GUI.enabled=worldEntryWork==null&&humanStep==null&&Prehistory.Foraging(world?.Prehistory);
-        if(MenuButton("Become a random adult NPC"))StartWorldEntry(true);
+        if(MenuButton("Join a band or village"))StartWorldEntry(true);
         GUI.enabled=true;
         if(worldEntryWork!=null)GUILayout.Label("Finding your place in the world…",MutedStyle());
         else if(worldEntryError.Length>0)GUILayout.Label(worldEntryError,MutedStyle());
-        else GUILayout.Label("Join an existing tribe in Survival, with that person's identity, family and held belongings.",MutedStyle());
+        else GUILayout.Label("Become an adult in a band or village in Survival, with their identity, family and held belongings. Direct city-resident entry is coming later.",MutedStyle());
         GUILayout.FlexibleSpace();GUI.enabled=worldEntryWork==null;if(MenuButton("Back"))worldEntryOpen=false;GUI.enabled=true;GUILayout.EndArea();
     }
 }

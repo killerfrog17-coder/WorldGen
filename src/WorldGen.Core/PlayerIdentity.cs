@@ -58,7 +58,7 @@ namespace WorldGen.Core
                 foreach(var entry in cohorts){rank-=entry.count;if(rank<0){chosen=entry;break;}}
                 int ordinal=rng.Next(chosen.count);long id=((long)(chosen.cohort.Id+1)<<32)|(uint)(ordinal+1);
                 if(!HumanLocalLife.SpatialAdmission(world.Recipe.Seed,id,play.Settings.HorizontalScale)&&history.ForagerCommunityPeople(state,chosen.cohort,ordinal,chosen.count)<=600)continue;
-                var group=planner.Group(state,clock,chosen.cohort.Id,ordinal);if(group==null)continue;
+                var group=planner.Group(state,clock,chosen.cohort.Id,ordinal);if(group==null||group.Band.People>600)continue;
                 var residents=planner.Residents(group);
                 var adults=residents.Members.Where(p=>p.AgeYears>=18&&!play.Humans.People.Any(m=>m.Person==p.Id&&(m.Dead||m.Health<=0))).ToArray();
                 if(adults.Length==0)continue;
@@ -70,7 +70,7 @@ namespace WorldGen.Core
                     Person=person,Family=residents.FamilyRecords,Techniques=residents.Techniques}.Copy();
                 return new ResidentEntry{Identity=identity,Group=group,Activity=activity,Position=activity.Position};
             }
-            throw new InvalidOperationException("No living adult NPC community was found at this time and world scale. Advance the simulation, or enter on random land.");
+            throw new InvalidOperationException("No living adult in a band or village was found at this time and world scale. Direct city-resident entry is not available in this prototype; enter on random land in Creative.");
         }
     }
 }

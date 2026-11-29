@@ -14,6 +14,7 @@ static class WorldEntryTests
         {
             var entry=PlayerWorldEntry.RandomResident(world,play,seed);var repeated=PlayerWorldEntry.RandomResident(world,play,seed);
             var id=entry.Identity;id.Validate();
+            Check(entry.Group.Band.People<=600,"Prototype resident entry uses a band or village instead of an unresolved city public-square placeholder");
             Check(char.IsUpper(id.Person.Name[0]),"Generated character names are capitalized");
             Check(id.Person.Id==repeated.Identity.Person.Id&&id.Group==repeated.Identity.Group,"Selection must be stable for a seed");
             Check(HumanLocalLife.SpatialAdmission(world.Recipe.Seed,id.Group,play.Settings.HorizontalScale),"Chosen community must exist at the played scale");
