@@ -325,6 +325,7 @@ public sealed partial class LocalTerrainExplorer
             double center=VisibleGround(x,z,double.NaN);if(double.IsNaN(center)){group.GroundMissingTerrain++;group.GroundRejectReason="candidate terrain not resident";if(!recommended)group.PlacementAttempt--;return false;}
             var sample=walkingPatch.Geometry(position);
             if(LivingSiteWet(sample)){group.GroundRejectedWater++;group.GroundRejectReason="candidate intersects actual water footprint";continue;}
+            double drawnCenterElevation=frame.ElevationFromSurfaceY(position,center);
             double spread=0;bool suitable=true;
             double campRadius=group.SiteSurvey?.FootprintRadius??16;
             if(group.Situation.Band.People>600)
@@ -337,10 +338,14 @@ public sealed partial class LocalTerrainExplorer
                     {
                         double localX=ix*shape.Width*.5,localZ=iz*shape.Depth*.5;
                         double px=x+shape.X+localX*shape.Cos+localZ*shape.Sin,pz=z+shape.Z+localZ*shape.Cos-localX*shape.Sin;
-                        var edge=walkingPatch.Geometry(frame.Position(px,pz));double h=VisibleGround(px,pz,double.NaN);spread=Math.Max(spread,Math.Abs(h-center));
+                        var edgePosition=frame.Position(px,pz);var edge=walkingPatch.Geometry(edgePosition);double h=VisibleGround(px,pz,double.NaN,out int drawnLevel);
                         if(double.IsNaN(h)){group.GroundMissingTerrain++;group.GroundRejectReason="occupied footing terrain not resident";suitable=false;break;}
                         if(LivingSiteWet(edge)){group.GroundRejectedWater++;group.GroundRejectReason="occupied footing intersects actual water footprint";suitable=false;break;}
-                        if(Math.Abs(h-center)>2.7||Math.Abs(edge.ElevationM-sample.ElevationM)>2.7){group.GroundRejectedSlope++;group.GroundRejectReason="occupied footing exceeds 2.7m actual/drawn height spread";suitable=false;break;}
+                        // The planner admits radial elevations. Raw chart-Y
+                        // also contains globe curvature, which must not change
+                        // this same physical footing limit after travelling.
+                        double canonicalDelta=edge.ElevationM-sample.ElevationM,drawnElevationDelta=frame.ElevationFromSurfaceY(edgePosition,h)-drawnCenterElevation;spread=Math.Max(spread,Math.Abs(drawnElevationDelta));
+                        if(Math.Abs(drawnElevationDelta)>2.7||Math.Abs(canonicalDelta)>2.7){group.GroundRejectedSlope++;group.GroundRejectReason="occupied footing exceeds 2.7m spread: canonical="+canonicalDelta.ToString("F3")+" drawnElevation="+drawnElevationDelta.ToString("F3")+" rawFrame="+(h-center).ToString("F3")+" level="+drawnLevel; suitable=false;break;}
                     }
                     if(!suitable)break;
                 }

@@ -1,11 +1,14 @@
 using System.Text.Json;
 using WorldGen.Core;
 using WorldGen.Serialization;
+using WorldGen.Presentation;
 
 static class UrbanProjectionTests
 {
     public static void Run(Action<bool,string> check)
     {
+        var originalChart=new LocalTerrainFrame(new V(1,0,0),6371000,650,.1);var town=originalChart.Position(12000,0);var footingEdge=originalChart.Position(11989,11);var townChart=new LocalTerrainFrame(town,6371000,650,.1);
+        check(originalChart.SurfaceY(footingEdge,652.6)-originalChart.SurfaceY(town,650)>2.7&&new[]{originalChart,townChart}.All(chart=>Math.Abs(chart.ElevationFromSurfaceY(footingEdge,chart.SurfaceY(footingEdge,652.6))-chart.ElevationFromSurfaceY(town,chart.SurfaceY(town,650))-2.6)<1e-7),"The same supported 2.6m footing retains its radial spread in near and 12km-shifted charts even when raw frame-Y exceeds 2.7m.");
         var district=new ForagerDistrict{Productivity=900,CropSuitability=Enumerable.Repeat(.8,6).ToArray(),HerdOpportunity=.8};
         var cohort=new ForagerCohort{Id=7,FoodSecurity=.95,Connectivity=.8,Use=Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray()};
         var culture=new ForagerCulture{Residence=ForagerResidence.SettledVillage,ChildcareCooperation=.8};

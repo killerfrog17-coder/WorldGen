@@ -27,6 +27,9 @@ namespace WorldGen.Presentation
         public V Position(double x, double z) => (Origin + East * (x / RadiusM) + North * (z / RadiusM)).Unit;
         public double SurfaceY(V position, double heightM) => (RadiusM + heightM) *
             (position.X * Origin.X + position.Y * Origin.Y + position.Z * Origin.Z) - RadiusM - AltitudeM;
+        /// <summary>Recover radial elevation from a drawn height in this chart.</summary>
+        public double ElevationFromSurfaceY(V position,double surfaceY)=>(surfaceY+RadiusM+AltitudeM)/
+            (position.X*Origin.X+position.Y*Origin.Y+position.Z*Origin.Z)-RadiusM;
     }
 
     public sealed class LocalTerrainMesh
