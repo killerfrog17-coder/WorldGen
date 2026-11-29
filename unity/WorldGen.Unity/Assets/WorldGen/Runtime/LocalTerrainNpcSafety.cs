@@ -133,8 +133,7 @@ public sealed partial class LocalTerrainExplorer
         if(hit==null||hit.Human!=null&&(hit.Human==humanPlayer?threat.Human!=PlayerPropertyKey:hit.Human.ResidentId!=threat.Human)||hit.Animal!=null&&hit.Animal.Spawn.Id!=threat.Animal)return;
         actor.NpcAttackAt=actor.SimulationAge+Math.Max(1,profile.RecoverySeconds*1.6);actor.NpcAttackStarted=actor.SimulationAge;
         double damage=ItemUseRules.MeleeDamage(item,.65+.2*NpcAwarenessFor(actor).Personality.Courage);
-        RegisterCombatWound(hit,item,damage,delta.normalized);
-        if(hit.Human!=null)DamageHuman(hit.Human,damage,hit,delta.normalized,0,actor.ResidentId);
-        else {DamageAnimal(hit.Animal,damage,hit.Point,delta.normalized,0,false);hit.Animal.NpcAssailant=actor.ResidentId;}
+        if(hit.Human!=null)DamageHuman(hit.Human,damage,hit,delta.normalized,0,actor.ResidentId,weapon:item);
+        else {RegisterCombatWound(hit,item,damage,delta.normalized);DamageAnimal(hit.Animal,damage,hit.Point,delta.normalized,0,false);hit.Animal.NpcAssailant=actor.ResidentId;}
     }
 }

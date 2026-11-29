@@ -184,7 +184,7 @@ public sealed partial class LocalTerrainExplorer
             {
                 var skin=PosedHuman(renderer);for(int i=0;i<skin.Triangles.Length;i+=3){int a=skin.Triangles[i],b=skin.Triangles[i+1],c=skin.Triangles[i+2];var p=(skin.Vertices[a]+skin.Vertices[b]+skin.Vertices[c])/3;float d=(p-contact).sqrMagnitude;if(d>=closest)continue;closest=d;hit=new CombatHit{Human=humanPlayer,HumanRenderer=renderer,Point=p,Normal=-direction,Face=i/3,Vertices=skin.Vertices,Uvs=skin.Uvs,Triangles=skin.Triangles};}
             }
-            DamageHuman(humanPlayer,damage,hit,direction,attacker.MassKg*.1);
+            DamageHuman(humanPlayer,damage,hit,direction,attacker.MassKg*.1,animal:attacker.Spawn.Id,animalWound:true);
         }
     }
     void CheckMovingAnimalContact(Animal animal)

@@ -79,13 +79,23 @@ public sealed partial class LocalTerrainExplorer
         owner.Initialize(setup,chosen.Position,()=>{},world,play,worker:producer);
         owner.npcModel??=new NpcModelClient();owner.npcModel.Config.Enabled=false;
         double deadline=Time.realtimeSinceStartupAsDouble+180;
-        double firstStatusAt=0;
+        double firstStatusAt=0,initialFollowDeadline=deadline+120;
         while((!owner.Ready||!owner.CenterReady||owner.livingPeople.Count==0)&&Time.realtimeSinceStartupAsDouble<deadline)
         {
+            // Site admission may legitimately move a town beyond the initial
+            // 220m resident page. Follow its accepted anchor before waiting for
+            // any resident, not only after that otherwise circular wait.
+            if(context=="medieval"&&owner.livingGroups.TryGetValue(chosen.Band.Id,out var initialGroup)&&initialGroup.Grounded&&owner.Ready&&owner.HumanDistance(initialGroup.Anchor,owner.Position)>180)
+            {
+                double distance=owner.HumanDistance(initialGroup.Anchor,owner.Position);
+                TerrainHandoff.Coordinates(owner.frame,initialGroup.Anchor,out double siteX,out double siteZ);owner.motion.Place(siteX,siteZ,owner.VisibleGround(siteX,siteZ,0));deadline=Math.Min(initialFollowDeadline,Math.Max(deadline,Time.realtimeSinceStartupAsDouble+120));
+                File.AppendAllText(Path.Combine(output,"initial-anchor-follow.txt"),"Actual accepted camp distance="+distance+"m; placementAttempts="+initialGroup.PlacementAttempt+"; observer follows before requiring residents\n");
+            }
             if(Time.realtimeSinceStartupAsDouble>=firstStatusAt)
             {
                 firstStatusAt=Time.realtimeSinceStartupAsDouble+5;
-                File.WriteAllText(Path.Combine(output,"terrain-start-status.txt"),"Ready "+owner.Ready+"; centre "+owner.CenterReady+"; tiles "+owner.TileCount+" / "+owner.WantedCount+"; residents "+owner.livingPeople.Count+"; error "+owner.Error+"; position "+owner.motion.X+","+owner.motion.Y+","+owner.motion.Z+"; target "+chosen.Position.X+","+chosen.Position.Y+","+chosen.Position.Z);
+                owner.livingGroups.TryGetValue(chosen.Band.Id,out var startingGroup);
+                File.WriteAllText(Path.Combine(output,"terrain-start-status.txt"),"Ready "+owner.Ready+"; centre "+owner.CenterReady+"; tiles "+owner.TileCount+" / "+owner.WantedCount+"; residents "+owner.livingPeople.Count+"; error "+owner.Error+"; position "+owner.motion.X+","+owner.motion.Y+","+owner.motion.Z+"; target "+chosen.Position.X+","+chosen.Position.Y+","+chosen.Position.Z+"; group="+(startingGroup!=null)+" grounded="+startingGroup?.Grounded+" loaded="+startingGroup?.CampLoaded+" attempts="+startingGroup?.PlacementAttempt+" survey="+startingGroup?.SiteSurveyRadius+"/"+startingGroup?.SiteSurvey?.Milliseconds+" query="+(owner.livingWork==null?"idle":owner.livingWork.Status.ToString())+" pending="+(owner.livingPending!=null)+" removedTrees="+owner.UrbanHistoricalTreesRemoved+" pendingCuts="+owner.urbanTreeCutQueue.Count+" streetLayout="+(startingGroup?.Situation.Camp.StreetLayout!=null)+" pageMembers="+startingGroup?.Residents?.Members?.Length);
             }
             yield return null;
         }
@@ -118,6 +128,7 @@ public sealed partial class LocalTerrainExplorer
         if(context=="medieval")
         {
             yield return owner.CheckLaterVillageFlow(groupRuntime,output,checks);
+            if(performance)yield return MeasureLivingHumans(owner,output);
             File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);owner.Close();Destroy(owner.gameObject);yield return null;Debug.Log("MEDIEVAL TOWN PASS "+checks.Count);Application.Quit(0);yield break;
         }
         if(context=="neolithic")

@@ -79,8 +79,7 @@ public sealed partial class LocalTerrainExplorer
         attacker.AttackAt=attacker.Life+1.7;attacker.TargetSpeed=0;AnimalVoiceEvent(attacker,"threat");
         if(attacker.Model.Asset.Clips.Any(c=>c.role=="attack")){attacker.BehaviourAction="attack";attacker.ActionUntil=attacker.Life+.65;AnimalRole(attacker,"attack");}
         double damage=Math.Max(2,Math.Min(40,5*Math.Pow(attacker.MassKg,.3)));
-        target.Bleeding??=new BleedingState();BleedingRules.Wound(target.Bleeding,damage/100,.55,1,.025+Math.Min(.1,attacker.MassKg*.0002),TorsoContact(hit));
-        DamageHuman(target,damage,hit,direction,attacker.MassKg*.1,0,attacker.Spawn.Id);
+        DamageHuman(target,damage,hit,direction,attacker.MassKg*.1,0,attacker.Spawn.Id,animalWound:true);
         if(target.Health<=0){attacker.NpcHuntTarget=0;AnimalActivity(attacker,"eat",15);}
     }
 }

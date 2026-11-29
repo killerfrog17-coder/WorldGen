@@ -93,7 +93,7 @@ public sealed partial class LocalTerrainExplorer
         return false;
     }
     void ApplyCombatHit(CombatHit hit,double damage,Vector3 direction,double momentum,Possession weapon=null)
-    {RegisterCombatWound(hit,weapon,damage,direction);if(hit.Animal!=null)DamageAnimal(hit.Animal,damage,hit.Point,direction,momentum,true);else if(hit.Human!=null)DamageHuman(hit.Human,damage,hit,direction,momentum);}
+    {if(hit.Animal!=null){RegisterCombatWound(hit,weapon,damage,direction);DamageAnimal(hit.Animal,damage,hit.Point,direction,momentum,true);}else if(hit.Human!=null)DamageHuman(hit.Human,damage,hit,direction,momentum,weapon:weapon);}
     void UpdateItemCombat()
     {
         combatGuarding=false;

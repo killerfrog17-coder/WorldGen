@@ -12,6 +12,7 @@ public sealed partial class LocalTerrainExplorer
 {
     public IEnumerator CheckPortableFlow(string output,List<string> report)
     {
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-armour-review")){yield return CheckArmourFlow(output,report);yield break;}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-later-working-review")){yield return CheckLaterWorkingFlow(output,report);yield break;}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-copper-working-review")){yield return CheckCopperWorkingFlow(output,report);yield break;}
         if(Environment.GetCommandLineArgs().Contains("--worldgen-neolithic-settlement-review")){yield return CheckNeolithicSettlementFlow(output,report);yield break;}
@@ -74,7 +75,7 @@ public sealed partial class WorldGenRuntime
         double deadline=Time.realtimeSinceStartupAsDouble+180;while((Busy||!worldReady||humans==null)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         if(!worldReady||Busy||humans==null)throw new InvalidOperationException("Portable crafting fixture unavailable");
         var fixturePoint=TerrainMapViewport.FromDegrees(50,10);
-        if(Environment.GetCommandLineArgs().Contains("--worldgen-later-working-review")||Environment.GetCommandLineArgs().Contains("--worldgen-neolithic-crops-review")||Environment.GetCommandLineArgs().Contains("--worldgen-neolithic-settlement-review")||Environment.GetCommandLineArgs().Contains("--worldgen-copper-working-review"))
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-armour-review")||Environment.GetCommandLineArgs().Contains("--worldgen-later-working-review")||Environment.GetCommandLineArgs().Contains("--worldgen-neolithic-crops-review")||Environment.GetCommandLineArgs().Contains("--worldgen-neolithic-settlement-review")||Environment.GetCommandLineArgs().Contains("--worldgen-copper-working-review"))
         {
             var soils=GroundEnvironment.For(world);
             int cropCell=Enumerable.Range(0,world.Surface.Cells.Length).Where(i=>world.ElevationM[i]>20&&world.ElevationM[i]<900&&world.Ecology.Habitat[i].Biome==Biome.Grassland&&world.Ecology.Habitat[i].MeanTenthsC>=100&&world.Ecology.Habitat[i].MeanTenthsC<=250)

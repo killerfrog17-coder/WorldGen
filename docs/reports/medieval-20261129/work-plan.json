@@ -86,6 +86,17 @@
       "exit": 1,
       "source": "FULL3090887b + ScriptsOnlyd593e009",
       "finding": "No dry gentle work site admitted within original local search; revised review uses wider canonical survey, then moves and waits for ordinary actual fine terrain before strict water/slope checks. Not rerun yet."
+    },
+    "town-v3": {
+      "exit": 1,
+      "source": "FULL3090887b + ScriptsOnlycea3c86e",
+      "finding": "Normal terrain ready but no residents published within180s; no exception. Next review reports exact group/layout/query/cut state, and follows legitimately relocated city anchor before requiring a220m resident page. No city acceptance claim."
+    },
+    "working-v3": {
+      "exit": 1,
+      "source": "FULL3090887b + ScriptsOnlycea3c86e",
+      "progress": "Canonical dry-site search succeeded after15wet/1steep candidates; actual rendered slope admitted. Real tongs/crushed tin/lining/cover/finite charge transfer passed.",
+      "finding": "Fixture supplied fired gear without Dried state, normal blowing correctly refused. Fixture now explicitly supplies dry prepared gear and asserts actual installation; no readiness checks bypassed."
     }
   },
   "active_ownership": {
@@ -97,7 +108,7 @@
   "v2_core_checks": {
     "compile": "pass, knownVegetationBenchmarkSites nullable warning",
     "joined_housing": 41,
-    "urban_street_projection": 32,
+    "urban_street_projection": 35,
     "regional_politics": 17,
     "regional_food_production": 26,
     "forager_mechanisms": 53
@@ -139,5 +150,35 @@
     "Separate OuterTorso cloak layer preserves linen tunic; draped hood and consistent metre-based cloth UVs; shield grain aligned. Native visual acceptance pending.",
     "Finite NPC spinning uses actual owned spindle and one finite initial prepared-fibre supply, existing player recipe/job/save path, no replenished props. Focused NPC belongings22 checks passed.",
     "Actual worn-armour combat effect identified missing; narrowly scoped implementation pending."
-  ]
+  ],
+  "clothes_v3": {
+    "source": "FULL3090887b + ScriptsOnlycea3c86e",
+    "exit": 0,
+    "functional_checks": 128,
+    "photos_inspected": [
+      "clothes-linen-front",
+      "clothes-linen-back",
+      "clothes-linen-side",
+      "clothes-wool-cloak-front",
+      "clothes-pack-hood-detail",
+      "clothes-00-equipped-full",
+      "clothes-hood-face-detail",
+      "clothes-mail-walking"
+    ],
+    "accepted_improvements": [
+      "Layered cloak retains linen tunic",
+      "Consistent cloth texture scale",
+      "Shield grain aligned"
+    ],
+    "not_accepted": [
+      "Torn/slivered hood cowl during walking",
+      "Pack straps clip sewn tunic",
+      "Skin through rear trouser knees/calves",
+      "Visible tunic row seam"
+    ]
+  },
+  "armor_core": {
+    "result": "build success; existing item-use-only PASS94",
+    "native": "pending dedicated actual player/NPC combat route; no unchanged full animal suite needed"
+  }
 }

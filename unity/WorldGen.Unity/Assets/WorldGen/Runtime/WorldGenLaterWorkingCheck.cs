@@ -91,13 +91,13 @@ public sealed partial class LocalTerrainExplorer
             AddCampMaterial(fire,Stock(PossessionKind.Branch,15));RefreshInventoryNearby(true);
             Check(CopperLineReason(fire).Length==0,"Actual clay, stone and tool admit lining: "+CopperLineReason(fire));BeginCopperLining(fire);yield return Work("lining");
             CoverCopperCharge(fire);yield return Work("banking the reducing cover");
-            foreach(var kind in new[]{PossessionKind.FiredCrucible,PossessionKind.FiredTuyere,PossessionKind.StoneCastingMold}){var gear=Stock(kind,PortableTechnology.Item(kind).Mass);if(kind==PossessionKind.StoneCastingMold)gear.Dried=true;InstallCopperGear(fire,gear);}
+            foreach(var kind in new[]{PossessionKind.FiredCrucible,PossessionKind.FiredTuyere,PossessionKind.StoneCastingMold}){var gear=Stock(kind,PortableTechnology.Item(kind).Mass);gear.Dried=true;InstallCopperGear(fire,gear);Check(CopperGear(fire,kind)==gear,"The supplied prepared "+kind+" is actually installed dry");}
             while(CopperAvailable().Any(p=>p.Kind==PossessionKind.CopperMetal))LoadCopperStock(fire,PossessionKind.CopperMetal);
             TransferLaterCopper(fire);TransferLaterCopper(fire);
             while(CopperAvailable().Any(p=>p.Kind==PossessionKind.CrushedTinOre))LoadCopperStock(fire,PossessionKind.CrushedTinOre);
             Stock(PossessionKind.Charcoal,3);while(CopperAvailable().Any(p=>p.Kind==PossessionKind.Charcoal))LoadCopperStock(fire,PossessionKind.Charcoal);
             Check(Math.Abs(fire.Copper.Later.CopperInputKg-inputCu)<1e-8&&Math.Abs(fire.Copper.Later.TinInputKg-inputTin)<1e-8&&Inventory.Find(copper.Id)==null&&Inventory.Find(tin.Id)==null,"Actual copper and contained tin transfer once from inventory into the finite charge");
-            IgniteCopperCharge(fire);for(int i=0;i<2;i++){BeginCopperBlowing(fire);Check(worldToolWork?.Tool==bellows,"Existing player controls use the actual bellows");yield return Work("tin reduction and alloy heating");}
+            IgniteCopperCharge(fire);for(int i=0;i<2;i++){BeginCopperBlowing(fire);Check(worldToolWork?.Tool==bellows,"Existing player controls use the actual bellows: "+inventoryNotice);yield return Work("tin reduction and alloy heating");}
             Check(fire.Copper.Later.TinKg>0&&fire.Copper.TemperatureC>=1084&&fire.Copper.CharcoalBurnedKg>0,"Finite charcoal and sustained air reduce tin and melt the actual copper-tin charge");
             var before=new HashSet<string>(Inventory.Items.Select(p=>p.Id));CastLaterMetal(fire,PossessionKind.BronzeAxeHead);var bronzeHead=Inventory.Items.SingleOrDefault(p=>!before.Contains(p.Id)&&p.Kind==PossessionKind.BronzeAxeHead);
             Check(bronzeHead!=null&&Math.Abs(bronzeHead.MassKg-bronzeHead.LaterMetal.CopperKg-bronzeHead.LaterMetal.TinKg)<1e-8,"Ordinary casting controls create a real bronze axe head from both finite elements");yield return Image("bronze-workshop-hot");

@@ -47,13 +47,14 @@ public sealed partial class LocalTerrainExplorer
         }
         return torso>total*.5;
     }
-    void RegisterCombatWound(CombatHit hit,Possession weapon,double damage,Vector3 direction)
+    void RegisterCombatWound(CombatHit hit,Possession weapon,double damage,Vector3 direction,double woundScale=1)
     {
         var profile=ItemUseRules.Profile(weapon);if(profile.Penetration<.15||profile.Primary==ItemPrimaryUse.Blunt||hit?.Vertices==null)return;
         if(hit.Animal!=null&&FaunaBlood.Kind(hit.Animal.Spawn.Profile.slug)!=FaunaBloodKind.Red)return;
         if(hit.Human==humanPlayer&&!SurvivalActive)return;
         double maximum=hit.Animal?.MaximumHealth??100;
         double depth=profile.Primary==ItemPrimaryUse.Thrust?.04+profile.Penetration*.2:.02+profile.Penetration*.1*Math.Min(2,profile.EnergyJ/30);
+        depth*=woundScale;
         var inside=new Ray(hit.Point+direction.normalized*.006f,direction.normalized);
         for(int i=0;i<hit.Triangles.Length;i+=3)
         {
@@ -64,7 +65,7 @@ public sealed partial class LocalTerrainExplorer
         if(hit.Animal!=null)wound=hit.Animal.Bleeding??(hit.Animal.Bleeding=new BleedingState());
         else if(hit.Human==humanPlayer)wound=Vitals.Bleeding??(Vitals.Bleeding=new BleedingState());
         else wound=hit.Human.Bleeding??(hit.Human.Bleeding=new BleedingState());
-        BleedingRules.Wound(wound,damage/Math.Max(1,maximum),profile.Penetration,Math.Max(.05,-Vector3.Dot(direction.normalized,hit.Normal)),depth,TorsoContact(hit));wound.LastUpdatedDays=PlayerRules.SolarDays;
+        BleedingRules.Wound(wound,damage*woundScale/Math.Max(1,maximum),profile.Penetration*woundScale,Math.Max(.05,-Vector3.Dot(direction.normalized,hit.Normal)),depth,TorsoContact(hit));wound.LastUpdatedDays=PlayerRules.SolarDays;
         if(hit.Animal!=null)hit.Animal.Wanted=true;
     }
     void AdvanceWound(BleedingState wound,double seconds,double activity)
