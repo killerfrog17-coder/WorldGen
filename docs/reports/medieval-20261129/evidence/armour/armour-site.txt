@@ -1,0 +1,1 @@
+dry=True wetSites=16 steepSites=0 relative=105.17374760664,124.790716058426

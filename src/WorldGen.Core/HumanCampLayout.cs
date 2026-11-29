@@ -58,7 +58,11 @@ namespace WorldGen.Core
         }
         public static CampBlueprint HouseholdSlotPlan(ForagerBandSample people,int slot,HumanCampSite site,int seed)
         {
-            var parcel=Streets(site).Parcel(slot);int layoutSeed=unchecked(seed^(int)site.Id^(int)(site.Id>>32)^parcel.SourceId.GetHashCode());
+            return ParcelPlan(Streets(site).Parcel(slot),site,seed);
+        }
+        public static CampBlueprint ParcelPlan(CityStreetParcel parcel,HumanCampSite site,int seed)
+        {
+            int layoutSeed=unchecked(seed^(int)site.Id^(int)(site.Id>>32)^parcel.SourceId.GetHashCode());
             var plan=CampBlueprints.Create(site.Design,(parcel.WidthM-2)*.55,(parcel.DepthM-3)*.5,site.Cover,layoutSeed:layoutSeed);
             plan.StoneFootings=site.StoneFootings;plan.Wall=site.Wall;plan.FlatRoof=site.FlatRoof;plan.RoofEntry=site.RoofEntry;plan.BuildingEra=site.BuildingEra;
             if(plan.BuildingEra>0)LaterDwellings.FitPlan(plan,5);

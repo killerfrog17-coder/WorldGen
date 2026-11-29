@@ -179,16 +179,43 @@ public sealed partial class LocalTerrainExplorer
             // the arms and legs instead of duplicating a sleeved body shell.
             var shoulder=p.Bone("upperarm_l");var hip=p.Section(pelvis.y,torso,.04f);var chest=p.Section(neck.y-h*.08f,torso,.04f);
             float hem=p.Floor+h*.25f;var ys=new[]{neck.y+h*.014f,neck.y+h*.009f,shoulder.y-h*.012f,neck.y-h*.09f,pelvis.y+h*.03f,hem+h*.016f,hem,hem+h*.004f};
-            var wool=new Color(.42f,.39f,.33f,0);var underLayer=p.UpperSurface(GarmentMesh(source,PossessionKind.FurCoat,body));
-            p.Surface(ys.Length,40,(row,u)=>
+            var wool=new Color(.42f,.39f,.33f,0);var shirt=GarmentMesh(source,PossessionKind.WovenTunic,body);
+            var shirtPoints=shirt.vertices.Select(v=>new Vector3(Vector3.Dot(v,p.Right),Vector3.Dot(v,p.Up),Vector3.Dot(v,p.Forward))).ToArray();var shirtFaces=shirt.triangles;var shirtWeights=shirt.boneWeights;
+            (float Y,BoneWeight Skin) UnderLayer(float x,float z)
+            {
+                float y=float.NegativeInfinity,bestU=0,bestV=0;int face=-1;
+                for(int i=0;i<shirtFaces.Length;i+=3)
+                {
+                    var a=shirtPoints[shirtFaces[i]];var b=shirtPoints[shirtFaces[i+1]];var c=shirtPoints[shirtFaces[i+2]];float det=(b.z-c.z)*(a.x-c.x)+(c.x-b.x)*(a.z-c.z);if(Mathf.Abs(det)<1e-10f)continue;
+                    float u=((b.z-c.z)*(x-c.x)+(c.x-b.x)*(z-c.z))/det,v=((c.z-a.z)*(x-c.x)+(a.x-c.x)*(z-c.z))/det,w=1-u-v;
+                    if(u>=-.00001f&&v>=-.00001f&&w>=-.00001f){float at=a.y*u+b.y*v+c.y*w;if(at>y){y=at;face=i;bestU=u;bestV=v;}}
+                }
+                if(face<0)return(y,default);
+                var sums=new Dictionary<int,float>();void Add(int bone,float weight){if(weight>0)sums[bone]=(sums.TryGetValue(bone,out float old)?old:0)+weight;}
+                void Append(BoneWeight v,float weight){weight=Mathf.Max(0,weight);Add(v.boneIndex0,v.weight0*weight);Add(v.boneIndex1,v.weight1*weight);Add(v.boneIndex2,v.weight2*weight);Add(v.boneIndex3,v.weight3*weight);}
+                Append(shirtWeights[shirtFaces[face]],bestU);Append(shirtWeights[shirtFaces[face+1]],bestV);Append(shirtWeights[shirtFaces[face+2]],1-bestU-bestV);
+                var selected=sums.OrderByDescending(kv=>kv.Value).Take(4).ToArray();float total=selected.Sum(kv=>kv.Value);var skin=new BoneWeight();
+                for(int i=0;i<selected.Length;i++){int bone=selected[i].Key;float weight=selected[i].Value/total;if(i==0){skin.boneIndex0=bone;skin.weight0=weight;}else if(i==1){skin.boneIndex1=bone;skin.weight1=weight;}else if(i==2){skin.boneIndex2=bone;skin.weight2=weight;}else{skin.boneIndex3=bone;skin.weight3=weight;}}
+                return(y,skin);
+            }
+            Vector3 Outline(int row,float u)
             {
                 float opening=row<2?.25f:Mathf.Lerp(.3f,.72f,(row-2)/5f);float a=Mathf.Lerp(opening,Mathf.PI*2-opening,u);
                 float width=row<2?h*.07f:row==2?Mathf.Abs(shoulder.x)+h*.032f:Mathf.Lerp(chest.x+h*.045f,hip.x+h*.115f,(row-3)/4f);
                 float depth=row<2?h*.055f:row==2?chest.y+h*.025f:Mathf.Lerp(Mathf.Max(chest.y,chest.z)+h*.035f,hip.y+h*.1f,(row-3)/4f);
                 float fold=row<2?0:h*.009f*Mathf.Cos(a*9)*(row<4?.3f:1);float yy=ys[row];if(row==2)yy=Mathf.Lerp(neck.y-h*.005f,yy,Mathf.Abs(Mathf.Sin(a)));
-                float x=Mathf.Sin(a)*(width+fold),z=Mathf.Cos(a)*(depth+fold);if(row<4)yy=Mathf.Max(yy,underLayer(x,z)+h*.006f);
-                return new Vector3(x,yy,z);
-            },torso,wool,v=>new Vector3(v.x,Mathf.Max(pelvis.y,v.y),v.z));
+                return new Vector3(Mathf.Sin(a)*(width+fold),yy,Mathf.Cos(a)*(depth+fold));
+            }
+            // Dense shoulder rows clear the convex tunic between its seam
+            // rings. Borrowing that exact surface's weights keeps both layers
+            // together when the arm lifts, instead of only in the bind pose.
+            var rows=new[]{0f,1f,1.25f,1.5f,1.75f,2f,2.25f,2.5f,2.75f,3f,4f,5f,6f,7f};var yokeSkin=new BoneWeight?[rows.Length,41];
+            p.Surface(rows.Length,40,(row,u)=>
+            {
+                float value=rows[row];int a=Mathf.FloorToInt(value),b=Math.Min(ys.Length-1,a+1);var point=Vector3.Lerp(Outline(a,u),Outline(b,u),value-a);
+                if(value<4){var under=UnderLayer(point.x,point.z);if(float.IsFinite(under.Y)){point.y=Mathf.Max(point.y,under.Y+h*.012f);yokeSkin[row,Mathf.RoundToInt(u*40)]=under.Skin;}}
+                return point;
+            },torso,wool,v=>new Vector3(v.x,Mathf.Max(pelvis.y,v.y),v.z),skin:(row,u)=>yokeSkin[row,Mathf.RoundToInt(u*40)]);
         }
         else if(kind==PossessionKind.HideTunic||kind==PossessionKind.HideWrap||kind==PossessionKind.FurCoat)
             SewSleevedGarment(p,garmentKind,cloth,kind==PossessionKind.HideWrap);
@@ -201,6 +228,16 @@ public sealed partial class LocalTerrainExplorer
                 float ankle=p.Bone("foot_"+side).y+h*.025f,knee=p.Bone("calf_"+side).y;
                 var levels=Enumerable.Range(0,33).Select(i=>Mathf.Lerp(crotch,ankle,i/32f)).Concat(new[]{knee-h*.02f,knee-h*.008f,knee,knee+h*.008f,knee+h*.02f}).Where(y=>y<=crotch&&y>=ankle).Distinct().OrderByDescending(y=>y).ToArray();
                 var rings=p.CrossSections(leg,levels,h*.006f);const int sides=32;
+                // Trousers overlap the real boot shaft. Add a small cuff
+                // allowance only in that overlap, fading above the boot top;
+                // the fitted boots remain intact underneath the outer cloth.
+                float bootTop=p.Bone("foot_"+side).y+h*.105f;
+                for(int row=0;row<rings.Length;row++)
+                {
+                    float extra=h*.006f*Mathf.SmoothStep(0,1,(bootTop+h*.035f-levels[row])/(h*.035f));if(extra<=0)continue;
+                    var center=rings[row].Aggregate(Vector3.zero,(sum,v)=>sum+v)/sides;
+                    for(int i=0;i<sides;i++){var direction=rings[row][i]-center;direction.y=0;rings[row][i]+=direction.normalized*extra;}
+                }
                 p.Surface(levels.Length+1,sides,(row,u)=>
                 {
                     float a=u*Mathf.PI*2;

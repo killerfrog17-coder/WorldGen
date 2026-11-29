@@ -34,10 +34,10 @@ public sealed partial class LocalTerrainExplorer
     void StartLivingSiteSurvey(LivingGroup group)
     {
         livingSiteGroup=group.Situation.Band.Id;livingSiteId=group.Situation.Camp.Id;
-        var situation=group.Situation;var people=group.Residents;var source=scatter;var token=cancellation.Token;var chart=frame;var previous=group.SiteSurvey;double radius=group.SiteSurveyRadius,planet=chart.RadiusM;int seed=sourceWorld.Recipe.Seed;
+        var situation=group.Situation;var people=group.Residents;var source=scatter;var token=cancellation.Token;var chart=frame;var previous=group.SiteSurvey;V surveyCentre=group.CityRecommendedAnchor??situation.Camp.Position;double radius=group.SiteSurveyRadius,planet=chart.RadiusM;int seed=sourceWorld.Recipe.Seed;
         livingSiteWork=Task.Run(()=>
         {
-            var timer=System.Diagnostics.Stopwatch.StartNew();V center=situation.Camp.Position;
+            var timer=System.Diagnostics.Stopwatch.StartNew();V center=surveyCentre;
             var occupied=new HumanGroupSituation{Band=situation.Band,Camp=situation.Camp,Phase=HumanCampPhase.Occupied,LocalHour=situation.LocalHour};
             var east=V.Cross(new V(0,0,1),center).Unit;var north=V.Cross(center,east).Unit;
             double Dot(V a,V b)=>a.X*b.X+a.Y*b.Y+a.Z*b.Z;

@@ -55,6 +55,32 @@ public sealed partial class LocalTerrainExplorer
             }
             finally{Physics.queriesHitBackfaces=priorBackfaces;collider.enabled=false;Destroy(probe);Destroy(bodyMesh);Destroy(clothMesh);}
         }
+        void RecordModel(string role,HumanActor actor)
+        {
+            var body=GarmentBody(actor.Root.transform);var native=HumanNativeMesh(body.sharedMesh);
+            string info="role="+role+"; variant="+actor.Definition.Variant+"; prefab="+(actor.AgeModel?.Prefab??actor.Definition.Prefab).name+"; mesh="+native.name+"; vertices="+native.vertexCount+"; rootScale="+actor.Root.transform.localScale.ToString("F6")+"; eyeHeight="+actor.Definition.EyeHeight+"; inherited="+(actor.Phenotype!=null);
+            File.WriteAllText(Path.Combine(output,"clothes-model-"+role+".txt"),info+(actor.Phenotype==null?"":"\nphenotype="+JsonUtility.ToJson(actor.Phenotype)));report.Add("FIXTURE "+info);Debug.Log("CLOTHING MODEL "+info);
+        }
+        void CheckBootOverlap(Possession boot,Possession trousers)
+        {
+            var bootRoot=inventoryPreviewGear.First(g=>portableRoots.TryGetValue(g,out var p)&&p==boot);var pantRoot=inventoryPreviewGear.First(g=>portableRoots.TryGetValue(g,out var p)&&p==trousers);
+            var shoes=garmentVisuals[bootRoot];var pants=garmentVisuals[pantRoot];var fit=new GarmentPattern(HumanNativeMesh(shoes.Source.sharedMesh),shoes.Source,inventoryPreviewActor.Root.transform);
+            var raw=shoes.Skin.sharedMesh.vertices.Select(v=>new Vector3(Vector3.Dot(v,fit.Right),Vector3.Dot(v,fit.Up),Vector3.Dot(v,fit.Forward))).ToArray();var shoePose=new Mesh();var pantPose=new Mesh();shoes.Skin.BakeMesh(shoePose);pants.Skin.BakeMesh(pantPose);var points=shoePose.vertices;
+            var probe=new GameObject("Actual boot and trouser overlap");probe.transform.SetParent(pants.Skin.transform,false);var collider=probe.AddComponent<MeshCollider>();collider.sharedMesh=pantPose;bool prior=Physics.queriesHitBackfaces;
+            try
+            {
+                Physics.queriesHitBackfaces=true;Physics.SyncTransforms();
+                foreach(string side in new[]{"l","r"})
+                {
+                    float sign=Mathf.Sign(fit.Bone("foot_"+side).x),top=fit.Bone("foot_"+side).y+fit.Height*.105f;var candidates=Enumerable.Range(0,raw.Length).Where(i=>raw[i].x*sign>0&&raw[i].y>top-fit.Height*.02f).ToArray();
+                    Check(candidates.Length>0,"Actual fitted boot cuff is present beneath trousers: "+side);
+                    var selected=new[]{candidates.OrderBy(i=>raw[i].x).First(),candidates.OrderByDescending(i=>raw[i].x).First(),candidates.OrderBy(i=>raw[i].z).First(),candidates.OrderByDescending(i=>raw[i].z).First()}.Distinct();
+                    var foot=shoes.Source.bones.First(b=>b!=null&&b.name=="foot_"+side).position;var knee=shoes.Source.bones.First(b=>b!=null&&b.name=="calf_"+side).position;var axis=(knee-foot).normalized;
+                    foreach(int i in selected){var point=shoes.Skin.transform.TransformPoint(points[i]);var normal=(point-(foot+axis*Vector3.Dot(point-foot,axis))).normalized;Check(collider.Raycast(new Ray(point+normal*.06f,-normal),out _,.061f),"The rendered boot cuff stays inside the moving trouser layer: "+side+" vertex "+i);}
+                }
+            }
+            finally{Physics.queriesHitBackfaces=prior;collider.enabled=false;Destroy(probe);Destroy(shoePose);Destroy(pantPose);}
+        }
         InitializeInventory();SetInventoryOpen(true);yield return null;
         var garments=new List<Possession>();
         foreach(var kind in new[]{PossessionKind.FurCoat,PossessionKind.HideLeggings,PossessionKind.HideFootwear,PossessionKind.HideHood})
@@ -65,7 +91,7 @@ public sealed partial class LocalTerrainExplorer
         var pack=PortableTechnology.Create(PossessionKind.HidePack,Position,"deer",1);Inventory.Items.Add(pack);Check(MovePossession(pack.Id,PossessionPlace.Back),"Pack remains independent of clothing");
         UpdateInventoryVisuals();double until=Time.unscaledTimeAsDouble+30;
         while((inventoryPreviewActor==null||!animalModels.ContainsKey("deer"))&&Time.unscaledTimeAsDouble<until)yield return null;
-        Check(inventoryPreviewActor!=null,"Actual native inventory actor exists");
+        Check(inventoryPreviewActor!=null,"Actual native inventory actor exists");RecordModel("player",inventoryPreviewActor);
         Check(animalModels.TryGetValue("deer",out var coatSource)&&coatSource.Asset.Coats!=null,"The actual deer source coat is resident even when wildlife actors are disabled");
         UpdatePortableAppearances();
         // One representative equipped scene is emitted first, so the owner can
@@ -114,7 +140,7 @@ public sealed partial class LocalTerrainExplorer
         Check(MovePossession(hood.Id,PossessionPlace.Ground),"Remove hood");UpdateInventoryVisuals();
         Check(hoodVisual.HoodHair.Where((r,i)=>hoodVisual.HairEnabled[i]).All(r=>r.enabled),"Removing hood restores the wearer's original hair");
         Check(MovePossession(hood.Id,PossessionPlace.Head),"Put hood back on");UpdateInventoryVisuals();
-        var npc=CreateHuman(0,9051);var npcCoat=PortableTechnology.Create(PossessionKind.FurCoat,Position,"deer",1);npcCoat.Place=PossessionPlace.Torso;
+        int alternate=(inventoryPreviewActor.Definition.Variant[0]-'A')%2==0?1:0;var npc=CreateHuman(alternate,9051);RecordModel("comparison",npc);var npcCoat=PortableTechnology.Create(PossessionKind.FurCoat,Position,"deer",1);npcCoat.Place=PossessionPlace.Torso;
         var npcProp=CreatePossessionVisual(npcCoat,30);npcProp.transform.SetParent(npc.Root.transform,false);var bones=npc.Root.GetComponentsInChildren<Transform>(true).GroupBy(t=>t.name).ToDictionary(g=>g.Key,g=>g.First());
         PosePortableWear(npcProp,npcCoat,npc.Root.transform,bones);var properties=new MaterialPropertyBlock();garmentVisuals[npcProp].Skin.GetPropertyBlock(properties);
         Check(properties.GetFloat("_Wearer")==0,"Another person's outfit is not clipped by first-person player visibility");
@@ -128,7 +154,15 @@ public sealed partial class LocalTerrainExplorer
         float npcHeight=(bones["head"].position-bones["foot_l"].position).magnitude+.12f;
         inventoryPreviewCamera.transform.position=npc.Root.transform.position+(npc.Root.transform.forward+npc.Root.transform.right*.4f).normalized*npcHeight*2.5f+Vector3.up*npcHeight*.6f;
         inventoryPreviewCamera.transform.LookAt(npc.Root.transform.position+Vector3.up*npcHeight*.53f);yield return Shot("clothes-npc-walking");
-        Destroy(poseMesh);DestroyInventoryVisual(npcProp);DestroyHuman(npc);
+        DestroyInventoryVisual(npcProp);var comparisonGear=new List<GameObject>();
+        foreach(var kind in new[]{PossessionKind.WovenTunic,PossessionKind.WovenTrousers,PossessionKind.LeatherBoots,PossessionKind.WoolCloak,PossessionKind.HideHood})
+        {
+            var item=PortableTechnology.Create(kind,Position);item.Place=PortableTechnology.Wear(item).Value;var gear=CreatePossessionVisual(item,29);gear.transform.SetParent(npc.Root.transform,false);PosePortableWear(gear,item,npc.Root.transform,bones);comparisonGear.Add(gear);
+        }
+        inventoryPreviewCamera.transform.position=npc.Root.transform.position+(npc.Root.transform.forward+npc.Root.transform.right*.35f).normalized*npcHeight*2.5f+Vector3.up*npcHeight*.6f;inventoryPreviewCamera.transform.LookAt(npc.Root.transform.position+Vector3.up*npcHeight*.53f);yield return Shot("clothes-comparison-cloak-front");
+        inventoryPreviewCamera.transform.position=npc.Root.transform.position+(-npc.Root.transform.forward+npc.Root.transform.right*.2f).normalized*npcHeight*2.5f+Vector3.up*npcHeight*.6f;inventoryPreviewCamera.transform.LookAt(npc.Root.transform.position+Vector3.up*npcHeight*.53f);yield return Shot("clothes-comparison-cloak-back");
+        inventoryPreviewCamera.transform.position=npc.Root.transform.position-npc.Root.transform.forward*npcHeight*.7f+npc.Root.transform.right*npcHeight*.12f+Vector3.up*npcHeight*.2f;inventoryPreviewCamera.transform.LookAt(npc.Root.transform.position+Vector3.up*npcHeight*.17f);yield return Shot("clothes-comparison-cuff-detail");
+        foreach(var gear in comparisonGear)DestroyInventoryVisual(gear);Destroy(poseMesh);DestroyHuman(npc);
         Inventory.Validate();Check(PaleolithicClothing.Insulation(Inventory)>.85,"Native inventory supplies full cold outfit protection");
         inventoryPreviewYaw=25;RenderInventoryPreview();yield return Shot("clothes-outfit");
         float detailHeight=HumanActualEye(inventoryPreviewActor)+.13f*inventoryPreviewActor.Root.transform.localScale.y;
@@ -141,7 +175,7 @@ public sealed partial class LocalTerrainExplorer
         foreach(var item in new[]{linen,trousers,boots}){Inventory.Items.Add(item);Check(MovePossession(item.Id,PortableTechnology.Wear(item).Value),"Equip actual textile outfit: "+item.Kind);}UpdateInventoryVisuals();
         inventoryPreviewYaw=160;RenderInventoryPreview();inventoryPreviewCamera.transform.localPosition=new Vector3(detailHeight*.12f,detailHeight*.18f,-detailHeight*.65f);inventoryPreviewCamera.transform.LookAt(inventoryPreviewRoot.transform.position+Vector3.up*detailHeight*.13f);yield return Shot("clothes-leather-boots-detail");
         foreach(var pose in new[]{(180f,"front"),(0f,"back"),(90f,"side")}){inventoryPreviewYaw=pose.Item1;RenderInventoryPreview();yield return Shot("clothes-linen-"+pose.Item2);}
-        for(int frame=0;frame<18;frame++)AnimateHuman(inventoryPreviewActor,2.5f,false,false,1f/30);inventoryPreviewYaw=145;RenderInventoryPreview();yield return Shot("clothes-linen-walking");CheckCoverage(trousers,false,true);
+        for(int frame=0;frame<18;frame++)AnimateHuman(inventoryPreviewActor,2.5f,false,false,1f/30);inventoryPreviewYaw=145;RenderInventoryPreview();yield return Shot("clothes-linen-walking");CheckCoverage(trousers,false,true);CheckBootOverlap(boots,trousers);
         var cloak=PortableTechnology.Create(PossessionKind.WoolCloak,Position);Inventory.Items.Add(cloak);Check(MovePossession(cloak.Id,PossessionPlace.OuterTorso),"Equip the actual wool cloak over the linen tunic");UpdateInventoryVisuals();
         Check(linen.Place==PossessionPlace.Torso&&cloak.Place==PossessionPlace.OuterTorso&&Inventory.Items.Contains(linen)&&Inventory.Items.Contains(cloak),"Linen tunic and outer cloak retain separate real equipment attachments");
         inventoryPreviewYaw=180;RenderInventoryPreview();

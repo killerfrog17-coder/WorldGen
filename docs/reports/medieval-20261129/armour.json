@@ -26,6 +26,12 @@
   ],
   "validation": {
     "core": "existing item-use-only PASS94 after Core build",
-    "native": "Dedicated no-animal player/NPC contact review pending. Do not claim a native pass until its receipt is complete."
+    "native": {
+      "case": "armour-v2",
+      "source": "FULL3090887b + ScriptsOnly07a9ea92",
+      "exit": 0,
+      "focused_checks": 15,
+      "scope": "Actual player/NPC contact health, wound severity, worn-stock damage and current inventory serialization; crown versus open lower-head contacts; broken/removed armour. No animals or metallurgy bootstrap."
+    }
   }
 }

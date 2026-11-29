@@ -1,0 +1,2 @@
+NPC protected torso health loss=5.59999999999999 /20; bleed rate=0; mail wear=0.0032; helmet wear=0.0121481481481481
+Native points: torso=(109.37, 21.55, 136.45) crown=(109.42, 21.81, 136.35) exposed lower head=(109.38, 21.69, 136.22)

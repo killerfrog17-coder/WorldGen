@@ -24,7 +24,7 @@ public sealed partial class LocalTerrainExplorer
         CampObject fire=null;
         Possession Stock(PossessionKind kind,double mass)
         {
-            var item=PortableTechnology.Item(kind)!=null?PortableTechnology.Create(kind,Position):HumanEquipment.Item(kind,89443,"later-review",Position);
+            var item=kind==PossessionKind.Branch?WoodCrafting.Branch(new ScatterInstance{Id=89443,Kind=ScatterKind.Branch,Position=Position,WidthM=2,HeightM=.06}):PortableTechnology.Item(kind)!=null?PortableTechnology.Create(kind,Position):HumanEquipment.Item(kind,89443,"later-review",Position);
             item.Id="later-review-"+Guid.NewGuid().ToString("N");item.NaturalId=0;double fraction=mass/item.MassKg;Foraging.Resize(item,mass);if(item.Copper!=null)item.Copper.CopperKg*=fraction;item.LaterMetal?.Scale(fraction);
             Inventory.Items.Add(item);SetCraftWorkArea(item,Inventory.Items.Count%8);return item;
         }
@@ -89,6 +89,7 @@ public sealed partial class LocalTerrainExplorer
             Stock(PossessionKind.RawClay,3);var stone=Stock(PossessionKind.LargeRock,3);stone.Variant=ToolStone.Encode(ToolStoneMaterial.Sandstone,0);
             TerrainHandoff.Coordinates(frame,Position,out px,out pz);fire=new CampObject{Kind=CampKind.Fire,Position=frame.Position(px+1.8,pz),LastSimulatedSeconds=Camp.SimulatedSeconds,Burning=true,AshKg=.05};Camp.Objects.Add(fire);
             AddCampMaterial(fire,Stock(PossessionKind.Branch,15));RefreshInventoryNearby(true);
+            Check(fire.FuelKg>14.9&&CopperLiveIgnition(fire),"The supplied live hearth actually owns its fifteen kilograms of real wood fuel");
             Check(CopperLineReason(fire).Length==0,"Actual clay, stone and tool admit lining: "+CopperLineReason(fire));BeginCopperLining(fire);yield return Work("lining");
             CoverCopperCharge(fire);yield return Work("banking the reducing cover");
             foreach(var kind in new[]{PossessionKind.FiredCrucible,PossessionKind.FiredTuyere,PossessionKind.StoneCastingMold}){var gear=Stock(kind,PortableTechnology.Item(kind).Mass);gear.Dried=true;InstallCopperGear(fire,gear);Check(CopperGear(fire,kind)==gear,"The supplied prepared "+kind+" is actually installed dry");}
@@ -97,7 +98,9 @@ public sealed partial class LocalTerrainExplorer
             while(CopperAvailable().Any(p=>p.Kind==PossessionKind.CrushedTinOre))LoadCopperStock(fire,PossessionKind.CrushedTinOre);
             Stock(PossessionKind.Charcoal,3);while(CopperAvailable().Any(p=>p.Kind==PossessionKind.Charcoal))LoadCopperStock(fire,PossessionKind.Charcoal);
             Check(Math.Abs(fire.Copper.Later.CopperInputKg-inputCu)<1e-8&&Math.Abs(fire.Copper.Later.TinInputKg-inputTin)<1e-8&&Inventory.Find(copper.Id)==null&&Inventory.Find(tin.Id)==null,"Actual copper and contained tin transfer once from inventory into the finite charge");
-            IgniteCopperCharge(fire);for(int i=0;i<2;i++){BeginCopperBlowing(fire);Check(worldToolWork?.Tool==bellows,"Existing player controls use the actual bellows: "+inventoryNotice);yield return Work("tin reduction and alloy heating");}
+            Check(fire.Copper.CharcoalKg>0&&CopperLiveIgnition(fire),"Finite charcoal and live hearth remain available for ignition: fuel="+fire.FuelKg+" burning="+fire.Burning+" charcoal="+fire.Copper.CharcoalKg);
+            IgniteCopperCharge(fire);Check(fire.Copper.Burning,"Normal live-ember ignition lights the charcoal charge: "+inventoryNotice);
+            for(int i=0;i<2;i++){BeginCopperBlowing(fire);Check(worldToolWork?.Tool==bellows,"Existing player controls use the actual bellows: "+inventoryNotice);yield return Work("tin reduction and alloy heating");}
             Check(fire.Copper.Later.TinKg>0&&fire.Copper.TemperatureC>=1084&&fire.Copper.CharcoalBurnedKg>0,"Finite charcoal and sustained air reduce tin and melt the actual copper-tin charge");
             var before=new HashSet<string>(Inventory.Items.Select(p=>p.Id));CastLaterMetal(fire,PossessionKind.BronzeAxeHead);var bronzeHead=Inventory.Items.SingleOrDefault(p=>!before.Contains(p.Id)&&p.Kind==PossessionKind.BronzeAxeHead);
             Check(bronzeHead!=null&&Math.Abs(bronzeHead.MassKg-bronzeHead.LaterMetal.CopperKg-bronzeHead.LaterMetal.TinKg)<1e-8,"Ordinary casting controls create a real bronze axe head from both finite elements");yield return Image("bronze-workshop-hot");
@@ -122,6 +125,10 @@ public sealed partial class LocalTerrainExplorer
             Check((PortableTechnology.Capabilities(ironHead)&CraftCapability.Chop)!=0&&ItemUseRules.Profile(ironHead).Weapon,"The hot-forged head and actual handle make a usable iron axe");
             var saved=PlayerRules.Copy();StorePlayer(saved);var loaded=WorldJson.Read<PlaySession>(WorldJson.Write(saved));loaded.Validate();
             Check(loaded.Inventory.Find(bronzeHead.Id)?.LaterMetal?.TinKg==bronzeHead.LaterMetal.TinKg&&loaded.Inventory.Find(ironHead.Id)?.LaterMetal?.IronKg==ironHead.LaterMetal.IronKg&&loaded.Camp.Objects.Single(c=>c.Id==fire.Id).Copper.Later.IronRecoveredKg==fire.Copper.Later.IronRecoveredKg,"Current session save/load preserves actual tools and the depleted workshop element balances");
+            string expectedCamp=WorldJson.Write(saved.Camp),expectedStock=WorldJson.Write(saved.Inventory);
+            var saveWork=System.Threading.Tasks.Task.Run(()=>new WorldLibrary(Path.GetFullPath(Path.Combine(output,"save-library"))).SaveNew("Finite bronze and iron workshop",sourceWorld,play:saved));while(!saveWork.IsCompleted)yield return null;var entry=saveWork.GetAwaiter().GetResult();
+            var coldWork=System.Threading.Tasks.Task.Run(()=>WorldLibrary.ReadPlaySession(entry.SnapshotPath));while(!coldWork.IsCompleted)yield return null;var cold=coldWork.GetAwaiter().GetResult();cold.Validate();
+            Check(WorldJson.Write(cold.Camp)==expectedCamp&&WorldJson.Write(cold.Inventory)==expectedStock,"Normal binary save cold-read retains exact finite alloy tools, remaining charge, fuel and element balances");
             File.WriteAllText(Path.Combine(output,"later-working-session.json"),WorldJson.Write(saved));File.WriteAllText(Path.Combine(output,"later-working-ledger.json"),WorldJson.Write(fire.Copper));
         }
         finally{CancelWorldToolWork();if(fire!=null)StopCopperCare(fire);campMenu=null;SetInventoryOpen(false);PlayerRules.Settings.ItemCraftingTimeMultiplier=oldMultiplier;PlayerRules.Settings.RealMinutesPerDay=oldDay;PlayerRules.Mode=oldMode;TestWeatherOverride=oldWeather;ApplyPlayerMode();paused=oldPaused;landscapeReviewCamera=null;UpdateCamera();}

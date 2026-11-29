@@ -21,6 +21,7 @@ namespace WorldGen.Core
         public double HouseholdRadiusM;
         public double SettlementRadiusM;
         public CityStreetLayout StreetLayout;
+        public V LocalAnchor;
         public CampDesign Design;public CampCover Cover;public CampWall Wall;public bool FlatRoof,RoofEntry;public int BuildingEra;public string Purpose="";public bool LongStay,PermanentBase,ShelterAvailable,CarryPoles,StoneFootings;
     }
     public sealed class HumanGroupSituation
@@ -60,6 +61,7 @@ namespace WorldGen.Core
             var layout=prepareCity(group.Band,group.Camp,acceptedAnchor);
             if(group.Band.HouseholdSlotCount>layout.Parcels.Length)throw new CityStreetAdmissionException("City population requires "+group.Band.HouseholdSlotCount+" frontage slots; accepted local streets provide "+layout.Parcels.Length+".");
             group.Camp.StreetLayout=layout;
+            group.Camp.LocalAnchor=acceptedAnchor;
             group.Camp.SettlementRadiusM=group.Camp.StreetLayout.Radius(group.Band.HouseholdSlotCount);
         }
         static double Unit(long id,int seed,string stream,int slot=0)=>Rng.Value(seed,stream,unchecked((int)id^(int)(id>>32)^slot*7919));
@@ -241,8 +243,8 @@ namespace WorldGen.Core
             bool city=residents.People>600;int localCourt=city?HumanCampLayout.HouseholdCourt(residents,person.Household,group.Camp):0;
             var localMembers=city?residents.Members.Where(p=>group.Camp.StreetLayout.CourtForSlot(p.HouseholdSlot>=0?p.HouseholdSlot:HumanCampLayout.HouseholdSlot(residents,p.Household))==localCourt).ToArray():residents.Members;
             var localBand=city?new ForagerBandSample{Id=residents.Id,Members=localMembers}:residents;
-            var courtOffset=city?HumanCampLayout.HearthOffset(residents,localCourt,group.Camp,seed):new V();
-            V workCenter=city?Offset(group.Camp.Position,courtOffset.Length/1000/clock.HorizontalScale,Math.Atan2(courtOffset.Z,courtOffset.X)):group.Position;
+            var courtOffset=city?HumanCampLayout.HearthOffset(residents,localCourt,group.Camp,seed):new V();V activityAnchor=city&&group.Camp.LocalAnchor.Length>.5?group.Camp.LocalAnchor:group.Camp.Position;
+            V workCenter=city?Offset(activityAnchor,courtOffset.Length/1000/clock.HorizontalScale,Math.Atan2(courtOffset.Z,courtOffset.X)):group.Position;
             var result=new HumanActivitySample{Person=person.Id,Group=group.Band.Id,Position=group.Position,Destination=group.Position,Role=person.Role};
             var homeOffset=HumanCampLayout.HouseholdOffset(residents,person.Household,group.Camp,seed);
             var family=residents.Members.Where(p=>p.Household==person.Household).OrderBy(p=>p.BirthYear).ToArray();
@@ -251,7 +253,7 @@ namespace WorldGen.Core
             double across=age>=13?(place-(peers.Length-1)*.5)*.65:(place%3-1)*.48,along=age>=13?.35:-.75-(place/3)*.45;
             homeOffset+=new V(across*Math.Cos(bearing)+along*Math.Sin(bearing),0,along*Math.Cos(bearing)-across*Math.Sin(bearing));
             double homeBearing=Math.Atan2(homeOffset.Z,homeOffset.X),homeRadius=homeOffset.Length;
-            V home=Offset(group.Position,homeRadius/1000/clock.HorizontalScale,homeBearing);
+            V home=Offset(city?activityAnchor:group.Position,homeRadius/1000/clock.HorizontalScale,homeBearing);
             result.Position=result.Destination=home;
             if(age<3)
             {
@@ -293,7 +295,7 @@ namespace WorldGen.Core
                 int seat=Array.FindIndex(seats,p=>p.Id==person.Id);double bearingAt=seat*Math.PI*2/Math.Max(1,seats.Length);
                 var center=HumanCampLayout.HearthOffset(residents,hearth,group.Camp,seed);double distance=2.1+Math.Max(0,seats.Length-10)*.055;
                 var offset=center+new V(Math.Cos(bearingAt)*distance,0,Math.Sin(bearingAt)*distance);
-                result.Position=result.Destination=Offset(group.Camp.Position,offset.Length/1000/clock.HorizontalScale,Math.Atan2(offset.Z,offset.X));return result;
+                result.Position=result.Destination=Offset(city?activityAnchor:group.Camp.Position,offset.Length/1000/clock.HorizontalScale,Math.Atan2(offset.Z,offset.X));return result;
             }
             var children=localMembers.Where(p=>p.AgeYears<7).ToArray();var adults=localMembers.Where(p=>p.AgeYears>=18&&p.AgeYears<65).OrderBy(p=>Unit(p.Id,seed,"care-duty",(int)day)).ToArray();
             int carers=children.Length==0?0:Math.Max(1,(int)Math.Ceiling(children.Length/(2.5+3*culture.ChildcareCooperation)));

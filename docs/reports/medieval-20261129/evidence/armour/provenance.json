@@ -1,0 +1,6 @@
+{
+  "case": "artifacts\\medieval-20261129\\armour-v2",
+  "source": "FULL3090887b + ScriptsOnly07a9ea92",
+  "assemblySha256": "53a2cab07251d9f69edb849722de9447898edba7b59e3e3e3f0ae9c06e2aab0e",
+  "note": "Portable-case driver does not emit the NPC package receipt; copied current unchanged packaged player receipt after case completion. No build occurred between case and this record."
+}

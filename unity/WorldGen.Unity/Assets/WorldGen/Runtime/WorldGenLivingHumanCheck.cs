@@ -85,11 +85,11 @@ public sealed partial class LocalTerrainExplorer
             // Site admission may legitimately move a town beyond the initial
             // 220m resident page. Follow its accepted anchor before waiting for
             // any resident, not only after that otherwise circular wait.
-            if(context=="medieval"&&owner.livingGroups.TryGetValue(chosen.Band.Id,out var initialGroup)&&initialGroup.Grounded&&owner.Ready&&owner.HumanDistance(initialGroup.Anchor,owner.Position)>180)
+            if(context=="medieval"&&owner.livingGroups.TryGetValue(chosen.Band.Id,out var initialGroup)&&(initialGroup.Grounded||initialGroup.CityRecommendedAnchor.HasValue)&&owner.Ready&&owner.HumanDistance(initialGroup.Anchor,owner.Position)>180)
             {
                 double distance=owner.HumanDistance(initialGroup.Anchor,owner.Position);
                 TerrainHandoff.Coordinates(owner.frame,initialGroup.Anchor,out double siteX,out double siteZ);owner.motion.Place(siteX,siteZ,owner.VisibleGround(siteX,siteZ,0));deadline=Math.Min(initialFollowDeadline,Math.Max(deadline,Time.realtimeSinceStartupAsDouble+120));
-                File.AppendAllText(Path.Combine(output,"initial-anchor-follow.txt"),"Actual accepted camp distance="+distance+"m; placementAttempts="+initialGroup.PlacementAttempt+"; observer follows before requiring residents\n");
+                File.AppendAllText(Path.Combine(output,"initial-anchor-follow.txt"),"Prepared centre distance="+distance+"m; grounded="+initialGroup.Grounded+" placementAttempts="+initialGroup.PlacementAttempt+"; observer follows for normal terrain/solid admission before requiring residents\n");
             }
             if(Time.realtimeSinceStartupAsDouble>=firstStatusAt)
             {

@@ -1,0 +1,15 @@
+PASS Normal terrain and player are ready for focused armour contacts
+PASS A bounded ordinary terrain search finds a dry, rendered spawn neighbourhood within300m
+PASS One ordinary native human is spawned on the current dry walking patch
+FIXTURE catalogue mail, open helmet and sword stocks are supplied to test combat, without animals or the metallurgy bootstrap. Resistance coefficients are gameplay priors.
+PASS Actual posed native triangles distinguish torso, protected crown and exposed lower head
+PASS NPC mail reduces real contact health loss and wears the actual shirt
+PASS Real contact wear survives current inventory serialization
+PASS Removing NPC mail restores full health loss and a worse open wound without wearing packed armour
+PASS Worn helmet reduces actual crown damage and acquires wear
+PASS The same open helmet leaves a lower-face contact exposed
+PASS Broken worn mail cannot provide residual immunity
+PASS Player fitted surfaces expose their own torso and crown contacts
+PASS Player mail protects actual survival health and bleeding through the same path as NPC mail
+PASS Player helmet protects a real crown contact and wears its owned stock
+PASS no runtime errors or exceptions

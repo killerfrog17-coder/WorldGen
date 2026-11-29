@@ -33,11 +33,24 @@ static class UrbanProjectionTests
         {var p=StreetCoordinates(new V(x,0,z));return new CityStreetGround(p.X*.06+Math.Max(0,Math.Abs(p.Z)-55)*.8);}
         var valley=CityStreetLayout.Prepare(42,site.Id,Valley);
         check(valley.Parcels.Length>=48&&valley.Parcels.Any(p=>p.Offset.Length<180),"Real 25m centre controls connect a buildable sloped valley that a 104m public-square interpolant cannot represent.");
-        check(valley.Roads.All(r=>Enumerable.Range(0,9).All(i=>Math.Abs(StreetCoordinates(r.A+(r.B-r.A)*(i/8d)).Z)<=55)),"Fine centre connections retain the actual steep-side road-slope exclusion.");
+        check(valley.Roads.All(r=>Enumerable.Range(0,9).All(i=>Math.Abs(StreetCoordinates(valley.CentreOffset+r.A+(r.B-r.A)*(i/8d)).Z)<=55)),"Fine centre connections retain the actual steep-side road-slope exclusion.");
         CityStreetGround River(double x,double z)
         {var p=StreetCoordinates(new V(x,0,z));return new CityStreetGround(p.X*.03+p.Z*.02,p.Z>=420&&p.Z<=560?2:-1000);}
         var riverside=CityStreetLayout.Prepare(42,site.Id,River);
-        check(riverside.Roads.All(r=>Enumerable.Range(0,17).All(i=>{double z=StreetCoordinates(r.A+(r.B-r.A)*(i/16d)).Z;return z<420||z>560;})),"No-water sentinels cannot dilute a wet control and invent a road across a real river barrier.");
+        check(riverside.Roads.All(r=>Enumerable.Range(0,17).All(i=>{double z=StreetCoordinates(riverside.CentreOffset+r.A+(r.B-r.A)*(i/16d)).Z;return z<420||z>560;})),"No-water sentinels cannot dilute a wet control and invent a road across a real river barrier.");
+        CityStreetGround Islands(double x,double z)
+        {double distance=Math.Sqrt(x*x+z*z);return new CityStreetGround(100,distance>120&&distance<220?2:-1000);}
+        var envelope=BuildingFootprint.Rectangle(8,10);
+        var outside=CityStreetLayout.Prepare(42,site.Id,Islands,requiredSlots:2000,occupiedFootprint:p=>envelope);
+        check(outside.Parcels.Length>=2000&&outside.ComponentCapacities.Length>1&&outside.CentreOffset.Length>220,"A small metadata-centre island does not discard the larger genuinely connected safe frontage component.");
+        var reconstructed=CityStreetLayout.Prepare(42,site.Id,Islands,requiredSlots:48,occupiedFootprint:p=>envelope);
+        check(outside.Parcels.Select(p=>p.SourceId).SequenceEqual(reconstructed.Parcels.Select(p=>p.SourceId))&&(outside.CentreOffset-reconstructed.CentreOffset).Length==0,"Component choice, public centre and permanent frontage order do not depend on the requested population prefix.");
+        V Planet(V origin,V offset,double radius)
+        {var east=V.Cross(new V(0,0,1),origin).Unit;var north=V.Cross(origin,east).Unit;double distance=offset.Length;return distance<1e-8?origin:(origin*Math.Cos(distance/radius)+(east*offset.X+north*offset.Z)*(Math.Sin(distance/radius)/distance)).Unit;}
+        var planningOrigin=new V(1,0,0);const double playedRadius=637100;var publicOrigin=Planet(planningOrigin,outside.CentreOffset,playedRadius);
+        var placed=outside.WithGeographicFrame(planningOrigin,publicOrigin,playedRadius);var rebuilt=reconstructed.WithGeographicFrame(planningOrigin,publicOrigin,playedRadius);
+        check(placed.Parcels.Zip(outside.Parcels,(a,b)=>(Planet(publicOrigin,a.Offset,playedRadius)-Planet(planningOrigin,b.Offset+outside.CentreOffset,playedRadius)).Length<4e-9).All(ok=>ok),"Public-centre revalidation rebases the same world parcel positions instead of regenerating streets around a new origin.");
+        check(placed.Parcels.Select(p=>(p.SourceId,p.Offset.X,p.Offset.Z,p.Heading)).SequenceEqual(rebuilt.Parcels.Select(p=>(p.SourceId,p.Offset.X,p.Offset.Z,p.Heading))),"Rebuilding from the deterministic metadata planning origin preserves exact near/far parcel identity and geography after reload.");
         ForagerBandSample Page(params int[] slots)=>new ForagerBandSample{Id=71,People=10000,HouseholdSlotCount=2000,Residence=ForagerResidence.SettledVillage,Techniques=Enumerable.Repeat(true,ForagerTechnology.Count).ToArray(),Members=slots.Select(i=>new ForagerPersonSample{Id=1000+i,Household=10000+i,HouseholdSlot=i,AgeYears=30}).ToArray()};
         var a=Page(30,31,32,999);var b=Page(31,32,33,1500);
         check((HumanCampLayout.HouseholdOffset(a,10031,site,42)-HumanCampLayout.HouseholdOffset(b,10031,site,42)).Length<1e-12,"A shared household keeps the same street position when nearby admissions change.");

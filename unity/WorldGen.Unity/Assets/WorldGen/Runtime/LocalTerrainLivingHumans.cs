@@ -15,6 +15,7 @@ public sealed partial class LocalTerrainExplorer
         public bool CampPageDirty;public double CampPageRetryAt;public readonly HashSet<string> UrbanObjectIds=new HashSet<string>();
         public CampObject[] UrbanProjection;public bool UrbanPageReady;
         public string GroundRejectReason="awaiting survey";public int GroundRejectedWater,GroundRejectedSlope,GroundRejectedSolid,GroundMissingTerrain;
+        public V? CityRecommendedAnchor;public CityStreetLayout CityRecommendedLayout;public string CityAdmissionFailure="";public bool CityAdmissionBlocked;
         public bool BandHas(int k)=>(Residents?.Techniques??Situation.Band.Techniques)[k];
         public HumanActivitySample TenderDuty;public CampObject TendedFire;public double TendUntil,NextTend;
         public NpcResourceSites Resources;
@@ -34,6 +35,8 @@ public sealed partial class LocalTerrainExplorer
         public readonly HashSet<ulong> UrbanClearings=new HashSet<ulong>();
         public ulong[] UrbanClearingIds=Array.Empty<ulong>();
         public readonly Dictionary<long,(V Anchor,string Reason)> RejectedCityAnchors=new Dictionary<long,(V,string)>();
+        public readonly Dictionary<long,(V Anchor,CityStreetLayout Layout)> CityRecommendations=new Dictionary<long,(V,CityStreetLayout)>();
+        public readonly Dictionary<long,string> CityCapacityFailures=new Dictionary<long,string>();
         public readonly Dictionary<long,HumanActivitySample[]> Activities=new Dictionary<long,HumanActivitySample[]>();public readonly List<HumanCampTrace> Traces=new List<HumanCampTrace>();public double Milliseconds;
     }
     HumanLocalLife livingPlanner;Task<LivingPacket> livingWork;LivingPacket livingPending;double livingQueryAt,livingLastMs,livingTerrainAt;
@@ -66,6 +69,7 @@ public sealed partial class LocalTerrainExplorer
         var physicalGroups=livingPeople.Values.Select(p=>p.GroupId).ToHashSet();
         var anchors=livingGroups.Values.Where(g=>g.Grounded).ToDictionary(g=>g.Situation.Band.Id,g=>g.Anchor);
         var residentPages=livingGroups.Values.ToDictionary(g=>g.Situation.Band.Id,g=>g.Residents);double campSeconds=Camp.SimulatedSeconds,planetRadius=frame.RadiusM;var naturalScatter=scatter;
+        var blockedCities=livingGroups.Values.Where(g=>g.CityAdmissionBlocked).Select(g=>g.Situation.Band.Id).ToHashSet();
         double temperature=CurrentWeather.TemperatureC,rain=CurrentWeather.RainMmPerHour;
         var localCommunities=LivingState.Groups.Where(g=>g.Community!=null).ToDictionary(g=>g.Group,g=>g.Community.Copy());
         foreach(var g in LivingState.Groups)if(g.Travel?.HoldCalendarDay>=0)g.Travel.DelayCalendarDays=Math.Max(g.Travel.DelayCalendarDays,clock.CalendarDay-g.Travel.HoldCalendarDay);
@@ -76,6 +80,7 @@ public sealed partial class LocalTerrainExplorer
             foreach(var group in packet.Groups)
             {
                 if(closed)break;
+                if(blockedCities.Contains(group.Band.Id))continue;
                 foreach(var trace in livingPlanner.RecentCamps(group,clock))
                     if(HumanLocalLife.Angle(trace.Site.Position,observer)*sourceWorld.Recipe.RadiusKm*1000*clock.HorizontalScale<900)
                     {packet.Traces.Add(trace);if(!packet.Residents.ContainsKey(group.Band.Id))packet.Residents[group.Band.Id]=livingPlanner.Residents(group);}
@@ -87,7 +92,9 @@ public sealed partial class LocalTerrainExplorer
                 catch(CityStreetAdmissionException rejected)
                 {
                     if(group.Band.People<=600||!anchors.TryGetValue(group.Band.Id,out var rejectedAnchor))throw;
-                    packet.RejectedCityAnchors[group.Band.Id]=(rejectedAnchor,rejected.Message);continue;
+                    if(rejected is UrbanCityRecommendationException recommended)packet.CityRecommendations[group.Band.Id]=(recommended.Anchor,recommended.Layout);
+                    else if(rejected is CityStreetCapacityException)packet.CityCapacityFailures[group.Band.Id]=rejected.Message;
+                    else packet.RejectedCityAnchors[group.Band.Id]=(rejectedAnchor,rejected.Message);continue;
                 }
                 ForagerCulture localCulture=null;
                 if(localCommunities.TryGetValue(group.Band.Id,out var community)){residents=NpcCommunityRules.WithJoined(residents,community);localCulture=NpcCommunityRules.Culture(state.Foragers.Cultures[residents.Culture],community);group.WatchPolicy=community.Watch;}
@@ -134,6 +141,7 @@ public sealed partial class LocalTerrainExplorer
         foreach(var group in livingOrdered)
         {
             if(group.Residents==null||group.Situation.DistanceToPlayerM>2400+group.Situation.Camp.SettlementRadiusM)continue;
+            if(group.CityAdmissionBlocked)continue;
             if(!group.Grounded&&group.Situation.Phase!=HumanCampPhase.Travelling)
             {
                 if(TryLivingCampGround(group,out var anchor)){group.Anchor=anchor;group.Grounded=true;}
@@ -192,6 +200,7 @@ public sealed partial class LocalTerrainExplorer
     double HumanDistance(V a,V b)=>HumanLocalLife.Angle(a,b)*sourceWorld.Recipe.RadiusKm*1000*HorizontalScale;
     V LivingPosition(LivingGroup group,V point)
     {
+        if(group.Situation.Band.People>600&&group.Situation.Camp.LocalAnchor.Length>.5)return point;
         // Terrain validation translates the complete camp and its household
         // layout together; it never pulls the ground toward a candidate site.
         if(!group.Grounded||group.Situation.Phase==HumanCampPhase.Travelling)return point;
@@ -205,6 +214,17 @@ public sealed partial class LocalTerrainExplorer
         {
             long id=situation.Band.Id;present.Add(id);
             if(!livingGroups.TryGetValue(id,out var group))livingGroups[id]=group=new LivingGroup{Situation=situation,Anchor=situation.Camp.Position};
+            if(packet.CityCapacityFailures.TryGetValue(id,out var capacityFailure))
+            {
+                group.CityAdmissionBlocked=true;group.CityAdmissionFailure=capacityFailure;group.GroundRejectReason=capacityFailure;group.Grounded=false;group.Activities=null;
+                Debug.LogError("City cannot be admitted: "+situation.Band.Name+": "+capacityFailure);continue;
+            }
+            if(packet.CityRecommendations.TryGetValue(id,out var recommendation))
+            {
+                if(group.CampLoaded||LivingState.Camps.Any(c=>c.Site==situation.Camp.Id))throw new InvalidOperationException("An established city's deterministic public centre changed.");
+                group.Situation=situation;group.Anchor=recommendation.Anchor;group.CityRecommendedAnchor=recommendation.Anchor;group.CityRecommendedLayout=recommendation.Layout;group.Grounded=false;group.UrbanPageReady=false;group.Activities=null;group.SiteSurvey=null;group.SiteSurveyRadius=200;group.GroundRejectReason="validating prepared component public centre";livingQueryAt=0;
+                Debug.Log("City prepared public centre: "+situation.Band.Name+" frontages="+recommendation.Layout.Parcels.Length+" metadataOffset="+recommendation.Layout.CentreOffset.Length.ToString("0.0")+"m.");continue;
+            }
             if(packet.RejectedCityAnchors.TryGetValue(id,out var rejected)&&group.Grounded&&HumanDistance(group.Anchor,rejected.Anchor)<.01)
             {
                 // A dry public square is not sufficient city admission. Keep
@@ -270,7 +290,7 @@ public sealed partial class LocalTerrainExplorer
     {
         var memory=LivingState.Camps.FirstOrDefault(c=>c.Site==group.Situation.Camp.Id);
         if(memory!=null){anchor=memory.Position;group.GroundRejectReason="accepted saved site";return true;}
-        anchor=default;var at=group.Situation.Camp.Position;TerrainHandoff.Coordinates(frame,at,out double cx,out double cz);
+        anchor=default;bool recommended=group.CityRecommendedAnchor.HasValue;var at=group.CityRecommendedAnchor??group.Situation.Camp.Position;TerrainHandoff.Coordinates(frame,at,out double cx,out double cz);
         if(group.SiteSurvey==null||group.SiteSurvey.ProjectionFrame!=frame){group.GroundRejectReason="awaiting current-chart solid survey";return false;}
         if(group.FarmCandidate.HasValue)
         {
@@ -284,18 +304,18 @@ public sealed partial class LocalTerrainExplorer
         // Stable expanding search, resumed across frames. Dry, modest slopes
         // and room for the household ring are required before a camp appears.
         long searchStarted=System.Diagnostics.Stopwatch.GetTimestamp();
-        for(int step=0;step<16&&(step==0||ElapsedHumanMs(searchStarted)<.35);step++)
+        for(int step=0;step<(recommended?1:16)&&(step==0||ElapsedHumanMs(searchStarted)<.35);step++)
         {
-            int attempt=group.PlacementAttempt++;double bearing=attempt*2.399963229728653;
+            int attempt=recommended?0:group.PlacementAttempt++;double bearing=attempt*2.399963229728653;
             // Town candidates follow their actual square's scale so nearby
             // clearings are sampled. Farms retain their wider field-scale stride.
             double stride=group.Situation.Band.People>600?Math.Max(7,Math.Min(16,group.SiteSurvey.FootprintRadius*.5)):NpcNeedsFarmAccess(group)?Math.Max(16,Math.Min(28,Math.Sqrt(group.FarmOutline?.Area??1600)*.5)):7;
             double range=attempt==0?0:Math.Sqrt(attempt)*stride;
             if(range+group.SiteSurvey.FootprintRadius+10>group.SiteSurvey.Radius)
-            {group.GroundRejectReason=group.SiteSurveyRadius<1200?"expanding solid survey":"solid survey search radius exhausted";if(group.SiteSurveyRadius<1200){group.SiteSurveyRadius=Math.Min(1200,group.SiteSurveyRadius*2);group.SiteSurvey=null;}group.PlacementAttempt--;return false;}
+            {group.GroundRejectReason=group.SiteSurveyRadius<1200?"expanding solid survey":"solid survey search radius exhausted";if(group.SiteSurveyRadius<1200){group.SiteSurveyRadius=Math.Min(1200,group.SiteSurveyRadius*2);group.SiteSurvey=null;}if(!recommended)group.PlacementAttempt--;return false;}
             double x=cx+Math.Sin(bearing)*range,z=cz+Math.Cos(bearing)*range;var position=frame.Position(x,z);
             if(!LivingSiteClear(group,x,z)){group.GroundRejectedSolid++;group.GroundRejectReason="solid overlaps surveyed occupied footprint";continue;}
-            double center=VisibleGround(x,z,double.NaN);if(double.IsNaN(center)){group.GroundMissingTerrain++;group.GroundRejectReason="candidate terrain not resident";group.PlacementAttempt--;return false;}
+            double center=VisibleGround(x,z,double.NaN);if(double.IsNaN(center)){group.GroundMissingTerrain++;group.GroundRejectReason="candidate terrain not resident";if(!recommended)group.PlacementAttempt--;return false;}
             var sample=walkingPatch.Geometry(position);
             if(LivingSiteWet(sample)){group.GroundRejectedWater++;group.GroundRejectReason="candidate intersects actual water footprint";continue;}
             double spread=0;bool suitable=true;
@@ -332,7 +352,10 @@ public sealed partial class LocalTerrainExplorer
                 if(!BeginNpcFarmAccess(group,position))continue;
                 return false;
             }
-            anchor=position;group.GroundRejectReason="accepted occupied footprint";return true;
+            anchor=position;group.GroundRejectReason="accepted occupied footprint";
+            if(recommended)
+            {group.Situation.Camp.StreetLayout=group.CityRecommendedLayout;group.Situation.Camp.LocalAnchor=position;group.Situation.Camp.SettlementRadiusM=group.CityRecommendedLayout.Radius(group.Situation.Band.HouseholdSlotCount);group.CityRecommendedAnchor=null;group.CityRecommendedLayout=null;}
+            return true;
         }
         // No unsafe fallback after a fixed attempt count. The next frame
         // continues searching rather than placing houses under water/on cliffs.
