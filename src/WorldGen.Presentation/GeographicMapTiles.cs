@@ -36,7 +36,7 @@ namespace WorldGen.Presentation
     // jobs; no work queue continuing across the planet after the map is closed.
     public sealed class GeographicMapTiles : IDisposable
     {
-        const int Version=5,Magic=0x57474d54,MemoryLimit=160;
+        const int Version=6,Magic=0x57474d54,MemoryLimit=160;
         public const long DiskBudgetBytes=32L*1024*1024;
         readonly World world;readonly Task<LocalTerrain> terrainTask;readonly string directory,root;
         readonly Func<GeographicMapKey,CancellationToken,GeographicMapTile>? tileBuilder;
@@ -158,7 +158,10 @@ namespace WorldGen.Presentation
             {
                 token.ThrowIfCancellationRequested();double u=key.West+(x-1d)*step/n*key.Width,v=key.North+(y-1d)*step/n*key.Height;
                 var p=TerrainMapViewport.FromDegrees(Math.Max(-89.999999,Math.Min(89.999999,90-v*180)),u*360-180);
-                var s=cursor.Sample(p,footprint,fineChannels:false);terrain.FillMapMaterials(p,ref s,materialScratch);
+                // Material identity must not change with the geometry LOD.
+                // A fixed broad footprint retains landscape provinces without
+                // resolving metre-scale riverbanks or individual ground detail.
+                var s=cursor.Sample(p,2048,fineChannels:false);terrain.FillMapMaterials(p,ref s,materialScratch);
                 double cover=D.Clamp(s.Cover.Coverage/.45),forest=D.Clamp(s.Forest.Coverage*TreeFlora.Stand(s.Forest,p,terrain.SourceSeed,radius)*.8);
                 var color=s.Ground.SoilColor*(1-cover)+s.Cover.Color*(cover*.9);color=color*(1-forest)+s.Forest.Color*forest;
                 int at=(y*colorSide+x)*4;colors[at]=(byte)(255*D.Clamp(color.X));colors[at+1]=(byte)(255*D.Clamp(color.Y));colors[at+2]=(byte)(255*D.Clamp(color.Z));colors[at+3]=255;

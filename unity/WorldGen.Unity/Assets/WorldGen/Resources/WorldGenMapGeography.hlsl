@@ -44,14 +44,19 @@
                 int slot=page.x;float2 address=mapAddress(location),uv=mapUV(address,slot);float4 rect=_MapRects[slot];
                 data=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv,slot,0);
                 satellite=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapColors,sampler_MapColors,uv,slot,0).rgb;
-                float dx=(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv+float2(1.0/67,0),slot,0).r-SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv-float2(1.0/67,0),slot,0).r)*16384;
-                float dy=(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv+float2(0,1.0/67),slot,0).r-SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv-float2(0,1.0/67),slot,0).r)*16384;
+                float spacing=max(1,_MapInfo[slot].y);
+                float dx=(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv+float2(1.0/67,0),slot,0).r-SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv-float2(1.0/67,0),slot,0).r)*16384/(2*spacing);
+                float dy=(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv+float2(0,1.0/67),slot,0).r-SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv-float2(0,1.0/67),slot,0).r)*16384/(2*spacing);
                 float blend=mapEdgeWeight(slot,address);
                 if(page.y>=0&&blend<1)
                 {
                     float2 parentUV=mapUV(address,page.y);
                     data=lerp(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV,page.y,0),data,blend);
                     satellite=lerp(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapColors,sampler_MapColors,parentUV,page.y,0).rgb,satellite,blend);
+                    float parentSpacing=max(1,_MapInfo[page.y].y);
+                    float parentDx=(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV+float2(1.0/67,0),page.y,0).r-SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV-float2(1.0/67,0),page.y,0).r)*16384/(2*parentSpacing);
+                    float parentDy=(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV+float2(0,1.0/67),page.y,0).r-SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV-float2(0,1.0/67),page.y,0).r)*16384/(2*parentSpacing);
+                    dx=lerp(parentDx,dx,blend);dy=lerp(parentDy,dy,blend);
                 }
                 if(_MapDetailStyle<.5&&_MapDetailWater<.5)
                 {
@@ -60,8 +65,8 @@
                     float south=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv+float2(0,pixel.y),slot,0).g;
                     coast=max(abs(step(0,data.g)-step(0,east)),abs(step(0,data.g)-step(0,south)));
                 }
-                float spacing=max(1,_MapInfo[slot].y);float latitude=location.y*1.570796327;
-                float3 normal=normalize(float3(-dx/(2*spacing*max(.1,cos(latitude))),dy/(2*spacing),1));
+                float latitude=location.y*1.570796327;
+                float3 normal=normalize(float3(-dx/max(.1,cos(latitude)),dy,1));
                 shade=.55+.45*saturate(dot(normal,normalize(float3(-.5,.7,1))));return true;
             }
 #endif
