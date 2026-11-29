@@ -23,6 +23,21 @@ static class RiverJunctionPreparationTests
         var demanded=new Dictionary<int,RiverscapeSpan[]>();
         foreach(int source in sources.Reverse())demanded[source]=local.RiverReach(source);
         var fields=typeof(RiverscapeSpan).GetFields(BindingFlags.Public|BindingFlags.Instance);
+        string Digest(RiverscapeSpan[] spans)
+        {
+            using var bytes=new MemoryStream();using var writer=new BinaryWriter(bytes);
+            foreach(var span in spans)foreach(var field in fields)
+            {
+                var value=field.GetValue(span);
+                if(value is V v){writer.Write(v.X);writer.Write(v.Y);writer.Write(v.Z);}
+                else if(value is double d)writer.Write(d);
+                else if(value is int i)writer.Write(i);
+                else if(value is bool b)writer.Write(b);
+                else if(value is RiverFlowPrimitive primitive)writer.Write((byte)primitive);
+                else throw new Exception("Unhashed river field: "+field.Name);
+            }
+            writer.Flush();return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes.ToArray()));
+        }
         void SameSpans(RiverscapeSpan[] a,RiverscapeSpan[] b,string why)
         {Check(a.Length==b.Length&&a.Select((span,i)=>fields.All(f=>Equal(f.GetValue(span)!,f.GetValue(b[i])!))).All(x=>x),why);}
         foreach(int source in sources)
@@ -48,7 +63,7 @@ static class RiverJunctionPreparationTests
         Check(follower.RiverControlsComplete&&SameDatums(datums,follower.ExportRiverDatums()),"Reverse component payload application reproduces every eager datum bit");
         Check(StateHash.Compute(world)==hash,"Eager, deferred, background and follower preparation leave world and history unchanged");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
-        File.WriteAllText(output,JsonSerializer.Serialize(new{Version=LocalTerrain.Version,Components=reference.RiverComponentCount,Sources=sources,Checks=checks,BackgroundSteps=steps,LargestStepMs=largestStepMs,Scope="Exact eager/deferred/resolver datum and public span comparison; step budget yields between node fits, not a hard per-fit duration or native FPS claim"},new JsonSerializerOptions{WriteIndented=true}));
+        File.WriteAllText(output,JsonSerializer.Serialize(new{Version=LocalTerrain.Version,Components=reference.RiverComponentCount,Sources=sources,ReachDigests=expected.ToDictionary(p=>p.Key,p=>Digest(p.Value)),Checks=checks,BackgroundSteps=steps,LargestStepMs=largestStepMs,Scope="Exact eager/deferred/resolver datum and public span comparison; step budget yields between node fits, not a hard per-fit duration or native FPS claim"},new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine("PASS "+checks.Count+" hybrid river controls across "+sources.Length+" representative catchments");
     }
     static bool Equal(object a,object b)

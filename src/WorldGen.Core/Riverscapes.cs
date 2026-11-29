@@ -526,10 +526,15 @@ namespace WorldGen.Core
                     h=Math.Min(h,bare.Sample((p+side*((half+2)/(radius*scale))).Unit,true).Height);
                     return Math.Min(h,bare.Sample((p-side*((half+2)/(radius*scale))).Unit,true).Height)-.15;
                 }
+                // Adjacent sections share a bank station. One previous result
+                // suffices; reuse it only when all seven inputs match exactly.
+                (double,double,double,double,double,double,double) previousBank=default;double previousCeiling=0;
                 for(int i=0;i<result.Length;i++)
                 {
-                    var s=result[i];ceilings[i]=Math.Min(ceilings[i],BankCeiling(s.A,s.SideA,s.WidthA));
-                    ceilings[i+1]=Math.Min(ceilings[i+1],BankCeiling(s.B,s.SideB,s.WidthB));
+                    var s=result[i];var startBank=(s.A.X,s.A.Y,s.A.Z,s.SideA.X,s.SideA.Y,s.SideA.Z,s.WidthA);
+                    ceilings[i]=Math.Min(ceilings[i],i>0&&startBank==previousBank?previousCeiling:BankCeiling(s.A,s.SideA,s.WidthA));
+                    previousCeiling=BankCeiling(s.B,s.SideB,s.WidthB);previousBank=(s.B.X,s.B.Y,s.B.Z,s.SideB.X,s.SideB.Y,s.SideB.Z,s.WidthB);
+                    ceilings[i+1]=Math.Min(ceilings[i+1],previousCeiling);
                     foreach(double t in new[]{.25,.5,.75})
                     {
                         double middle=BankCeiling((s.A*(1-t)+s.B*t).Unit,(s.SideA*(1-t)+s.SideB*t).Unit,s.WidthA*(1-t)+s.WidthB*t);
