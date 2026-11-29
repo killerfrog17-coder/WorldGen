@@ -3,12 +3,15 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
 using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
+    static Task<string> RecordingHash(string path)=>Task.Run(()=>
+    {using(var stream=File.OpenRead(path))using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant();});
     AudioClip[] thunderClips=Array.Empty<AudioClip>();
     readonly List<AudioClip> weatherRecordings=new List<AudioClip>();
     AudioSource rainAudio;AudioClip rainClip;RainSynth rainSynth;bool rainPaused;
@@ -54,7 +57,7 @@ public sealed partial class LocalTerrainExplorer
         {
             string filename="thunder-"+index.ToString("D2")+".wav",path=Path.Combine(root,filename);
             if(!screened.TryGetValue(filename,out string expectedHash)||!File.Exists(path))continue;
-            string actualHash;using(var stream=File.OpenRead(path))using(var sha=SHA256.Create())actualHash=BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
+            var hashing=RecordingHash(path);while(!hashing.IsCompleted)yield return null;string actualHash=hashing.GetAwaiter().GetResult();
             if(actualHash!=expectedHash){Debug.LogWarning("Changed thunder recording skipped: "+filename);continue;}
             var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri,AudioType.WAV);weatherSoundRequest=request;
             ((DownloadHandlerAudioClip)request.downloadHandler).streamAudio=false;yield return request.SendWebRequest();

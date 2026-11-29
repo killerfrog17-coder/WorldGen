@@ -56,7 +56,7 @@ public sealed partial class LocalTerrainExplorer
             {
                 string name=groups[group]+"-"+i.ToString("D2")+".wav",path=Path.Combine(root,name);
                 if(!hashes.TryGetValue(name,out string expected)||!File.Exists(path))continue;
-                string actual;using(var stream=File.OpenRead(path))using(var sha=SHA256.Create())actual=BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant();if(actual!=expected)continue;
+                var hashing=RecordingHash(path);while(!hashing.IsCompleted)yield return null;string actual=hashing.GetAwaiter().GetResult();if(actual!=expected)continue;
                 var request=stepRequest=UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri,AudioType.WAV);yield return request.SendWebRequest();
                 if(request.result==UnityWebRequest.Result.Success){var clip=DownloadHandlerAudioClip.GetContent(request);if(clip!=null&&clip.length>=.12&&clip.length<=1.2){clip.name=name;clips.Add(clip);stepClips.Add(clip);}else if(clip!=null)Destroy(clip);}
                 request.Dispose();stepRequest=null;

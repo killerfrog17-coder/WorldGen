@@ -68,7 +68,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void UpdateCamp()
     {
-        if(Ready&&!campAudioStarted){campAudioStarted=true;campAudioLoading=StartCoroutine(LoadCampRecordings());}
+        if(Ready&&!campAudioStarted&&Camp.Objects.Any(c=>c.Burning&&(c.Position-Position).Length*frame.RadiusM<32)){campAudioStarted=true;campAudioLoading=StartCoroutine(LoadCampRecordings());}
         if(Ready&&!paused&&!mapOpen&&!CommandChatStopped&&!ecologyOpen&&!DeathVisible)Camp.SimulatedSeconds+=LocalSceneDelta*86400/(PlayerRules.Settings.RealMinutesPerDay*60);
         UpdateCopperWorkshops();UpdateDeadfalls();UpdateCampPlacement();UpdateBlueprintPlacement();UpdateBlueprintWork();UpdateCampSleep();if(!Ready||Time.unscaledTimeAsDouble<campUpdateAt)return;campUpdateAt=Time.unscaledTimeAsDouble+.2;
         RefreshFrameStructure();

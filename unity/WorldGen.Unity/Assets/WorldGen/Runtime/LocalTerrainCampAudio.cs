@@ -23,7 +23,7 @@ public sealed partial class LocalTerrainExplorer
         {
             var fields=line.Split('\t');if(fields.Length!=2||Path.GetFileName(fields[0])!=fields[0]||!fields[0].EndsWith(".wav",StringComparison.OrdinalIgnoreCase))continue;
             string path=Path.Combine(root,fields[0]);if(!File.Exists(path))continue;
-            string hash;using(var stream=File.OpenRead(path))using(var sha=SHA256.Create())hash=BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
+            var hashing=RecordingHash(path);while(!hashing.IsCompleted)yield return null;string hash=hashing.GetAwaiter().GetResult();
             if(hash!=fields[1]){Debug.LogWarning("Changed campfire recording skipped: "+fields[0]);continue;}
             var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri,AudioType.WAV);campAudioRequest=request;
             ((DownloadHandlerAudioClip)request.downloadHandler).streamAudio=false;yield return request.SendWebRequest();
