@@ -55,7 +55,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     string entryInitialization="";
     public bool Ready=>terrain!=null;
     bool initialCoverageRequired,initialViewReady,initialPriorPaused;
-    int initialViewMask=1<<30;double initialCoverageCheckAt;
+    int initialViewMask=1<<30;
     readonly Dictionary<TerrainTileKey,int> initialCoverageResidents=new Dictionary<TerrainTileKey,int>();
     public bool InitialViewReady=>(!initialCoverageRequired||initialViewReady)&&!caveRestorePending;
     public void RequireInitialCoverage()
@@ -84,8 +84,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     {
         if(InitialViewReady)return;
         if(view!=null&&view.cullingMask!=0){initialViewMask=view.cullingMask;view.cullingMask=0;}
-        double now=Time.realtimeSinceStartupAsDouble;
-        if(now<initialCoverageCheckAt||error.Length>0)return;initialCoverageCheckAt=now+.1;
+        if(error.Length>0)return;
         if(!HasInitialViewCoverage())return;
         initialViewReady=true;paused=initialPriorPaused;
         sortedBackdropRevision=-1;

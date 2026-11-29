@@ -21,13 +21,16 @@ public sealed partial class LocalTerrainExplorer
     public PlayableSkyFrame SkyFrame {get;private set;}
     void InitializeSky()
     {
+        var initialization=WorldGenPerformance.TraceEnabled?System.Diagnostics.Stopwatch.StartNew():null;
         // URP falls back to another directional light when the selected sun
         // reaches zero intensity. Preserve/restore these lights, not the night.
         foreach(var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
             if(light!=localSun&&light.enabled&&light.type==LightType.Directional){suspendedSkyLights.Add(light);light.enabled=false;}
         var shader=Resources.Load<Shader>("WorldGenSky");if(shader==null||!shader.isSupported)throw new InvalidOperationException("Playable sky shader unavailable.");
         skyConfig=playState?.Settings.Sky??CelestialSettings.Preset("No moons");skyMaterial=new Material(shader);RefreshStarAtlas();
+        double atlasMs=initialization?.Elapsed.TotalMilliseconds??0;
         view.gameObject.AddComponent<Skybox>().material=skyMaterial;view.clearFlags=CameraClearFlags.Skybox;InitializeWeather();
+        if(initialization!=null)Debug.Log("ENTRY sky initialization stars="+atlasMs.ToString("F1")+" weather="+(initialization.Elapsed.TotalMilliseconds-atlasMs).ToString("F1")+"ms");
     }
     void RefreshStarAtlas()
     {
