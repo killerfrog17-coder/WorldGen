@@ -75,7 +75,7 @@ public sealed partial class LocalTerrainExplorer
         // underneath the physical exploration scene in ordinary play.
         var backdropCamera=Camera.main;
         if(backdropCamera!=null){File.WriteAllText(Path.Combine(output,"world-camera-control.txt"),"Disabled bootstrap camera before exploration, matching production ExploreTerrain: "+backdropCamera.name+"; previous enabled="+backdropCamera.enabled+"; mask="+backdropCamera.cullingMask);backdropCamera.enabled=false;}
-        var owner=new GameObject("Living human actual-terrain fixture").AddComponent<LocalTerrainExplorer>();owner.viewDistance=performance?6000:1800;
+        var owner=new GameObject("Living human actual-terrain fixture").AddComponent<LocalTerrainExplorer>();owner.viewDistance=performance?6000:context=="medieval"?2400:1800;
         owner.Initialize(setup,chosen.Position,()=>{},world,play,worker:producer);
         owner.npcModel??=new NpcModelClient();owner.npcModel.Config.Enabled=false;
         double deadline=Time.realtimeSinceStartupAsDouble+180;
