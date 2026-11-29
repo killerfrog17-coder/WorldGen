@@ -38,6 +38,11 @@ static class UrbanProjectionTests
         {var p=StreetCoordinates(new V(x,0,z));return new CityStreetGround(p.X*.03+p.Z*.02,p.Z>=420&&p.Z<=560?2:-1000);}
         var riverside=CityStreetLayout.Prepare(42,site.Id,River);
         check(riverside.Roads.All(r=>Enumerable.Range(0,17).All(i=>{double z=StreetCoordinates(riverside.CentreOffset+r.A+(r.B-r.A)*(i/16d)).Z;return z<420||z>560;})),"No-water sentinels cannot dilute a wet control and invent a road across a real river barrier.");
+        CityStreetGround Terraces(double x,double z)
+        {var p=StreetCoordinates(new V(x,0,z));double a=Math.Max(0,Math.Abs(p.Z)-80),level=Math.Floor(a/120);return new CityStreetGround(level*18+Math.Min(18,(a-level*120)*.45));}
+        var terraces=CityStreetLayout.Prepare(42,site.Id,Terraces,occupiedFootprint:p=>BuildingFootprint.Rectangle(8,10));
+        check(terraces.Roads.Any(r=>r.Kind==CityStreetKind.PedestrianPath&&r.WidthM==1.6)&&terraces.Roads.Any(r=>r.Kind==CityStreetKind.Road&&r.WidthM>=3.7),"Canonical steeper connections become narrow pedestrian paths while ordinary roads retain their own grade and width.");
+        check(terraces.Parcels.All(p=>{var at=p.Offset+terraces.CentreOffset;double h=Terraces(at.X,at.Z).ElevationM,a=p.Heading*Math.PI/180;return Enumerable.Range(-1,3).All(x=>Enumerable.Range(-1,3).All(z=>{var q=at+new V(x*4*Math.Cos(a)+z*5*Math.Sin(a),0,z*5*Math.Cos(a)-x*4*Math.Sin(a));return Math.Abs(Terraces(q.X,q.Z).ElevationM-h)<=1.8;}));}),"Pedestrian connections retain the actual house nine-point1.8m footing admission on terraces and risers.");
         CityStreetGround Islands(double x,double z)
         {double distance=Math.Sqrt(x*x+z*z);return new CityStreetGround(100,distance>120&&distance<220?2:-1000);}
         var envelope=BuildingFootprint.Rectangle(8,10);

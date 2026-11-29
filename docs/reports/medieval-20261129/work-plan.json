@@ -1,7 +1,7 @@
 {
-  "phase": "Native blockers under active repair; no medieval-ready claim. Weather build remains selected A.",
+  "phase": "B FULL3090887b + ScriptsOnlydc877b6e built; native town-v6 running. Armour accepted. Final clothing/metalworking integration pending.",
   "baseline": "Weather selected A FULL4c3ad554+ScriptsOnly927dc3be; never overwrite selected A",
-  "candidate": "B FULL3090887b + ScriptsOnlyd593e009, successful build; NOT selected. A weather remains protected.",
+  "candidate": "B FULL3090887b + ScriptsOnlydc877b6e; source pushed, NOT selected. A weather remains selected/protected.",
   "acceptance": [
     "Real current89regional town >600 people; matching stable near/far houses, bounded nearby actors, visible native street/skyline/interior",
     "Independent fitted clothes/hood/boots and carried gear; native front/side/walking inspection",
@@ -28,12 +28,11 @@
   },
   "fixture": "artifacts/medieval-20261129/world-89-v6/regional58.world: fresh v6 history on reused static planet, 200000 years, 89 techniques; not realism calibration or old-save conversion.",
   "next": [
-    "Inspect actual town-v2 street/skyline/interior and door/ground/ownership/save results; repair actual failures.",
-    "Complete fitted hood, physically consistent fabric scale, true cloak-over-tunic slot; focused native review.",
-    "Rerun finite metallurgy native integration with bounded terrain survey.",
-    "Finish additional playable medieval content in priority order; do not claim all listed techniques have full loops.",
-    "Representative performance comparison only after scene validity; broad trends only after content is satisfactory.",
-    "One final concise screenshot PDF; select tested playable build and verify normal shortcut."
+    "Read town-v6 actual component-capacity/terrain/publication receipts; inspect street/skyline/interior before any town claim.",
+    "Run working-v6 with realwoodfuel/ignition assertions, finite actualalloy/iron loops and normalbinarysave coldread.",
+    "Run clothes-v5 actual2body rendered views/bootcuff checks; noacceptance fromnumericcountalone.",
+    "Only after validtown/clothes/metals: representativeperformance, remaininghighestvaluemedievalcontent, then requestedbroadtrend audit.",
+    "Finalcuratedevidence, oneconcisePDF (script prepared, notgenerated/opened), testedshortcutselection."
   ],
   "limits_pending": [
     "Regional aggregate politics implemented; current native map/capital presentation still pending. Borders remain coarse regional ownership, not continuous river boundaries.",
@@ -97,6 +96,22 @@
       "source": "FULL3090887b + ScriptsOnlycea3c86e",
       "progress": "Canonical dry-site search succeeded after15wet/1steep candidates; actual rendered slope admitted. Real tongs/crushed tin/lining/cover/finite charge transfer passed.",
       "finding": "Fixture supplied fired gear without Dried state, normal blowing correctly refused. Fixture now explicitly supplies dry prepared gear and asserts actual installation; no readiness checks bypassed."
+    },
+    "town-v4": {
+      "status": "Stopped known-failed review; no pass",
+      "finding": "Actual group exhausted332 plaza candidates at1200m before any street preparation. Fixed oversized public-square ring, missing WaterMask gate and overlywide64m search stride."
+    },
+    "town-v5": {
+      "status": "Stopped failed capacity review; no pass",
+      "finding": "Actual plaza admission now succeeds. Metadata square often lies in a tiny disconnected street component; connected frontage0-39 of1277 required. New code ranks components and revalidates recommended centre, uses stable8x10m occupied-house envelope instead of entiregardenparcel, preserves metadata-rooted world addresses/reload."
+    },
+    "working-v4": {
+      "exit": 1,
+      "finding": "Real relocation exposed UpdatePlayerSurvival sampling stale indexed walking patch before its existing Ground refresh. Production order fixed; no added terrain query."
+    },
+    "working-v5": {
+      "exit": 1,
+      "finding": "Drysite, actual dry installedgear and realcharge transfer pass; actual charcoal ignition still fails. Fixture now uses proven natural WoodCrafting.Branch source and asserts owned15kg livefuel + actual charcoal ignition before air work. Next native run required."
     }
   },
   "active_ownership": {
@@ -108,7 +123,7 @@
   "v2_core_checks": {
     "compile": "pass, knownVegetationBenchmarkSites nullable warning",
     "joined_housing": 41,
-    "urban_street_projection": 35,
+    "urban_street_projection": 39,
     "regional_politics": 17,
     "regional_food_production": 26,
     "forager_mechanisms": 53
@@ -180,5 +195,19 @@
   "armor_core": {
     "result": "build success; existing item-use-only PASS94",
     "native": "pending dedicated actual player/NPC combat route; no unchanged full animal suite needed"
+  },
+  "clothes_v4": {
+    "source": "FULL3090887b + ScriptsOnly07a9ea92",
+    "exit": 0,
+    "functional_checks": 213,
+    "art": "Inspected; hood and packfit muchcleaner. Remaining patches are bootcuffs through trousers, and tunic through cloakshoulders. V5 fixes targeted layerclearance and adds second nativebody/provenance; not yet reviewed."
+  },
+  "armour_native": {
+    "case": "armour-v2",
+    "source": "FULL3090887b + ScriptsOnly07a9ea92",
+    "exit": 0,
+    "checks": 15,
+    "receipt": "evidence/armour",
+    "result": "Actual player/NPC health, bleeding, wornstockwear, broken/removedmail and crown/openhead contacts pass. Nounchangedanimalsuite."
   }
 }

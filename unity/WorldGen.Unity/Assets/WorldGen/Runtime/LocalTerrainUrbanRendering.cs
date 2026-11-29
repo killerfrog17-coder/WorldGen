@@ -16,7 +16,7 @@ public sealed partial class LocalTerrainExplorer
     sealed class UrbanCandidate
     {public UrbanSource Source;public int Slot;public V Offset;public double Distance;}
     sealed class UrbanRoadCandidate
-    {public UrbanSource Source;public int Id;public V A,B;public double Width,Distance;}
+    {public UrbanSource Source;public int Id;public V A,B;public double Width,Distance;public CityStreetKind Kind;}
     sealed class UrbanRoadPiece
     {public long Band;public int Id;public V[] Points;public double[] Elevations;public Vector3[] DrawPoints;public bool Admitted;}
     sealed class UrbanLot
@@ -172,7 +172,7 @@ public sealed partial class LocalTerrainExplorer
                 {
                     var a=road.A+(road.B-road.A)*(i/(double)pieces);var b=road.A+(road.B-road.A)*((i+1d)/pieces);var midpoint=(a+b)*.5;double distance=(midpoint-offset).Length;
                     if(midpoint.Length<32||distance>range)continue;
-                    roads.Add(new UrbanRoadCandidate{Source=source,Id=road.SourceId*32+i,A=a,B=b,Width=road.WidthM,Distance=distance});
+                    roads.Add(new UrbanRoadCandidate{Source=source,Id=road.SourceId*64+i,A=a,B=b,Width=road.WidthM,Distance=distance,Kind=road.Kind});
                 }
             }
         }
@@ -227,7 +227,8 @@ public sealed partial class LocalTerrainExplorer
                 positions[j]=UrbanPoint(road.Source.Anchor,offsets[j],radius);var sample=patch.Geometry(positions[j]);heights[j]=sample.ElevationM;
                 if(sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterMaskM>=0&&sample.WaterSurfaceM>sample.ElevationM-.15){valid=false;break;}
             }
-            if(!valid||heights.Max()-heights.Min()>length*.3+road.Width*.25)continue;
+            double alongGrade=road.Kind==CityStreetKind.PedestrianPath?CityStreetLayout.PedestrianGrade:.3,crossGrade=road.Kind==CityStreetKind.PedestrianPath?CityStreetLayout.PedestrianGrade:.25;
+            if(!valid||heights.Max()-heights.Min()>length*alongGrade+road.Width*crossGrade)continue;
             packet.Roads.Add(new UrbanRoadPiece{Band=road.Source.People.Id,Id=road.Id,Points=positions,Elevations=heights,DrawPoints=new Vector3[4]});
             foreach(ulong id in UrbanClearingTrees(solids[road.Source],UrbanPoint(road.Source.Anchor,(road.A+road.B)*.5,radius),Math.Atan2(delta.X,delta.Z)*180/Math.PI,radius,BuildingFootprint.Rectangle(road.Width,length)))packet.Clearings.Add(id);
             if(work.ElapsedMilliseconds>=4){Thread.Sleep(2);work.Restart();}

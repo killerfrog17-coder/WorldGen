@@ -26,7 +26,7 @@ public sealed partial class LocalTerrainExplorer
         {
             var item=kind==PossessionKind.Branch?WoodCrafting.Branch(new ScatterInstance{Id=89443,Kind=ScatterKind.Branch,Position=Position,WidthM=2,HeightM=.06}):PortableTechnology.Item(kind)!=null?PortableTechnology.Create(kind,Position):HumanEquipment.Item(kind,89443,"later-review",Position);
             item.Id="later-review-"+Guid.NewGuid().ToString("N");item.NaturalId=0;double fraction=mass/item.MassKg;Foraging.Resize(item,mass);if(item.Copper!=null)item.Copper.CopperKg*=fraction;item.LaterMetal?.Scale(fraction);
-            Inventory.Items.Add(item);SetCraftWorkArea(item,Inventory.Items.Count%8);return item;
+            Inventory.Items.Add(item);SetCraftWorkArea(item,Inventory.Items.Count%8);RefreshInventoryNearby(true);return item;
         }
         IEnumerator Work(string label)
         {

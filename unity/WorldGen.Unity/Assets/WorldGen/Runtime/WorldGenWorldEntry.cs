@@ -48,7 +48,7 @@ public sealed partial class WorldGenRuntime
                 if(diagnostic){TerrainQueryTiming.Clear();TerrainQueryTiming.Enabled=true;}
                 var patch=terrain.Patch(point,32/session.Settings.HorizontalScale);var sample=patch.Geometry(point);
                 if(diagnostic){TerrainQueryTiming.Enabled=false;Debug.Log("ENTRY probe "+attempt+" geometry="+((timing.ElapsedTicks-probe)*1000d/System.Diagnostics.Stopwatch.Frequency).ToString("F1")+"ms underwater="+sample.Underwater+" phases="+string.Join(",",Enumerable.Range(0,9).Select(i=>TerrainQueryTiming.Milliseconds(i).ToString("F1"))));}
-                if(sample.Underwater||sample.ElevationM<=sample.WaterSurfaceM+.15)continue;
+                if(sample.Underwater||sample.WaterMaskM>=0&&sample.ElevationM<=sample.WaterSurfaceM+.15)continue;
                 var frame=new LocalTerrainFrame(point,terrain.RadiusM,sample.ElevationM,session.Settings.HorizontalScale);
                 if(Math.Abs(patch.Geometry(frame.Position(2,0)).ElevationM-sample.ElevationM)>.9||Math.Abs(patch.Geometry(frame.Position(0,2)).ElevationM-sample.ElevationM)>.9)continue;
                 dry=true;break;
