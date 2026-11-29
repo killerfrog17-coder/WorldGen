@@ -6,6 +6,20 @@ namespace WorldGen.Presentation
     // Transient map tiles on the authenticated terrain-worker connection; never save data.
     public static class TerrainMapWire
     {
+        public static void WriteGeographicTile(BinaryWriter w,GeographicMapTile tile)
+        {
+            w.Write(tile.Key.Level);w.Write(tile.Key.X);w.Write(tile.Key.Y);w.Write(tile.SpacingM);w.Write(tile.Seconds);
+            foreach(float field in tile.Fields)w.Write(field);w.Write(tile.Colors);w.Write(tile.Rivers.Length);foreach(float river in tile.Rivers)w.Write(river);
+        }
+        public static GeographicMapTile ReadGeographicTile(BinaryReader r,GeographicMapKey expected)
+        {
+            var key=new GeographicMapKey(r.ReadInt32(),r.ReadInt32(),r.ReadInt32());if(!key.Equals(expected))throw new InvalidDataException("Wrong geographic tile address.");
+            int length=GeographicMapTile.Side*GeographicMapTile.Side*4;
+            var tile=new GeographicMapTile{Key=key,SpacingM=r.ReadDouble(),Seconds=r.ReadDouble(),Fields=new float[length]};
+            for(int i=0;i<length;i++)tile.Fields[i]=r.ReadSingle();tile.Colors=r.ReadBytes(length);if(tile.Colors.Length!=length)throw new EndOfStreamException();
+            int count=r.ReadInt32();if(count<0||count>5120||count%5!=0)throw new InvalidDataException("Invalid geographic river payload.");
+            tile.Rivers=new float[count];for(int i=0;i<count;i++)tile.Rivers[i]=r.ReadSingle();return tile;
+        }
         public static void WriteRequest(BinaryWriter w,int revision,TerrainMapViewport view,Layer layer,int width)
         {w.Write(revision);w.Write((int)layer);w.Write(width);WriteView(w,view);w.Flush();}
         public static TerrainMapViewport ReadRequest(BinaryReader r,out int revision,out Layer layer,out int width)

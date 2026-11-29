@@ -23,7 +23,8 @@ public sealed partial class WorldGenRuntime
     void EnsureGeographicMapService()
     {
         if(geographicWorld==world&&geographicScale==localTerrainScale)return;
-            DisposeSharedMapTiles();geographicWorld=world;geographicScale=localTerrainScale;geographicTiles=new GeographicMapTiles(world,localTerrainTask,localTerrainScale,string.IsNullOrWhiteSpace(Argument("--worldgen-map-cache",""))?null:Argument("--worldgen-map-cache",""));
+            DisposeSharedMapTiles();geographicWorld=world;geographicScale=localTerrainScale;var producer=terrainMeshProcess;
+            geographicTiles=new GeographicMapTiles(world,localTerrainTask,localTerrainScale,string.IsNullOrWhiteSpace(Argument("--worldgen-map-cache",""))?null:Argument("--worldgen-map-cache",""),producer==null?null:(Func<GeographicMapKey,System.Threading.CancellationToken,GeographicMapTile>)producer.GeographicTile);
             int side=GeographicMapTile.Side;
             geographicFields=new Texture2DArray(side,side,MapGpuSlots,TextureFormat.RGBAHalf,false,true){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
             geographicColors=new Texture2DArray(side,side,MapGpuSlots,TextureFormat.RGBA32,false,true){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
@@ -92,8 +93,8 @@ public sealed partial class WorldGenRuntime
             if(k.Y<k.Rows-1&&!geographicSlots.ContainsKey(new GeographicMapKey(k.Level,k.X,k.Y+1)))edges|=8;
             geographicInfo[slot]=new Vector4(slot,available.TryGetValue(k,out var tile)?(float)tile.SpacingM:geographicInfo[slot].y,edges,0);
         }
-        geographicLookup.Build(geographicSlots,centerLongitude-half,centerLongitude+half,south,north,target);
-        geographicPages.LoadRawTextureData(geographicLookup.Pixels);geographicPages.Apply(false,false);
+        if(geographicLookup.Build(geographicSlots,centerLongitude-half,centerLongitude+half,south,north,target))
+        {geographicPages.LoadRawTextureData(geographicLookup.Pixels);geographicPages.Apply(false,false);}
         int count=display.Count(t=>geographicSlots.ContainsKey(t.Key));
         geographicVisible=count;UpdateSharedMapStyle();
         if(!geographicWanted.All(available.ContainsKey))geographicTiles.Request(geographicWanted);

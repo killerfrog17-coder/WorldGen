@@ -31,9 +31,14 @@ namespace WorldGen.Core
         sealed class ForagerGeometryIndex
         {
             public readonly double[] CampBoundsKm;
-            public readonly int[] VillageHomeSlots;
+            public readonly int[] VillageHomeSlots,FanOffsets,FanEdges;
             public ForagerGeometryIndex(World world,ForagerState f)
             {
+                var surface=world.Surface;FanOffsets=new int[surface.Cells.Length+1];
+                foreach(var edge in surface.Edges){FanOffsets[edge.A+1]++;FanOffsets[edge.B+1]++;}
+                for(int i=1;i<FanOffsets.Length;i++)FanOffsets[i]+=FanOffsets[i-1];
+                FanEdges=new int[FanOffsets[FanOffsets.Length-1]];var cursor=(int[])FanOffsets.Clone();
+                for(int i=0;i<surface.Edges.Length;i++){var edge=surface.Edges[i];FanEdges[cursor[edge.A]++]=i;FanEdges[cursor[edge.B]++]=i;}
                 CampBoundsKm=new double[f.Districts.Length];VillageHomeSlots=new int[f.Districts.Length];
                 foreach(var d in f.Districts)foreach(int cell in d.Cells)
                 {
@@ -43,6 +48,12 @@ namespace WorldGen.Core
                     // Mobile camps still use their existing whole-cell home range.
                     double mobileRadius=Math.Min(ground.DistanceM.Length>0?ground.DistanceM.Min()/1000d*.35:5,Math.Max(1,Math.Sqrt(ground.AreaM2/1e6/Math.PI)*.7));
                     CampBoundsKm[d.Id]=Math.Max(CampBoundsKm[d.Id],world.Recipe.RadiusKm*ForagerSpatialAngle(d.Center,ground.Position)+mobileRadius+8.05);
+                    for(int i=FanOffsets[cell];i<FanOffsets[cell+1];i++)
+                    {
+                        var edge=surface.Edges[FanEdges[i]];
+                        double reach=Math.Max(ForagerSpatialAngle(d.Center,surface.Corners[edge.TriangleA]),ForagerSpatialAngle(d.Center,surface.Corners[edge.TriangleB]));
+                        CampBoundsKm[d.Id]=Math.Max(CampBoundsKm[d.Id],world.Recipe.RadiusKm*reach+8.05);
+                    }
                 }
             }
         }
@@ -85,19 +96,35 @@ namespace WorldGen.Core
             return Math.Max(0,Math.Min(600,Boundary(ordinal+1)-Boundary(ordinal)));
         }
         static int SettledHomeCapacity(double radiusKm)=>Math.Max(1,(int)Math.Floor(radiusKm*radiusKm/9)+1);
+        static SmallIsland SettledHomeIsland(World world,int cell)
+        {
+            var islands=world.Hydrology.OceanConnected[cell]?SubcellGeography.Find(world,cell):null;
+            return islands==null?null:world.Subcells.Islands.Skip(islands.FirstIsland).Take(islands.IslandCount).OrderByDescending(x=>x.AreaM2).ThenBy(x=>x.Id).First();
+        }
         static (V center,double radius) SettledHomeGround(World world,int cell)
         {
             var ground=world.Surface.Cells[cell];double clearance=ground.DistanceM.Length>0?ground.DistanceM.Min()/1000d*.35:5;
             double radius=Math.Min(clearance,Math.Max(1,Math.Sqrt(ground.AreaM2/1e6/Math.PI)*.7));V center=ground.Position;
             // An island district occupies real saved islands, not its ocean cell centre.
-            var islands=world.Hydrology.OceanConnected[cell]?SubcellGeography.Find(world,cell):null;
-            if(islands!=null)
+            var island=SettledHomeIsland(world,cell);
+            if(island!=null)
             {
-                var island=world.Subcells.Islands.Skip(islands.FirstIsland).Take(islands.IslandCount).OrderByDescending(x=>x.AreaM2).ThenBy(x=>x.Id).First();
                 center=island.Center;
                 radius=Math.Min(radius,island.Outline.Min(p=>ForagerSpatialAngle(center,p))*world.Recipe.RadiusKm*.6);
             }
             return(center,radius);
+        }
+        static double SettledFanArea(V center,V a,V b)
+        {
+            double ax=a.X-center.X,ay=a.Y-center.Y,az=a.Z-center.Z,bx=b.X-center.X,by=b.Y-center.Y,bz=b.Z-center.Z;
+            double x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx;
+            return Math.Sqrt(x*x+y*y+z*z);
+        }
+        (V a,V b) SettledFan(ForagerGeometryIndex geometry,int cell,V[] outline,int index)
+        {
+            if(outline!=null)return(outline[index],outline[(index+1)%outline.Length]);
+            var edge=World.Surface.Edges[geometry.FanEdges[geometry.FanOffsets[cell]+index]];
+            return(World.Surface.Corners[edge.TriangleA],World.Surface.Corners[edge.TriangleB]);
         }
         public static V SettledHomeOffset(int seed,int cohort,int cell,int slot)
         {
@@ -150,34 +177,57 @@ namespace WorldGen.Core
         IEnumerable<(V position,int cell,int ordinal)> SettledHomes(ForagerState f,ForagerCohort c,int count)
         {
             var d=f.Districts[c.District];var cells=World.Surface.Cells;int seed=World.Recipe.Seed;
-            var candidates=new (int cell,V center,double radius,int capacity,double weight,int start,int stride)[d.Cells.Length];
+            var geometry=ForagerGeometry.GetValue(f.Districts,_=>new ForagerGeometryIndex(World,f));
+            var candidates=new (int cell,V center,V[] outline,int capacity,double weight,double area)[d.Cells.Length];
             var queue=new SortedSet<(double time,int index,int slot)>();
-            int Gcd(int a,int b){while(b!=0){int remainder=a%b;a=b;b=remainder;}return a;}
+            var used=new int[d.Cells.Length];var buckets=new Dictionary<(int x,int y,int z),List<V>>();
+            double radiusKm=World.Recipe.RadiusKm,minChord=2*Math.Sin(3/(2*radiusKm)),minimumSquared=minChord*minChord;
+            (int x,int y,int z) Bucket(V p)=>((int)Math.Floor(p.X*radiusKm/3),(int)Math.Floor(p.Y*radiusKm/3),(int)Math.Floor(p.Z*radiusKm/3));
             double Delay(int cell,int slot,double weight)=>-Math.Log(Math.Max(1e-12,Rng.Value(seed,"settled-home-arrival",unchecked(c.Id*104729+cell*193+slot*7919))))/weight;
             for(int i=0;i<d.Cells.Length;i++)
             {
-                int at=d.Cells[i],key=unchecked(c.Id*104729+at);var ground=cells[at];var home=SettledHomeGround(World,at);var h=World.Ecology.Habitat[at];
-                int capacity=SettledHomeCapacity(home.radius),start=(int)(Rng.Value(seed,"settled-home-first-slot",key)*capacity);
-                int stride=1+(int)(Rng.Value(seed,"settled-home-slot-stride",key)*Math.Max(1,capacity-1));while(Gcd(stride,capacity)!=1)stride++;
+                int at=d.Cells[i];var ground=cells[at];var home=SettledHomeGround(World,at);var h=World.Ecology.Habitat[at];
+                int capacity=SettledHomeCapacity(home.radius);var outline=SettledHomeIsland(World,at)?.Outline;
+                int fans=outline?.Length??geometry.FanOffsets[at+1]-geometry.FanOffsets[at];double fanArea=0;
+                for(int fan=0;fan<fans;fan++){var triangle=SettledFan(geometry,at,outline,fan);fanArea+=SettledFanArea(home.center,triangle.a,triangle.b);}
+                if(fanArea<=0)throw new InvalidOperationException("Permanent home cell has no usable polygon: "+at);
                 double water=D.Clamp(h.AridityMilli/1000d+HistoricalRiverAccess(at)*8+(ground.Neighbors.Any(n=>World.Hydrology.OceanConnected[n])?.2:0));
                 double suitable=(.15+.85*D.Clamp(h.ProductivityGCM2Year/800d))*(.25+.75*water)*(.3+.7*D.Clamp((h.GrowingDays+30)/270d))/(1+h.ReliefM/900d);
                 if(h.Biome==Biome.Ice)suitable*=.03;
                 double area=World.Hydrology.OceanConnected[at]?(SubcellGeography.Find(World,at)?.LargestIslandAreaM2??ground.AreaM2):ground.AreaM2*(1-World.Hydrology.LakeCoverageFraction[at]);
                 double weight=Math.Max(1e-6,area/1e6*suitable);
-                candidates[i]=(at,home.center,home.radius,capacity,weight,start,stride);queue.Add((Delay(at,0,weight),i,0));
+                candidates[i]=(at,home.center,outline,capacity,weight,fanArea);queue.Add((Delay(at,0,weight),i,0));
             }
             // A seeded weighted arrival sequence visits suitable land by area,
             // independent of numeric cell order, date, or the requested count.
-            // Permuting the full separated lattice spreads even sparse villages
-            // across their cell instead of filling a tiny central spiral first.
-            for(int ordinal=0;ordinal<count&&queue.Count>0;ordinal++)
+            // Sample the whole rendered cell polygon, including its boundary
+            // neighbourhood. A cohort-local bucket also separates homes across
+            // cell borders; there are no permanent empty discs between cells.
+            for(int ordinal=0;ordinal<count;ordinal++)
             {
-                var next=queue.Min;queue.Remove(next);var at=candidates[next.index];
-                int slot=(int)((at.start+(long)next.slot*at.stride)%at.capacity);
-                var offset=SettledHomeOffset(seed,c.Id,at.cell,slot);
-                if(at.capacity==1)offset=new V(at.radius*.5,0,0);
-                yield return(ForagerOffset(at.center,offset.Length,Math.Atan2(offset.Z,offset.X)),at.cell,ordinal);
-                if(next.slot+1<at.capacity)queue.Add((next.time+Delay(at.cell,next.slot+1,at.weight),next.index,next.slot+1));
+                bool placed=false;
+                // Conservative capacities leave ample room. Exhaustion is an
+                // explicit failure, never a tighter-spacing or lost-people fallback.
+                for(int attempt=0;attempt<256&&queue.Count>0;attempt++)
+                {
+                    var next=queue.Min;queue.Remove(next);var at=candidates[next.index];
+                    var rng=new Rng(seed,"settled-home-polygon",unchecked(c.Id*104729+at.cell*193+next.slot*7919));
+                    double choice=rng.Unit()*at.area;int fans=at.outline?.Length??geometry.FanOffsets[at.cell+1]-geometry.FanOffsets[at.cell];
+                    (V a,V b) triangle=default;
+                    for(int fan=0;fan<fans;fan++){triangle=SettledFan(geometry,at.cell,at.outline,fan);choice-=SettledFanArea(at.center,triangle.a,triangle.b);if(choice<=0)break;}
+                    double u=Math.Sqrt(rng.Unit()),v=rng.Unit();V point=(at.center*(1-u)+triangle.a*(u*(1-v))+triangle.b*(u*v)).Unit;
+                    var bucket=Bucket(point);bool clear=true;
+                    for(int x=-1;x<=1&&clear;x++)for(int y=-1;y<=1&&clear;y++)for(int z=-1;z<=1&&clear;z++)
+                        if(buckets.TryGetValue((bucket.x+x,bucket.y+y,bucket.z+z),out var neighbours))foreach(var other in neighbours)
+                        {double dx=point.X-other.X,dy=point.Y-other.Y,dz=point.Z-other.Z;if(dx*dx+dy*dy+dz*dz<minimumSquared){clear=false;break;}}
+                    if(clear)
+                    {
+                        if(!buckets.TryGetValue(bucket,out var homes))buckets[bucket]=homes=new List<V>();homes.Add(point);used[next.index]++;placed=true;
+                    }
+                    if(used[next.index]<at.capacity)queue.Add((next.time+Delay(at.cell,next.slot+1,at.weight),next.index,next.slot+1));
+                    if(placed){yield return(point,at.cell,ordinal);break;}
+                }
+                if(!placed)throw new InvalidOperationException("Unable to place separated permanent homes for cohort "+c.Id+" at ordinal "+ordinal+" after 256 candidates.");
             }
         }
         // Observer projection of permanent homes, not saved per-band history.

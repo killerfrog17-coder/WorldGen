@@ -10,7 +10,7 @@ namespace WorldGen.Presentation
         public const int Side=64;
         public readonly byte[] Pixels=new byte[Side*Side*4];
         public int Level,Width,Height,Columns,Rows,X,Y;
-        public void Build(IReadOnlyDictionary<GeographicMapKey,int> slots,double west,double east,double south,double north,int target)
+        public bool Build(IReadOnlyDictionary<GeographicMapKey,int> slots,double west,double east,double south,double north,int target)
         {
             Level=Math.Min(18,target+2);
             while(true)
@@ -22,15 +22,18 @@ namespace WorldGen.Presentation
                 Height=Math.Max(1,Math.Min(Rows-1,(int)Math.Floor((90-Math.Max(-90,south))/180*Rows))-Y+1);
                 if(Level==0||Width<=Side&&Height<=Side)break;Level--;
             }
-            Array.Clear(Pixels,0,Pixels.Length);
+            bool changed=false;
             for(int y=0;y<Height;y++)for(int x=0;x<Width;x++)
             {
                 var key=new GeographicMapKey(Level,((X+x)%Columns+Columns)%Columns,Y+y);int slot=-1;
                 while(!slots.TryGetValue(key,out slot)){if(key.Level==0){slot=-1;break;}key=key.Parent;}
                 int parent=-1;
                 while(key.Level>0){key=key.Parent;if(slots.TryGetValue(key,out parent))break;parent=-1;}
-                int at=(y*Side+x)*4;Pixels[at]=(byte)(slot+1);Pixels[at+1]=(byte)(parent+1);Pixels[at+3]=255;
+                int at=(y*Side+x)*4;byte selected=(byte)(slot+1),fallback=(byte)(parent+1);
+                changed|=Pixels[at]!=selected||Pixels[at+1]!=fallback||Pixels[at+3]!=255;
+                Pixels[at]=selected;Pixels[at+1]=fallback;Pixels[at+3]=255;
             }
+            return changed;
         }
     }
 }

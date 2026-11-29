@@ -12,7 +12,8 @@ public sealed partial class WorldGenRuntime
     IEnumerator CheckSurfaceReview(string output,string hash)
     {
         Application.logMessageReceived+=(message,trace,kind)=>{if(kind==LogType.Error||kind==LogType.Exception){File.WriteAllText(Path.Combine(output,"failure.txt"),message+"\n"+trace);Application.Quit(1);}};
-        var options=TerrainVideoOptions.Current;options.ViewDistanceM=30000;options.Quality=2;options.Effort=1;options.FullDetailTiles=1.5;TerrainVideoOptions.Revision++;
+        bool quick=Environment.GetCommandLineArgs().Contains("--worldgen-surface-quick");
+        var options=TerrainVideoOptions.Current;options.ViewDistanceM=quick?6000:30000;options.Quality=2;options.Effort=1;options.FullDetailTiles=1.5;TerrainVideoOptions.Revision++;
         play.Settings.HorizontalScale=.1;
         int mountain=Enumerable.Range(0,world.ElevationM.Length).Where(i=>world.ElevationM[i]>500&&world.ElevationM[i]<3000).OrderByDescending(i=>world.Ecology.Habitat[i].ReliefM).First();
         int plain=Enumerable.Range(0,world.ElevationM.Length).Where(i=>world.ElevationM[i]>50&&world.ElevationM[i]<800).OrderBy(i=>world.Ecology.Habitat[i].ReliefM).First();
@@ -20,7 +21,7 @@ public sealed partial class WorldGenRuntime
         while((terrainExplorer==null||!terrainExplorer.Ready)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         var e=terrainExplorer;if(e==null||!e.Ready)throw new Exception("Surface explorer unavailable");
         var report=new List<string>();var probes=new List<string>{"originX,originY,originZ,eastM,northM,height"};
-        foreach(var site in new[]{("mountain",mountain),("plain",plain)})
+        foreach(var site in new[]{("mountain",mountain),("plain",plain)}.Take(quick?1:2))
         {
             e.Teleport(world.Surface.Cells[site.Item2].Position);e.TestView(3,20,8);
             PlayCommands.Execute(play,0,"/weather clear",weather:e.WeatherControl);

@@ -20,15 +20,35 @@ static class SettlementProjectionTests
             double x=a.Y*b.Z-a.Z*b.Y,y=a.Z*b.X-a.X*b.Z,z=a.X*b.Y-a.Y*b.X;
             return w.Recipe.RadiusKm*Math.Atan2(Math.Sqrt(x*x+y*y+z*z),a.X*b.X+a.Y*b.Y+a.Z*b.Z);
         }
-        var locator=new CellLocator(w.Surface.Cells);
-        Check(all.All(m=>locator.Nearest(m.Site!.Position)==m.Cell&&f.CellDistrict[m.Cell]==byId[m.Site.Cohort].District),"Actual village homes remain inside their recorded geographic cell and district");
+        double Triple(V a,V b,V c)=>a.X*(b.Y*c.Z-b.Z*c.Y)+a.Y*(b.Z*c.X-b.X*c.Z)+a.Z*(b.X*c.Y-b.Y*c.X);
+        bool Inside(V p,V a,V b,V c)
+        {
+            double determinant=Triple(a,b,c);if(Math.Abs(determinant)<1e-20)return false;
+            return Triple(p,b,c)/determinant>=-1e-5&&Triple(a,p,c)/determinant>=-1e-5&&Triple(a,b,p)/determinant>=-1e-5;
+        }
+        var fans=all.Select(m=>m.Cell).Distinct().ToDictionary(cell=>cell,_=>new List<Edge>());
+        foreach(var edge in w.Surface.Edges){if(fans.TryGetValue(edge.A,out var a))a.Add(edge);if(fans.TryGetValue(edge.B,out var b))b.Add(edge);}
+        bool OwnPolygon(SettlementMarker mark)
+        {
+            var p=mark.Site!.Position;
+            if(w.Hydrology.OceanConnected[mark.Cell])
+            {
+                var group=SubcellGeography.Find(w,mark.Cell);if(group==null)return false;
+                var island=w.Subcells.Islands.Skip(group.FirstIsland).Take(group.IslandCount).OrderByDescending(x=>x.AreaM2).ThenBy(x=>x.Id).First();
+                return Enumerable.Range(0,island.Outline.Length).Any(i=>Inside(p,island.Center,island.Outline[i],island.Outline[(i+1)%island.Outline.Length]));
+            }
+            return fans[mark.Cell].Any(edge=>Inside(p,w.Surface.Cells[mark.Cell].Position,w.Surface.Corners[edge.TriangleA],w.Surface.Corners[edge.TriangleB]));
+        }
+        Check(all.All(m=>OwnPolygon(m)&&f.CellDistrict[m.Cell]==byId[m.Site!.Cohort].District),"Actual village homes remain inside their recorded cell polygon or saved island and district");
         var spread=all.Where(m=>!w.Hydrology.OceanConnected[m.Cell]&&w.Surface.Cells[m.Cell].DistanceM.Length>0&&w.Surface.Cells[m.Cell].DistanceM.Min()>30000).ToArray();
         Check(spread.Length==0||spread.Count(m=>DistanceKm(m.Site!.Position,w.Surface.Cells[m.Cell].Position)>w.Surface.Cells[m.Cell].DistanceM.Min()/1000d*.35*.25)>spread.Length*.65,"Sparse villages occupy their cell area rather than a universal central cluster");
-        Check(all.GroupBy(m=>m.Cell).All(group=>
+        Check(spread.Length==0||spread.Count(m=>DistanceKm(m.Site!.Position,w.Surface.Cells[m.Cell].Position)>w.Surface.Cells[m.Cell].DistanceM.Min()/1000d*.35)>spread.Length*.2,"Village distribution reaches beyond former central discs into the full cell polygons");
+        Check(all.GroupBy(m=>m.Site!.Cohort).All(group=>
         {
             var homes=group.Select(m=>m.Site!.Position).ToArray();
-            return homes.Select((p,i)=>homes.Take(i).All(q=>DistanceKm(p,q)>=2.99)).All(x=>x);
-        }),"Distinct villages in one cell retain at least three world kilometres of separation");
+            var nearby=new CellLocator(homes.Select((p,i)=>new Cell{Id=i,Position=p}).ToArray());double chord=2*Math.Sin(4/(2d*w.Recipe.RadiusKm));
+            return homes.Select((p,i)=>nearby.Within(p,chord*chord).All(j=>j==i||DistanceKm(p,homes[j])>=2.99)).All(x=>x);
+        }),"Distinct villages in each cohort retain three world kilometres of separation across cell borders");
         foreach(var group in all.GroupBy(m=>m.Site!.Cohort))
         {
             var c=byId[group.Key];int count=engine.ForagerBandCount(s,c);

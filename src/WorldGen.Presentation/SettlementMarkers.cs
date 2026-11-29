@@ -6,7 +6,7 @@ namespace WorldGen.Presentation
     public enum SettlementMarkerMode { Off, CapitalsOnly, All, CitiesOnly, LargeCitiesOnly }
     public sealed class SettlementMarker
     {
-        public int Id,Cell;public string Name="";public long Population;public bool Capital,City,Large;
+        public int Id,Cell;public string Name="",Label="";public long Population;public bool Capital,City,Large;
         public bool Prominent;public Prehistory.SettlementSite? Site;
     }
     public static class SettlementMarkers
@@ -23,7 +23,7 @@ namespace WorldGen.Presentation
             if(Prehistory.Foraging(s))
             {
                 if(engine==null)return result;
-                var sites=engine.ForagerSettlementSites(s).Where(t=>t.Population>0).Select((t,i)=>new SettlementMarker{Id=i,Cell=t.Cell,Name=t.Name,Population=t.Population,Site=t,City=t.Population>=300}).ToArray();
+                var sites=engine.ForagerSettlementSites(s).Where(t=>t.Population>0).Select((t,i)=>new SettlementMarker{Id=i,Cell=t.Cell,Name=t.Name,Label=t.Name.Substring(t.Name.IndexOf('·')+1).Trim(),Population=t.Population,Site=t,City=t.Population>=300}).ToArray();
                 var districts=s.Foragers.Cohorts.ToDictionary(c=>c.Id,c=>c.District);
                 var main=sites.GroupBy(t=>districts[t.Site!.Cohort]).Select(g=>g.OrderByDescending(t=>t.Population).ThenBy(t=>t.Site!.Band).First()).OrderByDescending(t=>t.Population).ToArray();
                 foreach(var mark in main)mark.Prominent=true;

@@ -213,8 +213,8 @@ public sealed partial class WorldGenRuntime
                 GUI.color=t.Capital||chosen?new Color(1,.84f,.39f,opacity):new Color(.95f,.95f,.91f,opacity);GUI.DrawTexture(new Rect(p.x-radius,p.y-radius,2*radius,2*radius),settlementDot);
                 if(interactive&&t.Site!=null&&GUI.Button(new Rect(p.x-6,p.y-6,12,12),new GUIContent("",t.Name+" · "+t.Population.ToString("N0")+" people"),GUIStyle.none))SelectMapSettlement(t);
                 bool names=chosen||(VisibleProjection==Projection.Map?mapZoom<(t.Capital?.32f:.16f):globeDistance<(t.Capital?1.9f:1.55f));if(!names)continue;
-                float width=style.CalcSize(new GUIContent(t.Name)).x+8;var label=new Rect(p.x-width/2,p.y+radius+2,width,18);if(!ReserveLabel(label,chosen))continue;
-                GUI.color=new Color(1,1,1,opacity);style.normal.textColor=Color.white;GUI.Label(new Rect(label.x+1,label.y+1,label.width,label.height),t.Name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(label,t.Name,style);
+                string name=t.Label.Length>0?t.Label:t.Name;float width=style.CalcSize(new GUIContent(name)).x+8;var label=new Rect(p.x-width/2,p.y+radius+2,width,18);if(!ReserveLabel(label,chosen))continue;
+                GUI.color=new Color(1,1,1,opacity);style.normal.textColor=Color.white;GUI.Label(new Rect(label.x+1,label.y+1,label.width,label.height),name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(label,name,style);
             }
         }
         GUI.color=Color.white;

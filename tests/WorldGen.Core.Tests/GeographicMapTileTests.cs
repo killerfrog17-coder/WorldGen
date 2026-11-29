@@ -47,6 +47,12 @@ static class GeographicMapTileTests
         using var first=new GeographicMapTiles(w,terrain,directory);var cold=Finish(first);
         Check(cold.All(t=>t.Fields.All(float.IsFinite)&&t.Colors.Length==GeographicMapTile.Side*GeographicMapTile.Side*4),"Canonical geographic tiles produce finite height/water and colour grids");
         Check(cold.All(t=>t.Fields.Where((_,i)=>i%4==3).All(v=>v==1)),"Regional tiles use actual local height/water sampling rather than macro source previews");
+        using(var stream=new MemoryStream())
+        {
+            using(var writer=new BinaryWriter(stream,System.Text.Encoding.UTF8,true))TerrainMapWire.WriteGeographicTile(writer,cold[0]);stream.Position=0;
+            using var reader=new BinaryReader(stream);var transported=TerrainMapWire.ReadGeographicTile(reader,cold[0].Key);
+            Check(transported.Fields.SequenceEqual(cold[0].Fields)&&transported.Colors.SequenceEqual(cold[0].Colors)&&transported.Rivers.SequenceEqual(cold[0].Rivers),"Terrain worker transport retains exact cached map fields, colours and river geometry");
+        }
         int n=GeographicMapTile.Intervals,side=GeographicMapTile.Side;
         Check(Enumerable.Range(1,n+1).All(y=>Math.Abs(cold[0].Fields[(y*side+n+1)*4]-cold[1].Fields[(y*side+1)*4])<1e-6),"Neighbouring tiles agree at their shared geographic edge");
         using var second=new GeographicMapTiles(w,terrain,directory);var warm=Finish(second);
