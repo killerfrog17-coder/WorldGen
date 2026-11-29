@@ -90,7 +90,7 @@ public sealed partial class LocalTerrainExplorer
             return true;
         },site.LocalAnchor.Length>.5?(Func<V,bool>)(offset=>HumanLocalLife.Angle(UrbanPoint(origin,offset,radius),anchor)*radius<.01):null);
         var selected=UrbanPoint(origin,layout.CentreOffset,radius);layout=layout.WithGeographicFrame(origin,selected,radius);
-        Debug.Log("City regional terrain prepared: "+people.Name+" region="+people.District+" slots="+layout.Parcels.Length+" roads="+layout.Roads.Count(r=>r.Kind==CityStreetKind.Road)+" paths="+layout.Roads.Count(r=>r.Kind==CityStreetKind.PedestrianPath)+" probes="+layout.TerrainProbeCount+" patchSetupMs="+setupMs.ToString("0.0")+" wallMs="+timer.Elapsed.TotalMilliseconds.ToString("0.0")+" metadataOffsetM="+layout.CentreOffset.Length.ToString("0.0")+".");
+        UnityEngine.Debug.Log("City regional terrain prepared: "+people.Name+" region="+people.District+" slots="+layout.Parcels.Length+" roads="+layout.Roads.Count(r=>r.Kind==CityStreetKind.Road)+" paths="+layout.Roads.Count(r=>r.Kind==CityStreetKind.PedestrianPath)+" probes="+layout.TerrainProbeCount+" patchSetupMs="+setupMs.ToString("0.0")+" wallMs="+timer.Elapsed.TotalMilliseconds.ToString("0.0")+" metadataOffsetM="+layout.CentreOffset.Length.ToString("0.0")+".");
         lock(cityStreetLayouts)
         {
             cityStreetLayouts[site.Id]=new StreetCache{Origin=origin,Anchor=selected,Layout=layout,Used=Stopwatch.GetTimestamp()};
