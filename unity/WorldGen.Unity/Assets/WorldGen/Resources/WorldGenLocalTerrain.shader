@@ -89,7 +89,7 @@ Shader "WorldGen/LocalTerrain"
             float4 _WorldGenExcavationRegion;
             float4x4 _WorldGenExcavationWorldToLocal;
             struct A { float4 positionOS:POSITION;float3 normalOS:NORMAL;float4 color:COLOR;float4 weights:TEXCOORD1;float4 groundB:TEXCOORD2;float2 morph:TEXCOORD0;float edgeIndex:TEXCOORD3;float4 rocks:TEXCOORD4;float2 rocksB:TEXCOORD5; };
-            struct O { float4 positionCS:SV_POSITION;float3 normal:TEXCOORD0;float3 position:TEXCOORD1;float4 color:COLOR;float4 weights:TEXCOORD2;float4 groundB:TEXCOORD3;float4 rocks:TEXCOORD4;float2 rocksB:TEXCOORD5;float2 coverageUV:TEXCOORD6; };
+            struct O { float4 positionCS:SV_POSITION;float3 normal:TEXCOORD0;float3 position:TEXCOORD1;float4 color:COLOR;float4 weights:TEXCOORD2;float4 groundB:TEXCOORD3;float4 rocks:TEXCOORD4;float2 rocksB:TEXCOORD5;float3 coverageUV:TEXCOORD6; };
             // Boundary vertices carry the coarse edge's interpolated normal.
             // Normalizing here would bend that interpolation a second time.
             O vert(A a)
@@ -108,9 +108,12 @@ Shader "WorldGen/LocalTerrain"
                 // morph, including topology union vertices at refined banks.
                 if(a.edgeIndex>0&&a.edgeIndex<=_ResidentEdgeCount)a.positionOS.y=_ResidentEdgeHeights.Load(int3((int)a.edgeIndex-1,0,0));
                 o.position=TransformObjectToWorld(a.positionOS.xyz);
-                if(_Water<.5&&a.color.a>=0)o.position.y+=WorldGenGroundSnowOffset(o.position,TransformObjectToWorldNormal(a.normalOS));
+                float snowOffset=0;
+                if(_Water<.5&&a.color.a>=0)snowOffset=WorldGenGroundSnowOffset(o.position,TransformObjectToWorldNormal(a.normalOS));
+                o.position.y+=snowOffset;
                 o.positionCS=TransformWorldToHClip(o.position);
-                o.normal=TransformObjectToWorldNormal(a.normalOS,false);o.color=a.color;o.weights=a.weights;o.groundB=a.groundB;o.rocks=a.rocks;o.rocksB=a.rocksB;o.coverageUV=a.positionOS.xz/max(.001,_CoverageTileSize);return o;
+                o.normal=TransformObjectToWorldNormal(a.normalOS,false);o.color=a.color;o.weights=a.weights;o.groundB=a.groundB;o.rocks=a.rocks;o.rocksB=a.rocksB;o.coverageUV=float3(a.positionOS.xz/max(.001,_CoverageTileSize),snowOffset);
+                return o;
             }
             float GroundContribution(O i,float4 weights,float4 groundB,int layer)
             {
@@ -143,7 +146,7 @@ Shader "WorldGen/LocalTerrain"
                 float dither=WorldGenDither(i.positionCS.xy);
                 if(_CoverageEnabled>.5&&!TerrainTest(TD_COVERAGE))
                 {
-                    float2 uv=clamp(i.coverageUV,0,.99999994);int node=0;
+                    float2 uv=clamp(i.coverageUV.xy,0,.99999994);int node=0;
                     [loop] for(int depth=0;depth<24;depth++)
                     {
                         uv*=2;int2 quadrant=(int2)uv;

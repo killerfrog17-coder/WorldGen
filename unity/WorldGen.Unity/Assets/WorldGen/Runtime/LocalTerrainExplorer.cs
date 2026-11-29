@@ -509,7 +509,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     bool HasMatchingTerrainJob(TerrainTileKey key)
     {if(GroundPublicationPending&&groundPublication.Key.Equals(key))return true;foreach(var job in jobs)if(WorkMatchesCurrent(job)&&job.Key.Equals(key))return true;return false;}
     void UpdateCamera(){if(landscapeReviewCamera.HasValue){view.transform.localPosition=landscapeReviewCamera.Value;view.transform.localRotation=landscapeReviewRotation;return;}if(deathPresented){UpdateDeathCamera();return;}if(humanPlayer!=null){UpdateHumanCamera();return;}view.transform.localPosition=new Vector3((float)(motion.X-originX),(float)motion.Y,(float)(motion.Z-originZ));view.transform.localRotation=Quaternion.Euler(pitch,heading,0);}
-    int residentRevision,nearMemoFrame=-1,nearMemoRevision,nearMemoCount;double nearMemoX,nearMemoZ;bool nearMemoPending;
+    int residentRevision,nearMemoFrame=-1,nearMemoRevision,nearMemoCount;double nearMemoX,nearMemoZ,nearMemoRadius;bool nearMemoPending;
     Dictionary<TerrainTileKey,int> nearMemoWanted;
     bool NearTerrainPendingFresh()
     {
@@ -521,9 +521,11 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     {
         if(WorldGenPerformance.Original)return NearTerrainPendingFresh();
         // This predicate is asked by several schedulers per frame. Uploads,
-        // restores, plan/chart replacement and movement invalidate immediately.
-        if(nearMemoFrame==Time.frameCount&&nearMemoRevision==residentRevision&&nearMemoCount==tiles.Count&&ReferenceEquals(nearMemoWanted,wanted)&&nearMemoX==motion.X&&nearMemoZ==motion.Z)return nearMemoPending;
-        nearMemoFrame=Time.frameCount;nearMemoRevision=residentRevision;nearMemoCount=tiles.Count;nearMemoWanted=wanted;nearMemoX=motion.X;nearMemoZ=motion.Z;
+        // restores, plan/chart replacement, movement and the entry-to-gameplay
+        // radius change invalidate immediately, including within the same frame.
+        double radius=detailBaseline?0:(InitialViewReady?detailOptions.FullRadius(HorizontalScale):InitialEntryRadius);
+        if(nearMemoFrame==Time.frameCount&&nearMemoRevision==residentRevision&&nearMemoCount==tiles.Count&&ReferenceEquals(nearMemoWanted,wanted)&&nearMemoX==motion.X&&nearMemoZ==motion.Z&&nearMemoRadius==radius)return nearMemoPending;
+        nearMemoFrame=Time.frameCount;nearMemoRevision=residentRevision;nearMemoCount=tiles.Count;nearMemoWanted=wanted;nearMemoX=motion.X;nearMemoZ=motion.Z;nearMemoRadius=radius;
         return nearMemoPending=NearTerrainPendingFresh();
     }
     readonly List<TerrainTileKey> refreshRetiredTerrain=new List<TerrainTileKey>();

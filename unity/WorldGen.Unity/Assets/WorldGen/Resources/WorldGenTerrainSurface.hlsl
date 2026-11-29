@@ -210,7 +210,7 @@ half4 ShadeTerrainSurface(O i,float distance,float3 farColor,float3 fogColor)
     float4 forestSurface=0;float3 floorMix=0;
     if(_ForestSurfaceEnabled>.5&&!TerrainTest(TD_FOREST))
     {
-        float2 uv=i.coverageUV*(1-_ForestSurface_TexelSize.xy)+.5*_ForestSurface_TexelSize.xy;
+        float2 uv=i.coverageUV.xy*(1-_ForestSurface_TexelSize.xy)+.5*_ForestSurface_TexelSize.xy;
         forestSurface=SAMPLE_TEXTURE2D(_ForestSurface,sampler_ForestSurface,uv);
         if(textures&&_ForestFloorEnabled>.5&&detail>.001)
         {
@@ -314,7 +314,7 @@ half4 ShadeTerrainSurface(O i,float distance,float3 farColor,float3 fogColor)
     // Ecological weights/tints remain at every distance. Only their microscopic
     // material textures retire; these few weights are NOT an 850m texture stack.
     float4 flora=float4(cover,0,0,cover);
-    if(_FloraSurfaceEnabled>.5&&textures)flora=SAMPLE_TEXTURE2D(_FloraSurface,sampler_FloraSurface,i.coverageUV*(1-_FloraSurface_TexelSize.xy)+.5*_FloraSurface_TexelSize.xy);
+    if(_FloraSurfaceEnabled>.5&&textures)flora=SAMPLE_TEXTURE2D(_FloraSurface,sampler_FloraSurface,i.coverageUV.xy*(1-_FloraSurface_TexelSize.xy)+.5*_FloraSurface_TexelSize.xy);
     // These channels already describe covered area. Expanding grass/lichen by
     // 1/.45 made ordinary partial cover become fully opaque, then normalization
     // clipped the interpolated field into flat green islands with visible rims.
@@ -398,7 +398,7 @@ half4 ShadeTerrainSurface(O i,float distance,float3 farColor,float3 fogColor)
     }
     if(_MidSurfaceEnabled>.5&&textures&&!TerrainTest(TD_MID))
     {
-        float4 mid=SAMPLE_TEXTURE2D(_MidSurface,sampler_MidSurface,i.coverageUV*(1-_MidSurface_TexelSize.xy)+.5*_MidSurface_TexelSize.xy);
+        float4 mid=SAMPLE_TEXTURE2D(_MidSurface,sampler_MidSurface,i.coverageUV.xy*(1-_MidSurface_TexelSize.xy)+.5*_MidSurface_TexelSize.xy);
         float3 leaves=mid.rgb;
         #ifndef UNITY_COLORSPACE_GAMMA
         leaves=SRGBToLinear(leaves);
@@ -426,7 +426,10 @@ half4 ShadeTerrainSurface(O i,float distance,float3 farColor,float3 fogColor)
         color=lerp(color,color*.65+reflection*(.08+.65*fresnel),puddle);
         float frozen=_WorldGenSurfaceWeather.z*puddle;
         color=lerp(color,color*.80+TerrainAmbient().rgb*.45,frozen*.6);
-        float snow=i.color.a>=0?WorldGenSnowMask(i.position,normalize(i.normal)):0;
+        // A snowbank can slope inward beneath a roof at its edge. Reapplying
+        // the roof mask at the displaced fragment painted that snow as dirt.
+        // Carry the actual deposited depth from the vertex stage instead.
+        float snow=i.color.a>=0?max(WorldGenSnowMask(i.position,normalize(i.normal)),smoothstep(.005,.055,i.coverageUV.z)):0;
         [branch] if(snow>.001)
         {
             float3 snowColour=float3(.79,.85,.91);
@@ -437,9 +440,12 @@ half4 ShadeTerrainSurface(O i,float distance,float3 farColor,float3 fogColor)
             }
             // Snow is diffuse ground, not a translucent leaf. The foliage wrap
             // term over-lit horizontal snow with orange low winter sunlight.
+            float3 bankNormal=normalize(cross(ddy(i.position),ddx(i.position)));
+            if(dot(bankNormal,n)<0)bankNormal=-bankNormal;
+            float3 snowNormal=normalize(lerp(n,bankNormal,1-smoothstep(.65,.9,dot(bankNormal,n))));
             float3 snowLight=TerrainTest(TD_UNLIT)?snowColour:snowColour*(TerrainAmbient().rgb*WorldGenCanopyAmbient(canopyShade)*1.35+
-                sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation*lerp(.025,1,TerrainDaylight()));
-            if(!TerrainTest(TD_UNLIT))snowLight+=SecondaryCelestialLight(n,snowColour)+CampDiffuseLight(i.position,n,snowColour);
+                sun.color*saturate(dot(snowNormal,sun.direction))*sun.shadowAttenuation*lerp(.025,1,TerrainDaylight()));
+            if(!TerrainTest(TD_UNLIT))snowLight+=SecondaryCelestialLight(snowNormal,snowColour)+CampDiffuseLight(i.position,snowNormal,snowColour);
             color=lerp(color,snowLight,snow);
         }
     }

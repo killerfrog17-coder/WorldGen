@@ -24,7 +24,11 @@ public sealed partial class LocalTerrainExplorer
             while((!NearReady||StreamingFogDistance<96||!SnowShelterGeometryReady)&&!SnowShelterGeometryLimited&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
             Check(NearReady&&StreamingFogDistance>=96,"Shelter subject is resident beyond its32m extent plus64m normal loading-fog margin");
             Check(SnowShelterGeometryReady&&!SnowShelterGeometryLimited,"Local roof-adjacent snow geometry is ready within its work/memory caps");
-            yield return new WaitForSecondsRealtime(.25f);Capture(Path.Combine(output,name+".png"));
+            yield return new WaitForSecondsRealtime(.25f);
+            report.Add(name+" "+SnowShelterGeometryReceipt(camera.x+originX,camera.z+originZ));
+            report.Add(name+" forward "+SnowShelterGeometryReceipt(focus.x+originX,focus.z+originZ));
+            File.WriteAllLines(Path.Combine(output,"shelter-review.txt"),report);
+            Capture(Path.Combine(output,name+".png"));
         }
         try
         {

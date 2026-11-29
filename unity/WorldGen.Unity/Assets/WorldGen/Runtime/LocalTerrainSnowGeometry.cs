@@ -198,6 +198,55 @@ public sealed partial class LocalTerrainExplorer
             Destroy(record.Refined);tile.BufferBytes-=record.Bytes;SnowShelterGeometryAddedVertices-=record.Added;
         }
     }
+    public string SnowShelterGeometryReceipt(double x,double z)
+    {
+        var text=new System.Text.StringBuilder();var culture=System.Globalization.CultureInfo.InvariantCulture;
+        string F(double value)=>value.ToString("F3",culture);
+        text.Append("snowMesh point=").Append(F(x-originX)).Append(',').Append(F(z-originZ))
+            .Append(" ready=").Append(SnowShelterGeometryReady).Append(" countCPU/GPU=").Append(snowShelterCount).Append('/').Append(Shader.GetGlobalInteger("_WorldGenSnowShelterCount"))
+            .Append(" globalWindow=").Append(Shader.GetGlobalVector("_WorldGenSnowShelterWindow"));
+        var gpuFrames=Shader.GetGlobalVectorArray("_WorldGenSnowShelterFrames");var gpuMeta=Shader.GetGlobalVectorArray("_WorldGenSnowShelterMeta");
+        if(snowShelterCount>0)text.Append(" frameCPU/GPU=").Append(snowShelterFrames[0]).Append('/').Append(gpuFrames.Length>0?gpuFrames[0].ToString():"absent")
+            .Append(" metaCPU/GPU=").Append(snowShelterMeta[0]).Append('/').Append(gpuMeta.Length>0?gpuMeta[0].ToString():"absent");
+        foreach(var pair in tiles)
+        {
+            var key=pair.Key;var tile=pair.Value;
+            if(tile.Root==null||!tile.Root.activeInHierarchy||x<key.X*key.SizeM||x>(key.X+1)*key.SizeM||z<key.Z*key.SizeM||z>(key.Z+1)*key.SizeM)continue;
+            var filter=tile.Root.transform.Find("Land and seabed")?.GetComponent<MeshFilter>();if(filter==null||filter.sharedMesh==null)continue;
+            var mesh=filter.sharedMesh;snowGroundMeshes.TryGetValue(tile,out var owned);
+            text.Append(" | tile=").Append(key.X).Append(',').Append(key.Z).Append("L").Append(key.Level).Append(" grid=").Append(tile.Segments)
+                .Append(" mesh=").Append(mesh.GetEntityId().ToString()).Append(" base=").Append(tile.ResidentEdges?.Mesh?.GetEntityId().ToString()??"none")
+                .Append(" owned=").Append(owned?.Refined?.GetEntityId().ToString()??"none").Append(" actualOwned=").Append(owned?.Refined==mesh);
+            using(var read=Mesh.AcquireReadOnlyMeshData(mesh))
+            {
+                var data=read[0];var sub=data.GetSubMesh(0);var vertices=data.GetVertexData<TerrainVertex>();
+                var compact=data.indexFormat==IndexFormat.UInt16;var small=compact?data.GetIndexData<ushort>():default;var large=compact?default:data.GetIndexData<int>();
+                int Index(int at)=>(compact?small[sub.indexStart+at]:large[sub.indexStart+at])+sub.baseVertex;
+                var q=filter.transform.InverseTransformPoint(new Vector3((float)(x-originX),0,(float)(z-originZ)));
+                for(int at=0;at<sub.indexCount;at+=3)
+                {
+                    var a=vertices[Index(at)];var b=vertices[Index(at+1)];var c=vertices[Index(at+2)];
+                    float dx=b.Position.x-a.Position.x,dz=b.Position.z-a.Position.z,ex=c.Position.x-a.Position.x,ez=c.Position.z-a.Position.z,det=dx*ez-dz*ex;
+                    if(Math.Abs(det)<1e-12)continue;
+                    float u=((q.x-a.Position.x)*ez-(q.z-a.Position.z)*ex)/det,v=(dx*(q.z-a.Position.z)-dz*(q.x-a.Position.x))/det;
+                    if(u<-.0001||v<-.0001||u+v>1.0001)continue;
+                    float Predicted(TerrainVertex vertex)
+                    {
+                        int edge=(int)vertex.EdgeIndex-1;
+                        if(edge>=0&&tile.ResidentEdges!=null&&edge<tile.ResidentEdges.Heights.Length)vertex.Position.y=tile.ResidentEdges.Heights[edge];
+                        var world=filter.transform.TransformPoint(vertex.Position);var normal=filter.transform.TransformDirection(vertex.Normal).normalized;
+                        float slope=Mathf.Clamp01((normal.y-.36f)/.48f);slope=slope*slope*(3-2*slope);
+                        double exposure=SnowShelterExposure(world.x+originX,world.z+originZ,world.y);
+                        text.Append(" v[").Append(F(world.x)).Append(',').Append(F(world.y)).Append(',').Append(F(world.z)).Append(" e=").Append(exposure).Append(" id=").Append(vertex.EdgeIndex).Append(']');
+                        return world.y+(float)(SurfaceSnowDepth(world.y+frame.AltitudeM+((world.x+originX)*(world.x+originX)+(world.z+originZ)*(world.z+originZ))*.5/frame.RadiusM)*slope*exposure);
+                    }
+                    float pa=Predicted(a),pb=Predicted(b),pc=Predicted(c);
+                    text.Append(" predicted=").Append(F(pa*(1-u-v)+pb*u+pc*v)).Append(" triangle=").Append(at/3).Append(" vertices=").Append(sub.vertexCount);break;
+                }
+            }
+        }
+        return text.ToString();
+    }
     void DisposeSnowShelterGeometry()
     {
         RestoreAllSnowShelterGeometry();snowGroundDirty=false;snowGroundPendingFrame=null;SnowShelterGeometryLimited=false;

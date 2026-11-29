@@ -95,9 +95,20 @@ Shader "WorldGen/Weather"
             float underside=layers.x+layers.y*(macro.r-.5)*.16;
             float thickness=layers.y*lerp(.78,1,macro.g);
             float h=(height-underside)/max(1,thickness);if(h<=0||h>=1)return 0;
-            float2 billow=SAMPLE_TEXTURE3D_LOD(_WeatherNoise,sampler_WeatherNoise,q/6144+float3(macro.r,macro.g,macro.r-macro.g)*.22,bodyMip).rg;
-            float signal=macro.r*.78+billow.g*.32+billow.r*.10;
-            float body=pow(saturate((signal-lerp(.86,.34,weather.x))/.22),.65);
+            // The coverage macro has ~6km features. Letting it dominate a1km
+            // layer merely extrudes flat islands. Model the cloud body in3D:
+            // give the billow a height-normalized vertical coordinate, then
+            // subtract Worley's web from low-density Perlin regions (Nubis).
+            // 3500m extra phase across a layer gives a few rounded lobes rather
+            // than repeating the same horizontal cut from bottom to top. Both
+            // coordinates remain continuous across camera/field/tile changes.
+            float3 radial=normalize(p-_WeatherCenter);
+            float3 noiseUp=_WeatherEast*radial.x+_WeatherUp*radial.y+_WeatherNorth*radial.z;
+            float3 shapeQ=q+noiseUp*((height-layers.x)/max(400,layers.y)*3500);
+            float2 billow=SAMPLE_TEXTURE3D_LOD(_WeatherNoise,sampler_WeatherNoise,shapeQ/6144+float3(macro.r,macro.g,macro.r-macro.g)*.22,bodyMip).rg;
+            float perlin=macro.r*.35+billow.r*.65,web=(1-billow.g)*.28;
+            float shape=saturate((perlin-web)/max(.01,1-web));
+            float body=pow(saturate((shape-lerp(.78,.18,weather.x))/.20),.7);
             // A rain-bearing interior belongs to this same volume. It keeps a
             // storm connected without painting a uniform flat gray underside.
             body=max(body,wet*(.48+.24*macro.r));
@@ -119,7 +130,7 @@ Shader "WorldGen/Weather"
         }
         float Density(float3 p,float height,float footprint,out float4 weather,out float4 layers)
         {WeatherAt(p,weather,layers);return CloudDensity(p,height,weather,layers,true,footprint);}
-        float3 CloudLight(float3 p,float height,float density,float4 weather,float4 layers,float3 ray)
+        float3 CloudLight(float3 p,float height,float4 weather,float4 layers,float3 ray,out float3 ambient)
         {
             // Broad billow normals use the same volume without fine edge reads.
             // Fine erosion changes silhouette; it need not triple its texture
@@ -139,7 +150,6 @@ Shader "WorldGen/Weather"
                 optical=nearD*140+CloudDensity(p+_WeatherSun*520,height+sunUp*520,weather,layers,false,0)*520;
             optical*=.007;
             float direct=exp(-optical),multiple=exp(-optical*.24)*.28;
-            float powder=1-exp(-density*7);
             float phase=.55+.45*pow(saturate(dot(ray,_WeatherSun)*.5+.5),8);
             float dark=saturate(weather.x*weather.x*.15+(1-exp(-weather.z/3))*.55+weather.w*.15);
             float skyFacing=saturate(dot(normal,normalize(radial+_WeatherSun*.5))*.5+.5);
@@ -147,10 +157,9 @@ Shader "WorldGen/Weather"
             float heightFraction=saturate((height-layers.x)/max(1,layers.y));
             // Dense interiors retain a cool sky fill and visibly darker bases;
             // sunlit sides remain bright without luminous transparent fog.
-            float3 ambient=_WeatherAmbient*lerp(1,.72,dark)*(.42+.34*skyFacing+.24*heightFraction);
+            ambient=_WeatherAmbient*lerp(1,.72,dark)*(.42+.34*skyFacing+.24*heightFraction);
             float relief=.40+.60*sideFacing;
-            float3 sunlight=_WeatherSunColor*_WeatherCover.w*(direct*phase+multiple)*relief*lerp(1,.72,dark)*lerp(.35,1,powder);
-            return ambient+sunlight;
+            return _WeatherSunColor*_WeatherCover.w*(direct*phase+multiple)*relief*lerp(1,.72,dark);
         }
         float3 RainSpectrum(float t)
         {return float3(exp(-pow((t-.91)*3.1,2)),exp(-pow((t-.51)*4.2,2)),exp(-pow((t-.12)*4.1,2)));}
@@ -162,14 +171,12 @@ Shader "WorldGen/Weather"
             float padding=(top-bottom)*.09;bottom-=padding;top+=padding;
             float2 interval=Shell(o,ray,bottom,top);interval.y=min(interval.y,limit);
             float3 color=0;float transmission=1;int steps=(int)_WeatherCover.z;
+            float observerAir=exp(-max(0,length(o)-_WeatherRadius)/8000);
+            float3 cloudAir=WorldGenFogSkyColor(ray,_WeatherAmbient);
             if(interval.y>interval.x&&_WeatherCloudsEnabled>0&&(_WeatherUseField>0||_WeatherCover.x>.01))
             {
                 float span=interval.y-interval.x;
-                // Stable spatial interleaved-gradient noise covers each entire
-                // stratum. The previous .375..625 range left most neighbouring
-                // rays marching through almost identical horizontal planes.
-                float jitter=frac(52.9829189*frac(dot(floor(uv*_ScreenParams.xy),float2(.06711056,.00583715))));
-                float3 cachedLight=_WeatherAmbient;float lastLight=-1000000;int lightCount=0;
+                float3 cachedAmbient=_WeatherAmbient,cachedSun=0;float lastLight=-1000000;int lightCount=0;
                 int lightBudget=_WeatherCloudQuality<=1?2:_WeatherCloudQuality==2?3:4;
                 for(int k=0;k<72;k++)
                 {
@@ -178,12 +185,22 @@ Shader "WorldGen/Weather"
                     // could step completely over the cloud directly overhead.
                     float a=(float)k/steps,b=(float)(k+1)/steps;
                     float start=span*a*a,stepM=span*(b*b-a*a);
-                    float offset=frac(jitter+k*.618033989);
-                    float t=interval.x+start+offset*stepM;float3 p=_WeatherCamera+ray*t;float h=length(p-_WeatherCenter)-_WeatherRadius;
+                    // There is no temporal reconstruction in this renderer.
+                    // Midpoints plus density-footprint filtering avoid exposing
+                    // spatial jitter as diagonal noise on smooth cloud faces.
+                    float t=interval.x+start+.5*stepM;float3 p=_WeatherCamera+ray*t;float h=length(p-_WeatherCenter)-_WeatherRadius;
                     float4 weather,layers;float density=Density(p,h,stepM,weather,layers);if(density<.005)continue;
                     if(lightCount==0||(lightCount<lightBudget&&t-lastLight>350&&transmission>.2))
-                    {cachedLight=CloudLight(p,h,density,weather,layers,ray);lastLight=t;lightCount++;}
-                    float3 light=_WeatherDebugDepth==3?_WeatherAmbient*.55+_WeatherSunColor*_WeatherCover.w*.4:cachedLight;
+                    {cachedSun=CloudLight(p,h,weather,layers,ray,cachedAmbient);lastLight=t;lightCount++;}
+                    // Cache slowly varying shadow/normal terms, never the entry
+                    // sample's density. Latching powder at its first tiny value
+                    // quantized whole opaque clouds into march-index contours.
+                    float powder=1-exp(-density*7);
+                    float3 light=_WeatherDebugDepth==3?_WeatherAmbient*.55+_WeatherSunColor*_WeatherCover.w*.4:cachedAmbient+cachedSun*lerp(.35,1,powder);
+                    // Clouds are composited after the scene's air perspective.
+                    // Apply it here too: distant bases must not retain the same
+                    // dark contrast as nearby clouds all the way to the horizon.
+                    light=lerp(cloudAir,light,exp(-t*.000045*observerAir));
                     float alpha=1-exp(-density*stepM*.0038);color+=transmission*alpha*light;transmission*=1-alpha;
                 }
             }

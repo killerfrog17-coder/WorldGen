@@ -83,8 +83,12 @@ public sealed partial class WorldGenRuntime
                 (Name:"05b-broken-cloud",Day:196+southern,Hour:14d,Season:summer,Surface:dry,Cloud:.55,Rain:0d,Snow:0d,Storm:0d,Temperature:23d),
                 (Name:"06-night-sky",Day:nightDay,Hour:0d,Season:summer,Surface:dry,Cloud:0d,Rain:0d,Snow:0d,Storm:0d,Temperature:6d)
             };
+            bool roofOnly=Environment.GetCommandLineArgs().Contains("--worldgen-seasons-roof-only");
+            bool roofClouds=Environment.GetCommandLineArgs().Contains("--worldgen-seasons-roof-clouds");
             foreach(var shot in cases)
             {
+                if(roofOnly&&shot.Name!="03-winter-snow")continue;
+                if(roofClouds&&shot.Name!="03-winter-snow"&&shot.Name!="05b-broken-cloud")continue;
                 e.TestSeasonalOverride=shot.Season;e.TestSurfaceWeatherOverride=shot.Surface;
                 play.CalendarOffsetSeconds=shot.Day*SimulationTime.Day-SimulationTime.Seconds(world.Prehistory)-play.PendingHistorySeconds;
                 play.SetLocalSolarHour(shot.Hour,longitude);
@@ -103,10 +107,10 @@ public sealed partial class WorldGenRuntime
                     "; snow="+shot.Surface.SnowDepthM+"m SWE="+shot.Surface.SnowWaterMm+"mm density="+shot.Surface.SnowDensityKgM3+"kg/m3 wet="+shot.Surface.SurfaceWetness+" puddlePotential="+shot.Surface.PuddlePotential+
                     "; actual leaves="+e.SeasonalLeafParticleCount+" particles="+e.WeatherParticleCount+" fog="+e.StreamingFogDistance+"; "+e.PerformanceForestState);
                 if(shot.Name=="03-winter-snow")
-                {yield return e.CheckSeasonSnowTrail(output,report);yield return e.CheckSeasonShelterSnow(output,report);}
+                {if(!roofOnly&&!roofClouds)yield return e.CheckSeasonSnowTrail(output,report);yield return e.CheckSeasonShelterSnow(output,report);}
             }
             report.Add("Night uses naturally selected source-seed aurora activity at this same location; predicted strength="+nightStrength.ToString("F3",CultureInfo.InvariantCulture)+". A weak value is not proof of visible aurora.");
-            yield return CheckExtraSeasonSkies(e,output,report);
+            if(!roofOnly&&!roofClouds)yield return CheckExtraSeasonSkies(e,output,report);
             if(StateHash.Compute(world)!=hash)throw new InvalidOperationException("Seasons review changed authoritative world/history.");
             if(errors.Count>0)throw new InvalidOperationException(string.Join(" | ",errors));
             report.Add("PASS unchanged source "+hash+"; actual-camera seasonal, shelter and sky captures. Visual inspection still required.");
