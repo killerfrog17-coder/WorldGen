@@ -137,7 +137,6 @@ public sealed partial class LocalTerrainExplorer
                 while((owner.livingPeople.Count!=96||!owner.UrbanBandRendering(groupRuntime.Situation.Band.Id).Complete||owner.npcInitialSupplyQueue.Count>0||owner.PendingPortableCoats)&&Time.realtimeSinceStartupAsDouble<until)yield return null;
                 Check(owner.livingPeople.Count==96&&owner.UrbanBandRendering(groupRuntime.Situation.Band.Id).Complete&&owner.npcInitialSupplyQueue.Count==0&&!owner.PendingPortableCoats,"Timing-only actual town has96 residents, completed city projection, supplied objects and loaded clothing materials");
                 owner.CheckNpcCampCompletionCache(checks);
-                File.WriteAllText(Path.Combine(output,"npc-garment-shadow-proof.txt"),owner.VerifyNpcGarmentShadowDetail());
                 File.WriteAllText(Path.Combine(output,"timing-scope.txt"),"Performance only. Natural96-person physical page of the same actual town; no functional/save recheck and no invented residents. Shared-PC conditions; focus and render counts recorded per mode.");
             }
             else yield return owner.CheckLaterVillageFlow(groupRuntime,output,checks);

@@ -240,7 +240,6 @@ public sealed partial class LocalTerrainExplorer
             npc.Root.transform.localRotation=Quaternion.Euler(0,npc.Yaw,0);
         }
         }finally{deferNpcPoses=false;}
-        foreach(var npc in humanNpcs)if(npc.ResidentId!=0)UpdateNpcGarmentShadows(npc);
         livingTickMs=ElapsedHumanMs(livingTickStart);WaitCpu(livingTickStart);
         humanEyeOffset=Mathf.Lerp(humanEyeOffset,HumanActualEye(humanPlayer)-(float)TerrainMotion.EyeHeightM-(crouch?.42f:0),1-Mathf.Exp(-dt*12));
         Ground(motion.X,motion.Z); // Preserve player-centred elevation/debug memo.

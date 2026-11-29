@@ -134,7 +134,7 @@ public sealed partial class LocalTerrainExplorer
                 },region,color,skin:(row,u)=>spineWeight);
             }
             var mesh=p.Finish(item.Kind);mesh.name="Fitted carrying straps";inventoryCraftMeshes[root].Add(mesh);
-            var child=new GameObject("Fitted shoulder straps");child.layer=root.layer;child.transform.SetParent(source.transform.parent,false);var skin=child.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=source.bones;skin.rootBone=source.rootBone;skin.localBounds=source.localBounds;skin.sharedMaterial=PortableMaterial();skin.shadowCastingMode=FittedShadowMode(body,root.layer);
+            var child=new GameObject("Fitted shoulder straps");child.layer=root.layer;child.transform.SetParent(source.transform.parent,false);var skin=child.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=source.bones;skin.rootBone=source.rootBone;skin.localBounds=source.localBounds;skin.sharedMaterial=PortableMaterial();skin.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
             visual=new CarryVisual{Skin=skin,Source=source,Bag=bag,Original=original};carryVisuals.Add(root,visual);
         }
         foreach(var renderer in visual.Original)renderer.enabled=false;visual.Bag.enabled=true;visual.Skin.enabled=root.activeInHierarchy;
