@@ -10,6 +10,7 @@ public sealed partial class WorldGenRuntime
 {
     bool worldEntryOpen;string worldEntryError="";
     Task<PlaySession> worldEntryWork;
+    V worldEntryArtPoint;int worldEntryArtPending;
     void ChooseWorldEntry()
     {
         if(!CanRequestTerrain)return;
@@ -21,11 +22,12 @@ public sealed partial class WorldGenRuntime
         var source=world;var history=humans;var session=play.Copy();int seed=Guid.NewGuid().GetHashCode();if(int.TryParse(Argument("--worldgen-entry-seed",""),out int requestedEntrySeed))seed=requestedEntrySeed;
         PrepareLocalTerrain();var preparing=localTerrainTask;worldEntryError="";bool diagnostic=Environment.GetCommandLineArgs().Contains("--worldgen-entry-check")||Environment.GetCommandLineArgs().Contains("--worldgen-entry-time-check")&&WorldGenPerformance.TraceEnabled,forestFixture=Environment.GetCommandLineArgs().Contains("--worldgen-entry-forest");
         if(diagnostic)Debug.Log("ENTRY preparing scale="+session.Settings.HorizontalScale+" / terrain="+preparing.Status);
+        System.Threading.Interlocked.Exchange(ref worldEntryArtPending,0);
         worldEntryWork=Task.Run(async()=>
         {
             var timing=System.Diagnostics.Stopwatch.StartNew();
             var terrain=await preparing;if(diagnostic)Debug.Log("ENTRY sampler ready");var rng=new System.Random(seed);var landRng=new Rng(seed,"world-entry-land",0);ResidentEntry entry=resident?PlayerWorldEntry.RandomResident(source,session,seed,history):null;
-            V point=entry?.Position??ExplorerNavigation.RandomPoint(ref landRng);bool dry=false;
+            V point=entry?.Position??ExplorerNavigation.RandomPoint(ref landRng);bool dry=false,artQueued=false;
             if(entry!=null&&(Environment.GetCommandLineArgs().Contains("--worldgen-npc-daily-check")||Environment.GetCommandLineArgs().Contains("--worldgen-npc-camp-check")||Environment.GetCommandLineArgs().Contains("--worldgen-npc-routine-check")||Environment.GetCommandLineArgs().Contains("--worldgen-npc-navigation-check")))point=entry.Position=entry.Group.Position;
             for(int attempt=0;attempt<1024;attempt++)
             {
@@ -38,6 +40,10 @@ public sealed partial class WorldGenRuntime
                 }
                 if(source.Hydrology.OceanConnected[terrain.NearestCell(point)])continue;
                 if(entry==null&&forestFixture&&source.Ecology.Habitat[terrain.NearestCell(point)].Biome!=Biome.TemperateForest)continue;
+                // Only the first plausible land candidate publishes an art hint.
+                // Its small existing async loads can overlap exact river/slope
+                // checks, without loading a playable scene or blocking entry.
+                if(!artQueued){worldEntryArtPoint=point;System.Threading.Volatile.Write(ref worldEntryArtPending,1);artQueued=true;}
                 long probe=timing.ElapsedTicks;
                 if(diagnostic){TerrainQueryTiming.Clear();TerrainQueryTiming.Enabled=true;}
                 var patch=terrain.Patch(point,32/session.Settings.HorizontalScale);var sample=patch.Geometry(point);
@@ -89,6 +95,7 @@ public sealed partial class WorldGenRuntime
     }
     void PollWorldEntry()
     {
+        if(System.Threading.Interlocked.Exchange(ref worldEntryArtPending,0)!=0)PrepareEntryTreeArt(worldEntryArtPoint);
         if(worldEntryWork?.IsCompleted==true)
         {
             var work=worldEntryWork;worldEntryWork=null;
