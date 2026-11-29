@@ -15,7 +15,7 @@ namespace WorldGen.Core
     /// </summary>
     public sealed partial class HyperAmplification
     {
-        public const string Version = "hyper-amplification-component-rivers-105";
+        public const string Version = "hyper-amplification-smooth-foundation-106";
         public const double FinestSpacingM = 8;
         const int WorkingSet = 32768;
         readonly object gate = new object();
@@ -937,6 +937,8 @@ namespace WorldGen.Core
                 bool ocean=owner.rootNodes[root.A].Type==Kind.Ocean||owner.rootNodes[root.B].Type==Kind.Ocean||owner.rootNodes[root.C].Type==Kind.Ocean;
                 if(ocean&&(height<0||kind==LocalWaterKind.None))
                 {water=0;kind=LocalWaterKind.Ocean;bodyKey=1;gradient=default;minimum=maximum=0;footprint=double.PositiveInfinity;mask=-height;}
+                double smooth=SmoothFoundation(point,found,pre,water);
+                height+=smooth-pre;pre=smooth;if(!double.IsNaN(water))mask=water-height;
                 double influence=OrogenMorphology.Smooth(0,.04,a*found.A.Flow+b*found.B.Flow+c*found.C.Flow);
                 var landscape=LandscapeControls.Mix(found.A.Landscape,found.B.Landscape,found.C.Landscape,a,b,c);
                 if(standingBasin<0&&!standingOcean&&landscape.Sand>.08)

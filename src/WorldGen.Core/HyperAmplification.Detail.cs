@@ -31,7 +31,7 @@ namespace WorldGen.Core
             }
             double RawDetailHeight(V point)
             {
-                var f=Locate(point,out double a,out double b,out double c);
+                var f=Locate(point,out double a,out double b,out double c,maximumDepth:owner.foundationDepth);
                 return a*f.A.Height+b*f.B.Height+c*f.C.Height;
             }
             V DetailGradient(Vertex v)
@@ -40,7 +40,10 @@ namespace WorldGen.Core
                 lock(owner.gate)
                 {
                     if(v.DetailGradientReady)return v.DetailGradient;
-                    double physical=owner.radius*owner.scale,epsilon=4/physical;
+                    // Derivatives of the shared broad surface, rather than
+                    // noisy terminal triangles. Cached once per source vertex;
+                    // this does not add geometry or per-frame render work.
+                    double physical=owner.radius*owner.scale,epsilon=40/physical;
                     V p=v.Position,e=V.Cross(Math.Abs(p.Z)<.99?new V(0,0,1):new V(0,1,0),p).Unit,n=V.Cross(p,e).Unit;
                     double x=(RawDetailHeight((p+e*epsilon).Unit)-RawDetailHeight((p-e*epsilon).Unit))/(2*epsilon);
                     double y=(RawDetailHeight((p+n*epsilon).Unit)-RawDetailHeight((p-n*epsilon).Unit))/(2*epsilon);
@@ -48,6 +51,38 @@ namespace WorldGen.Core
                     if(slope>4)gradient=gradient*(4/slope);
                     v.DetailGradient=gradient;v.DetailGradientReady=true;return gradient;
                 }
+            }
+            double CubicHeight(Face f,double a,double b,double c)
+            {
+                V ga=DetailGradient(f.A),gb=DetailGradient(f.B),gc=DetailGradient(f.C);
+                double ha=f.A.Height,hb=f.B.Height,hc=f.C.Height;
+                double Control(double h,double other,V gradient,V from,V to)=>Math.Max(Math.Min(h,other),Math.Min(Math.Max(h,other),h+V.Dot(gradient,to-from)/3));
+                double ab=Control(ha,hb,ga,f.A.Position,f.B.Position),ba=Control(hb,ha,gb,f.B.Position,f.A.Position);
+                double ac=Control(ha,hc,ga,f.A.Position,f.C.Position),ca=Control(hc,ha,gc,f.C.Position,f.A.Position);
+                double bc=Control(hb,hc,gb,f.B.Position,f.C.Position),cb=Control(hc,hb,gc,f.C.Position,f.B.Position);
+                double center=(ab+ba+ac+ca+bc+cb)/6;
+                return a*a*a*ha+b*b*b*hb+c*c*c*hc+3*(a*a*b*ab+a*b*b*ba+a*a*c*ac+a*c*c*ca+b*b*c*bc+b*c*c*cb)+6*a*b*c*center;
+            }
+            double SmoothFoundation(V point,Face fine,double raw,double water)
+            {
+                if(fine.Depth<owner.foundationDepth)return raw;
+                // Replace the broad triangular base, retaining the complete
+                // fine relief residual. Smoothing only the last 8m triangle
+                // leaves the much larger inherited wedges intact.
+                var previous=last;last=foundationLast;
+                try
+                {
+                    var f=Locate(point,out double a,out double b,out double c,maximumDepth:owner.foundationDepth);
+                    double linear=a*f.A.Height+b*f.B.Height+c*f.C.Height;
+                    double delta=CubicHeight(f,a,b,c)-linear;
+                    // Keep accepted standing-water shorelines and beds fixed.
+                    // Dry coastal hills are not excluded merely because their
+                    // coarse source face also contains the ocean.
+                    double shoreLevel=double.IsNaN(water)?0:Math.Max(0,water);
+                    delta*=OrogenMorphology.Smooth(.25,3,raw-shoreLevel);
+                    return raw+delta;
+                }
+                finally{foundationLast=last;last=previous;}
             }
             void ApplySurfaceDetail(V point,Face f,double a,double b,double c,ref Surface s)
             {
@@ -57,14 +92,8 @@ namespace WorldGen.Core
                 double protection=s.DetailProtection*(1-OrogenMorphology.Smooth(0,.10,Math.Abs(s.Height-s.UnshapedHeight)));
                 if(!double.IsNaN(s.Water))protection*=OrogenMorphology.Smooth(10,30,s.Height-s.Water);
                 if(protection<=0)return;
-                V ga=DetailGradient(f.A),gb=DetailGradient(f.B),gc=DetailGradient(f.C);
                 double ha=f.A.Height,hb=f.B.Height,hc=f.C.Height;
-                double Control(double h,double other,V gradient,V from,V to)=>Math.Max(Math.Min(h,other),Math.Min(Math.Max(h,other),h+V.Dot(gradient,to-from)/3));
-                double ab=Control(ha,hb,ga,f.A.Position,f.B.Position),ba=Control(hb,ha,gb,f.B.Position,f.A.Position);
-                double ac=Control(ha,hc,ga,f.A.Position,f.C.Position),ca=Control(hc,ha,gc,f.C.Position,f.A.Position);
-                double bc=Control(hb,hc,gb,f.B.Position,f.C.Position),cb=Control(hc,hb,gc,f.C.Position,f.B.Position);
-                double center=(ab+ba+ac+ca+bc+cb)/6;
-                double cubic=a*a*a*ha+b*b*b*hb+c*c*c*hc+3*(a*a*b*ab+a*b*b*ba+a*a*c*ac+a*c*c*ca+b*b*c*bc+b*c*c*cb)+6*a*b*c*center;
+                double cubic=CubicHeight(f,a,b,c);
                 // Bounded cubic Hermite/Bezier reconstruction, shared edge controls.
                 // No tile-addressed noise, extra subdivision level or height morph.
                 // Compare the reconstruction with its own raw triangular base.
