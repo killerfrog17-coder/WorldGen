@@ -1,0 +1,183 @@
+{
+  "title": "Bronze through pre-firearm medieval content: research and implementation boundaries",
+  "date": "2026-11-29",
+  "purpose": "Record consulted primary research and institutional collection/site evidence, the bounded decisions it informed, and limits of the implemented prototype. This is not the later historical-trend audit or a claim to simulate an entire historical industry.",
+  "sources": [
+    {
+      "id": "ashmolean-bronze",
+      "title": "British Archaeology Collections: Bronze Age",
+      "institution": "University of Oxford, Ashmolean Museum",
+      "url": "https://britisharchaeology.ashmus.ox.ac.uk/collections/bronze-age.html",
+      "kind": "Museum collection interpretation",
+      "consultation": "Full page consulted before implementation",
+      "evidence_used": "Britain's Bronze Age is presented as 2300-800 BCE. Copper-tin bronze, long-distance metal exchange, continued stone use, roundhouses, farms and villages are described.",
+      "decision_ids": ["regional-practices", "bronze-elements", "regional-buildings"]
+    },
+    {
+      "id": "natmus-bronze",
+      "title": "The Bronze Age",
+      "institution": "National Museum of Denmark",
+      "url": "https://en.natmus.dk/historical-knowledge/denmark/prehistoric-period-until-1050-ad/the-bronze-age/",
+      "kind": "Museum collection interpretation",
+      "consultation": "Full page consulted before implementation",
+      "evidence_used": "The museum dates Denmark's Bronze Age to 1700-500 BCE and describes imported metals and wool garments in surviving burials.",
+      "decision_ids": ["regional-practices", "textile-chain"]
+    },
+    {
+      "id": "natmus-clothing",
+      "title": "What did they wear?",
+      "institution": "National Museum of Denmark",
+      "url": "https://en.natmus.dk/historical-knowledge/denmark/prehistoric-period-until-1050-ad/what-did-they-wear/",
+      "kind": "Museum description of its archaeological clothing collection",
+      "consultation": "Page contents consulted before implementation",
+      "evidence_used": "Surviving Bronze and Early Iron Age clothing includes Egtved's wool blouse and corded skirt and the Huldremose checked skirt. Woven clothing is not exclusively medieval.",
+      "decision_ids": ["textile-chain", "regional-practices"]
+    },
+    {
+      "id": "ucph-textiles",
+      "title": "Danish Bronze Age Textiles",
+      "institution": "University of Copenhagen, Centre for Textile Research",
+      "url": "https://ctr.hum.ku.dk/research-programmes-and-projects/previous-programmes-and-projects/danish-bronze-age-textiles/",
+      "kind": "Primary investigators' research project description",
+      "consultation": "Full page consulted in the research handoff; project search result had also been consulted during planning",
+      "evidence_used": "The project examines surviving textiles and skin costumes, wool fibres, dyes and material provenance. It describes evidence for circulating non-local textile materials and for plant dyes in Pre-Roman Iron Age textiles.",
+      "decision_ids": ["textile-chain", "regional-practices"]
+    },
+    {
+      "id": "nhm-textile-tools",
+      "title": "Hallstatt textiles: Technology",
+      "institution": "Natural History Museum Vienna",
+      "url": "https://www.nhm.at/hallstatt/en/textiles/technology",
+      "kind": "Museum archaeological textile research presentation",
+      "consultation": "Official-site search excerpt consulted in the handoff; direct full-page request returned HTTP 403",
+      "evidence_used": "The available excerpt describes hand-spindle yarn production and weaving on a warp-weighted loom. It supports the spindle-to-yarn-to-loom sequence, not the game's particular recipe times or yields.",
+      "decision_ids": ["textile-chain"]
+    },
+    {
+      "id": "sauder-williams-bloomery",
+      "title": "A practical treatise on the smelting and smithing of bloomery iron",
+      "authors": ["Lee Sauder", "Skip Williams"],
+      "institution": "Historical Metallurgy, volume 36, issue 2",
+      "url": "https://www.hmsjournal.org/index.php/home/article/view/268",
+      "kind": "Primary experimental research, authors' abstract",
+      "consultation": "Journal abstract and bibliographic page consulted in the handoff; full paper was not read",
+      "evidence_used": "The authors report experimental bloomery smelting and bloomsmithing, including airflow, slag management, recycling, resources, yields and labour. This supports treating smelting and subsequent smithing as distinct resource-dependent operations.",
+      "decision_ids": ["solid-bloom-and-forging"]
+    },
+    {
+      "id": "wirg-smelt",
+      "title": "Experimental Bloomery 4: The smelt",
+      "institution": "Wealden Iron Research Group",
+      "url": "https://www.wealdeniron.org.uk/experimental-bloomery-ironmaking/exp-smelt/",
+      "kind": "Researchers' account of their own bloomery experiments",
+      "consultation": "Substantial official-site search excerpt consulted in the handoff; direct page request subsequently returned a verification page",
+      "evidence_used": "The excerpt describes prepared ore and charcoal charges, monitored airflow and temperature, and solid iron particles combining into a bloom. Its successful experimental temperatures span a range; the game's threshold is not a universal historical measurement.",
+      "decision_ids": ["solid-bloom-and-forging"]
+    },
+    {
+      "id": "met-writing",
+      "title": "The Origins of Writing",
+      "institution": "The Metropolitan Museum of Art",
+      "url": "https://www.metmuseum.org/essays/the-origins-of-writing",
+      "kind": "Museum scholarly essay with archaeological collection examples",
+      "consultation": "Full page consulted before implementation",
+      "evidence_used": "The essay links Uruk's urban expansion, accounting and specialist occupations, while discussing uncertainty and multiple possible early writing contexts.",
+      "decision_ids": ["regional-practices", "aggregate-towns"]
+    },
+    {
+      "id": "unesco-hattusha",
+      "title": "Hattusha: the Hittite Capital",
+      "institution": "UNESCO World Heritage Centre",
+      "url": "https://whc.unesco.org/en/list/377/",
+      "kind": "Official archaeological site assessment",
+      "consultation": "Page contents consulted during planning and reopened in the handoff",
+      "evidence_used": "The archaeological assessment describes residential districts, public and royal buildings, fortifications, buried granaries and water installations. A Bronze city involves differentiated functions, not only more huts.",
+      "decision_ids": ["aggregate-towns", "regional-buildings"]
+    },
+    {
+      "id": "bayleaf-house",
+      "title": "Bayleaf Farmstead from Chiddingstone",
+      "institution": "Weald and Downland Living Museum",
+      "url": "https://www.wealddown.co.uk/buildings/bayleaf-farmstead-chiddingstone/",
+      "kind": "Museum's architectural account of its surviving reconstructed building",
+      "consultation": "Full page consulted during planning and reopened in the handoff",
+      "evidence_used": "The building account describes a timber hall house, structural bays, a central open hall and differentiated service/private rooms. Parts of its hearth and smoke reconstruction are explicitly conjectural.",
+      "decision_ids": ["regional-buildings"]
+    },
+    {
+      "id": "great-zimbabwe",
+      "title": "Great Zimbabwe, 11th-15th Century",
+      "institution": "The Metropolitan Museum of Art",
+      "url": "https://www.metmuseum.org/essays/great-zimbabwe-11th-15th-century",
+      "kind": "Museum scholarly interpretation of archaeological architecture",
+      "consultation": "Official-site search result consulted during planning",
+      "evidence_used": "The account distinguishes surviving stone enclosures from the eroded earthen elements of the original architecture. Medieval material life should not imply a universal European building style.",
+      "decision_ids": ["regional-buildings"]
+    },
+    {
+      "id": "met-armour",
+      "title": "The Decoration of European Armor",
+      "institution": "The Metropolitan Museum of Art",
+      "url": "https://www.metmuseum.org/essays/the-decoration-of-european-armor",
+      "kind": "Museum scholarly essay with surviving collection objects",
+      "consultation": "Full page consulted in the research handoff",
+      "evidence_used": "The essay distinguishes early medieval helmets, mail and wooden shields from later articulated plate harness, and describes a wooden shield with a metal hand-covering boss. Armour traditions and materials overlap rather than forming a uniform replacement sequence.",
+      "decision_ids": ["finite-equipment", "regional-practices"]
+    }
+  ],
+  "implemented_decisions": [
+    {
+      "id": "regional-practices",
+      "decision": "Append actual craft families to the active regional adoption model; classify Bronze, Iron and Medieval from practiced working packages, with a configurable cap. Do not grant technologies by calendar year or replace the regional model with the legacy history engine.",
+      "files": ["src/WorldGen.Core/ForagerTechnology.cs", "src/WorldGen.Core/ForagerDevelopment.cs", "src/WorldGen.Core/ForagerProduction.cs", "src/WorldGen.Core/ForagerModel.cs"],
+      "boundary": "The named stages and cap groupings are game conventions. They are not universal archaeological periods, a ranking of peoples or proof of an exact date. Eighty-nine named techniques do not mean eighty-nine individually complete player manufacturing systems."
+    },
+    {
+      "id": "bronze-elements",
+      "decision": "Use finite ore/metal inputs and maintain separate actual copper and tin masses through loading, alloy casting, products, losses and cooled residual-stock recovery.",
+      "files": ["src/WorldGen.Core/LaterMetallurgy.cs", "src/WorldGen.Core/LaterCrafting.cs", "src/WorldGen.Core/CopperOccurrences.cs"],
+      "boundary": "The 8-18 percent tin casting window, fixed product sizes, reduction efficiencies and heat/time constants are prototype gameplay parameters. They do not represent every historical bronze alloy or furnace. Other alloys and detailed chemistry are outside this slice."
+    },
+    {
+      "id": "solid-bloom-and-forging",
+      "decision": "Reuse the existing finite charcoal hearth, fired air path and heat state; require hot reducing exposure for iron and additional actual hot work to obtain forged products. Iron is not cast from a molten charge or created by a cold recipe.",
+      "files": ["src/WorldGen.Core/LaterMetallurgy.cs", "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainCopperWorking.cs", "unity/WorldGen.Unity/Assets/WorldGen/Runtime/LocalTerrainLaterWorking.cs"],
+      "boundary": "This shared hearth is a functional prototype, not a reconstructed shaft furnace. Ore selection/roasting, bloom consolidation and slag separation are compressed. The 1100 C iron, 850 C tin and 700 C forging gates and 80/85 percent metal-retention coefficients are explicit game priors, not calibrated historical process curves."
+    },
+    {
+      "id": "textile-chain",
+      "decision": "Require real prepared fibres or fleece, a reusable spindle for yarn, a reusable loom for cloth, and cloth/thread/tool inputs for sewn garments. Preserve finite input yields and existing fitted-body garment rendering.",
+      "files": ["src/WorldGen.Core/LaterCrafting.cs", "src/WorldGen.Core/PortableCrafting.cs", "src/WorldGen.Core/PortableTechnology.cs", "src/WorldGen.Core/PaleolithicClothing.cs"],
+      "boundary": "The linen label currently covers generic prepared plant fibre rather than a complete flax-specific retting/scutching chain. Fleece acquisition is a bounded wool-bearing-hide recipe; a complete live shearing, fibre grading, dyeing, fulling and textile trade industry is not implemented by these recipes. Exact historical garment patterns and textile structures are not claimed."
+    },
+    {
+      "id": "finite-equipment",
+      "decision": "Make later tools, axes, swords, helmets and mail actual possessions with material content and existing use rules. Require consumed metal stock for the visible shield boss.",
+      "files": ["src/WorldGen.Core/LaterCrafting.cs", "src/WorldGen.Core/LaterMetallurgy.cs", "src/WorldGen.Core/PlayerInventory.cs", "src/WorldGen.Core/ItemUseRules.cs"],
+      "boundary": "SteelQuality approximates sustained charcoal-heat treatment on finite iron; it is not a carbon-content or metallographic simulation. Mail fabrication is aggregated timed work. Quenching and plate armour have regional technique entries, but those entries alone do not establish a complete playable quenching chain or articulated plate-armour manufacturing system."
+    },
+    {
+      "id": "aggregate-towns",
+      "decision": "Reuse the finite regional population partition and deterministic settlement-site/local household projection for larger supported centres and remaining rural communities. Keep broad history regional rather than globally simulating every person or city household.",
+      "files": ["src/WorldGen.Core/ForagerSampling.cs", "src/WorldGen.Core/HumanLocalLife.cs", "src/WorldGen.Core/HumanCampLayout.cs"],
+      "boundary": "Population concentration and admission parameters are game priors. The implementation is not validated here as a universal historical city-size distribution, complete urban economy or transport/sanitation model. The requested historical-trend audit remains separate and was not performed for this handoff."
+    },
+    {
+      "id": "regional-buildings",
+      "decision": "Extend existing material-backed building footprints/components and climate/material-dependent architecture rather than swapping all regions into one era-themed prefab style.",
+      "files": ["src/WorldGen.Core/HumanCampArchitecture.cs", "src/WorldGen.Core/HumanCampLayout.cs", "src/WorldGen.Core/LaterDwellings.cs", "src/WorldGen.Core/BuildingFootprint.cs"],
+      "boundary": "Museum/site examples inform structural vocabulary and variation. They are not claims that the game reproduces Bayleaf, Hattusha or Great Zimbabwe, nor that every architectural tradition or public building has been represented."
+    }
+  ],
+  "other_limits": [
+    "Tin and iron source opportunities are derived illustrative geology with finite existing rock identities; they are not surveyed ore deposits. Regional material opportunity currently requires a local source; these changes do not implement a full imported-metal supply chain.",
+    "Water/wind mills, traction, ploughs, wheels, accounts, markets, navigation, crop rotations and scholarship have regional capability entries and some production/concentration effects. A technique entry must not be described as a fully usable corresponding machine, institution or industry without separate player-visible evidence.",
+    "No firearm production is added. Pre-firearm medieval is the requested content boundary, not a claim that plate armour and firearms never overlapped historically.",
+    "This document records research and implementation scope. It is not evidence that a native player build, every recipe, every region, visual quality, performance or a full world timeline has passed review."
+  ],
+  "validation_provenance": {
+    "coordinator_reported_at_handoff": "Focused later-crafting 24, housing 33 and urban 39 checks passed; the coordinator owns their receipts and subsequent build/native review.",
+    "performed_by_this_handoff": "Read source interfaces, consult the listed sources, write and parse this JSON. No tests, native runs, Unity imports, builds, GPU workloads or history-trend audit were run for this document.",
+    "primary_evidence_caveat": "Sources are labelled by their actual type and consultation depth. Museum/UNESCO interpretations are authoritative collection/site context, not falsely labelled newly conducted archaeological experiments."
+  }
+}

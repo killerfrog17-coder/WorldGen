@@ -124,7 +124,7 @@ public sealed partial class LocalTerrainExplorer
             {
                 double east=x*plan.WidthM*.5,north=z*plan.DepthM*.5;
                 var sample=patch.Geometry(UrbanPoint(source.Anchor,c.Offset+new V(east*cos+north*sin,0,north*cos-east*sin),radius));double delta=sample.ElevationM-middle.ElevationM;
-                if(sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterMaskM>=0&&sample.WaterSurfaceM>sample.ElevationM-.15||Math.Abs(delta)>2.7){valid=false;break;}
+                if(sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterMaskM>=0&&sample.WaterSurfaceM>sample.ElevationM-.15||Math.Abs(delta)>1.8){valid=false;break;}
                 floor=Math.Max(floor,Math.Min(1.9,Math.Max(-1.9,delta)));
             }
             if(!valid)continue;

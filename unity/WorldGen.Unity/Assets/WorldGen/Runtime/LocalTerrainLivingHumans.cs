@@ -365,7 +365,7 @@ public sealed partial class LocalTerrainExplorer
             double east=(i-1)*plan.WidthM*.5,north=(j-1)*plan.DepthM*.5,px=x+east*Math.Cos(yaw)+north*Math.Sin(yaw),pz=z+north*Math.Cos(yaw)-east*Math.Sin(yaw);
             double floor=VisibleGround(px,pz,double.NaN);if(double.IsNaN(floor))return false;
             var sample=walkingPatch.Sample(frame.Position(px,pz));
-            if(sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM-.15||Math.Abs(floor-center)>2.7){suitable=false;return true;}
+            if(sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM-.15||Math.Abs(floor-center)>1.8){suitable=false;return true;}
         }
         return true;
     }

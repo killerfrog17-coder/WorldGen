@@ -84,7 +84,7 @@ Shader "WorldGen/PortableItem"
                     float3 dp1=ddx(i.world),dp2=ddy(i.world);float2 du1=ddx(i.uv),du2=ddy(i.uv);
                     float3 p2=cross(dp2,n),p1=cross(n,dp1);
                     float3 tangent=p2*du1.x+p1*du2.x,bitangent=p2*du1.y+p1*du2.y;
-                    float inv=inversesqrt(max(1e-12,max(dot(tangent,tangent),dot(bitangent,bitangent))));
+                    float inv=rsqrt(max(1e-12,max(dot(tangent,tangent),dot(bitangent,bitangent))));
                     n=normalize(tangent*(detail.x*inv)+bitangent*(detail.y*inv)+n*detail.z);
                 }
                 if(_Preview>.5){half light=.45+.5*saturate(dot(n,normalize(float3(-.5,.8,-.6))));if(copper)light+=.28*pow(saturate(dot(n,normalize(float3(-.3,.5,-1)))),12);return half4(color*light,1);}
