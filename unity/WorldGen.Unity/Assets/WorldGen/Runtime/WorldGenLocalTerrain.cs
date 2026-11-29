@@ -26,6 +26,24 @@ public sealed partial class WorldGenRuntime
     double localTerrainScale;
     CancellationTokenSource localTerrainCancellation;
     ResourceRequest[] localStartingArt;
+    Texture2D localStartingStars;int localStartingStarSeed=-1;StellarEnvironment localStartingStarEnvironment;
+    Task<Color32[]> localStartingStarPixels;
+    void PrepareLocalStartingSky()
+    {
+        var sky=play.Settings.Sky??CelestialSettings.Preset("No moons");int seed=StellarField.Seed(world.Recipe.Seed,sky.Seed);
+        if(localStartingStarSeed==seed&&localStartingStarEnvironment==sky.Stars&&(localStartingStars!=null||localStartingStarPixels!=null))return;
+        if(localStartingStars!=null)Destroy(localStartingStars);localStartingStars=null;localStartingStarSeed=seed;localStartingStarEnvironment=sky.Stars;
+        var environment=sky.Stars;var work=localStartingStarPixels=Task.Run(()=>LocalTerrainExplorer.BuildStarPixels(seed,environment));
+        StartCoroutine(PublishStartingStars(work));
+    }
+    IEnumerator PublishStartingStars(Task<Color32[]> work)
+    {
+        while(!work.IsCompleted)yield return null;
+        if(!ReferenceEquals(work,localStartingStarPixels))yield break;
+        localStartingStarPixels=null;
+        if(work.IsCompletedSuccessfully)localStartingStars=LocalTerrainExplorer.CreateStarAtlas(work.Result);
+        else Debug.LogWarning("Starting sky preparation: "+work.Exception?.GetBaseException().Message);
+    }
     void PrepareLocalStartingArt()
     {
         if(localStartingArt!=null)return;
@@ -54,6 +72,7 @@ public sealed partial class WorldGenRuntime
     void PrepareLocalTerrain()
     {
         if(world==null||!worldReady)return;
+        PrepareLocalStartingSky();
         if (!ReferenceEquals(localTerrainWorld, world) || localTerrainScale!=play.Settings.HorizontalScale || localTerrainTask == null || localTerrainTask.IsCanceled || localTerrainTask.IsFaulted || terrainMeshProcess?.PreparationFailed==true)
         {
             PrepareLocalStartingArt();
@@ -97,6 +116,7 @@ public sealed partial class WorldGenRuntime
             if (globe != null) globe.SetActive(true); terrainUnloading=SceneManager.UnloadSceneAsync(scene);
         },world,play,DrawPlayPause,terrainMeshProcess,ReturnFromPlay,humans);
         terrainExplorer.RequireInitialCoverage();
+        terrainExplorer.ConfigureStartingStars(localStartingStars,localStartingStarSeed,localStartingStarEnvironment);
         terrainExplorer.ConfigureSharedWorldMap(SetSharedMapVisible);
         terrainExplorer.MenuSkin=gameSkin;
         terrainExplorer.SetCommandHandler(text=>PlayCommands.Execute(play,SimulationTime.Seconds(world.Prehistory),text,terrainExplorer.Ready?Math.Atan2(terrainExplorer.Position.Y,terrainExplorer.Position.X)*180/Math.PI:play.PrimeMeridianLongitude,terrainExplorer.Ready?Math.Asin(Math.Max(-1,Math.Min(1,terrainExplorer.Position.Z)))*180/Math.PI:0,terrainExplorer.WeatherControl));

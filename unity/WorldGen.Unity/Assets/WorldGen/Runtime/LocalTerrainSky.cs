@@ -5,7 +5,9 @@ using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
-    Material skyMaterial;Texture2D starAtlas;
+    Material skyMaterial;Texture2D starAtlas;bool ownsStarAtlas=true;
+    public void ConfigureStartingStars(Texture2D atlas,int seed,StellarEnvironment environment)
+    {if(atlas==null)return;starAtlas=atlas;starSeed=seed;starEnvironment=environment;ownsStarAtlas=false;}
     Vector4 fogSkyZenith,fogSkyHorizon,fogSkyGlow;
     CelestialSettings skyConfig;int starSeed=-1;StellarEnvironment starEnvironment;
     readonly System.Collections.Generic.List<Light> suspendedSkyLights=new System.Collections.Generic.List<Light>();
@@ -27,19 +29,21 @@ public sealed partial class LocalTerrainExplorer
         foreach(var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
             if(light!=localSun&&light.enabled&&light.type==LightType.Directional){suspendedSkyLights.Add(light);light.enabled=false;}
         var shader=Resources.Load<Shader>("WorldGenSky");if(shader==null||!shader.isSupported)throw new InvalidOperationException("Playable sky shader unavailable.");
-        skyConfig=playState?.Settings.Sky??CelestialSettings.Preset("No moons");skyMaterial=new Material(shader);RefreshStarAtlas();
+        skyConfig=playState?.Settings.Sky??CelestialSettings.Preset("No moons");skyMaterial=new Material(shader);RefreshStarAtlas(true);
         double atlasMs=initialization?.Elapsed.TotalMilliseconds??0;
         view.gameObject.AddComponent<Skybox>().material=skyMaterial;view.clearFlags=CameraClearFlags.Skybox;InitializeWeather();
         if(initialization!=null)Debug.Log("ENTRY sky initialization stars="+atlasMs.ToString("F1")+" weather="+(initialization.Elapsed.TotalMilliseconds-atlasMs).ToString("F1")+"ms");
     }
-    void RefreshStarAtlas()
+    void RefreshStarAtlas(bool bind=false)
     {
         int seed=StellarField.Seed(sourceWorld?.Recipe.Seed??0,skyConfig.Seed);
-        if(starAtlas!=null&&seed==starSeed&&starEnvironment==skyConfig.Stars)return;
-        if(starAtlas!=null)Destroy(starAtlas);starSeed=seed;starEnvironment=skyConfig.Stars;starAtlas=CreateStarAtlas(seed,skyConfig.Stars);skyMaterial.SetTexture("_Stars",starAtlas);
+        bool ready=starAtlas!=null&&seed==starSeed&&starEnvironment==skyConfig.Stars;
+        if(ready&&!bind)return;
+        if(!ready){if(starAtlas!=null&&ownsStarAtlas)Destroy(starAtlas);starSeed=seed;starEnvironment=skyConfig.Stars;starAtlas=CreateStarAtlas(BuildStarPixels(seed,skyConfig.Stars));ownsStarAtlas=true;}
+        skyMaterial.SetTexture("_Stars",starAtlas);
         var pole=StellarField.Pole(seed);skyMaterial.SetVector("_GalaxyPole",new Vector4((float)pole.X,(float)pole.Y,(float)pole.Z,0));skyMaterial.SetFloat("_FieldSeed",seed%4096);
     }
-    static Texture2D CreateStarAtlas(int seed,StellarEnvironment environment)
+    public static Color32[] BuildStarPixels(int seed,StellarEnvironment environment)
     {
         const int width=4096,height=2048;var pixels=new Color32[width*height];
         for(int i=0;i<StellarField.Count(environment);i++)
@@ -57,7 +61,11 @@ public sealed partial class LocalTerrainExplorer
                 int at=yy*width+xx;var old=pixels[at];pixels[at]=new Color32((byte)Math.Min(255,old.r+light*color.r*255),(byte)Math.Min(255,old.g+light*color.g*255),(byte)Math.Min(255,old.b+light*color.b*255),255);
             }
         }
-        var texture=new Texture2D(width,height,TextureFormat.RGBA32,true,true){wrapModeU=TextureWrapMode.Repeat,wrapModeV=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=2};
+        return pixels;
+    }
+    public static Texture2D CreateStarAtlas(Color32[] pixels)
+    {
+        var texture=new Texture2D(4096,2048,TextureFormat.RGBA32,true,true){wrapModeU=TextureWrapMode.Repeat,wrapModeV=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=2};
         texture.SetPixels32(pixels);texture.Apply(true,true);return texture;
     }
     public void SetDaylight(double solarHour,double seasonalYear)
@@ -152,5 +160,5 @@ public sealed partial class LocalTerrainExplorer
         }
         skyMaterial.SetVectorArray("_BodyDirections",skyDirections);
     }
-    void DisposeSky(){Shader.SetGlobalVector("_WorldGenSkyReflection",Vector4.zero);foreach(var light in suspendedSkyLights)if(light!=null)light.enabled=true;suspendedSkyLights.Clear();if(skyMaterial!=null)Destroy(skyMaterial);if(starAtlas!=null)Destroy(starAtlas);}
+    void DisposeSky(){Shader.SetGlobalVector("_WorldGenSkyReflection",Vector4.zero);foreach(var light in suspendedSkyLights)if(light!=null)light.enabled=true;suspendedSkyLights.Clear();if(skyMaterial!=null)Destroy(skyMaterial);if(starAtlas!=null&&ownsStarAtlas)Destroy(starAtlas);}
 }

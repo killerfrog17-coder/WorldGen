@@ -241,6 +241,9 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
             var initialization=System.Diagnostics.Stopwatch.StartNew();
             viewDistance=Math.Min(viewDistance,MaximumViewDistance);InitializeScatter();double scatterMs=initialization.Elapsed.TotalMilliseconds;
             Teleport(startingPoint);double groundMs=initialization.Elapsed.TotalMilliseconds;
+            // Ground jobs can run while the player rig and remaining local
+            // components initialize; their results still use normal admission.
+            ScheduleCurrentTerrain(nearOnly:true);
             InitializeAnimalFauna();double faunaMs=initialization.Elapsed.TotalMilliseconds;
             InitializeHumans();double humansMs=initialization.Elapsed.TotalMilliseconds;
             InitializeInventory();double inventoryMs=initialization.Elapsed.TotalMilliseconds;
