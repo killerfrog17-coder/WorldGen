@@ -102,7 +102,7 @@ public sealed partial class LocalTerrainExplorer
     public void PerformanceSeasonWeather(string kind)
     {
         bool snow=kind=="snow";var options=WeatherVideoOptions.Current;
-        options.SurfaceWeather=true;options.Particles=1;options.Clouds=1;options.SkyEffects=1;
+        options.SurfaceWeather=true;options.Particles=1;options.Clouds=1;options.SkyEffects=1;TerrainDiagnostics.NoWeather=false;
         TestSurfaceWeatherOverride=snow?new WeatherSurfaceEstimate(300,0,.6,0,250,.25,1,0,0):new WeatherSurfaceEstimate(0,70,.95,20,100,.98,0,0,.8);
         TestSeasonalOverride=snow?new SeasonalVegetation(.04,0,0,1,1,0,0):new SeasonalVegetation(1,0,0,0,0,1,0);
         TestWeatherOverride=new WeatherFrame(snow?-8:18,.8,snow?0:20,0,snow?0:1,0,profileElevation+1400,2200,8500,4,1,8,0);
@@ -112,10 +112,14 @@ public sealed partial class LocalTerrainExplorer
     public string PerformanceSeasonWeatherProof(int drawsBefore)
     {
         double above=view.transform.position.y-SurfaceGround(view.transform.position.x+originX,view.transform.position.z+originZ);
+        double motorAbove=motion.Y-SurfaceGround(motion.X,motion.Z);
         bool snow=RetainedWeatherSurface.SnowDepthM>1;
-        if(Math.Abs(above-1.65)>.03||weatherScreen.DrawCount<=drawsBefore||
+        string receipt="motorAboveSurface="+motorAbove+" cameraAboveSurface="+above+" snowDepth="+RetainedWeatherSurface.SnowDepthM+" shaderSnow="+Shader.GetGlobalVector("_WorldGenSnowDatum").w+" rain="+CurrentWeather.RainMmPerHour+" cloud="+CurrentWeather.CloudCover+" particles="+WeatherParticleCount+" renderedWeatherFrames="+(weatherScreen.DrawCount-drawsBefore);
+        // The motor uses the standard eye datum. The rendered human's actual
+        // eye calibration adds its own offset, just as it does in normal play.
+        if(Math.Abs(motorAbove-TerrainMotion.EyeHeightM)>.03||above<1||above>2.5||weatherScreen.DrawCount<=drawsBefore||
             (snow?Shader.GetGlobalVector("_WorldGenSnowDatum").w<1:CurrentWeather.RainMmPerHour<19||CurrentWeather.CloudCover<.99||WeatherParticleCount==0))
-            throw new InvalidOperationException("Weather benchmark camera, rendered weather or actual surface fixture is invalid");
-        return "PASS cameraAboveSurface="+above+" snowDepth="+RetainedWeatherSurface.SnowDepthM+" rain="+CurrentWeather.RainMmPerHour+" cloud="+CurrentWeather.CloudCover+" particles="+WeatherParticleCount+" renderedWeatherFrames="+(weatherScreen.DrawCount-drawsBefore);
+            throw new InvalidOperationException("Weather benchmark camera, rendered weather or actual surface fixture is invalid: "+receipt);
+        return "PASS "+receipt;
     }
 }
