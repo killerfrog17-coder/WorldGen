@@ -105,12 +105,14 @@ public sealed partial class WorldGenRuntime
         int cell = selectedCell;
         if (cell < 0) cell = Array.FindIndex(world.ElevationM, h => h > 100 && h < 900);
         if (cell < 0) cell = 0;
+        V entryPoint=exactPosition??(terrainPickedCell==cell&&ReferenceEquals(terrainPickedWorld,world)?terrainPickedPosition:world.Surface.Cells[cell].Position);
+        PrepareEntryTreeArt(play.HasPlayer?play.PlayerPosition:entryPoint);
         humanPlaying = false; cameraView.enabled = false; dragging = false; GUIUtility.keyboardControl = 0;
         if (globe != null) globe.SetActive(false);
         var scene = SceneManager.CreateScene("Local terrain preview");
         var root = new GameObject("Terrain explorer"); SceneManager.MoveGameObjectToScene(root, scene);
         terrainExplorer = root.AddComponent<LocalTerrainExplorer>();
-        terrainExplorer.Initialize(localTerrainTask, exactPosition ?? (terrainPickedCell == cell && ReferenceEquals(terrainPickedWorld,world) ? terrainPickedPosition : world.Surface.Cells[cell].Position), () =>
+        terrainExplorer.Initialize(localTerrainTask, entryPoint, () =>
         {
             terrainExplorer = null; terrainReturnFrame = Time.frameCount; cameraView.enabled = true; humanClockSample=Time.realtimeSinceStartupAsDouble;humanPlayback.Reset();humanPlaying = false;
             if (globe != null) globe.SetActive(true); terrainUnloading=SceneManager.UnloadSceneAsync(scene);
@@ -120,6 +122,19 @@ public sealed partial class WorldGenRuntime
         terrainExplorer.ConfigureSharedWorldMap(SetSharedMapVisible);
         terrainExplorer.MenuSkin=gameSkin;
         terrainExplorer.SetCommandHandler(text=>PlayCommands.Execute(play,SimulationTime.Seconds(world.Prehistory),text,terrainExplorer.Ready?Math.Atan2(terrainExplorer.Position.Y,terrainExplorer.Position.X)*180/Math.PI:play.PrimeMeridianLongitude,terrainExplorer.Ready?Math.Asin(Math.Max(-1,Math.Min(1,terrainExplorer.Position.Z)))*180/Math.PI:0,terrainExplorer.WeatherControl));
+    }
+    void PrepareEntryTreeArt(V point)
+    {
+        if(!TerrainVideoOptions.TreeRebuild||localTerrainTask?.IsCompletedSuccessfully!=true)return;
+        var terrain=localTerrainTask.Result;int cell=terrain.NearestCell(point);var profile=terrain.Profile(cell);
+        if(profile.Forest.Coverage<=0)return;
+        var requested=new HashSet<int>();
+        foreach(var species in terrain.FloraRegion(cell).Trees)
+        {
+            if(TreeFlora.Suitability(species,world.Ecology.Habitat[cell],profile.Ground,profile.Biome)<=0)continue;
+            int code=LocalTreePrototype.PrototypeCode(species.MorphologyCode);
+            if(requested.Add(code))StartCoroutine(LocalTreePrototype.Prepare(code));
+        }
     }
     IEnumerator CheckLocalTerrain()
     {
