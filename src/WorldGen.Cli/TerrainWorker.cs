@@ -65,20 +65,21 @@ static class TerrainWorker
                     try
                     {
                     if(r.ReadString()!=token)throw new InvalidDataException("Invalid terrain session token.");
-                    byte command=r.ReadByte();if(command>6)throw new InvalidDataException("Unknown terrain worker command.");
+                    byte command=r.ReadByte();if(command>7)throw new InvalidDataException("Unknown terrain worker command.");
                     double east=0,north=0,size=0;int segments=0;double[] edges=null;LocalTerrainFrame frame=null;ScatterKey key=default;
                     int revision=0,mapWidth=0;Layer mapLayer=default;TerrainMapViewport mapView=null;
-                    ForestPageKey forest=default;int riverComponent=-1;
+                    ForestPageKey forest=default;int riverComponent=-1;V landing=default;
                     if(command==0||command==5)frame=TerrainMeshWire.ReadRequest(r,out east,out north,out size,out segments,out edges);
                     else if(command==1||command==4)key=TerrainMeshWire.ReadScatterKey(r);
                     else if(command==2)mapView=TerrainMapWire.ReadRequest(r,out revision,out mapLayer,out mapWidth);
                     else if(command==3)forest=TerrainMeshWire.ReadForestKey(r);
-                    else riverComponent=r.ReadInt32();
+                    else if(command==6)riverComponent=r.ReadInt32();
+                    else landing=new V(r.ReadDouble(),r.ReadDouble(),r.ReadDouble());
                     request=command==0||command==5
                         ?FormattableString.Invariant($"{(command==5?"coverage":"terrain")} east={east:R} north={north:R} size={size:R} segments={segments} origin=({frame.Origin.X:R},{frame.Origin.Y:R},{frame.Origin.Z:R})")
                         :command==1||command==4?$"scatter face={key.Face} x={key.X} y={key.Y} trees={command==1}"
                         :command==2?$"map revision={revision} width={mapWidth} layer={mapLayer}"
-                        :command==3?$"forest face={forest.Face} x={forest.X} y={forest.Y} level={forest.Level}":$"river component={riverComponent}";
+                        :command==3?$"forest face={forest.Face} x={forest.X} y={forest.Y} level={forest.Level}":command==6?$"river component={riverComponent}":"safe landing";
                     requestRead=true;
                     // One connection per request. Closing/cancelling it also
                     // cancels queued or active Core work, preserving near-first
@@ -116,7 +117,9 @@ static class TerrainWorker
                     await slots.WaitAsync(cancellation.Token);
                     try
                     {
-                        if(command==0||command==5)
+                        if(command==7)
+                        {bool safe=ExplorerNavigation.SafeLanding(terrain,landing);cancellation.Token.ThrowIfCancellationRequested();responseStarted=true;w.Write(true);w.Write(safe);}
+                        else if(command==0||command==5)
                         {
                             var timing=string.IsNullOrEmpty(profilePath)?null:new TerrainBuildTiming();
                             var mesh=LocalTerrainMesh.Build(terrain,frame,east,north,size,segments,cancellation.Token,edges,samples,timing,coverageOnly:command==5);cancellation.Token.ThrowIfCancellationRequested();
