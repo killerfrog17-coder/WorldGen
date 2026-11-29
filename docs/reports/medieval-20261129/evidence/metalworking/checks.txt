@@ -1,0 +1,46 @@
+PASS Ordinary rendered terrain and interaction admission are ready
+PASS A dry bank supports the actual player workshop
+FIXTURE finite prepared crucible/nozzle/axe mold, live wood hearth, tool blanks and charcoal are supplied; earlier copper review owns their bootstrap. No bronze, reduced iron, forging heat or process progress is granted. One-minute solar day and0.1 craft multiplier accelerate real timed controls; no FPS measurement.
+PASS Contextual recipe starts later-wooden-tongs: 
+PASS Actual recipe produces WoodenTongs: Bound wooden smithing tongs finished.
+PASS Contextual recipe starts later-crush-tin: Bound wooden smithing tongs finished.
+PASS Actual recipe produces CrushedTinOre: Crushed and sorted tin ore finished.
+PASS The supplied live hearth actually owns its fifteen kilograms of real wood fuel
+PASS Actual clay, stone and tool admit lining: 
+PASS Ordinary timed work finishes: lining (The clay-lined hearth is ready for owned gear, charcoal and a real copper charge.)
+PASS Ordinary timed work finishes: banking the reducing cover (The charcoal-rich charge is covered; air can enter through the nozzle.)
+PASS The supplied prepared FiredCrucible is actually installed dry
+PASS The supplied prepared FiredTuyere is actually installed dry
+PASS The supplied prepared StoneCastingMold is actually installed dry
+PASS Actual copper and contained tin transfer once from inventory into the finite charge
+PASS Finite charcoal and live hearth remain available for ignition: fuel=14.9807210884744 burning=True charcoal=3
+PASS Normal live-ember ignition lights the charcoal charge: Charcoal catches. Sustained air is needed for reduction and melting.
+PASS Existing player controls use the actual bellows: Working the furnace air through the clay nozzle...
+PASS Ordinary timed work finishes: tin reduction and alloy heating (Air work stopped; the finite fuel and charge retain their actual heat.)
+PASS Existing player controls use the actual bellows: Working the furnace air through the clay nozzle...
+PASS Ordinary timed work finishes: tin reduction and alloy heating (Air work stopped; the finite fuel and charge retain their actual heat.)
+PASS Finite charcoal and sustained air reduce tin and melt the actual copper-tin charge
+PASS Ordinary casting controls create a real bronze axe head from both finite elements
+PASS Ordinary resident terrain and loading-fog reveal cover the workshop photograph: bronze-workshop-hot
+FIXTURE explicit 40000 physical-second cooling interval
+PASS Ordinary cooled recovery retains the small residual alloy
+PASS The recovered and cooled workshop can be emptied for a different actual charge
+PASS Contextual recipe starts later-haft-bronze: Collected cast bronze stock.
+PASS Actual recipe produces BronzeAxe: Hafted bronze axe finished.
+PASS The actual cast head and handle make a usable bronze axe
+PASS Ordinary timed work finishes: solid bloomery reduction (Air work stopped; the finite fuel and charge retain their actual heat.)
+PASS Ordinary timed work finishes: solid bloomery reduction (Air work stopped; the finite fuel and charge retain their actual heat.)
+PASS The same workshop reduces real ore to sufficient solid iron below its melting point
+PASS Actual hammer and wooden tongs admit hot consolidation: 
+PASS Ordinary timed work finishes: hot consolidation of the iron bar (Air work stopped; the finite fuel and charge retain their actual heat.)
+PASS Timed hot smithing recovers actual consolidated iron stock
+PASS Ordinary timed work finishes: hot forging of the iron axe head (Air work stopped; the finite fuel and charge retain their actual heat.)
+PASS Actual hot work makes one finite forged iron axe head
+PASS Ordinary resident terrain and loading-fog reveal cover the workshop photograph: iron-workshop-hot
+FIXTURE explicit 40000 physical-second cooling interval
+PASS Contextual recipe starts later-haft-iron: Air work stopped; the finite fuel and charge retain their actual heat.
+PASS Actual recipe produces IronAxe: Hafted iron axe finished.
+PASS The hot-forged head and actual handle make a usable iron axe
+PASS Current session save/load preserves actual tools and the depleted workshop element balances
+PASS Normal world-library save cold-read retains the full decoded camp/inventory, finite alloy tools, remaining charge, fuel and element balances
+PASS no runtime errors or exceptions

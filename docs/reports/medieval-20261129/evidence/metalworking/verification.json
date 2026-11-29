@@ -1,0 +1,17 @@
+{
+  "case": "working-v8",
+  "source": "FULL3090887b + ScriptsOnlyfc323c56",
+  "exit": 0,
+  "functionalAssertions": 43,
+  "imagesInspected": [
+    "bronze-workshop-hot.png",
+    "iron-workshop-hot.png"
+  ],
+  "result": "Actual finite bronze casting/hafting and solid iron reduction/hot consolidation/forging/hafting pass; normal world-library save cold-read equals the decoded current-format camp and inventory.",
+  "fixture": "Prepared dry fired crucible/nozzle/mold, finite stated raw ore/metals/fuel supplied for scope; actual contextual tools/charge transfer/ignition/air work/heat, cooling and recipes exercised. Accelerated timed work and explicit cooling intervals. No full ordinary-speed ore-to-industry claim.",
+  "limits": [
+    "Images show primitive lined hearths, not a finished medieval forge.",
+    "Save equality compares decoded records; significant copper/tin/iron and recovered/depleted stock also have direct value checks.",
+    "Weather/daylight are controlled; iron photo is after elapsed processing/cooling time and therefore at night."
+  ]
+}
