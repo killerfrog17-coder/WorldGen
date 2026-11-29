@@ -45,6 +45,7 @@ namespace WorldGen.Core
         }
         RiverNodeStage FitActualRiverNode(int node)
         {
+            long timing=TerrainQueryTiming.Begin();
             double level=riverDatums[node],width=riverNodeWidths[node],collar=RiverscapeKernel.JunctionRadius(width);
             bool through=ThroughRiverNode(node);
             if(RiverHasPool(node))collar=ActualJunctionRadius(node);
@@ -93,7 +94,7 @@ namespace WorldGen.Core
                     }
                 level=Math.Min(level,fitted);
             }
-            return new RiverNodeStage(level,collar);
+            TerrainQueryTiming.End(7,timing);return new RiverNodeStage(level,collar);
         }
 
         double ActualJunctionRadius(int node)

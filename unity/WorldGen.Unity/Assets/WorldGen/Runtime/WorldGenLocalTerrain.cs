@@ -91,7 +91,7 @@ public sealed partial class WorldGenRuntime
             var preparingWorker=terrainMeshProcess;
             localTerrainTask = Task.Run(() =>
             {
-                Func<int,double[]> resolve=preparingWorker==null?null:(Func<int,double[]>)(component=>preparingWorker.RiverComponent(component,token));
+                Func<int,double[]> resolve=preparingWorker==null?null:(Func<int,double[]>)(component=>{long started=TerrainQueryTiming.Begin();try{return preparingWorker.RiverComponent(component,token);}finally{TerrainQueryTiming.End(6,started);}});
                 return LocalTerrainDerivationCache.Create(source,token,scale,deferRiverFitting:true,resolveRiverComponent:resolve);
             }, token);
             if(Environment.GetCommandLineArgs().Contains("--worldgen-item-use-check"))

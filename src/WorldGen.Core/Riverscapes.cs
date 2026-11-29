@@ -429,6 +429,7 @@ namespace WorldGen.Core
                 double width=RiverscapeKernel.HalfWidth(a.Flow,scale);
                 var points=RiverPlanPoints(source);var originalPoints=points;int n=points.Length-1;
                 var sourceNode=ActualRiverNode(source);var targetNode=ActualRiverNode(target);
+                long bankTiming=TerrainQueryTiming.Begin();
                 double start=sourceNode.Level,end=targetNode.Level;
                 bool throughA=ThroughRiverNode(source),throughB=ThroughRiverNode(target);
                 // A standing body already supplies the receiving surface.
@@ -583,7 +584,7 @@ namespace WorldGen.Core
                 riverCache[source]=new WeakReference<RiverscapeSpan[]>(result);riverRetained.Enqueue(result);
                 while(riverRetained.Count>128)riverRetained.Dequeue();
                 if(riverCache.Count>512){var expired=new List<int>();foreach(var item in riverCache)if(!item.Value.TryGetTarget(out _))expired.Add(item.Key);foreach(int id in expired)riverCache.TryRemove(id,out _);}
-                return result;
+                TerrainQueryTiming.End(8,bankTiming);return result;
             }
         }
 
