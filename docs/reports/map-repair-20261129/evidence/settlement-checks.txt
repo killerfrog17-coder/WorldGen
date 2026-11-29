@@ -1,0 +1,116 @@
+PASS Unmodified regional history projects actual permanent village markers
+PASS Villages do not acquire invented states or capitals
+PASS Procedural settlement identities are unique
+PASS Actual village homes remain inside their recorded cell polygon or saved island and district
+PASS Sparse villages occupy their cell area rather than a universal central cluster
+PASS Village distribution reaches beyond former central discs into the full cell polygons
+PASS Distinct villages in each cohort retain three world kilometres of separation across cell borders
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS All homes in a settled regional population appear in the marker data
+PASS Mobile bands are excluded from permanent settlement markers
+PASS Village placement preserves the complete finite regional population partition
+PASS A short settlement query retains the exact prefix of the complete geographic sequence
+PASS Overview shows a real largest village in each settled district
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Map marker and actual local village share identity, name, population and home position
+PASS Settlement selection card exposes the matching village population
+PASS Existing home positions survive date changes and reverse ordinal query order
+PASS Existing home positions survive date changes and reverse ordinal query order
+PASS Neolithic/Copper regional history advances the broad era without a legacy state ledger
+PASS World heading displays actual regional development
+PASS Technology map distinguishes established food production
+PASS Civilizations map identifies developed communities rather than only human presence
+PASS Permanent village residents are not described as mobile camps
+PASS Map queries create no authoritative per-village simulation ledger or other world mutations

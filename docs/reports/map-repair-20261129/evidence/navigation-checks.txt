@@ -1,0 +1,16 @@
+PASS Saved world and retained simulation geometry are ready
+PASS Captured frame contains actual rendered geography
+PASS Actual explorer opens without adopting an NPC
+PASS Gameplay M-map uses the retained world camera and scene immediately
+PASS First map frame contains rendered geography rather than a loading panel or empty camera
+PASS Map opening renders a resident base within 500 ms (functional/shared-PC ceiling)
+PASS Player location projects inside the actual shared gameplay map
+PASS Captured frame contains actual rendered geography
+PASS All visible fine geographic tiles finish publishing to the real map renderer
+PASS Captured frame contains actual rendered geography
+PASS One zoom step out retains resident geographic tiles
+PASS Captured frame contains actual rendered geography
+PASS The zoomed viewport retains complete geographic parent coverage
+PASS Captured frame contains actual rendered geography
+PASS Captured frame contains actual rendered geography
+PASS Navigation has no runtime or shader errors

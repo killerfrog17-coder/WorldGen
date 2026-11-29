@@ -1,0 +1,17 @@
+PASS A small pan reuses fixed geographic addresses
+PASS A small zoom reuses the same discrete detail level
+PASS Dateline requests wrap valid tile addresses
+PASS Visible fine coverage fits the publication budget from 1K through 4K views
+PASS Canonical geographic tiles produce finite height/water and colour grids
+PASS Regional tiles use actual local height/water sampling rather than macro source previews
+PASS Terrain worker transport retains exact cached map fields, colours and river geometry
+PASS Neighbouring tiles agree at their shared geographic edge
+PASS A new map session reuses persistent tiles without terrain evaluation
+PASS Disk cache reproduces identical geography, colour and canonical river data
+PASS Cached tiles publish within five seconds while the terrain sampler remains unresolved, skipping leading disk misses
+PASS Unresolved-sampler cache reads retain the exact geographic, colour and river payload
+PASS Starting neighbourhood and full walking patch return identical coastal/river ground and water
+PASS Starting neighbourhood and full walking patch return identical coastal/river ground and water
+PASS Indexed canonical river sampling produces bounded, finite visible geometry
+PASS Canonical river geometry clips to its geographic tile and retains positive physical widths
+PASS Persistent cache remains within its bounded disk budget

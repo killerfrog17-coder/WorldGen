@@ -91,6 +91,13 @@ static class SettlementProjectionTests
         File.WriteAllLines(Path.Combine(output,"core-checks.txt"),checks);
         File.WriteAllText(Path.Combine(output,"projection.json"),JsonSerializer.Serialize(new{year=s.Years,frontier=frontier.ToString(),settlements=all.Length,overview=sets[1].Length,projectionMilliseconds=watch.Elapsed.TotalMilliseconds,
             samples=all.Take(12).Select(m=>new{m.Name,m.Population,m.Cell,m.Site.Band,m.Site.Cohort,m.Site.Ordinal,position=new[]{m.Site.Position.X,m.Site.Position.Y,m.Site.Position.Z}})},new JsonSerializerOptions{WriteIndented=true}));
+        var focus=all.GroupBy(m=>byId[m.Site!.Cohort].District).OrderByDescending(g=>g.Count()).First();var district=f.Districts[focus.Key];
+        var focusCells=district.Cells.ToHashSet();var center=district.Center;var east=V.Cross(new V(0,0,1),center).Unit;var north=V.Cross(center,east).Unit;
+        double[] Project(V point)=>new[]{V.Dot(point-center,east)*w.Recipe.RadiusKm,V.Dot(point-center,north)*w.Recipe.RadiusKm};
+        File.WriteAllText(Path.Combine(output,"village-layout.json"),JsonSerializer.Serialize(new{
+            description="Actual runtime village homes in the most populated settled district; local tangent projection in world kilometres. Diagnostic, not a game-map screenshot.",
+            district=focus.Key,points=focus.Select(m=>Project(m.Site!.Position)),
+            edges=w.Surface.Edges.Where(e=>focusCells.Contains(e.A)||focusCells.Contains(e.B)).Select(e=>new[]{Project(w.Surface.Corners[e.TriangleA]),Project(w.Surface.Corners[e.TriangleB])})}));
         Console.WriteLine($"Settlement projection PASS: {checks.Count} checks; {all.Length} villages, {sets[1].Length} overview markers, {watch.Elapsed.TotalMilliseconds:0.0}ms cold projection. Functional/data cost only, not FPS.");
     }
 }

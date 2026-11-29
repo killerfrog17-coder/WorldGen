@@ -1,0 +1,49 @@
+﻿{
+    "status":  "Playable comparison delivered; slot-b selected, root shortcut target and working directory verified; game closed for owner testing",
+    "runtimeSource":  "7d04e9ba05087de4642a6a79ad9de65ae9e4913a",
+    "candidate":  "slot-b, full Mono non-development build",
+    "changes":  [
+                    "Fixed-address cached geography shared by simulation and gameplay maps; direct bounded GPU page lookup replaces per-pixel tile scans.",
+                    "Resident finer tiles survive a zoom-out; parent coverage remains available while new detail loads.",
+                    "Map tile generation uses the existing CoreCLR terrain worker; unchanged page tables are not uploaded each pan frame.",
+                    "Cartographic height/water and broad material colour use separate sampling budgets; map rivers follow shared geomorphic river plans without resolving full fine riverbank geometry.",
+                    "Village homes sample full dual-cell polygons and island outlines in seeded area/suitability order, rather than cell-centre spirals. Map markers and actual generated local villages use the same positions.",
+                    "Short cached map labels and screen-space overlap bins reduce label work."
+                ],
+    "scopeLimits":  [
+                        "Underlying playable terrain generator has not been rewritten in this pass.",
+                        "Hidden map render timings exclude IMGUI labels and whole-game simulation; animals are disabled in review fixtures. They are not an isolated gameplay FPS measurement or a 100 FPS guarantee.",
+                        "Village separation is checked within cohorts, including across cell borders, rather than globally across every cohort. Geography suitability remains regional, not an exact metre-level dry-ground proof for every home.",
+                        "One early hidden review terminated during saved-file loading with no managed error or crash report. The retained retry is recorded separately; no passing result is inferred for the interrupted run."
+                    ],
+    "terrain_observations":  [
+                                 "The sampled river valley remains too uniform; it is not a realism success claim.",
+                                 "Only near terrain had settled in this view; distant terrain was still loading.",
+                                 "No physical terrain-generation changes were made to disguise these issues."
+                             ],
+    "verification":  {
+                         "mapTiles":  "17 focused checks passed after final material sampling change",
+                         "settlements":  "116 focused checks passed; 9,921 actual village homes in the fixture; identities, population totals, polygon membership and within-cohort spacing checked",
+                         "build":  "Full Unity build succeeded; build-inputs.json retained beside final evidence",
+                         "navigation":  {
+                                            "conditions":  "Hidden, shared workload; excludes IMGUI; animals disabled; no gameplay FPS claim",
+                                            "renderReadbackMedianMs":  8.02,
+                                            "exitCode":  0,
+                                            "coldFineCoverageSeconds":  5.3,
+                                            "renderReadbackP95Ms":  19.55,
+                                            "renderedBaseMs":  54.51,
+                                            "renderReadbackMaxMs":  28.52
+                                        }
+                     },
+    "workflow":  {
+                     "checkpoint":  "AGENTS.md checkpoint rewrite was rejected by automatic approval review as blocked by policy. It was not retried; this report records the current delivery facts.",
+                     "cleanup":  "Previously policy-blocked cleanup remains untouched.",
+                     "ownerWork":  "Unrelated owner files, applications, saves, models and AI preferences preserved."
+                 },
+    "remainingIssues":  [
+                            "The first zoom-out frame still shows a temporary material/detail boundary at newly exposed edges; the retained after-pan image shows the completed view.",
+                            "Whole-game village FPS and IMGUI label performance remain unverified in this hidden capture.",
+                            "Cold fine map coverage in this case is 5.300 seconds; the five-second complete-cache expectation is not claimed for this cold generation."
+                        ],
+    "selectedSlot":  "slot-b, full 7d04e9ba; slot-a retained as previous entry-repair build"
+}
