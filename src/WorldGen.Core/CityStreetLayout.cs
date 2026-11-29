@@ -6,6 +6,8 @@ using DelaunatorSharp;
 
 namespace WorldGen.Core
 {
+    public sealed class CityStreetAdmissionException : InvalidOperationException
+    {public CityStreetAdmissionException(string message):base(message){}}
     public readonly struct CityStreetGround
     {
         public readonly double ElevationM,WaterDepthM;
@@ -35,22 +37,56 @@ namespace WorldGen.Core
         sealed class Edge{public int Id;public Node A,B;public double Length,Cost,Width;public int Road;}
         sealed class Controls
         {
-            readonly CityStreetGround[] values=new CityStreetGround[625];
+            readonly CityStreetGround[] values=new CityStreetGround[625],near=new CityStreetGround[169];
+            readonly Dictionary<(double,double),CityStreetGround> exact=new Dictionary<(double,double),CityStreetGround>();
+            readonly Func<double,double,CityStreetGround> sample;readonly double cos,sin;readonly CancellationToken token;
+            public int ProbeCount=>exact.Count;
             public Controls(Func<double,double,CityStreetGround> sample,double angle,CancellationToken token)
             {
-                double cos=Math.Cos(angle),sin=Math.Sin(angle);
+                this.sample=sample;this.token=token;cos=Math.Cos(angle);sin=Math.Sin(angle);
                 for(int z=0;z<25;z++)for(int x=0;x<25;x++)
-                {token.ThrowIfCancellationRequested();double a=-HalfExtentM+x*HalfExtentM/12,b=-HalfExtentM+z*HalfExtentM/12;values[z*25+x]=sample(a*cos+b*sin,b*cos-a*sin);}
+                {double a=-HalfExtentM+x*HalfExtentM/12,b=-HalfExtentM+z*HalfExtentM/12;values[z*25+x]=Probe(new V(a,0,b));}
+                // The public square is admitted on a 24m footprint. A 104m
+                // interpolant cannot establish its paths through local slopes
+                // or waterways: retain real 25m controls around that square.
+                for(int z=0;z<13;z++)for(int x=0;x<13;x++)
+                {double a=(x-6)*25,b=(z-6)*25;near[z*13+x]=Probe(new V(a,0,b));}
+            }
+            CityStreetGround Probe(V p)
+            {
+                var key=(p.X,p.Z);if(exact.TryGetValue(key,out var value))return value;token.ThrowIfCancellationRequested();
+                if(exact.Count>=32768)throw new CityStreetAdmissionException("City terrain preparation exceeded its 32768 local-probe budget without establishing sufficient safe frontage.");
+                value=sample(p.X*cos+p.Z*sin,p.Z*cos-p.X*sin);exact.Add(key,value);return value;
             }
             public CityStreetGround At(V p)
             {
+                if(Math.Abs(p.X)<=150&&Math.Abs(p.Z)<=150)return Interpolate(near,13,(p.X+150)/25,(p.Z+150)/25);
                 double x=D.Clamp((p.X+HalfExtentM)*12/HalfExtentM,0,24),z=D.Clamp((p.Z+HalfExtentM)*12/HalfExtentM,0,24);int a=Math.Min(23,(int)x),b=Math.Min(23,(int)z);x-=a;z-=b;
-                var p00=values[b*25+a];var p10=values[b*25+a+1];var p01=values[(b+1)*25+a];var p11=values[(b+1)*25+a+1];
+                return Interpolate(values,25,a+x,b+z);
+            }
+            static CityStreetGround Interpolate(CityStreetGround[] data,int side,double x,double z)
+            {
+                int a=Math.Min(side-2,(int)x),b=Math.Min(side-2,(int)z);x-=a;z-=b;
+                var p00=data[b*side+a];var p10=data[b*side+a+1];var p01=data[(b+1)*side+a];var p11=data[(b+1)*side+a+1];
                 double Blend(double q00,double q10,double q01,double q11)=>(q00*(1-x)+q10*x)*(1-z)+(q01*(1-x)+q11*x)*z;
-                return new CityStreetGround(Blend(p00.ElevationM,p10.ElevationM,p01.ElevationM,p11.ElevationM),Blend(p00.WaterDepthM,p10.WaterDepthM,p01.WaterDepthM,p11.WaterDepthM));
+                double wet=Blend(p00.WaterDepthM>=-.2?1:0,p10.WaterDepthM>=-.2?1:0,p01.WaterDepthM>=-.2?1:0,p11.WaterDepthM>=-.2?1:0);
+                // No-water is a sentinel, not a kilometre of clearance that
+                // may dilute a wet control into an apparently dry road.
+                return new CityStreetGround(Blend(p00.ElevationM,p10.ElevationM,p01.ElevationM,p11.ElevationM),wet>.001?1:-1000);
             }
             public double Slope(V p)=>Math.Sqrt(Math.Pow((At(p+new V(10,0,0)).ElevationM-At(p-new V(10,0,0)).ElevationM)/20,2)+Math.Pow((At(p+new V(0,0,10)).ElevationM-At(p-new V(0,0,10)).ElevationM)/20,2));
             public bool Dry(V p)=>At(p).WaterDepthM<-.2;
+            public bool Fits(V p,double maximum)=>Fits(p,maximum,out _);
+            public bool Fits(V p,double maximum,out double slope)
+            {
+                slope=Slope(p);if(Dry(p)&&slope<=maximum)return true;
+                // A broad interpolant may smear a hillside or river bank over a
+                // genuinely usable valley. Refine a rejection with the supplied
+                // canonical terrain, keeping the exact same admission limits.
+                if(Probe(p).WaterDepthM>=-.2)return false;
+                double x=(Probe(p+new V(10,0,0)).ElevationM-Probe(p-new V(10,0,0)).ElevationM)/20,z=(Probe(p+new V(0,0,10)).ElevationM-Probe(p-new V(0,0,10)).ElevationM)/20;
+                slope=Math.Sqrt(x*x+z*z);return slope<=maximum;
+            }
         }
         CityStreetLayout(CityStreetParcel[] parcels,CityStreetRoad[] roads)
         {
@@ -97,17 +133,23 @@ namespace WorldGen.Core
             for(int z=0;z<25;z++)for(int x=0;x<25;x++)
             {
                 int id=z*25+x;var p=new V((x-12)*98+(Draw("city-node-x",id)-.5)*55,0,(z-12)*98+(Draw("city-node-z",id)-.5)*55);if(x==12&&z==12)p=new V();
-                if(!controls.Dry(p)||controls.Slope(p)>.25)continue;var n=new Node{Id=id,Index=nodes.Count,P=p};nodes.Add(n);if(x==12&&z==12)origin=n;
+                if(id!=312&&Math.Abs(p.X)<175&&Math.Abs(p.Z)<175)continue;
+                if(!controls.Fits(p,.25))continue;var n=new Node{Id=id,Index=nodes.Count,P=p};nodes.Add(n);if(x==12&&z==12)origin=n;
             }
-            if(origin==null||nodes.Count<3)throw new InvalidOperationException("Accepted city centre has no connected dry street terrain.");
+            for(int z=0;z<13;z++)for(int x=0;x<13;x++)
+            {
+                if(x==6&&z==6)continue;int id=625+z*13+x;var p=new V((x-6)*25+(Draw("city-node-x",id)-.5)*7,0,(z-6)*25+(Draw("city-node-z",id)-.5)*7);
+                if(!controls.Fits(p,.25))continue;nodes.Add(new Node{Id=id,Index=nodes.Count,P=p});
+            }
+            if(origin==null||nodes.Count<3)throw new CityStreetAdmissionException("City centre has no connected dry street terrain (dry/slope-admitted nodes="+nodes.Count+").");
             var delaunay=new Delaunator(nodes.Select(n=>(IPoint)new Point(n.P.X,n.P.Z)).ToArray());var candidates=new Dictionary<int,Edge>();
             for(int i=0;i<delaunay.Triangles.Length;i++)
             {
                 int ia=delaunay.Triangles[i],ib=delaunay.Triangles[i%3==2?i-2:i+1];var a=nodes[ia];var b=nodes[ib];int id=Math.Min(a.Id,b.Id)*1024+Math.Max(a.Id,b.Id);if(candidates.ContainsKey(id))continue;
-                double length=(a.P-b.P).Length;if(length>190||length<30)continue;bool clear=true;
+                double length=(a.P-b.P).Length;if(length>190||length<12)continue;bool clear=true;
                 foreach(var n in nodes)if(n!=a&&n!=b&&Math.Max((n.P-a.P).Length,(n.P-b.P).Length)<length-.001){clear=false;break;}
                 if(!clear)continue;double slope=0;
-                for(int probe=0;probe<=8;probe++){var p=a.P+(b.P-a.P)*(probe/8d);slope=Math.Max(slope,controls.Slope(p));if(!controls.Dry(p)||slope>.25){clear=false;break;}}
+                for(int probe=0;probe<=8;probe++){var p=a.P+(b.P-a.P)*(probe/8d);if(!controls.Fits(p,.25,out double grade)){clear=false;break;}slope=Math.Max(slope,grade);}
                 if(!clear)continue;var edge=new Edge{Id=id,A=a,B=b,Length=length,Cost=length*(1+slope*7)};candidates.Add(id,edge);a.Edges.Add(edge);b.Edges.Add(edge);
             }
             origin.Distance=0;var visited=new bool[nodes.Count];
@@ -126,13 +168,13 @@ namespace WorldGen.Core
             var proposals=new List<CityStreetParcel>();
             foreach(var e in edges)
             {
-                var along=(e.B.P-e.A.P)/e.Length;var normal=new V(-along.Z,0,along.X);int slots=Math.Max(0,(int)Math.Floor((e.Length-24)/14));
+                var along=(e.B.P-e.A.P)/e.Length;var normal=new V(-along.Z,0,along.X);int slots=Math.Max(0,(int)Math.Floor((e.Length-12)/11));
                 for(int frontage=0;frontage<slots;frontage++)foreach(int side in new[]{-1,1})
                 {
                     long id=(long)e.Id*1024+frontage*2+(side==1?1:0);int draw=unchecked((int)id^(int)(id>>32));double w=9+Draw("city-parcel-width",draw)*5,d=13+Draw("city-parcel-depth",draw)*8;
-                    double t=(12+(frontage+.5)*(e.Length-24)/Math.Max(1,slots))/e.Length,setback=e.Width*.5+d*.5+2.5+Draw("city-parcel-setback",draw)*2.5;var point=e.A.P+(e.B.P-e.A.P)*t+normal*(side*setback);
+                    double t=(6+(frontage+.5)*(e.Length-12)/Math.Max(1,slots))/e.Length,setback=e.Width*.5+d*.5+2.5+Draw("city-parcel-setback",draw)*2.5;var point=e.A.P+(e.B.P-e.A.P)*t+normal*(side*setback);
                     if(point.Length<42)continue;var corners=new[]{point-along*w*.5-normal*d*.5,point+along*w*.5-normal*d*.5,point+along*w*.5+normal*d*.5,point-along*w*.5+normal*d*.5};
-                    if(corners.Any(p=>!controls.Dry(p)||controls.Slope(p)>.22))continue;bool clear=true;
+                    if(corners.Any(p=>!controls.Fits(p,.22)))continue;bool clear=true;
                     foreach(int road in Query(roadBuckets,point,32))
                     {var other=edges[road];if(other==e)continue;if(corners.Concat(new[]{point}).Any(p=>SegmentDistance(p,other.A.P,other.B.P)<other.Width*.5+2)){clear=false;break;}}
                     if(!clear)continue;var court=e.A.P+(e.B.P-e.A.P)*t+normal*(side*(e.Width*.5+1.2));
@@ -149,7 +191,7 @@ namespace WorldGen.Core
             {var p=parcels[i];p.Slot=i;roads[p.Road].FirstSlot=Math.Min(roads[p.Road].FirstSlot,i);var e=edges[p.Road];active[e.A.Index]=Math.Min(active[e.A.Index],i);active[e.B.Index]=Math.Min(active[e.B.Index],i);p.Offset=Rotate(p.Offset);p.Court=Rotate(p.Court);p.Corners=p.Corners.Select(Rotate).ToArray();}
             foreach(var n in nodes.OrderByDescending(n=>n.Distance))if(n.Parent!=null&&active[n.Index]<int.MaxValue)
             {var e=n.Parent;roads[e.Road].FirstSlot=Math.Min(roads[e.Road].FirstSlot,active[n.Index]);var parent=e.A==n?e.B:e.A;active[parent.Index]=Math.Min(active[parent.Index],active[n.Index]);}
-            if(parcels.Length<48)throw new InvalidOperationException("Accepted city has insufficient connected dry street frontage: "+parcels.Length+" plots.");
+            if(parcels.Length<48)throw new CityStreetAdmissionException("City has insufficient connected dry street frontage: "+parcels.Length+" plots; admittedNodes="+nodes.Count+" connectedNodes="+nodes.Count(n=>!double.IsInfinity(n.Distance))+" connectedRoads="+edges.Length+" squareRoads="+origin.Edges.Count+" candidatePlots="+proposals.Count+" terrainProbes="+controls.ProbeCount+".");
             return new CityStreetLayout(parcels,roads);
         }
     }

@@ -32,6 +32,7 @@ public sealed partial class LocalTerrainExplorer
         public readonly Dictionary<long,CampObject[]> UrbanProjections=new Dictionary<long,CampObject[]>();
         public readonly HashSet<ulong> UrbanClearings=new HashSet<ulong>();
         public ulong[] UrbanClearingIds=Array.Empty<ulong>();
+        public readonly Dictionary<long,(V Anchor,string Reason)> RejectedCityAnchors=new Dictionary<long,(V,string)>();
         public readonly Dictionary<long,HumanActivitySample[]> Activities=new Dictionary<long,HumanActivitySample[]>();public readonly List<HumanCampTrace> Traces=new List<HumanCampTrace>();public double Milliseconds;
     }
     HumanLocalLife livingPlanner;Task<LivingPacket> livingWork;LivingPacket livingPending;double livingQueryAt,livingLastMs,livingTerrainAt;
@@ -80,7 +81,14 @@ public sealed partial class LocalTerrainExplorer
                 // Include the whole foraging catchment, not only the camp's
                 // centre. A party can be encountered far from its shelter.
                 if(group.DistanceToPlayerM>2400+group.Camp.SettlementRadiusM&&!physicalGroups.Contains(group.Band.Id))continue;
-                var residents=livingPlanner.ResidentsNear(group,clock,observer,220,anchors.TryGetValue(group.Band.Id,out var anchor)?anchor:(V?)null);ForagerCulture localCulture=null;
+                ForagerBandSample residents;
+                try{residents=livingPlanner.ResidentsNear(group,clock,observer,220,anchors.TryGetValue(group.Band.Id,out var anchor)?anchor:(V?)null);}
+                catch(CityStreetAdmissionException rejected)
+                {
+                    if(group.Band.People<=600||!anchors.TryGetValue(group.Band.Id,out var rejectedAnchor))throw;
+                    packet.RejectedCityAnchors[group.Band.Id]=(rejectedAnchor,rejected.Message);continue;
+                }
+                ForagerCulture localCulture=null;
                 if(localCommunities.TryGetValue(group.Band.Id,out var community)){residents=NpcCommunityRules.WithJoined(residents,community);localCulture=NpcCommunityRules.Culture(state.Foragers.Cultures[residents.Culture],community);group.WatchPolicy=community.Watch;}
                 packet.Residents[group.Band.Id]=residents;
                 if(group.Band.People>600&&(group.Camp.StreetLayout==null||naturalScatter==null))continue;
@@ -196,6 +204,15 @@ public sealed partial class LocalTerrainExplorer
         {
             long id=situation.Band.Id;present.Add(id);
             if(!livingGroups.TryGetValue(id,out var group))livingGroups[id]=group=new LivingGroup{Situation=situation,Anchor=situation.Camp.Position};
+            if(packet.RejectedCityAnchors.TryGetValue(id,out var rejected)&&group.Grounded&&HumanDistance(group.Anchor,rejected.Anchor)<.01)
+            {
+                // A dry public square is not sufficient city admission. Keep
+                // the same source identity and resume its existing local search;
+                // no houses or historical clearings have been published yet.
+                if(group.CampLoaded||LivingState.Camps.Any(c=>c.Site==situation.Camp.Id))throw new InvalidOperationException("An established city's street capacity changed: "+rejected.Reason);
+                group.Grounded=false;group.UrbanPageReady=false;group.UrbanProjection=null;group.Activities=null;group.LastSeen=Time.unscaledTimeAsDouble;livingQueryAt=0;
+                Debug.Log("City anchor rejected for "+situation.Band.Name+" at attempt "+group.PlacementAttempt+": "+rejected.Reason);continue;
+            }
             var previousPhase=group.Situation.Phase;
             if(HoldNpcCampDeparture(group,situation))
             {
@@ -271,7 +288,7 @@ public sealed partial class LocalTerrainExplorer
             int attempt=group.PlacementAttempt++;double bearing=attempt*2.399963229728653;
             // Adjacent seven-metre village candidates mostly resample the
             // same full-size farm. Cultivation bases survey at half-field scale.
-            double stride=NpcNeedsFarmAccess(group)?Math.Max(16,Math.Min(28,Math.Sqrt(group.FarmOutline?.Area??1600)*.5)):7;
+            double stride=group.Situation.Band.People>600?64:NpcNeedsFarmAccess(group)?Math.Max(16,Math.Min(28,Math.Sqrt(group.FarmOutline?.Area??1600)*.5)):7;
             double range=attempt==0?0:Math.Sqrt(attempt)*stride;
             if(range+group.SiteSurvey.FootprintRadius+10>group.SiteSurvey.Radius)
             {if(group.SiteSurveyRadius<1200){group.SiteSurveyRadius=Math.Min(1200,group.SiteSurveyRadius*2);group.SiteSurvey=null;}group.PlacementAttempt--;return false;}

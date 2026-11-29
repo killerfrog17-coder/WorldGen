@@ -58,7 +58,7 @@ namespace WorldGen.Core
             if(group.Band.People<=600||group.Camp.StreetLayout!=null)return;
             if(prepareCity==null)throw new InvalidOperationException("A city terrain layout factory is required before publishing local houses.");
             var layout=prepareCity(group.Band,group.Camp,acceptedAnchor);
-            if(group.Band.HouseholdSlotCount>layout.Parcels.Length)throw new InvalidOperationException("City population requires "+group.Band.HouseholdSlotCount+" frontage slots; accepted local streets provide "+layout.Parcels.Length+".");
+            if(group.Band.HouseholdSlotCount>layout.Parcels.Length)throw new CityStreetAdmissionException("City population requires "+group.Band.HouseholdSlotCount+" frontage slots; accepted local streets provide "+layout.Parcels.Length+".");
             group.Camp.StreetLayout=layout;
             group.Camp.SettlementRadiusM=group.Camp.StreetLayout.Radius(group.Band.HouseholdSlotCount);
         }

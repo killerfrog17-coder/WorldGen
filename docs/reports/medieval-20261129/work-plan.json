@@ -1,5 +1,5 @@
 {
-  "phase": "Current v6 candidate built; actual town-v2 native review running; final fitted-clothing revision in progress",
+  "phase": "Native blockers under active repair; no medieval-ready claim. Weather build remains selected A.",
   "baseline": "Weather selected A FULL4c3ad554+ScriptsOnly927dc3be; never overwrite selected A",
   "candidate": "B FULL3090887b + ScriptsOnlyd593e009, successful build; NOT selected. A weather remains protected.",
   "acceptance": [
@@ -76,6 +76,16 @@
         "Review wider-bank search sampled outside deliberately tiny entry walking patch; request own bounded background geometry survey"
       ],
       "status": "Fixture corrected in source, not rerun yet"
+    },
+    "town-v2": {
+      "exit": 1,
+      "source": "FULL3090887b + ScriptsOnlyd593e009",
+      "finding": "Accepted public-square anchor produced zero connected frontage plots. Typed admission rejection and terrain sampling repair in progress; no injected flat terrain or grid fallback."
+    },
+    "working-v2": {
+      "exit": 1,
+      "source": "FULL3090887b + ScriptsOnlyd593e009",
+      "finding": "No dry gentle work site admitted within original local search; revised review uses wider canonical survey, then moves and waits for ordinary actual fine terrain before strict water/slope checks. Not rerun yet."
     }
   },
   "active_ownership": {
@@ -124,5 +134,10 @@
       "Cloak replaces tunic instead of layering",
       "Shield grain direction across planks"
     ]
-  }
+  },
+  "v3_changes": [
+    "Separate OuterTorso cloak layer preserves linen tunic; draped hood and consistent metre-based cloth UVs; shield grain aligned. Native visual acceptance pending.",
+    "Finite NPC spinning uses actual owned spindle and one finite initial prepared-fibre supply, existing player recipe/job/save path, no replenished props. Focused NPC belongings22 checks passed.",
+    "Actual worn-armour combat effect identified missing; narrowly scoped implementation pending."
+  ]
 }

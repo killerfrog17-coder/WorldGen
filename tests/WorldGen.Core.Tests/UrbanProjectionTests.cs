@@ -27,6 +27,17 @@ static class UrbanProjectionTests
         check(site.StreetLayout.Parcels.Select(p=>Math.Round(p.Heading/5)).Distinct().Count()>12&&site.StreetLayout.Parcels.Select(p=>Math.Round(p.WidthM)).Distinct().Count()>3,"Road directions and parcel widths vary instead of repeating one citywide housing grid.");
         var repeat=CityStreetLayout.Prepare(42,site.Id,(x,z)=>new CityStreetGround(100));
         check(site.StreetLayout.Parcels.Select(p=>(p.SourceId,p.Offset.X,p.Offset.Z,p.Heading)).SequenceEqual(repeat.Parcels.Select(p=>(p.SourceId,p.Offset.X,p.Offset.Z,p.Heading))),"Permanent frontage addresses repeat exactly without a population, date or member seed.");
+        double streetAngle=HumanCampLayout.HouseholdHeading(site,42)*Math.PI/180,streetCos=Math.Cos(streetAngle),streetSin=Math.Sin(streetAngle);
+        V StreetCoordinates(V p)=>new V(p.X*streetCos-p.Z*streetSin,0,p.Z*streetCos+p.X*streetSin);
+        CityStreetGround Valley(double x,double z)
+        {var p=StreetCoordinates(new V(x,0,z));return new CityStreetGround(p.X*.06+Math.Max(0,Math.Abs(p.Z)-55)*.8);}
+        var valley=CityStreetLayout.Prepare(42,site.Id,Valley);
+        check(valley.Parcels.Length>=48&&valley.Parcels.Any(p=>p.Offset.Length<180),"Real 25m centre controls connect a buildable sloped valley that a 104m public-square interpolant cannot represent.");
+        check(valley.Roads.All(r=>Enumerable.Range(0,9).All(i=>Math.Abs(StreetCoordinates(r.A+(r.B-r.A)*(i/8d)).Z)<=55)),"Fine centre connections retain the actual steep-side road-slope exclusion.");
+        CityStreetGround River(double x,double z)
+        {var p=StreetCoordinates(new V(x,0,z));return new CityStreetGround(p.X*.03+p.Z*.02,p.Z>=420&&p.Z<=560?2:-1000);}
+        var riverside=CityStreetLayout.Prepare(42,site.Id,River);
+        check(riverside.Roads.All(r=>Enumerable.Range(0,17).All(i=>{double z=StreetCoordinates(r.A+(r.B-r.A)*(i/16d)).Z;return z<420||z>560;})),"No-water sentinels cannot dilute a wet control and invent a road across a real river barrier.");
         ForagerBandSample Page(params int[] slots)=>new ForagerBandSample{Id=71,People=10000,HouseholdSlotCount=2000,Residence=ForagerResidence.SettledVillage,Techniques=Enumerable.Repeat(true,ForagerTechnology.Count).ToArray(),Members=slots.Select(i=>new ForagerPersonSample{Id=1000+i,Household=10000+i,HouseholdSlot=i,AgeYears=30}).ToArray()};
         var a=Page(30,31,32,999);var b=Page(31,32,33,1500);
         check((HumanCampLayout.HouseholdOffset(a,10031,site,42)-HumanCampLayout.HouseholdOffset(b,10031,site,42)).Length<1e-12,"A shared household keeps the same street position when nearby admissions change.");
