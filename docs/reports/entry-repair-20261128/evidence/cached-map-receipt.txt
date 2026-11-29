@@ -1,0 +1,2 @@
+Geographic detail cached; visible=8; uploads=8; built=0; disk=8; fine coverage complete in 0.272s
+All cached detail actually rendered/captured in 0.367s

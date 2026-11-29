@@ -1,0 +1,42 @@
+Mono path[0] = 'C:/Users/kille/Desktop/WorldGen/builds/slot-a/WorldGen_Data/Managed'
+Mono config path = 'C:/Users/kille/Desktop/WorldGen/builds/slot-a/MonoBleedingEdge/etc'
+CodeReloadManager initialized
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.6.0f1 (f7f8ed4d1e24)
+[EntityIdStore] init: VM path (explicit commit), pageSize=4096, blockCount=1048576, entitiesPerBlock=256, slots reserved=4294967296 bytes
+[Subsystems] Discovering subsystems at path C:/Users/kille/Desktop/WorldGen/builds/slot-a/WorldGen_Data/UnitySubsystems
+Forcing GfxDevice: Direct3D 11
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: NVIDIA GeForce RTX 4060 (ID=0x2882)
+    Vendor:   NVIDIA
+    VRAM:     7957 MB
+    Driver:   32.0.15.8088
+Begin MonoManager ReloadAssembly
+- Finished resetting the current domain, in  0.010 seconds
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+UnloadTime: 0.502800 ms
+GPU Resident Drawer created.
+ENTRY preparing scale=0.1 / terrain=RanToCompletion
+ENTRY sampler ready
+ENTRY probe 20 geometry=44.8ms underwater=False phases=11.3,0.6,2.9,18.9,1.4,5.5,0.0,0.0,0.0
+ENTRY dry point in 46.3ms
+ENTRY prepared Creative / resident=0 in 66.6ms
+ENTRY sky initialization stars=0.6 weather=19.9ms
+ENTRY scatter initialization materials=0.3 sky=21.9ms
+TREE MODEL CREATE code=3761152 lod=2 ms=14.732 realtime=23.790870
+GPU Resident Drawer disposed.
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input Polling Thread exited.
+Input System module state changed to: Shutdown.
+CodeReloadManager destroyed

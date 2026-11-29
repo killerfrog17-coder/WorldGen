@@ -1,0 +1,5 @@
+PASS Saved world and retained simulation geometry are ready
+PASS Captured frame contains actual rendered geography
+PASS All visible fine geographic tiles finish publishing to the real map renderer
+PASS Captured frame contains actual rendered geography
+PASS Cached geographic detail reaches the actual map renderer within five seconds without regenerating terrain

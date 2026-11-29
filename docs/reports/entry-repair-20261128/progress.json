@@ -1,0 +1,47 @@
+{
+  "status": "delivered; representative entry and cached-map targets passed",
+  "date": "2026-11-28",
+  "runtime_source": "ba75afe22db927ac0efc2c9d618a52fc2110250f",
+  "selected_player": "slot-a; full 2def615c plus scripts-only ba75afe2; Mono non-development",
+  "fallback_player": "slot-b; full 1da13397, unchanged",
+  "shortcut": "evidence/shortcut.json; normal root shortcut targets slot-a with empty arguments, matching working directory and icon verified",
+  "windows": "Hidden batch-mode tests; HWND 0 verified. No own game, Unity or native review processes remain at handoff.",
+  "entry": {
+    "target_seconds": 1,
+    "fresh_forest_seconds": 0.861,
+    "case": "native-fresh-v40-lazy-evidence",
+    "world_seed": 73424,
+    "entry_seed": 2011,
+    "source": "ba75afe2",
+    "normal_wildlife_enabled": true,
+    "npc_adoption": false,
+    "measurement": "Actual Random land choice from the rendered ordinary simulation map to playable gameplay-camera render/readback. No playable scene is preloaded. Ground and complete required canonical nearby vegetation gate reveal; surrounding terrain continues loading.",
+    "checks": "Same freshly generated world retained for workers; real rendered map; under-one-second entry; asynchronous loading priority restored; actual creative explorer; no runtime/shader errors.",
+    "evidence": "evidence/entry-time.txt, checks.txt, entry-work.txt, player.log and original PNGs",
+    "visual_extent": "Original first-playable image inspected: naturally nighttime with terrain/tree silhouettes and actual sky. Not a daylight art-quality or all-terrain-loaded claim.",
+    "other_case": "Source 8c8ec2ae, replay of newly generated seed 73423 with normal wildlife: 0.837 seconds, native-entry-v37-planned-support. Older grassland/snow/forest cases passed; not current-source universal guarantees.",
+    "failed_iterations": "Fresh forest 1.701s at 778fe32e; shared shader/adjoining art preparation reduced it to 1.004s at f77faaec, which still failed. Lazy empty evidence renderers then reached 0.861s. Assertions were not relaxed. Worker-probe and speculative packet-prefetch trials had no useful total-time improvement and were reverted."
+  },
+  "cached_map": {
+    "target_seconds": 5,
+    "result_seconds": 0.367,
+    "case": "native-cached-map-v7-hidden",
+    "extent": "All requested cached fine tiles reached GPU slots and actual map render/readback; 8 disk hits, zero terrain rebuilds. No unchanged-map retest after unrelated entry-only edits.",
+    "evidence": "evidence/cached-map-checks.txt and cached-map-receipt.txt"
+  },
+  "changes": [
+    "Fresh generation reuses its binary world snapshot for terrain/history workers instead of regenerating the planet twice.",
+    "Cached geographic tiles can publish before the terrain sampler resolves; missing tiles do not block disk-cache hits. Enter World does not prewarm the starting map.",
+    "Local connected river catchments complete controls on demand; one paced worker lane finishes the planet. Only fully completed controls enter the persistent cache. A single node fit may exceed the nominal slice budget.",
+    "Cold point queries conservatively reject distant rivers against their actual planned finite chords, bounded widths and spherical sag. Nearby channels retain exact fitting; prepared reaches retain the existing fast query path.",
+    "Entry reuses compact exact ground queries, shared human geography, asynchronous nearby/adjoining tree art, required shared shaders and prepared sky data. Bounded initial terrain/vegetation scheduling retains complete canonical trees. Prior loading priority restores on reveal or destruction.",
+    "Camp audio loads near an actual burning source; recording hashes run asynchronously. Blood/track rendering resources are created when visible marks exist. No saved AI preference changes or cloud calls were used for checks."
+  ],
+  "river_verification": {
+    "result": "42 focused controls passed, including 198 point probes across wet banks, support edges and dry ground. Six public reach digests match the pre-optimization baseline exactly. Eager/deferred/resolver/background controls match; shared endpoints agree; admitted spans and source world/history remain unchanged.",
+    "evidence": "evidence/river-planned-support.json and river-bank-baseline.json"
+  },
+  "limits": "Cap-60 functional/shared-PC timings; not isolated FPS, worst-case bounds across all worlds/hardware, or saved-character/NPC-entry timing guarantees. No unrelated whole-game test suite repeated.",
+  "checkpoint_note": "Automatic approval review previously rejected an AGENTS.md checkpoint rewrite with reason blocked by policy. That rejected edit did not run or get retried. This factual report records the delivered state; the earlier local AGENTS.md checkpoint remains unstaged and stale.",
+  "blocked_cleanup": "Historical policy-blocked deletions were not retried or completed. Owner files, installed models, personal worlds and applications remain untouched."
+}

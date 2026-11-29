@@ -1,0 +1,8 @@
+PASS Saved world and retained simulation geometry are ready
+PASS Captured frame contains actual rendered geography
+PASS Entry begins from the rendered simulation map without a preloaded playable scene
+PASS Fresh generation retains the same completed planet for terrain/history workers instead of regenerating its recipe
+PASS Enter World reaches an actually rendered playable scene in under one second
+PASS Gameplay restores the prior asynchronous loading budget
+PASS Actual explorer opens without adopting an NPC
+PASS Entry has no runtime or shader errors
