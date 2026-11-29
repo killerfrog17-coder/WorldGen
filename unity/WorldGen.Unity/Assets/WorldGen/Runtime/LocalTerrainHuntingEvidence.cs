@@ -212,6 +212,8 @@ public sealed partial class LocalTerrainExplorer
         }
         if(huntingBuildCursor==huntingVisibleTracks.Count)
         {
+            if(huntingTraceRoot==null&&huntingVertices.Count==0)
+            {huntingBuildCursor=-1;huntingMeshObserver=Position;huntingGroundRevision=scatterGroundRevision;return;}
             if(huntingTraceRoot==null)
             {
                 huntingTraceRoot=new GameObject("Local animal tracks",typeof(MeshFilter),typeof(MeshRenderer));huntingTraceRoot.layer=30;huntingTraceRoot.transform.SetParent(transform,false);

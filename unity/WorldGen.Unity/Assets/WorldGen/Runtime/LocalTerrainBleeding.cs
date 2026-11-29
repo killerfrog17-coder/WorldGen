@@ -172,6 +172,8 @@ public sealed partial class LocalTerrainExplorer
             if((System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000d/System.Diagnostics.Stopwatch.Frequency>.65)break;
         }
         if(bloodBuildCursor!=bloodVisible.Count)return;
+        if(bloodTraceRoot==null&&bloodVertices.Count==0)
+        {bloodBuildCursor=-1;bloodMeshObserver=Position;bloodGroundRevision=scatterGroundRevision;return;}
         if(bloodTraceRoot==null)
         {
             bloodTraceRoot=new GameObject("Ground blood signs",typeof(MeshFilter),typeof(MeshRenderer));bloodTraceRoot.layer=30;bloodTraceRoot.transform.SetParent(transform,false);
