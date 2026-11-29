@@ -32,7 +32,7 @@ public sealed partial class WorldGenRuntime
             report.Add(site.Item1+" near "+(Time.realtimeSinceStartupAsDouble-started).ToString("F3")+"s; "+e.Diagnostics);
             yield return new WaitForSecondsRealtime(3.2f);
             e.Capture(Path.Combine(output,site.Item1+"-near.png"));
-            report.Add(e.EndLoadingProfile());probes.AddRange(e.Probes());
+            report.Add(e.EndLoadingProfile());if(!quick)probes.AddRange(e.Probes());
             e.TestView(80,20,35);yield return null;e.Capture(Path.Combine(output,site.Item1+"-above.png"));
         }
         if(StateHash.Compute(world)!=hash)throw new Exception("Surface changed authoritative world/history");

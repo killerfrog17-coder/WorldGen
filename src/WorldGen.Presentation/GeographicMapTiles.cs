@@ -36,7 +36,7 @@ namespace WorldGen.Presentation
     // jobs; no work queue continuing across the planet after the map is closed.
     public sealed class GeographicMapTiles : IDisposable
     {
-        const int Version=4,Magic=0x57474d54,MemoryLimit=160;
+        const int Version=5,Magic=0x57474d54,MemoryLimit=160;
         public const long DiskBudgetBytes=32L*1024*1024;
         readonly World world;readonly Task<LocalTerrain> terrainTask;readonly string directory,root;
         readonly Func<GeographicMapKey,CancellationToken,GeographicMapTile>? tileBuilder;
@@ -141,18 +141,33 @@ namespace WorldGen.Presentation
             // is introduced by rendering the whole planet.
             var materialScratch=new List<int>();
             bool macro=spacing>Math.Sqrt(4*Math.PI/world.Surface.Cells.Length)*radius*.65;
+            double footprint=Math.Max(32,spacing*.45);
             for(int y=0;y<side;y++)for(int x=0;x<side;x++)
             {
                 token.ThrowIfCancellationRequested();double u=key.West+(x-1d)/n*key.Width,v=key.North+(y-1d)/n*key.Height;
                 double latitude=Math.Max(-89.999999,Math.Min(89.999999,90-v*180));var p=TerrainMapViewport.FromDegrees(latitude,u*360-180);
-                var s=cursor.Sample(p,spacing*.45);
+                var s=cursor.Sample(p,footprint,fineChannels:false);
                 int at=(y*side+x)*4;double depth=s.WaterKind==LocalWaterKind.None||s.WaterKind==LocalWaterKind.River?-Math.Max(1,Math.Abs(s.ElevationM)):Math.Min(s.WaterMaskM,s.WaterSurfaceM-s.ElevationM);
                 tile.Fields[at]=(float)(s.ElevationM/16384);tile.Fields[at+1]=(float)(depth/16384);tile.Fields[at+2]=s.WaterKind==LocalWaterKind.Ocean?1:0;tile.Fields[at+3]=1;
-                terrain.FillMapMaterials(p,ref s,materialScratch);
-                var ground=s.Ground;var plants=s.Cover;var trees=s.Forest;
-                double cover=D.Clamp(plants.Coverage/.45),forest=D.Clamp(trees.Coverage*TreeFlora.Stand(trees,p,terrain.SourceSeed,radius)*.8);
-                var color=ground.SoilColor*(1-cover)+plants.Color*(cover*.9);color=color*(1-forest)+trees.Color*forest;
-                tile.Colors[at]=(byte)(255*D.Clamp(color.X));tile.Colors[at+1]=(byte)(255*D.Clamp(color.Y));tile.Colors[at+2]=(byte)(255*D.Clamp(color.Z));tile.Colors[at+3]=255;
+            }
+            // Broad material colours need a fraction of the height resolution.
+            // Aligned halo samples keep adjoining tiles on the same colour grid.
+            const int step=4,colorSide=GeographicMapTile.Intervals/step+3;
+            var colors=new byte[colorSide*colorSide*4];
+            for(int y=0;y<colorSide;y++)for(int x=0;x<colorSide;x++)
+            {
+                token.ThrowIfCancellationRequested();double u=key.West+(x-1d)*step/n*key.Width,v=key.North+(y-1d)*step/n*key.Height;
+                var p=TerrainMapViewport.FromDegrees(Math.Max(-89.999999,Math.Min(89.999999,90-v*180)),u*360-180);
+                var s=cursor.Sample(p,footprint,fineChannels:false);terrain.FillMapMaterials(p,ref s,materialScratch);
+                double cover=D.Clamp(s.Cover.Coverage/.45),forest=D.Clamp(s.Forest.Coverage*TreeFlora.Stand(s.Forest,p,terrain.SourceSeed,radius)*.8);
+                var color=s.Ground.SoilColor*(1-cover)+s.Cover.Color*(cover*.9);color=color*(1-forest)+s.Forest.Color*forest;
+                int at=(y*colorSide+x)*4;colors[at]=(byte)(255*D.Clamp(color.X));colors[at+1]=(byte)(255*D.Clamp(color.Y));colors[at+2]=(byte)(255*D.Clamp(color.Z));colors[at+3]=255;
+            }
+            for(int y=0;y<side;y++)for(int x=0;x<side;x++)
+            {
+                double px=(x-1d)/step+1,py=(y-1d)/step+1;int ix=(int)px,iy=(int)py;double tx=px-ix,ty=py-iy;
+                int a=(iy*colorSide+ix)*4,b=a+4,c=a+colorSide*4,d=c+4,at=(y*side+x)*4;
+                for(int channel=0;channel<4;channel++)tile.Colors[at+channel]=(byte)Math.Round((colors[a+channel]*(1-tx)+colors[b+channel]*tx)*(1-ty)+(colors[c+channel]*(1-tx)+colors[d+channel]*tx)*ty);
             }
             if(!macro)tile.Rivers=GeographicMapRivers.Build(world,terrain,key,spacing,token);
             tile.Seconds=watch.Elapsed.TotalSeconds;return tile;

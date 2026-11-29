@@ -907,7 +907,7 @@ namespace WorldGen.Core
                 var surface=new Patch(owner,offsets).Sample(point,false,0,false);
                 return new SmallWaterGround(surface.Height,surface.Water,surface.Kind,surface.Landscape);
             }
-            public Surface Sample(V point,bool bare=false,double mapSpacingM=0,bool localWater=true)
+            public Surface Sample(V point,bool bare=false,double mapSpacingM=0,bool localWater=true,bool riverGeometry=true)
             {
                 long query=TerrainQueryTiming.Begin();
                 var found=Locate(point,out double a,out double b,out double c,mapSpacingM);
@@ -998,7 +998,7 @@ namespace WorldGen.Core
                 {
                     // Overview pixels need not build metre-scale channels or
                     // the sub-metre beauty pass. Normal Sample's zero path is literal.
-                    query=TerrainQueryTiming.Begin();if(mapSpacingM<=128)ApplyRiverscape(point,ref result);TerrainQueryTiming.End(3,query);
+                    query=TerrainQueryTiming.Begin();if(riverGeometry&&mapSpacingM<=128)ApplyRiverscape(point,ref result);TerrainQueryTiming.End(3,query);
                     query=TerrainQueryTiming.Begin();if(mapSpacingM<=FinestSpacingM)ApplySurfaceDetail(point,found,a,b,c,ref result);TerrainQueryTiming.End(4,query);
                     bool localHummocks=false;double shoreFade=1;
                     if(localWater&&mapSpacingM<=128&&result.Kind==LocalWaterKind.None&&landscape.Moisture>=.18)

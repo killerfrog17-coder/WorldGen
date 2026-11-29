@@ -14,7 +14,7 @@ namespace WorldGen.Core
             readonly Dictionary<(int,double),HyperAmplification.Patch> roots=new Dictionary<(int,double),HyperAmplification.Patch>();
             readonly Queue<(int,double)> order=new Queue<(int,double)>();
             internal MapHeightCursor(LocalTerrain owner){this.owner=owner;}
-            public LocalTerrainSample Sample(V point,double footprint)
+            public LocalTerrainSample Sample(V point,double footprint,bool fineChannels=true)
             {
                 if(owner.Amplification==null)
                     return owner.MapPatch(point,Math.Min(250000,2048/owner.HorizontalScale)).SampleMap(point,footprint);
@@ -30,7 +30,7 @@ namespace WorldGen.Core
                     var faces=new int[ids.Count];ids.CopyTo(faces);patch=owner.Amplification.Region(faces);
                     if(order.Count>=128)roots.Remove(order.Dequeue());roots.Add(key,patch);order.Enqueue(key);
                 }
-                var s=patch.Sample(point,false,footprint);
+                var s=patch.Sample(point,false,footprint,riverGeometry:fineChannels);
                 return new LocalTerrainSample{Cell=cell,ElevationM=D.Q(s.Height,1000),BaseElevationM=D.Q(s.UnshapedHeight,1000),PreWaterElevationM=D.Q(s.UnshapedHeight,1000),
                     WaterSurfaceM=s.Water,WaterMaskM=s.Mask,WaterKind=s.Kind,WaterBodyKey=s.BodyKey,WaterGradient=s.Gradient,WaterFootprintM=s.Footprint,
                     WaterMinimumM=s.Minimum,WaterMaximumM=s.Maximum,WaterFlow=s.Flow,WaterSpeedMPerS=s.Speed,WaterTurbulence=s.Turbulence,
