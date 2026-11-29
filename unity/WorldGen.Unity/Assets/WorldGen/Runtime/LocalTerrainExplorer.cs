@@ -119,7 +119,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     public V Position=>frame.Position(motion.X,motion.Z);
     public double HeightAboveGround=>motion.Y-Ground(motion.X,motion.Z);
     public string Diagnostics=>tiles.Count+" / "+wanted.Count+" tiles · last "+lastBuildMs.ToString("F1")+" ms · max "+largestBuildMs.ToString("F1")+" ms/tile";
-    public void Initialize(Task<LocalTerrain> source,V position,Action onClose,World sourceWorld=null,PlaySession session=null,Action pauseMenu=null,TerrainMeshProcess worker=null,Action<string> onDeathExit=null,Prehistory history=null,LocalScatter startingScatter=null,IReadOnlyDictionary<ScatterKey,Task<ScatterPatch>> startingScatterWork=null)
+    public void Initialize(Task<LocalTerrain> source,V position,Action onClose,World sourceWorld=null,PlaySession session=null,Action pauseMenu=null,TerrainMeshProcess worker=null,Action<string> onDeathExit=null,Prehistory history=null)
     {
         building=source;meshProcess=worker;startingPoint=session!=null&&session.HasPlayer?session.PlayerPosition:position;close=onClose;deathExit=onDeathExit;this.sourceWorld=sourceWorld;playState=session;drawPause=pauseMenu;explorationSettings=session?.Settings.Copy()??new PlaySettings{HorizontalScale=1};
         if(history!=null)livingPlanner=new HumanLocalLife(sourceWorld,history);
@@ -127,10 +127,8 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         // before camera/material setup, using the ordinary bounded job list.
         if(source.IsCompletedSuccessfully&&session?.HasPlayer==true&&session.HeightAboveGround<160&&TerrainVideoOptions.GeneratedTrees&&SystemInfo.processorCount>=4)
         {
-            scatter=startingScatter??new LocalScatter(source.Result,HorizontalScale);
-            foreach(var key in scatter.Around(startingPoint,128).Where(k=>!k.Detail).OrderBy(k=>(scatter.Position(k)-startingPoint).Length).ThenBy(k=>k).Take(2))
-                if(startingScatterWork!=null&&startingScatterWork.TryGetValue(key,out var prepared))scatterJobs.Add(new ScatterWork{Key=key,Task=prepared,TreesIncluded=true});
-                else RequestScatter(key,true);
+            scatter=new LocalScatter(source.Result,HorizontalScale);
+            foreach(var key in scatter.Around(startingPoint,128).Where(k=>!k.Detail).OrderBy(k=>(scatter.Position(k)-startingPoint).Length).ThenBy(k=>k).Take(2))RequestScatter(key,true);
         }
         mapViewport.Longitude=session?.PrimeMeridianLongitude??0;
         var cameraRoot=new GameObject("Exploration camera",typeof(Camera),typeof(UnityEngine.Rendering.Universal.UniversalAdditionalCameraData));
