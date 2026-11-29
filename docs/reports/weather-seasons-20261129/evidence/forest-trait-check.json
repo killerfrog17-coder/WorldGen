@@ -1,0 +1,11 @@
+{
+    "source":  "0182f675",
+    "command":  "dotnet run --project tests/WorldGen.Core.Tests -c Release -- --forest-placement-only",
+    "result":  "PASS",
+    "contracts":  [
+                      "Source cold/drought leaf traits survive forest and shared scatter worker transport",
+                      "Near and distant canonical candidates retain equal identity, species, habit, position and dimensions",
+                      "Existing deterministic placement, reanchor and population hierarchy remain valid"
+                  ],
+    "limitation":  "CPU check only; native appearance and final performance remain separate checks."
+}

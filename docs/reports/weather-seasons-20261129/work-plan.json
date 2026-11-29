@@ -1,26 +1,26 @@
 {
-  "authorizedOrder": [
-    "Weather, seasons and sky: finish native visual and focused gameplay checks before moving on",
-    "Bronze and Iron through pre-firearm medieval technology, settlements/cities and fitted clothing/equipment",
-    "Multi-world historical trend audit: era durations, technology geography, state/empire formation and lifespans"
-  ],
-  "weatherAcceptance": [
-    "Physical storm dimensions remain plausible on scaled planets",
-    "Temperate summer/autumn/winter visibly differ; evergreen forms remain evergreen",
-    "Past rain and snow produce retained surface conditions without a per-day replay",
-    "Metre-scale snow has matching walking support and visible saved player/animal tracks",
-    "Clouds read as opaque three-dimensional masses at bounded quality costs",
-    "Dust storms, seeded night sky, latitude/activity-gated aurora and observer-relative rainbows",
-    "Inspect actual camera screenshots; profile representative movement before making an FPS claim"
-  ],
-  "currentStatus": "Native-v3 exits0 with unchanged world hash, actual saved footsteps and real completed tent. Winter lighting and rainbow improved and inspected. Visual inspection caught coarse snow geometry bridging the shelter floor despite passing CPU support checks; local existing-triangle refinement now fixes the source cause without new terrain samples. Native-v4 building with that change, dry/snow interior comparisons, normal spectator review cameras, corrected aurora viewing direction and reduced cloud sampling bands. No completed-weather or FPS claim yet.",
-  "selectedBuild": "slot-b remains selected/protected; candidate weather full build will use inactive slot-a",
-  "reviewInput": "artifacts/settlement-map-20261128/world/initial58.world (disposable fixture, not a required runtime input)",
-  "constraints": [
-    "No per-person/band global history simulation",
-    "No old-save compatibility work",
-    "Owner applications/preferences/worlds remain untouched",
-    "Normal shortcut must follow tested delivery",
-    "Current AGENTS checkpoint rewrite and historical cleanup were previously rejected; blocked files remain untouched"
-  ]
+    "authorizedOrder":  [
+                            "Weather, seasons and sky: finish native visual and focused gameplay checks before moving on",
+                            "Bronze and Iron through pre-firearm medieval technology, settlements/cities and fitted clothing/equipment",
+                            "Multi-world historical trend audit: era durations, technology geography, state/empire formation and lifespans"
+                        ],
+    "weatherAcceptance":  [
+                              "Physical storm dimensions remain plausible on scaled planets",
+                              "Temperate summer/autumn/winter visibly differ; evergreen forms remain evergreen",
+                              "Past rain and snow produce retained surface conditions without a per-day replay",
+                              "Metre-scale snow has matching walking support and visible saved player/animal tracks",
+                              "Clouds read as opaque three-dimensional masses at bounded quality costs",
+                              "Dust storms, seeded night sky, latitude/activity-gated aurora and observer-relative rainbows",
+                              "Inspect actual camera screenshots; profile representative movement before making an FPS claim"
+                          ],
+    "currentStatus":  "WEATHER CHECKPOINT READY: selectedA FULL4c3ad554+ScriptsOnly927dc3be, normalrootshortcutverified. Sourcepushed. Naturalcoldv12+evergreenlandv14actualimagesinspected, realfallingleaves, snowtracks/save, barecoveredfloor, clouds/dust/aurora/rainbow. FinalcalibratedweatherbenchmarkPASSwithpre-windowphotosandcamera/snow/rain/rendererproof: snow128.50offscreenframes/s,p9914.63,max20.76; rain131.45,p9912.88,max15.51. Validclear4c3:128.62,p9914.55,max21.04. No100FPSfloorclaim; PCnotconfirmedidle. Evidenceverification.jsonisauthoritative. Earlierinvalidcamera/dataexcluded. OnefinalPDFatendnotgenerated/opened yet. Next authorizedphase: Bronze/Iron throughpre-firearmMedieval, actualsettlements/buildings/fittedclothes; no medievalcodeyet. Bnowinactive/free. Historicalblockedcleanup+new3obsoletecopiedreportreceiptsremainuntouched/unstaged.",
+    "selectedBuild":  "slot-a selected/protected, tested weather update; slot-b inactive for the next implementation",
+    "reviewInput":  "artifacts/settlement-map-20261128/world/initial58.world (disposable fixture, not a required runtime input)",
+    "constraints":  [
+                        "No per-person/band global history simulation",
+                        "No old-save compatibility work",
+                        "Owner applications/preferences/worlds remain untouched",
+                        "Normal shortcut must follow tested delivery",
+                        "Current AGENTS checkpoint rewrite and historical cleanup were previously rejected; blocked files remain untouched"
+                    ]
 }

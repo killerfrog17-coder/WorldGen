@@ -1,0 +1,14 @@
+{
+    "failedCase":  "native-final-cold-v11",
+    "measured":  {
+                     "coldDeciduousSources":  8,
+                     "emitters":  8,
+                     "particles":  18,
+                     "forestPacketEmitters":  0
+                 },
+    "finding":  "Existing near-tree scatter renderer owns the entire32m leaf-emission range; distant packet ownership begins hundreds of metres away. Requiring a packet emitter here was an incorrect test contract.",
+    "correction":  "Removed the unnecessary packet decoder and retained strict natural cold-deciduous source, real emitter and real particle assertions.",
+    "passingCase":  "native-final-cold-v12",
+    "passingParticles":  19,
+    "source":  "cd9e9910"
+}

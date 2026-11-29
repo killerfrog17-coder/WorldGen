@@ -1,0 +1,47 @@
+{
+  "deliveryReady": true,
+  "selectedBuild": "slot-a: FULL4c3ad554 + ScriptsOnly927dc3be; Mono non-development",
+  "snowEvidence": "A real 8 m walk left seven saved footprint records. A normally completed 4 x 4 m hide shelter retained its dry floor while 1.2 m snow banked outside; the actual player motor remained grounded. Roof-adjacent detail reuses existing terrain samples.",
+  "performanceSummary": "1920 x 1080 offscreen, Medium vegetation/terrain, 1.8 km dense forest: clear 129, retained snow 129, heavy rain 131 frames/s. P99: 14.5 / 14.6 / 12.9 ms; worst: 21.0 / 20.8 / 15.5 ms. Same settled 100,662-root scene and scripted travel/turns. No material slowdown in this sample; neither presented FPS nor a 100 FPS floor or all-biome guarantee.",
+  "deliverySummary": "Normal root shortcut selects tested slot A, verified target, working directory and empty arguments. Source is pushed. One final screenshot report will be opened at the overnight handoff.",
+  "visualCases": {
+    "deciduous": {"case": "native-final-cold-v12", "source": "FULL0182f675 + ScriptsOnlycd9e9910", "cell": 170580, "latitude": 44.977211127111815, "longitude": -85.66014867473116, "leafEmitters": 8, "autumnParticles": 19, "exit": 0},
+    "evergreen": {"case": "native-final-evergreen-land-v14", "source": "FULL4c3ad554", "cell": 29332, "latitude": -44.99454508393694, "longitude": -62.23520732222034, "forcedWinterLeafAmount": 0.04, "actualFoliage": "retained", "exit": 0},
+    "sky": {"case": "native-final-cold-v12", "auroraCell": 178894, "dustAndRainbowCell": 142182, "auroraStrength": 0.94, "rainbow": "explicit rain/sun/view geometry fixture; not natural shower-frequency evidence"}
+  },
+  "captureProvenance": {
+    "summer.png": "deciduous/01-summer.png",
+    "autumn.png": "deciduous/02-autumn.png",
+    "winter.png": "deciduous/03-winter-snow.png",
+    "evergreen-winter.png": "evergreen/03-winter-snow.png",
+    "footprints.png": "deciduous/03b-winter-own-footprints.png",
+    "shelter-dry.png": "evergreen/03c0-shelter-dry-interior.png",
+    "shelter-snow.png": "evergreen/03d-shelter-snow-interior.png",
+    "clouds.png": "deciduous/05b-broken-cloud.png",
+    "dust.png": "sky/08-desert-blowing-dust.png",
+    "aurora.png": "sky/07-polar-aurora.png",
+    "rainbow.png": "sky/09-rainbow-geometry-fixture.png"
+  },
+  "performanceConditions": {
+    "hardware": "Ryzen 7 5700X, RTX 4060 8 GB, 32 GB RAM; Direct3D 11",
+    "viewM": 1800,
+    "vegetationQuality": 2,
+    "terrainQuality": 2,
+    "cloudQuality": "Low",
+    "windowSeconds": 8,
+    "renderMode": "single forced offscreen URP render; hidden window; no competing own build/review",
+    "externalWorkload": "No owner-idle confirmation; do not present as an isolated machine or universal FPS guarantee.",
+    "camera": "motor 1.65 m above actual surface; calibrated human camera 1.4485 m; both fixtures inspected",
+    "rain": "20 mm/h, cloud cover 1, 4,887 actual particles, weather pass drawing",
+    "invalidPriorData": "perf-final-a snow used the old bare-ground camera datum; excluded. perf-final-camera-a stopped before measurement. Selected old B stopped on the pre-existing readiness cache bug; no comparison to B is claimed.",
+    "baseline": "Earlier pre-biology A49 common case: 124.6 frames/s, P99 15.5 ms, max 29.9 ms. Run-to-run variation prevents an improvement claim."
+  },
+  "scopeLimits": [
+    "Controlled seasonal/weather fixtures demonstrate rendering and contact, not natural snow depth or event frequency in every biome.",
+    "Bounded one-year seasonal snow estimate; no glaciers, avalanches, snow drifting, wading or snow-clearing mechanics.",
+    "Footprints are saved shader marks, not fully deformed snow geometry.",
+    "Puddles use inexpensive sky/specular shading. Summer impostor colour is used to infer foliage, so hidden winter wood cannot be recovered perfectly.",
+    "Medieval work has not yet started at this weather checkpoint."
+  ],
+  "blockedCleanup": "Automatic approval review rejected deletion of three obsolete untracked native-v4/v7/v10-review.txt receipts with reason blocked by policy. They and previously blocked cleanup remain untouched and are not current passing evidence."
+}

@@ -1,0 +1,2 @@
+travel-whip-weather-snow PASS motorAboveSurface=1.6500000075064 cameraAboveSurface=1.4485055804507 snowDepth=1.2 shaderSnow=1.2 rain=0 cloud=0 particles=0 renderedWeatherFrames=305
+travel-whip-weather-storm PASS motorAboveSurface=1.65 cameraAboveSurface=1.44850553276699 snowDepth=0 shaderSnow=0 rain=20 cloud=1 particles=4887 renderedWeatherFrames=309

@@ -1,0 +1,12 @@
+{
+    "TargetPath":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-a\\WorldGen.exe",
+    "WorkingDirectory":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-a",
+    "Arguments":  "",
+    "IconLocation":  "C:\\Users\\kille\\Desktop\\WorldGen\\builds\\slot-a\\WorldGen.exe,0",
+    "SelectedSlot":  "slot-a",
+    "FullSource":  "4c3ad554",
+    "ScriptsSource":  "927dc3be",
+    "Backend":  "Mono",
+    "Development":  false,
+    "VerifiedUtc":  "2026-11-29T12:42:11.3945485Z"
+}
