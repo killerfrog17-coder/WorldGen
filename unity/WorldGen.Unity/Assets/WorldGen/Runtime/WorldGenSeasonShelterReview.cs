@@ -21,8 +21,9 @@ public sealed partial class LocalTerrainExplorer
             // enabled so roof-bridging or interior snow errors remain visible.
             landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);UpdateCamera();RefreshWanted();
             double deadline=Time.realtimeSinceStartupAsDouble+45;
-            while((!NearReady||StreamingFogDistance<96)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+            while((!NearReady||StreamingFogDistance<96||!SnowShelterGeometryReady)&&!SnowShelterGeometryLimited&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
             Check(NearReady&&StreamingFogDistance>=96,"Shelter subject is resident beyond its32m extent plus64m normal loading-fog margin");
+            Check(SnowShelterGeometryReady&&!SnowShelterGeometryLimited,"Local roof-adjacent snow geometry is ready within its work/memory caps");
             yield return new WaitForSecondsRealtime(.25f);Capture(Path.Combine(output,name+".png"));
         }
         try
@@ -47,6 +48,8 @@ public sealed partial class LocalTerrainExplorer
             campUpdateAt=0;UpdateCamp();Physics.SyncTransforms();
             Check(campVisuals.TryGetValue(shelter.Id,out var visual)&&visual.Root.GetComponent<MeshCollider>()!=null,"The completed shelter has real rendered geometry and collision");
             var center=BlueprintOrigin(shelter);double cx=center.x+originX,cz=center.z+originZ;
+            yield return Photo("03c0-shelter-dry-interior",center+new Vector3(0,.95f,-.8f),center+new Vector3(0,.35f,1.9f));
+            landscapeReviewCamera=oldCamera;landscapeReviewRotation=oldRotation;UpdateCamera();
             double bare=Ground(cx,cz);motion.Place(cx,cz,SurfaceGround(cx,cz));PreparePlayerSolids();
             double drySupport=PlayerSolidGround(cx,cz);
             TestSurfaceWeatherOverride=oldSurface??new WeatherSurfaceEstimate(300,4,.65,0,250,.35,1,.35,0,0);
@@ -67,6 +70,7 @@ public sealed partial class LocalTerrainExplorer
             motion.Place(oldX,oldZ,SurfaceGround(oldX,oldZ),fly:true,aboveGround:3.2);
             yield return Photo("03c-shelter-snow-exterior",center+new Vector3(6.5f,4.2f,7),center+Vector3.up*1.1f);
             yield return Photo("03d-shelter-snow-interior",center+new Vector3(0,.95f,-.8f),center+new Vector3(0,.35f,1.9f));
+            report.Add("Local roof geometry: added vertices="+SnowShelterGeometryAddedVertices+"; last background build="+SnowShelterGeometryLastBuildMs.ToString("F2",CultureInfo.InvariantCulture)+"ms; original terrain height/material samples reused.");
         }
         finally
         {

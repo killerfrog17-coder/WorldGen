@@ -21,6 +21,7 @@ public sealed partial class LocalTerrainExplorer
     void UpdateSnowShelters()
     {
         if(frame==null||walkingPatch==null)return;
+        UpdateSnowShelterGeometry();
         bool relocated=!ReferenceEquals(frame,snowShelterFrame)||originX!=snowShelterOriginX||originZ!=snowShelterOriginZ;
         if(!relocated&&Time.realtimeSinceStartupAsDouble<nextSnowShelterAt)return;
         nextSnowShelterAt=Time.realtimeSinceStartupAsDouble+1;
@@ -54,7 +55,7 @@ public sealed partial class LocalTerrainExplorer
             if(campVisuals.TryGetValue(camp.Id,out var visual)&&visual.Root!=null)Add(BitConverter.DoubleToInt64Bits(visual.Root.transform.localPosition.y));
         }
         if(!relocated&&stamp==snowShelterStamp)return;
-        snowShelterStamp=stamp;snowShelterCount=0;
+        snowShelterStamp=stamp;snowShelterCount=0;snowGroundDirty=true;SnowShelterGeometryLimited=false;
         snowShelterWindow=new Vector4(float.PositiveInfinity,float.PositiveInfinity,float.NegativeInfinity,float.NegativeInfinity);
         for(int i=0;i<count;i++)if(PrepareSnowShelter(snowShelterCandidates[i],snowShelterCount))snowShelterCount++;
         groundMemoFrame=null;
@@ -169,5 +170,5 @@ public sealed partial class LocalTerrainExplorer
         return 1;
     }
     void DisposeSnowShelters()
-    {snowShelterCount=0;snowShelterStamp=0;snowShelterFrame=null;nextSnowShelterAt=0;groundMemoFrame=null;Shader.SetGlobalInteger("_WorldGenSnowShelterCount",0);}
+    {DisposeSnowShelterGeometry();snowShelterCount=0;snowShelterStamp=0;snowShelterFrame=null;nextSnowShelterAt=0;groundMemoFrame=null;Shader.SetGlobalInteger("_WorldGenSnowShelterCount",0);}
 }

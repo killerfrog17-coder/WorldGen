@@ -1537,6 +1537,14 @@ public sealed partial class WorldGenRuntime
             new PerfCase("travel-nonindexed",()=>WorldGenPerformance.NonIndexedClumps=true),
             new PerfCase("weather-off",()=>{var w=WeatherVideoOptions.Current;w.Clouds=0;w.SunGlare=w.SunRays=w.Adaptation=w.Visibility=0;})
         };
+        if(caseFilter.Contains("travel-whip-weather-"))
+        {
+            // Reuse the production travel path and renderer switches. These
+            // explicit fixtures add no extra windows to ordinary benchmark runs.
+            var currentTravel=cases.Single(c=>c.Name=="travel-whip-current");
+            cases.Add(new PerfCase("travel-whip-weather-snow",()=>{currentTravel.Apply();terrainExplorer.PerformanceSeasonWeather("snow");}));
+            cases.Add(new PerfCase("travel-whip-weather-storm",()=>{currentTravel.Apply();terrainExplorer.PerformanceSeasonWeather("storm");}));
+        }
         if(cases.Select(c=>c.Name).Distinct(StringComparer.Ordinal).Count()!=cases.Count)
             throw new InvalidOperationException("Performance case names must be unique; duplicate names overwrite evidence.");
         if(caseFilter.Length>0)foreach(string requestedCase in caseFilter.Split(','))

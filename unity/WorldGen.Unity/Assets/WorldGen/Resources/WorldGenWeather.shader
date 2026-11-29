@@ -80,18 +80,22 @@ Shader "WorldGen/Weather"
             // Keep physical rain-column conditions even when volume rendering
             // is disabled. Clouds themselves have an independent render gate.
         }
-        float CloudDensity(float3 p,float height,float4 weather,float4 layers,bool fine)
+        float CloudDensity(float3 p,float height,float4 weather,float4 layers,bool fine,float footprint)
         {
             if(weather.x<=.001||height<layers.x-layers.y*.09||height>layers.x+layers.y*1.09)return 0;
             float3 q=NoisePosition(p);
             // Large connected masses, nested billows, then edge erosion. Detail
             // changes the surface, not the spacing/number of whole cloud bodies.
-            float2 macro=SAMPLE_TEXTURE3D_LOD(_WeatherNoise,sampler_WeatherNoise,q/24576,0).rg;
+            // Distant march intervals span more than one noise voxel. Filter the
+            // existing volume slightly instead of sampling sharp layers at a
+            // point; cap filtering so whole cloud bodies retain their shape.
+            float bodyMip=clamp(log2(max(1,footprint/768)),0,1.5);
+            float2 macro=SAMPLE_TEXTURE3D_LOD(_WeatherNoise,sampler_WeatherNoise,q/24576,bodyMip*.5).rg;
             float wet=(1-exp(-max(0,weather.z)/.08))*smoothstep(.1,.5,weather.x);
             float underside=layers.x+layers.y*(macro.r-.5)*.16;
             float thickness=layers.y*lerp(.78,1,macro.g);
             float h=(height-underside)/max(1,thickness);if(h<=0||h>=1)return 0;
-            float2 billow=SAMPLE_TEXTURE3D_LOD(_WeatherNoise,sampler_WeatherNoise,q/6144+float3(macro.r,macro.g,macro.r-macro.g)*.22,0).rg;
+            float2 billow=SAMPLE_TEXTURE3D_LOD(_WeatherNoise,sampler_WeatherNoise,q/6144+float3(macro.r,macro.g,macro.r-macro.g)*.22,bodyMip).rg;
             float signal=macro.r*.78+billow.g*.32+billow.r*.10;
             float body=pow(saturate((signal-lerp(.86,.34,weather.x))/.22),.65);
             // A rain-bearing interior belongs to this same volume. It keeps a
@@ -113,8 +117,8 @@ Shader "WorldGen/Weather"
             }
             return max(0,coarse-erosion*(1-wet*.4))*saturate(weather.x*3.2);
         }
-        float Density(float3 p,float height,out float4 weather,out float4 layers)
-        {WeatherAt(p,weather,layers);return CloudDensity(p,height,weather,layers,true);}
+        float Density(float3 p,float height,float footprint,out float4 weather,out float4 layers)
+        {WeatherAt(p,weather,layers);return CloudDensity(p,height,weather,layers,true,footprint);}
         float3 CloudLight(float3 p,float height,float density,float4 weather,float4 layers,float3 ray)
         {
             // Broad billow normals use the same volume without fine edge reads.
@@ -122,17 +126,17 @@ Shader "WorldGen/Weather"
             // cost inside every lighting probe. Lighting is reused along the ray.
             float3 radial=normalize(p-_WeatherCenter);
             float epsilon=_WeatherCloudQuality<=1?110:65;
-            float broad=CloudDensity(p,height,weather,layers,false);
+            float broad=CloudDensity(p,height,weather,layers,false,0);
             float3 gradient=float3(
-                CloudDensity(p+float3(epsilon,0,0),height+radial.x*epsilon,weather,layers,false)-broad,
-                CloudDensity(p+float3(0,epsilon,0),height+radial.y*epsilon,weather,layers,false)-broad,
-                CloudDensity(p+float3(0,0,epsilon),height+radial.z*epsilon,weather,layers,false)-broad);
+                CloudDensity(p+float3(epsilon,0,0),height+radial.x*epsilon,weather,layers,false,0)-broad,
+                CloudDensity(p+float3(0,epsilon,0),height+radial.y*epsilon,weather,layers,false,0)-broad,
+                CloudDensity(p+float3(0,0,epsilon),height+radial.z*epsilon,weather,layers,false,0)-broad);
             float3 normal=-gradient*rsqrt(max(.000001,dot(gradient,gradient)));
             float sunUp=dot(_WeatherSun,radial);
-            float nearD=CloudDensity(p+_WeatherSun*140,height+sunUp*140,weather,layers,false);
+            float nearD=CloudDensity(p+_WeatherSun*140,height+sunUp*140,weather,layers,false,0);
             float optical=nearD*660;
             if(_WeatherCloudQuality>=2)
-                optical=nearD*140+CloudDensity(p+_WeatherSun*520,height+sunUp*520,weather,layers,false)*520;
+                optical=nearD*140+CloudDensity(p+_WeatherSun*520,height+sunUp*520,weather,layers,false,0)*520;
             optical*=.007;
             float direct=exp(-optical),multiple=exp(-optical*.24)*.28;
             float powder=1-exp(-density*7);
@@ -160,7 +164,11 @@ Shader "WorldGen/Weather"
             float3 color=0;float transmission=1;int steps=(int)_WeatherCover.z;
             if(interval.y>interval.x&&_WeatherCloudsEnabled>0&&(_WeatherUseField>0||_WeatherCover.x>.01))
             {
-                float span=interval.y-interval.x;float jitter=.375+.25*frac(sin(dot(floor(uv*_ScreenParams.xy),float2(12.9898,78.233)))*43758.5453);
+                float span=interval.y-interval.x;
+                // Stable spatial interleaved-gradient noise covers each entire
+                // stratum. The previous .375..625 range left most neighbouring
+                // rays marching through almost identical horizontal planes.
+                float jitter=frac(52.9829189*frac(dot(floor(uv*_ScreenParams.xy),float2(.06711056,.00583715))));
                 float3 cachedLight=_WeatherAmbient;float lastLight=-1000000;int lightCount=0;
                 int lightBudget=_WeatherCloudQuality<=1?2:_WeatherCloudQuality==2?3:4;
                 for(int k=0;k<72;k++)
@@ -170,8 +178,9 @@ Shader "WorldGen/Weather"
                     // could step completely over the cloud directly overhead.
                     float a=(float)k/steps,b=(float)(k+1)/steps;
                     float start=span*a*a,stepM=span*(b*b-a*a);
-                    float t=interval.x+start+jitter*stepM;float3 p=_WeatherCamera+ray*t;float h=length(p-_WeatherCenter)-_WeatherRadius;
-                    float4 weather,layers;float density=Density(p,h,weather,layers);if(density<.005)continue;
+                    float offset=frac(jitter+k*.618033989);
+                    float t=interval.x+start+offset*stepM;float3 p=_WeatherCamera+ray*t;float h=length(p-_WeatherCenter)-_WeatherRadius;
+                    float4 weather,layers;float density=Density(p,h,stepM,weather,layers);if(density<.005)continue;
                     if(lightCount==0||(lightCount<lightBudget&&t-lastLight>350&&transmission>.2))
                     {cachedLight=CloudLight(p,h,density,weather,layers,ray);lastLight=t;lightCount++;}
                     float3 light=_WeatherDebugDepth==3?_WeatherAmbient*.55+_WeatherSunColor*_WeatherCover.w*.4:cachedLight;

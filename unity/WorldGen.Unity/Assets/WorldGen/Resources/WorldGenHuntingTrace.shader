@@ -57,6 +57,12 @@ Shader "WorldGen/HuntingTrace"
                 float alpha=mark*i.color.a*breakup;clip(alpha-.008);
                 Light sun=GetMainLight();half3 albedo=i.color.rgb;
                 half3 color=albedo*(VegetationAmbient(float4(.12,.14,.17,1)).rgb+sun.color*(.2+.8*saturate(sun.direction.y)))*i.detail.y;
+                if(i.color.b>i.color.r*1.2)
+                {
+                    // Compressed snow is a shaded depression, not green paint.
+                    color=albedo*(VegetationAmbient(float4(.12,.14,.17,1)).rgb*1.35+sun.color*saturate(sun.direction.y))*i.detail.y*.70;
+                    color*=1-.25*saturate(mark*(1-mark)*4);
+                }
                 color+=SecondaryCelestialLight(float3(0,1,0),albedo)*i.detail.y+CampDiffuseLight(i.world,float3(0,1,0),albedo);
                 color=lerp(color,half3(.8,.48,.075),_WorldGenHuntingVision*.85);
                 alpha=lerp(alpha,sqrt(alpha)*.92,_WorldGenHuntingVision);

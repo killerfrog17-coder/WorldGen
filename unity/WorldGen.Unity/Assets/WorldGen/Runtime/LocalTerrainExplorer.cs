@@ -557,6 +557,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         if(data.HasWater)Part("Water surface",meshes[1],waterMaterial);
         var target=prepared==null?tiles:prepared.Tiles;
         if(prepared!=null)prepared.Revision++;
+        if(prepared==null&&!cacheOnly)SnowGeometryTerrainChanged(key);
         var product=new Tile{FadeIn=data.MorphPrepared?TransitionNow:0,ResidentEdges=data.TakeResidentEdges(),Contact=data.Contact,CoverageOnly=fallback,Root=root,Segments=data.Segments,Edges=edges,Heights=data.Heights,Cover=data.Cover,MidCover=data.MidCover,ForestCover=data.ForestCover,BufferBytes=data.BufferBytes,WaterBoundsKnown=true,HasWater=data.HasWater,WaterBounds=data.WaterBounds};
         foreach(var mesh in meshes){product.DiagnosticVertices+=mesh.GetSubMesh(0).vertexCount;product.DiagnosticTriangles+=(long)mesh.GetIndexCount(0)/3;}
         product.FloraSurface=CreateFloraSurface(product);if(product.FloraSurface!=null)product.BufferBytes+=(long)(product.Segments+1)*(product.Segments+1)*8;
@@ -586,7 +587,7 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         foreach(var filter in scratch)if(filter.sharedMesh!=null){var mesh=filter.sharedMesh;filter.sharedMesh=null;if(pool==null||!pool.Release(mesh))UnityEngine.Object.Destroy(mesh);count++;}
         scratch.Clear();return count;
     }
-    void DestroyTile(Tile tile){ReleaseResidentEdges(tile);ReleaseGroundCover(tile);if(tile.CoverBuffers!=null){tile.CoverBuffers.Dispose();tile.CoverBuffers=null;tile.Cover=tile.MidCover=tile.ForestCover=default;}if(tile.FloraSurface!=null)Destroy(tile.FloraSurface);if(tile.MidSurface!=null)Destroy(tile.MidSurface);if(tile.ForestSurface!=null)Destroy(tile.ForestSurface);if(tile.ForestFloor!=null)Destroy(tile.ForestFloor);if(tile.Coverage!=null)Destroy(tile.Coverage);if(tile.CoverageTimes!=null)Destroy(tile.CoverageTimes);if(tile.Materials!=null){foreach(var material in tile.Materials)if(material!=null)Destroy(material);tile.Materials=null;tile.Renderers=null;tile.MaterialBinding=null;}if(tile.Root==null)return;tile.Root.SetActive(false);ReleaseTerrainMeshes(tile.Root,terrainMeshReleaseScratch,terrainMeshPool);Destroy(tile.Root);}
+    void DestroyTile(Tile tile){RestoreSnowShelterGeometry(tile);ReleaseResidentEdges(tile);ReleaseGroundCover(tile);if(tile.CoverBuffers!=null){tile.CoverBuffers.Dispose();tile.CoverBuffers=null;tile.Cover=tile.MidCover=tile.ForestCover=default;}if(tile.FloraSurface!=null)Destroy(tile.FloraSurface);if(tile.MidSurface!=null)Destroy(tile.MidSurface);if(tile.ForestSurface!=null)Destroy(tile.ForestSurface);if(tile.ForestFloor!=null)Destroy(tile.ForestFloor);if(tile.Coverage!=null)Destroy(tile.Coverage);if(tile.CoverageTimes!=null)Destroy(tile.CoverageTimes);if(tile.Materials!=null){foreach(var material in tile.Materials)if(material!=null)Destroy(material);tile.Materials=null;tile.Renderers=null;tile.MaterialBinding=null;}if(tile.Root==null)return;tile.Root.SetActive(false);ReleaseTerrainMeshes(tile.Root,terrainMeshReleaseScratch,terrainMeshPool);Destroy(tile.Root);}
     public string[] Probes()
     {
         var patch=terrain.Patch(frame.Origin,6000);var result=new List<string>();var culture=System.Globalization.CultureInfo.InvariantCulture;

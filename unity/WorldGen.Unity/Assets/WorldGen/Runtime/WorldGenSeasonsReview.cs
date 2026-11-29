@@ -15,7 +15,9 @@ public sealed partial class WorldGenRuntime
     // Visual fixtures only: no preferences, source climate or world history are changed.
     IEnumerator CheckSeasonsReview(string output,string hash)
     {
+        AudioListener.volume=0;
         var report=new List<string>{"Visual review fixtures; process-only surface/season/weather overrides. Not natural climate evidence or an FPS benchmark."};
+        File.WriteAllText(Path.Combine(output,"history-hash.txt"),world.Prehistory.Hash);
         var errors=new List<string>();
         Application.LogCallback listener=(message,trace,kind)=>{
             if(kind!=LogType.Error&&kind!=LogType.Exception)return;
@@ -48,6 +50,7 @@ public sealed partial class WorldGenRuntime
             while((terrainExplorer==null||!terrainExplorer.Ready||!terrainExplorer.CenterReady)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
             var e=terrainExplorer;
             if(e==null||!e.Ready||!e.CenterReady)throw new InvalidOperationException("Seasons terrain unavailable.");
+            e.SetSeasonReviewMode(GameMode.Spectator);
             e.EnsureNpcAiRuntime().Config.Enabled=false;e.Pause();
             if(nominated.Length!=3)e.TestNearbyFlatGround();
             site=e.Position;TerrainMapViewport.Degrees(site,out double latitude,out double longitude);
@@ -78,7 +81,7 @@ public sealed partial class WorldGenRuntime
                 (Name:"04-wet-ground",Day:196+southern,Hour:12d,Season:summer,Surface:new WeatherSurfaceEstimate(0,70,.95,20,100,.98,0,0,.9,0),Cloud:.45,Rain:0d,Snow:0d,Storm:0d,Temperature:18d),
                 (Name:"05-storm-cloud",Day:196+southern,Hour:12d,Season:summer,Surface:new WeatherSurfaceEstimate(0,80,.98,30,100,1,0,0,.95,0),Cloud:1d,Rain:5d,Snow:0d,Storm:.6,Temperature:16d),
                 (Name:"05b-broken-cloud",Day:196+southern,Hour:14d,Season:summer,Surface:dry,Cloud:.55,Rain:0d,Snow:0d,Storm:0d,Temperature:23d),
-                (Name:"06-night-aurora",Day:nightDay,Hour:0d,Season:summer,Surface:dry,Cloud:0d,Rain:0d,Snow:0d,Storm:0d,Temperature:6d)
+                (Name:"06-night-sky",Day:nightDay,Hour:0d,Season:summer,Surface:dry,Cloud:0d,Rain:0d,Snow:0d,Storm:0d,Temperature:6d)
             };
             foreach(var shot in cases)
             {
@@ -106,7 +109,7 @@ public sealed partial class WorldGenRuntime
             yield return CheckExtraSeasonSkies(e,output,report);
             if(StateHash.Compute(world)!=hash)throw new InvalidOperationException("Seasons review changed authoritative world/history.");
             if(errors.Count>0)throw new InvalidOperationException(string.Join(" | ",errors));
-            report.Add("PASS unchanged source "+hash+"; six actual-camera RenderTexture captures. Visual inspection still required.");
+            report.Add("PASS unchanged source "+hash+"; actual-camera seasonal, shelter and sky captures. Visual inspection still required.");
             File.WriteAllLines(Path.Combine(output,"seasons-review.txt"),report);
             e.TestWeatherOverride=null;e.TestSurfaceWeatherOverride=null;e.TestSeasonalOverride=null;e.Close();
         }
@@ -124,11 +127,11 @@ public sealed partial class LocalTerrainExplorer
 {
     public IEnumerator CheckSeasonSnowTrail(string output,List<string> report)
     {
-        double oldX=motion.X,oldZ=motion.Z;float oldHeading=heading,oldPitch=pitch;bool oldPaused=paused;
+        double oldX=motion.X,oldZ=motion.Z;float oldHeading=heading,oldPitch=pitch;bool oldPaused=paused;var oldMode=Mode;
         var previousIds=new HashSet<ulong>(Wildlife.Tracks.Select(t=>t.Id));
         try
         {
-            paused=false;mapOpen=chatOpen=false;
+            PlayerRules.Mode=GameMode.Creative;ApplyPlayerMode();paused=false;mapOpen=chatOpen=false;
             motion.Place(oldX,oldZ,SurfaceGround(oldX,oldZ));PreparePlayerSolids();
             // Pick a genuinely walkable clear line through this existing wooded site;
             // use the ordinary motor and collision solver, never fabricate footprints.
@@ -165,20 +168,15 @@ public sealed partial class LocalTerrainExplorer
                     throw new InvalidOperationException("Human snow footprint changed across standard copy/save serialization.");
             }
             File.WriteAllText(Path.Combine(output,"snow-tracks.json"),WorldJson.Write(new WildlifeState{Tracks=signs.Select(s=>s.Copy()).ToList()}));
-            paused=true;TestView(3,(float)(walkHeading+180),48);huntingTracksDirty=true;huntingMeshAt=0;
+            paused=true;SetSeasonReviewMode(GameMode.Spectator);TestView(3,(float)(walkHeading+180),48);huntingTracksDirty=true;huntingMeshAt=0;
             double deadline=Time.realtimeSinceStartupAsDouble+2;
             do{UpdateHuntingEvidence();yield return null;}while(huntingBuildCursor>=0&&Time.realtimeSinceStartupAsDouble<deadline);
-            // A spectator photograph of the actual walked trail: the player's
-            // nearby third-person body otherwise blocks this downward camera.
-            bool playerVisible=humanPlayer?.Root!=null&&humanPlayer.Root.activeSelf;
-            if(playerVisible)humanPlayer.Root.SetActive(false);
-            try{Capture(Path.Combine(output,"03b-winter-own-footprints.png"));}
-            finally{if(playerVisible)humanPlayer.Root.SetActive(true);}
+            Capture(Path.Combine(output,"03b-winter-own-footprints.png"));
             report.Add("PASS actual motor walked"+travelled.ToString("F2",CultureInfo.InvariantCulture)+"m on snow; "+signs.Length+" HumanFoot signs preserved by Wildlife.Copy and standard JSON roundtrip. Own trail captured without hunting-vision reveal.");
         }
         finally
         {
-            motion.Place(oldX,oldZ,SurfaceGround(oldX,oldZ));heading=oldHeading;pitch=oldPitch;paused=oldPaused;ResetFootsteps();UpdateCamera();
+            PlayerRules.Mode=oldMode;ApplyPlayerMode();motion.Place(oldX,oldZ,SurfaceGround(oldX,oldZ));heading=oldHeading;pitch=oldPitch;paused=oldPaused;ResetFootsteps();UpdateCamera();
         }
     }
     public void ResetSeasonReviewParticles()
@@ -186,4 +184,5 @@ public sealed partial class LocalTerrainExplorer
         nextDaylightAt=0;SetDaylight(LocalSolarHour,skyYear);
         rainParticles?.Clear();snowParticles?.Clear();seasonalLeaves?.Clear();
     }
+    public void SetSeasonReviewMode(GameMode mode){PlayerRules.Mode=mode;ApplyPlayerMode();UpdateCamera();}
 }

@@ -30,7 +30,11 @@ public sealed partial class LocalTerrainExplorer
     void RecordPlayerSurfaceTrack(double dx,double dz)
     {
         if(!WeatherVideoOptions.Current.SurfaceWeather||Wildlife==null||activeCaveId!=0||walkingPatch==null||dx*dx+dz*dz<.00001)return;
-        var at=Position;var substrate=HuntingSubstrate(at,motion.X,motion.Z,out double strength);
+        // Record the actual alternating foot position, not a body-centre mark
+        // later scattered randomly by its hashed saved identity.
+        double distance=Math.Sqrt(dx*dx+dz*dz),side=(cadenceContacts&1)==0?.09:-.09;
+        double fx=motion.X+dz/distance*side,fz=motion.Z-dx/distance*side;
+        var at=frame.Position(fx,fz);var substrate=HuntingSubstrate(at,fx,fz,out double strength);
         if(substrate!=TrackSubstrate.Snow&&substrate!=TrackSubstrate.Mud)return;
         ulong source=unchecked((ulong)(PlayerRules.Identity?.Person.Id??long.MaxValue));if(source==0)source=ulong.MaxValue;
         var direction=(frame.East*dx+frame.North*dz);direction=(direction-at*V.Dot(direction,at)).Unit;
@@ -67,7 +71,9 @@ public sealed partial class LocalTerrainExplorer
         // The animal motor already rejects abrupt/steep steps. Material comes
         // from the existing patch; do not re-survey four slopes per footfall.
         var ground=LocalGeology.Surface(sample.Ground,at,sourceWorld.Recipe.Seed,sample.ElevationM,1,sample.OceanInfluence,0,frame.RadiusM);
-        var substrate=HuntingEvidence.SubstrateAt(ground,huntingSurface.SnowWaterMm,huntingSurface.SoilWetness);
+        double snow=SurfaceSnowDepth(sample.ElevationM)>.005&&!sample.Underwater&&
+            SnowShelterExposure(x,z,frame.SurfaceY(at,sample.ElevationM))>.5?huntingSurface.SnowWaterMm:0;
+        var substrate=HuntingEvidence.SubstrateAt(ground,snow,huntingSurface.SoilWetness);
         strength=HuntingEvidence.InitialStrength(substrate,huntingSurface.SoilWetness,swimming:sample.Underwater);
         return substrate;
     }
@@ -222,7 +228,7 @@ public sealed partial class LocalTerrainExplorer
             float alpha=(float)TrackVisibility(sign);
             if(alpha>.015f)
             {
-                if(sign.FootShape==TrackFootShape.HumanFoot)AddHuntingPrint(sign,alpha,(sign.Id&1)==0?-.09f:.09f,(sign.Id&1)!=0);
+                if(sign.FootShape==TrackFootShape.HumanFoot)AddHuntingPrint(sign,alpha,0,false);
                 else{float spread=(float)sign.SizeM*.9f;AddHuntingPrint(sign,alpha,-spread,false);AddHuntingPrint(sign,alpha,spread,true);}
             }
             if((System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000d/System.Diagnostics.Stopwatch.Frequency>.65)break;

@@ -99,4 +99,13 @@ public sealed partial class LocalTerrainExplorer
         Shader.SetGlobalVector("_WorldGenSurfaceWeather",Vector4.zero);Shader.SetGlobalVector("_WorldGenSnowDatum",Vector4.zero);
         Shader.SetGlobalVector("_WorldGenSeason",new Vector4(1,0,0,0));Shader.SetGlobalFloat("_WorldGenSeasonDryness",0);
     }
+    public void PerformanceSeasonWeather(string kind)
+    {
+        bool snow=kind=="snow";var options=WeatherVideoOptions.Current;
+        options.SurfaceWeather=true;options.Particles=1;options.Clouds=1;options.SkyEffects=1;
+        TestSurfaceWeatherOverride=snow?new WeatherSurfaceEstimate(300,0,.6,0,250,.25,1,0,0):new WeatherSurfaceEstimate(0,70,.95,20,100,.98,0,0,.8);
+        TestSeasonalOverride=snow?new SeasonalVegetation(.04,0,0,1,1,0,0):new SeasonalVegetation(1,0,0,0,0,1,0);
+        TestWeatherOverride=new WeatherFrame(snow?-8:18,.8,snow?0:20,0,snow?0:1,0,profileElevation+1400,2200,8500,4,1,8,0);
+        nextDaylightAt=0;SetDaylight(LocalSolarHour,skyYear);UpdateSurfaceWeather();
+    }
 }

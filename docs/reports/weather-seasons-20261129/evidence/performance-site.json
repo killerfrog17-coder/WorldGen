@@ -1,0 +1,15 @@
+{
+  "HistoryHash": "62b27cd9600205c80f73fd3b16b88894ff627a205dcb415ff0dfaf2c1dbea939",
+  "Sites": [
+    {
+      "Name": "seasonal-woods",
+      "Position": {
+        "X": 0.3294320979406614,
+        "Y": -0.6257553028872864,
+        "Z": -0.707039457
+      },
+      "Biome": "TemperateForest",
+      "CanopyShade": 0
+    }
+  ]
+}

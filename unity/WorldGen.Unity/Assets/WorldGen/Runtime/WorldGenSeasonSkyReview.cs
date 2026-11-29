@@ -57,6 +57,12 @@ public sealed partial class WorldGenRuntime
                 e.TestAnimateWeather=true;
                 V at=e.Position,east=V.Cross(new V(0,0,1),at).Unit,north=V.Cross(at,east).Unit;
                 V direction=V.Dot(at,pole)<0?pole*-1:pole;
+                var activeAurora=PlayableSky.Aurora(world.Recipe.Seed,at,shot.Day,1);
+                double magneticLatitude=Math.Asin(Math.Min(1,Math.Abs(V.Dot(at,pole))));
+                // A strong storm expands the oval equatorward of this observer.
+                // Looking at the pole in that case points away from the display.
+                bool equatorward=magneticLatitude>activeAurora.OvalLatitudeRadians;
+                if(shot.Name=="07-polar-aurora"&&equatorward)direction=direction*-1;
                 if(shot.Rain>0)
                 {
                     V sun=PlayableSky.SunDirection(latitude,shot.Hour,shot.Day/365);
@@ -76,6 +82,7 @@ public sealed partial class WorldGenRuntime
                 report.Add(shot.Name+" cell="+shot.Cell+" biome="+world.Ecology.Habitat[shot.Cell].Biome+" latitude="+latitude.ToString("F3",CultureInfo.InvariantCulture)+
                     " day="+shot.Day+" hour="+shot.Hour+" camera="+shot.Height+"m pitch="+shot.Tilt+" fog="+e.StreamingFogDistance+
                     "; actual aurora="+actual.Strength.ToString("F3",CultureInfo.InvariantCulture)+" dust="+(e.WeatherScreen?.Dust??0)+" sunAltitude="+(e.SkyFrame?.SunAltitudeDegrees??0)+
+                    "; magneticLatitude="+(magneticLatitude*180/Math.PI).ToString("F2",CultureInfo.InvariantCulture)+" ovalLatitude="+(actual.OvalLatitudeRadians*180/Math.PI).ToString("F2",CultureInfo.InvariantCulture)+" auroraView="+(equatorward?"equatorward":"poleward")+
                     "; fixture weather="+shot.Mode+" rain="+shot.Rain+" cloud="+shot.Cloud+". Actual-camera capture; visual inspection required.");
             }
             report.Add("Rainbow image is explicitly a geometry/local-weather fixture: rain1mm/h, cloud0.3, low sun, antisolar camera. Not evidence of natural shower frequency.");
