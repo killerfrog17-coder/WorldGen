@@ -36,7 +36,7 @@ public sealed partial class WorldGenRuntime
             .Where(i=>GroundFlora.For(world).Region(world.Ecology.Region[i]).Trees.Any(t=>t.LeafHabit==TreeLeafHabit.ColdDeciduous))
             .DefaultIfEmpty(-1).First();
         var nominated=Argument("--worldgen-seasons-site","").Split(',');
-        if(nominated.Length==3)cell=int.Parse(nominated[0],CultureInfo.InvariantCulture);
+        if(nominated.Length==3||nominated.Length==1&&nominated[0].Length>0)cell=int.Parse(nominated[0],CultureInfo.InvariantCulture);
         if(cell<0||cell>=world.Surface.Cells.Length)throw new InvalidOperationException("Seasons review needs a natural temperate wooded site in this fixture.");
         var site=world.Surface.Cells[cell].Position;
         if(nominated.Length==3)

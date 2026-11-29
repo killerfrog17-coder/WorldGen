@@ -429,7 +429,7 @@ half4 ShadeTerrainSurface(O i,float distance,float3 farColor,float3 fogColor)
         // A snowbank can slope inward beneath a roof at its edge. Reapplying
         // the roof mask at the displaced fragment painted that snow as dirt.
         // Carry the actual deposited depth from the vertex stage instead.
-        float snow=i.color.a>=0?max(WorldGenSnowMask(i.position,normalize(i.normal)),smoothstep(.005,.055,i.coverageUV.z)):0;
+        float snow=max(i.color.a>=0?WorldGenSnowMask(i.position,normalize(i.normal)):0,smoothstep(.005,.055,i.coverageUV.z));
         [branch] if(snow>.001)
         {
             float3 snowColour=float3(.79,.85,.91);
