@@ -125,6 +125,16 @@ public sealed partial class LocalTerrainExplorer
     double ForestBillboardEnd=>Math.Min(viewDistance,6000);
     double ForestBillboardStart=>Math.Min(5000,ForestBillboardEnd*5/6);
     double ForestPlanningRange=>Math.Min(viewDistance,InitialViewReady?ForestBillboardEnd+512:InitialEntryRadius+128);
+    bool InitialGroundUsesNearTrees
+    {
+        get
+        {
+            if(InitialViewReady)return false;
+            double altitude=HeightAboveGround,diagonal=TerrainLod.BaseSizeM*HorizontalScale*Math.Sqrt(2);
+            double reach=Math.Min(TerrainVideoOptions.TreeIdentityRange,Math.Max(384,ForestHandoffReach+128));
+            return altitude<160&&diagonal*diagonal+altitude*altitude<=reach*reach;
+        }
+    }
     double ForestGapDistance(ForestPageKey key)
     {
         if(!forestRevealBounds.TryGetValue(key,out var bounds))
@@ -282,6 +292,10 @@ public sealed partial class LocalTerrainExplorer
     }
     void UpdateForestFields()
     {
+        // Complete local meshes own the whole starting ground at this scale.
+        // Distant GPU pages start after that view opens, rather than competing
+        // for its upload/model budget. Larger starting tiles still use pages.
+        if(InitialGroundUsesNearTrees)return;
         if(!TerrainVideoOptions.GeneratedTrees||!TerrainVideoOptions.TreeRebuild||!TerrainVideoOptions.TreeImpostors||!TerrainVideoOptions.FarForest||!Ready)return;
         if(!SystemInfo.supportsComputeShaders)return;
         if(forestUnavailable)return;
@@ -396,6 +410,7 @@ public sealed partial class LocalTerrainExplorer
     }
     bool ScheduleForestWork(bool coveredFlight=false)
     {
+        if(InitialGroundUsesNearTrees)return false;
         // Near ground retains priority. When forest coverage is the reveal
         // blocker, it also gets a turn before distant terrain fills every lane.
         if(!TerrainVideoOptions.GeneratedTrees||!TerrainVideoOptions.TreeRebuild||!TerrainVideoOptions.TreeImpostors||!TerrainVideoOptions.FarForest||!Ready||forestCull==null||mapOpen||Time.realtimeSinceStartupAsDouble<forestRetryAt||RunningWorkerCount>=WorkerLimit||ActiveForestWorkers>=ForestWorkerLimit||forestJobs.Count>=32||forestRootCount>=LocalScatter.MaximumForestRoots)return false;

@@ -162,11 +162,12 @@ public sealed partial class LocalTerrainExplorer
         {
             // A containing half-kilometre tree patch can have a farther centre
             // than dozens of tiny stone patches. Finish entry dependencies first.
+            double entryReach=InitialGroundUsesNearTrees?InitialEntryRadius+TerrainLod.BaseSizeM*HorizontalScale*Math.Sqrt(2):InitialEntryRadius/.94;
             int next=0;
             for(int i=0;i<scatterPriority.Count;i++)
             {
                 var key=scatterPriority[i];if(!scatterRevealBounds.TryGetValue(key,out var bounds))continue;
-                if((bounds.Center-at).Length*frame.RadiusM-bounds.Radius>InitialEntryRadius/.94)continue;
+                if((bounds.Center-at).Length*frame.RadiusM-bounds.Radius>entryReach)continue;
                 scatterPriority.RemoveAt(i);scatterPriority.Insert(next++,key);
             }
         }
