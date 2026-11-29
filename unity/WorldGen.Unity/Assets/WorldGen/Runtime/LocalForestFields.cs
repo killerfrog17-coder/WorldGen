@@ -136,10 +136,31 @@ public sealed partial class LocalTerrainExplorer
         double distance=ForestGapDistance(key);
         return distance<ForestBillboardEnd?distance:double.PositiveInfinity;
     }
+    bool NearTreeChunksReady(TerrainTileKey key)
+    {
+        double left=key.X*key.SizeM,right=left+key.SizeM,bottom=key.Z*key.SizeM,top=bottom+key.SizeM;
+        double dx=Math.Max(Math.Abs(left-motion.X),Math.Abs(right-motion.X)),dz=Math.Max(Math.Abs(bottom-motion.Z),Math.Abs(top-motion.Z));
+        double reach=Math.Min(TerrainVideoOptions.TreeIdentityRange,Math.Max(384,ForestHandoffReach+128));
+        if(dx*dx+dz*dz>reach*reach)return false;
+        bool overlaps=false;
+        foreach(var pair in scatterRevealBounds)
+        {
+            var center=pair.Value.Center;double dot=V.Dot(center,frame.Origin);if(dot<=.01)continue;
+            double x=V.Dot(center,frame.East)*frame.RadiusM/dot,z=V.Dot(center,frame.North)*frame.RadiusM/dot,extent=pair.Value.Radius/(dot*dot)+1;
+            if(x+extent<left||x-extent>right||z+extent<bottom||z-extent>top)continue;
+            overlaps=true;
+            if(!scatterChunks.TryGetValue(pair.Key,out var chunk)||!chunk.TreesIncluded)return false;
+        }
+        return overlaps;
+    }
     bool TerrainForestReady(TerrainTileKey key,bool fallback=false)
     {
         double altitude=Math.Max(0,HeightAboveGround);
         if(!ForestNeededForReveal||TerrainLod.DistanceSquared(key,motion.X,motion.Z)+altitude*altitude>=ForestBillboardEnd*ForestBillboardEnd)return true;
+        // The complete canonical near-tree chunks already draw these exact
+        // roots (including their far meshes) until GPU pages assume ownership.
+        // Their terrain does not also depend on a second distant representation.
+        if(NearTreeChunksReady(key))return true;
         if(!forestCoveragePlanned)return false;
         var dependency=(key,fallback);
         if(!terrainForestPages.TryGetValue(dependency,out var pages))

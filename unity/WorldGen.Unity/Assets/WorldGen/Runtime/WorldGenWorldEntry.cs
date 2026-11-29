@@ -37,7 +37,7 @@ public sealed partial class WorldGenRuntime
                 }
                 if(source.Hydrology.OceanConnected[terrain.NearestCell(point)])continue;
                 if(entry==null&&forestFixture&&source.Ecology.Habitat[terrain.NearestCell(point)].Biome!=Biome.TemperateForest)continue;
-                var patch=terrain.Patch(point,2000);var sample=patch.Sample(point);
+                var patch=terrain.Patch(point,32/session.Settings.HorizontalScale);var sample=patch.Sample(point);
                 if(sample.Underwater||sample.ElevationM<=sample.WaterSurfaceM+.15)continue;
                 var frame=new LocalTerrainFrame(point,terrain.RadiusM,sample.ElevationM,session.Settings.HorizontalScale);
                 if(Math.Abs(patch.Elevation(frame.Position(2,0))-sample.ElevationM)>.9||Math.Abs(patch.Elevation(frame.Position(0,2))-sample.ElevationM)>.9)continue;
