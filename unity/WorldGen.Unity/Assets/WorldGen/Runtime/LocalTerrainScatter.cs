@@ -12,7 +12,26 @@ public sealed partial class LocalTerrainExplorer
 #if DEVELOPMENT_BUILD
     static readonly Unity.Profiling.ProfilerMarker scatterCorrectionMarker=new Unity.Profiling.ProfilerMarker("WorldGen.ScatterTerrainCorrection"),scatterInstallMarker=new Unity.Profiling.ProfilerMarker("WorldGen.ScatterInstallSlice"),scatterFullProjectionMarker=new Unity.Profiling.ProfilerMarker("WorldGen.ScatterFullProjection"),scatterGroupMarker=new Unity.Profiling.ProfilerMarker("WorldGen.ScatterGroupPreparation");
 #endif
-    sealed class ScatterWork { public ScatterKey Key;public Task<ScatterPatch> Task;public bool TreesIncluded; }
+    sealed class ScatterWork { public ScatterKey Key;public Task<ScatterPatch> Task;public bool TreesIncluded,ArtRequested; }
+    readonly HashSet<int> requestedTreePrototypes=new HashSet<int>();
+    void PrepareScatterArt(ScatterWork work)
+    {
+        if(work.ArtRequested||!work.Task.IsCompletedSuccessfully)return;work.ArtRequested=true;
+        if(!TerrainVideoOptions.TreeRebuild)return;
+        foreach(var plant in work.Task.Result.Instances)
+            if(plant.Kind==ScatterKind.GeneratedTree)
+            {
+                int code=LocalTreePrototype.PrototypeCode(plant.Variant);
+                if(requestedTreePrototypes.Add(code))StartCoroutine(LocalTreePrototype.Prepare(code));
+            }
+    }
+    bool ScatterArtReady(ScatterPatch source)
+    {
+        if(!TerrainVideoOptions.TreeRebuild)return true;
+        foreach(var plant in source.Instances)
+            if(plant.Kind==ScatterKind.GeneratedTree&&!LocalTreePrototype.IsPrepared(LocalTreePrototype.PrototypeCode(plant.Variant)))return false;
+        return true;
+    }
     sealed class ScatterGroup {public Bounds Bounds,RootBounds;public int[] Indices;public ScatterKind Kind;public double MaximumWidth;public bool Trees,ForestOwned;public int ForestEpoch=-1,MaximumGroundLevel;}
     struct ScatterAdmission {public int Index,Lod;public float Low,High;public bool ShadowOnly;}
     struct ScatterCounts {public int Objects,Specialists,Mid,Trees,Frustum,Terrain,Shadow;}
@@ -208,6 +227,7 @@ public sealed partial class LocalTerrainExplorer
             frameUploadMs+=(System.Diagnostics.Stopwatch.GetTimestamp()-correctionStarted)*1000d/System.Diagnostics.Stopwatch.Frequency;
         }
         if(double.IsNaN(scatterX)||Math.Abs(motion.X-scatterX)>32||Math.Abs(motion.Z-scatterZ)>32||Math.Abs(HeightAboveGround-scatterAltitude)>100)RefreshScatterWanted();
+        foreach(var work in scatterJobs)PrepareScatterArt(work);
         if(!InitialViewReady&&scatterJobs.Count>1)scatterJobs.Sort((a,b)=>scatterPriority.IndexOf(b.Key).CompareTo(scatterPriority.IndexOf(a.Key)));
         for(int i=scatterJobs.Count-1;installingScatter==null&&i>=0;i--)
         {
@@ -275,6 +295,7 @@ public sealed partial class LocalTerrainExplorer
         WorldGenPerformance.TraceEnd(11,trace);
         frameUploadMs+=(System.Diagnostics.Stopwatch.GetTimestamp()-installStarted)*1000d/System.Diagnostics.Stopwatch.Frequency;
         if(installingScatterAt<count||installingScatterRechecks.Count>0)return;
+        if(!ScatterArtReady(chunk.Source))return;
         PrepareScatterGroups(chunk,frame);chunk.Born=Math.Max(.001f,Time.time);if(scatterChunks.TryGetValue(installingScatterKey,out var replaced)&&!ReferenceEquals(replaced,chunk))replaced.Burst?.Dispose();scatterChunks[installingScatterKey]=chunk;
         canopySourceRevision++;scatterDirty=true;installingScatter=null;installingScatterDirty=null;
     }

@@ -69,6 +69,7 @@ public sealed partial class WorldGenRuntime
         selectedCell=Enumerable.Range(0,world.Surface.Cells.Length).Where(i=>world.ElevationM[i]>10&&world.ElevationM[i]<900&&Math.Abs(world.Surface.Cells[i].Position.Z)<.85&&world.Surface.Cells[i].Neighbors.Any(j=>world.ElevationM[j]<0)).First();
         var coastPoint=world.Surface.Cells[selectedCell].Position;selectedCell=45257<world.Surface.Cells.Length&&world.ElevationM[45257]>0?45257:selectedCell;
         var point=world.Surface.Cells[selectedCell].Position;
+        var entryLoadingPriority=Application.backgroundLoadingPriority;
         double entryStarted=Time.realtimeSinceStartupAsDouble,nextEntryLog=entryStarted;bool aiDisabled=false;
         if(entryCheck){ChooseWorldEntry();StartWorldEntry(false);}else ExploreTerrain(point);
         deadline=Time.realtimeSinceStartupAsDouble+60;
@@ -86,6 +87,7 @@ public sealed partial class WorldGenRuntime
             if(terrainExplorer!=null&&terrainExplorer.InitialViewReady)yield return Shot("00-first-playable");
             if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated"))File.Copy(terrainSnapshotPath,Path.Combine(output,"generated"+Path.GetExtension(terrainSnapshotPath)),true);
             Check(entrySeconds<1,"Enter World reaches an actually rendered playable scene in under one second");
+            Check(Application.backgroundLoadingPriority==entryLoadingPriority,"Gameplay restores the prior asynchronous loading budget");
         }
         Check(terrainExplorer!=null&&terrainExplorer.Ready&&terrainExplorer.InitialViewReady&&terrainExplorer.Error=="","Actual explorer opens without adopting an NPC");
         if(entryCheck){Check(errors.Count==0,"Entry has no runtime or shader errors");Application.logMessageReceived-=record;Application.Quit(0);yield break;}
