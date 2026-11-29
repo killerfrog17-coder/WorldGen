@@ -116,9 +116,10 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
     public V Position=>frame.Position(motion.X,motion.Z);
     public double HeightAboveGround=>motion.Y-Ground(motion.X,motion.Z);
     public string Diagnostics=>tiles.Count+" / "+wanted.Count+" tiles · last "+lastBuildMs.ToString("F1")+" ms · max "+largestBuildMs.ToString("F1")+" ms/tile";
-    public void Initialize(Task<LocalTerrain> source,V position,Action onClose,World sourceWorld=null,PlaySession session=null,Action pauseMenu=null,TerrainMeshProcess worker=null,Action<string> onDeathExit=null)
+    public void Initialize(Task<LocalTerrain> source,V position,Action onClose,World sourceWorld=null,PlaySession session=null,Action pauseMenu=null,TerrainMeshProcess worker=null,Action<string> onDeathExit=null,Prehistory history=null)
     {
         building=source;meshProcess=worker;startingPoint=session!=null&&session.HasPlayer?session.PlayerPosition:position;close=onClose;deathExit=onDeathExit;this.sourceWorld=sourceWorld;playState=session;drawPause=pauseMenu;explorationSettings=session?.Settings.Copy()??new PlaySettings{HorizontalScale=1};
+        if(history!=null)livingPlanner=new HumanLocalLife(sourceWorld,history);
         mapViewport.Longitude=session?.PrimeMeridianLongitude??0;
         var cameraRoot=new GameObject("Exploration camera",typeof(Camera),typeof(UnityEngine.Rendering.Universal.UniversalAdditionalCameraData));
         cameraRoot.transform.SetParent(transform,false);cameraRoot.layer=30;view=cameraRoot.GetComponent<Camera>();

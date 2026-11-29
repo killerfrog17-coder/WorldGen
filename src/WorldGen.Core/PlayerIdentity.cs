@@ -44,10 +44,10 @@ namespace WorldGen.Core
             int frame=build<.36?0:build>.66?2:1;
             return frame*2+(person.Female?0:1);
         }
-        public static ResidentEntry RandomResident(World world,PlaySession play,int seed)
+        public static ResidentEntry RandomResident(World world,PlaySession play,int seed,Prehistory history=null)
         {
             var state=world.Prehistory;if(!Prehistory.Foraging(state))throw new InvalidOperationException("There are no simulated human communities at this time.");
-            var history=new Prehistory(world);var f=state.Foragers;var rng=new Random(seed);
+            history=history??new Prehistory(world);var f=state.Foragers;var rng=new Random(seed);
             var cohorts=f.Cohorts.Select(c=>(cohort:c,count:history.ForagerBandCount(state,c))).Where(p=>p.count>0).ToArray();
             double total=cohorts.Sum(p=>(double)p.count);
             var clock=new HumanLifeClock(Math.Max(0,SimulationTime.Seconds(state)+play.PendingHistorySeconds+play.CalendarOffsetSeconds),play.SolarDays,play.Settings.RealMinutesPerDay,play.Settings.CalendarDaysPerDay,play.Settings.HorizontalScale,play.PrimeMeridianLongitude);

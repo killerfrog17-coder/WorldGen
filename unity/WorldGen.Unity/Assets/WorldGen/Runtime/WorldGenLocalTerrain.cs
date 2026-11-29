@@ -97,7 +97,7 @@ public sealed partial class WorldGenRuntime
         {
             terrainExplorer = null; terrainReturnFrame = Time.frameCount; cameraView.enabled = true; humanClockSample=Time.realtimeSinceStartupAsDouble;humanPlayback.Reset();humanPlaying = false;
             if (globe != null) globe.SetActive(true); terrainUnloading=SceneManager.UnloadSceneAsync(scene);
-        },world,play,DrawPlayPause,terrainMeshProcess,ReturnFromPlay);
+        },world,play,DrawPlayPause,terrainMeshProcess,ReturnFromPlay,humans);
         terrainExplorer.RequireInitialCoverage();
         terrainExplorer.ConfigureSharedWorldMap(SetSharedMapVisible);
         terrainExplorer.MenuSkin=gameSkin;

@@ -99,6 +99,7 @@ public sealed partial class LocalTerrainExplorer
     public bool ScatterEnabled=true;
     void InitializeScatter()
     {
+        var initialization=WorldGenPerformance.TraceEnabled?System.Diagnostics.Stopwatch.StartNew():null;
         scatter=new LocalScatter(terrain,HorizontalScale);artSet=Resources.Load<LocalTerrainArtSet>("LocalTerrainArtSet");
         if(artSet!=null&&artSet.Scatter!=null)foreach(var binding in artSet.Scatter)
             if(binding!=null&&(binding.Near!=null||binding.Middle!=null||binding.Far!=null))prefabScatterKinds.Add(binding.Kind);
@@ -114,11 +115,13 @@ public sealed partial class LocalTerrainExplorer
         landMaterial.SetFloat("_CliffLayers",cliffArt?1:0);
         if(cliffArt){landMaterial.SetTexture("_CliffAlbedo",artSet.CliffAlbedo);landMaterial.SetTexture("_CliffNormals",artSet.CliffNormals);}
         InitializeGroundFloraMaterials();
+        double materialsMs=initialization?.Elapsed.TotalMilliseconds??0;
         precedingSun=RenderSettings.sun;precedingAmbient=RenderSettings.ambientMode;precedingSky=RenderSettings.ambientSkyColor;precedingEquator=RenderSettings.ambientEquatorColor;precedingGround=RenderSettings.ambientGroundColor;lightingSaved=true;
         var lightRoot=new GameObject("Local sunlight",typeof(Light));lightRoot.transform.SetParent(transform,false);lightRoot.transform.rotation=Quaternion.Euler(48,-35,0);
         var sun=localSun=lightRoot.GetComponent<Light>();sun.type=LightType.Directional;sun.color=new Color(1,.95f,.85f);sun.intensity=2.3f;sun.shadows=LightShadows.Soft;sun.shadowBias=.035f;sun.shadowNormalBias=.2f;sun.cullingMask=1<<30;
         RenderSettings.sun=sun;RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.43f,.52f,.64f);RenderSettings.ambientEquatorColor=new Color(.3f,.32f,.28f);RenderSettings.ambientGroundColor=new Color(.16f,.17f,.13f);
         InitializeSky();
+        if(initialization!=null)Debug.Log("ENTRY scatter initialization materials="+materialsMs.ToString("F1")+" sky="+(initialization.Elapsed.TotalMilliseconds-materialsMs).ToString("F1")+"ms");
     }
     void ResetScatterFrame()
     {
