@@ -241,6 +241,14 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
             var initialization=System.Diagnostics.Stopwatch.StartNew();
             viewDistance=Math.Min(viewDistance,MaximumViewDistance);InitializeScatter();double scatterMs=initialization.Elapsed.TotalMilliseconds;
             Teleport(startingPoint);double groundMs=initialization.Elapsed.TotalMilliseconds;
+            // Start the canonical tree packets alongside ground, before rig,
+            // camp and weather setup. Keep two lanes available for terrain.
+            int entryScatterSlots=Math.Min(2,Math.Max(0,WorkerLimit-2)),entryScatterStarted=0;
+            foreach(var key in scatterPriority)
+            {
+                if(entryScatterStarted>=entryScatterSlots)break;if(key.Detail)continue;
+                RequestScatter(key);entryScatterStarted++;
+            }
             // Ground jobs can run while the player rig and remaining local
             // components initialize; their results still use normal admission.
             ScheduleCurrentTerrain(nearOnly:true);
