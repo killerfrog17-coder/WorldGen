@@ -44,19 +44,20 @@ namespace WorldGen.Presentation
         }
         public int TechnologySite(int key)=>technologySites.TryGetValue(key,out int cell)?cell:-1;
         public int Culture(int cell)=>Prehistory.Foraging(source)?ForagerMaps.For(source).Dominant(cell)?.Culture??-1:cell>=0&&cell<Count?cells[cell*5]:-1;
-        public int Stage(int cell)=>Prehistory.Foraging(source)?Culture(cell)>=0?(int)SocietyStage.Foragers:-1:cell>=0&&cell<Count?cells[cell*5+4]:-1;
+        public int Stage(int cell)=>Prehistory.Foraging(source)?ForagerMaps.For(source).Stage(cell):cell>=0&&cell<Count?cells[cell*5+4]:-1;
         public int Religion(int cell)=>Prehistory.Foraging(source)?ForagerMaps.For(source).Dominant(cell)?.Belief??-1:cell>=0&&cell<Count?cells[cell*5+2]:-1;
-        public int Polity(int cell){if(Prehistory.Foraging(source))return -1;int raw=cell>=0&&cell<Count?cells[cell*5+1]:-1;return raw>=0&&raw<resolved.Length?resolved[raw]:-1;}
+        public int Polity(int cell){if(Prehistory.Foraging(source))return ForagerMaps.For(source).Polity(cell);int raw=cell>=0&&cell<Count?cells[cell*5+1]:-1;return raw>=0&&raw<resolved.Length?resolved[raw]:-1;}
         public long RemotePopulation(int cell){if(Prehistory.Foraging(source))return 0;int raw=cell>=0&&cell<Count?cells[cell*5+1]:-1;return raw>=0&&raw<remote.Length?remote[raw]:0;}
-        public int Sovereign(int cell){if(Prehistory.Foraging(source))return -1;int raw=cell>=0&&cell<Count?cells[cell*5+1]:-1;return raw>=0&&raw<sovereigns.Length?sovereigns[raw]:-1;}
+        public int Sovereign(int cell){if(Prehistory.Foraging(source))return Polity(cell);int raw=cell>=0&&cell<Count?cells[cell*5+1]:-1;return raw>=0&&raw<sovereigns.Length?sovereigns[raw]:-1;}
         // Recognized external title is deliberately separate from administration,
         // population and local culture. An actual state's territory always wins.
-        public int PoliticalSovereign(int cell){if(Prehistory.Foraging(source))return -1;int p=Sovereign(cell);return p>=0?p:cell>=0&&cell<Count&&claims[cell]>=0?sovereigns[claims[cell]]:-1;}
+        public int PoliticalSovereign(int cell){if(Prehistory.Foraging(source))return Polity(cell);int p=Sovereign(cell);return p>=0?p:cell>=0&&cell<Count&&claims[cell]>=0?sovereigns[claims[cell]]:-1;}
         // Display provenance only. A title never overrides an actual controller.
         public bool ClaimOnly(int cell)=>Sovereign(cell)<0&&PoliticalSovereign(cell)>=0;
-        public int Boundary(int cell)=>Prehistory.Foraging(source)?Culture(cell)>=0?-2-Culture(cell):-1:boundaries[cell];
+        public int Boundary(int cell)=>Prehistory.Foraging(source)?Polity(cell)>=0?Polity(cell):Culture(cell)>=0?-2-Culture(cell):-1:boundaries[cell];
         public int Boundary(int cell,HistoryOverlay overlay)
         {
+            if(Prehistory.Foraging(source))return overlay==HistoryOverlay.States||overlay==HistoryOverlay.Territories?Boundary(cell):OverlayId(cell,overlay);
             if(Prehistory.Paleolithic(source))return OverlayId(cell,overlay);
             if(overlay==HistoryOverlay.Languages)return languages[cell];
             if(overlay==HistoryOverlay.Ethnicities)return ethnicities[cell];
@@ -68,7 +69,7 @@ namespace WorldGen.Presentation
             if(overlay!=HistoryOverlay.Territories)return Boundary(cell);int p=Polity(cell),c=Culture(cell);return p>=0?p:c>=0?-2-c:-1;
         }
         public bool SameBoundaries(HistoricalMapSnapshot? other)
-        {if(other==null||other.Count!=Count)return false;for(int i=0;i<boundaries.Length;i++)if(boundaries[i]!=other.boundaries[i])return false;return true;}
+        {if(other==null||other.Count!=Count)return false;if(Prehistory.Foraging(source)||Prehistory.Foraging(other.source))return Prehistory.Foraging(source)&&Prehistory.Foraging(other.source)&&source.Foragers.RegionPolity.SequenceEqual(other.source.Foragers.RegionPolity)&&source.Foragers.RegionResidents.SequenceEqual(other.source.Foragers.RegionResidents);for(int i=0;i<boundaries.Length;i++)if(boundaries[i]!=other.boundaries[i])return false;return true;}
         public int OverlayId(int cell,HistoryOverlay overlay)
         {
             if(Prehistory.Foraging(source))return ForagerMaps.For(source).Id(cell,overlay);

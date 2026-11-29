@@ -144,6 +144,16 @@ public sealed partial class LocalTerrainExplorer
         if(actor.Routine!=null)s.Append(". Assigned routine before this conversation: ").Append(NpcActivityText(actor.Routine.Activity));
         s.Append(". Known tools/techniques: ");
         if(band.Techniques!=null)for(int i=0;i<Math.Min(band.Techniques.Length,ForagerTechnology.All.Length);i++)if(band.Techniques[i])s.Append(ForagerTechnology.All[i].Name).Append(", ");
+        int regionalOwner=ForagerPolities.Owner(f,band.District);
+        if(regionalOwner>=0)
+        {
+            var realm=f.Polities[regionalOwner];
+            s.Append(". Familiar regional government: ").Append(realm.Name).Append("; government is ").Append(realm.Government).Append("; current ruler or governing council is ").Append(realm.Ruler).Append("; administrative seat is ").Append(realm.CapitalName).Append(". These are regional facts you know; the ruler is only physically present if perceived nearby.");
+        }
+        bool Routine(int k)=>band.RoutineTechniques!=null&&k<band.RoutineTechniques.Length&&band.RoutineTechniques[k];
+        if(Routine(ForagerDevelopment.Cultivation))s.Append(" Community livelihood includes cultivated seasonal crops and reserved sowing seed.");
+        if(Routine(ForagerDevelopment.HerdManagement))s.Append(" Community livelihood includes managed livestock as well as other regional food sources.");
+        if(Routine(ForagerDevelopment.Weaving))s.Append(" Woven cloth and textile work are familiar parts of your community's material life.");
         s.Append(". Available targets: ").Append(string.Join(", ",targets)).Append('.');
         foreach(var id in targets.Where(t=>t.StartsWith("person:")))if(long.TryParse(id.Substring(7),out long person)&&livingPeople.TryGetValue(person,out var other))s.Append(' ').Append(id).Append(" is ").Append(other.Resident.Name).Append(other.GroupId==actor.GroupId?" (nearby band member).":" (nearby visitor).");
         var speakerPerson=NpcSpeaker(actor,item.Speaker,out bool knownSpeaker);

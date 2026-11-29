@@ -8,24 +8,33 @@ namespace WorldGen.Core
 {
     public sealed partial class Prehistory
     {
-        public const int RegionalProcessCount=7;
+        public const int RegionalProcessCount=8;
         // Historical approximations have broad windows; exact-date political
         // processes can later schedule their own explicit Due dates in the queue.
         // Technology events now sample invention/contact opportunities. Stored
         // adoption curves progress independently, including between reviews.
-        static readonly int[] RegionalMinimum={200,600,200,300,200,700,300};
-        static readonly int[] RegionalMaximum={400,1800,600,900,800,1700,900};
+        static readonly int[] RegionalMinimum={200,600,200,300,200,700,300,40};
+        static readonly int[] RegionalMaximum={400,1800,600,900,800,1700,900,120};
         static readonly uint[] RegionalStreams=Enumerable.Range(0,RegionalProcessCount).Select(p=>Rng.StreamHash("regional-event-"+p)).ToArray();
         void ScheduleRegional(ForagerState f,int region,int process,long now,long occurrence,bool first=false)
         {
             double draw=Rng.ValueFromStreamHash(World.Recipe.Seed,RegionalStreams[process],unchecked(region*104729+(int)occurrence*7919));
             long days=first?1+(long)(draw*RegionalMaximum[process]*365):RegionalMinimum[process]*365+(long)(draw*(RegionalMaximum[process]-RegionalMinimum[process])*365);
-            f.PendingEvents=RegionalQueueNode.Push(f.PendingEvents,new SimulationEvent{Process=process,Entity=region,Ticket=occurrence,Due=now+days*SimulationTime.Day});
+            long due=now+days*SimulationTime.Day;f.PendingEvents=RegionalQueueNode.Push(f.PendingEvents,new SimulationEvent{Process=process,Entity=region,Ticket=occurrence,Due=due});
+            if(process==7)f.PoliticalDue[region]=due;
+        }
+        void SchedulePoliticalReview(PrehistoryState state,int region,long now)
+        {
+            var f=state.Foragers;if(f.PoliticalDue[region]>now)return;int owner=ForagerPolities.Owner(f,region);
+            if(owner>=0&&f.Polities[owner].CapitalDistrict!=region)return;
+            if(owner<0&&!ForagerPolities.Eligible(f,region,ForagerPoliticalSiteAt(state,region)))return;
+            f.ProcessAt[region*RegionalProcessCount+7]=now;
+            ScheduleRegional(f,region,7,now,now/SimulationTime.Day);
         }
         void InitializeRegionalCalendar(ForagerState f)
         {
             f.PopulationAt=new long[f.Districts.Length];f.ProcessAt=new long[f.Districts.Length*RegionalProcessCount];f.PendingEvents=null;
-            foreach(var d in f.Districts){ScheduleRegional(f,d.Id,5,0,0,true);if(f.RegionResidents[d.Id]>=0)for(int p=0;p<RegionalProcessCount;p++)if(p!=5)ScheduleRegional(f,d.Id,p,0,0,true);}
+            foreach(var d in f.Districts){ScheduleRegional(f,d.Id,5,0,0,true);if(f.RegionResidents[d.Id]>=0)for(int p=0;p<RegionalProcessCount;p++)if(p!=5&&p!=7)ScheduleRegional(f,d.Id,p,0,0,true);}
             f.NextReviewSeconds=f.PendingEvents.Event.Due;
         }
 
@@ -33,10 +42,10 @@ namespace WorldGen.Core
         {
             readonly Prehistory engine;readonly PrehistoryState state;readonly ForagerState f;readonly CancellationToken token;
             readonly HashSet<int> people=new HashSet<int>(),resources=new HashSet<int>(),cultures=new HashSet<int>(),languages=new HashSet<int>(),beliefs=new HashSet<int>();
-            readonly HashSet<int> biota=new HashSet<int>(),families=new HashSet<int>(),adoption=new HashSet<int>();readonly bool exclusive;bool remappedFamilies;
+            readonly HashSet<int> biota=new HashSet<int>(),families=new HashSet<int>(),adoption=new HashSet<int>(),polities=new HashSet<int>(),summaries=new HashSet<int>();readonly bool exclusive;bool remappedFamilies;readonly int oldPolities,oldSummaries;
             readonly ForagerEnvironment[] climate;readonly int[] climateEpoch;long now;
             public RegionalEventWork(Prehistory engine,PrehistoryState state,CancellationToken token,bool exclusive=false)
-            {this.engine=engine;this.state=state;this.f=state.Foragers;this.token=token;this.exclusive=exclusive;climate=new ForagerEnvironment[f.Districts.Length];climateEpoch=Enumerable.Repeat(int.MinValue,climate.Length).ToArray();}
+            {this.engine=engine;this.state=state;this.f=state.Foragers;this.token=token;this.exclusive=exclusive;oldPolities=f.Polities.Length;oldSummaries=state.Society.Cultures.Length;climate=new ForagerEnvironment[f.Districts.Length];climateEpoch=Enumerable.Repeat(int.MinValue,climate.Length).ToArray();}
             ForagerCohort Read(int region){int id=f.RegionResidents[region];return id<0?null:f.Cohorts[id];}
             ForagerCohort Write(int region)
             {var c=Read(region);if(c!=null&&people.Add(c.Id)&&!exclusive)f.Cohorts[c.Id]=c=c.Copy();return c;}
@@ -142,7 +151,7 @@ namespace WorldGen.Core
                     destination=engine.NewForagerCohort(f,best.To,c.Lineage,year,c);ForagerDemography.SetPopulation(destination,0);destination.HomeCell=destination.FrontierCell=best.ToCell;
                     f.Adoption[best.To]=f.Adoption[c.District];adoption.Add(best.To);
                     f.Cohorts=f.Cohorts.Concat(new[]{destination}).ToArray();f.RegionResidents[best.To]=destination.Id;people.Add(destination.Id);f.PopulationAt[best.To]=now;
-                    for(int p=0;p<RegionalProcessCount;p++)if(p!=5){f.ProcessAt[best.To*RegionalProcessCount+p]=now;engine.ScheduleRegional(f,best.To,p,now,0);}
+                    for(int p=0;p<RegionalProcessCount;p++)if(p!=5&&p!=7){f.ProcessAt[best.To*RegionalProcessCount+p]=now;engine.ScheduleRegional(f,best.To,p,now,0);}
                 }
                 else{Materialize(best.To);destination=Write(best.To);}
                 if(destination.Teaching.Length==0){destination.Teaching=new double[ForagerTechnology.Count];destination.Innovation=new double[ForagerTechnology.Count];destination.TeachingFrom=new double[ForagerTechnology.Count*2];}
@@ -163,8 +172,21 @@ namespace WorldGen.Core
                 {
                     token.ThrowIfCancellationRequested();var item=f.PendingEvents.Event;f.PendingEvents=RegionalQueueNode.Merge(f.PendingEvents.Left,f.PendingEvents.Right);now=f.Seconds=item.Due;
                     int region=item.Entity,slot=region*RegionalProcessCount+item.Process,year=(int)(now/SimulationTime.Year),elapsed=Math.Max(1,(int)Math.Round((now-f.ProcessAt[slot])/(double)SimulationTime.Year));
-                    long workStarted=ticks==null?0:Stopwatch.GetTimestamp();var c=Read(region);
-                    if(item.Process==5){biota.Add(region);ForagerBiota.AdvanceRegion(engine.World,f,Environment,region,year,elapsed,token);}
+                    long workStarted=ticks==null?0:Stopwatch.GetTimestamp();var c=Read(region);bool stalePolitical=item.Process==7&&f.PoliticalDue[region]!=now;
+                    if(item.Process==7)
+                    {
+                        if(f.PoliticalDue[region]==now)
+                        {
+                            f.PoliticalDue[region]=0;Materialize(region);
+                            double Cost(ForagerPassage pass)
+                            {int from=f.CellDistrict[pass.FromCell];var resident=Read(from);if(resident==null)return double.PositiveInfinity;var a=Environment(from);var b=Environment(pass.To);return ForagerPassages.Open(engine.World.Recipe.Seed,pass,f.Districts[from],a,b,ForagerAdoption.Project(f,resident),true)?ForagerPassages.TravelCostKm(pass,a,b):double.PositiveInfinity;}
+                            void Conflict(int target,double severity)
+                            {Materialize(target);var victim=Write(target);if(victim==null)return;victim.ConflictPressure=Math.Max(victim.ConflictPressure,.3);victim.ShockStart=now;victim.ShockEnd=now+3*SimulationTime.Year;victim.ShockSeverity=Math.Max(victim.ShockSeverity,severity);victim.ShockKind=ForagerEventKind.Conflict;Rates(target,0);}
+                            ForagerPolities.Review(f,engine.World.Recipe.Seed,region,year,elapsed,r=>engine.ForagerPoliticalSiteAt(state,r),Cost,id=>polities.Add(id),r=>engine.SchedulePoliticalReview(state,r,now),(r,kind,text)=>{var actor=Read(r);if(actor!=null){summaries.Add(actor.Culture);engine.AddRegionalEvent(f,actor,year,kind,text);}},Conflict);
+                            engine.SchedulePoliticalReview(state,region,now);
+                        }
+                    }
+                    else if(item.Process==5){biota.Add(region);ForagerBiota.AdvanceRegion(engine.World,f,Environment,region,year,elapsed,token);}
                     else if(c!=null)
                     {
                         Materialize(region);c=Write(region);
@@ -178,11 +200,16 @@ namespace WorldGen.Core
                             case 6:if(cultures.Add(c.Culture)&&!exclusive)f.Cultures[c.Culture]=f.Cultures[c.Culture].Copy();var peer=Neighbours(c).OrderByDescending(x=>x.relation.Strength).FirstOrDefault();engine.ChangeForagerCulture(f,ForagerAdoption.Project(f,c),Environment(region),year,elapsed,peer.people==null?null:f.Cultures[peer.people.Culture],peer.relation?.Strength??0);break;
                         }
                     }
-                    f.ProcessAt[slot]=now;engine.ScheduleRegional(f,region,item.Process,now,item.Ticket+1);f.ProcessedEvents++;f.BoundarySeconds=now;processed++;
+                    if(!stalePolitical)f.ProcessAt[slot]=now;if(item.Process!=7)engine.ScheduleRegional(f,region,item.Process,now,item.Ticket+1);
+                    if(item.Process==1||item.Process==6)engine.SchedulePoliticalReview(state,region,now);
+                    f.ProcessedEvents++;f.BoundarySeconds=now;processed++;
                     if(ticks!=null){ticks[item.Process]+=Stopwatch.GetTimestamp()-workStarted;counts[item.Process]++;}
                     if(timed&&watch.Elapsed.TotalMilliseconds>=milliseconds)break;
                 }
                 f.NextReviewSeconds=f.PendingEvents.Event.Due;f.Seconds=Math.Min(target,f.NextReviewSeconds-1);token.ThrowIfCancellationRequested();
+                foreach(int id in people)if(id<f.Cohorts.Length)summaries.Add(f.Cohorts[id].Culture);
+                foreach(int id in polities)foreach(int region in f.Polities[id].Districts){var resident=Read(region);if(resident!=null)summaries.Add(resident.Culture);}
+                if(summaries.Count>0)engine.PublishRegionalCultureSummaries(state,summaries);
                 if(ticks!=null)for(int p=0;p<RegionalProcessCount;p++)engine.WorkObserver(new SimulationWorkMetric{Stage="regional process "+p,Items=counts[p],Milliseconds=ticks[p]*1000d/Stopwatch.Frequency});
             }
             public void Capture(RegionalPublication p,int oldPeople,int oldCultures,int oldLanguages,int oldBeliefs,int oldIdentities,int oldFamilies)
@@ -191,6 +218,7 @@ namespace WorldGen.Core
                 {var ids=touched.Concat(Enumerable.Range(oldLength,Math.Max(0,values.Length-oldLength))).Where(i=>i<values.Length).Distinct().OrderBy(i=>i).ToArray();return new RegionalChanges<T>{Length=values.Length,Indices=ids,Values=ids.Select(i=>values[i]).ToArray()};}
                 p.People=Changed(f.Cohorts,people,oldPeople);p.Adoption=Changed(f.Adoption,adoption,f.Adoption.Length);p.Resources=Changed(f.Resources,resources,f.Resources.Length);p.Cultures=Changed(f.Cultures,cultures,oldCultures);p.Languages=Changed(f.Languages,languages,oldLanguages);p.Beliefs=Changed(f.Beliefs,beliefs,oldBeliefs);p.Identities=Changed(f.Peoples,Array.Empty<int>(),oldIdentities);
                 p.Families=Changed(f.LanguageFamilies,remappedFamilies?Enumerable.Range(0,f.LanguageFamilies.Length):families,oldFamilies);
+                p.Polities=Changed(f.Polities,polities,oldPolities);p.SocietyCultures=Changed(state.Society.Cultures,summaries,oldSummaries);
                 p.Biota=biota.OrderBy(i=>i).Select(i=>new RegionalBiotaUpdate{District=i,ReviewedYear=f.Biota[i].ReviewedYear,ForestCover=f.Biota[i].ForestCover,FoodAvailability=f.Biota[i].FoodAvailability}).ToArray();
             }
         }

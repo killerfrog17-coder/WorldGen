@@ -23,7 +23,10 @@ static partial class LocalScatterMeshes
         void Tri(Vector3 a,Vector3 c,Vector3 d,Color color,int surface)
         {int i=Add(a,color,surface,new Vector2(0,0)),j=Add(c,color,surface,new Vector2(1,0)),k=Add(d,color,surface,new Vector2(.5f,1));b.Triangle(i,j,k);}
         void Quad(Vector3 a,Vector3 c,Vector3 d,Vector3 e,Color color,int surface)
-        {int i=Add(a,color,surface,new Vector2(0,0)),j=Add(c,color,surface,new Vector2(1,0)),k=Add(d,color,surface,new Vector2(1,1)),l=Add(e,color,surface,new Vector2(0,1));b.Triangle(i,j,k);b.Triangle(i,k,l);}
+        {
+            Vector2 UV(Vector3 p,float u,float v)=>surface==21?new Vector2(p.x/.3f,p.y/.8f):new Vector2(u,v);
+            int i=Add(a,color,surface,UV(a,0,0)),j=Add(c,color,surface,UV(c,1,0)),k=Add(d,color,surface,UV(d,1,1)),l=Add(e,color,surface,UV(e,0,1));b.Triangle(i,j,k);b.Triangle(i,k,l);
+        }
         void Box(Vector3 center,Vector3 half,Color color,int surface)
         {
             var a=center+new Vector3(-half.x,-half.y,-half.z);var c=center+new Vector3(half.x,-half.y,-half.z);var d=center+new Vector3(half.x,half.y,-half.z);var e=center+new Vector3(-half.x,half.y,-half.z);
@@ -91,8 +94,8 @@ static partial class LocalScatterMeshes
                     return new Vector3(x*width,y*height,z);
                 }
                 var a=Vertex(0,row,false);var c=Vertex(1,row,false);var d=Vertex(1,row+1,false);var e=Vertex(0,row+1,false);var f=Vertex(0,row,true);var g=Vertex(1,row,true);var j=Vertex(1,row+1,true);var k=Vertex(0,row+1,true);
-                var tint=wood*new Color(.92f+plank*.018f,.94f+plank*.012f,.96f,1);Quad(a,c,d,e,tint,1);Quad(f,k,j,g,tint,1);Quad(a,e,k,f,leather,14);Quad(c,g,j,d,leather,14);
-                if(row==0)Quad(a,f,g,c,wood,1);if(row==rows-1)Quad(e,d,j,k,wood,1);
+                var tint=wood*new Color(.92f+plank*.018f,.94f+plank*.012f,.96f,1);Quad(a,c,d,e,tint,21);Quad(f,k,j,g,tint,21);Quad(a,e,k,f,leather,14);Quad(c,g,j,d,leather,14);
+                if(row==0)Quad(a,f,g,c,wood,21);if(row==rows-1)Quad(e,d,j,k,wood,21);
             }
             Crown(P(0,.5f,.24f),new Vector3(width*.13f,height*.095f,.025f),iron,17,0,24,10,0);
             for(int i=0;i<10;i++){float a=i*Mathf.PI*2/10;Crown(P(Mathf.Sin(a)*.145f,.5f+Mathf.Cos(a)*.105f,.24f),Vector3.one*.004f,iron,17,i,8,4,0);}
@@ -149,7 +152,7 @@ static partial class LocalScatterMeshes
         {
             for(int i=0;i<5;i++){float x=(i-2)*width*.18f,z=(i%2-.5f)*depth*.55f;Tube(new Vector3(x,height*.04f,z),new Vector3(x,height*.9f,z),.002f,iron,17,4,.001f);Box(new Vector3(x,height*.91f,z),new Vector3(.005f,.0015f,.005f),iron,17);}
         }
-        else if(kind==PossessionKind.WoodBoard)Box(P(0,.5f,0),P(.48f,.49f,.45f),wood,1);
+        else if(kind==PossessionKind.WoodBoard)Box(P(0,.5f,0),P(.48f,.49f,.45f),wood,21);
         else if(kind==PossessionKind.Spindle)
         {Tube(P(0,.015f,0),P(0,1,0),.004f,wood,1,10,.0025f);Crown(P(0,.18f,0),P(.49f,.045f,.49f),wood,1,0,24,6,0);Crown(P(0,.5f,0),P(.29f,.24f,.29f),yarn,11,1,18,8,.01f);}
         else if(kind==PossessionKind.Loom)

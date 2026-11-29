@@ -4,13 +4,13 @@ namespace WorldGen.Core
 {
     public enum ForagerFood { Plant,SmallGame,LargeGame,Freshwater,Marine }
     public enum ForagerResidence { ResidentialMobility,SeasonalBaseCamps,CollectorCamps,AquaticResidence,SettledVillage }
-    public enum ForagerEventKind { Settlement,Departure,Refuge,Decline,Recovery,Extinction,Contact,Innovation,KnowledgeLoss,LanguageBranch,BeliefBranch,Outbreak,Conflict,Admixture }
+    public enum ForagerEventKind { Settlement,Departure,Refuge,Decline,Recovery,Extinction,Contact,Innovation,KnowledgeLoss,LanguageBranch,BeliefBranch,Outbreak,Conflict,Admixture,StateFounded,StateExpansion,StateSecession,StateCollapse,RulerSuccession,DynastyChange,CapitalMoved }
 
     // New-world rules live in a separate ledger. The rejected Paleolithic v1/v2
     // records remain unchanged for old-save replay, never silently reinterpreted.
     [Serializable] public sealed class ForagerState
     {
-        public const string RegionalVersion="foragers-regional-5";
+        public const string RegionalVersion="foragers-regional-6";
         public string Version=RegionalVersion;
         [NonSerialized] public string DomainHash="";
         public ForagerState ClockCopy()=>(ForagerState)MemberwiseClone();
@@ -21,6 +21,14 @@ namespace WorldGen.Core
         public long ProcessedEvents;
         public long[] PopulationAt=Array.Empty<long>(),ProcessAt=Array.Empty<long>();
         public int[] RegionResidents=Array.Empty<int>();
+        // Coarse regional administration; local towns/households remain query
+        // products of the existing finite regional population, not new ledgers.
+        public int[] RegionPolity=Array.Empty<int>();
+        public double[] RegionControl=Array.Empty<double>(),RegionPolityCost=Array.Empty<double>();
+        public long[] PoliticalDue=Array.Empty<long>();
+        public ForagerPolity[] Polities=Array.Empty<ForagerPolity>();
+        public ForagerPolityRelation[] PolityRelations=Array.Empty<ForagerPolityRelation>();
+        public long NextPolitySerial=1,StatesEnded,RulerSuccessions;
         public int NextCohort,NextCulture,NextLanguage,NextBelief,NextFamily,NextPeople;
         public int[] CellDistrict=Array.Empty<int>();
         public ForagerDistrict[] Districts=Array.Empty<ForagerDistrict>();
@@ -43,9 +51,9 @@ namespace WorldGen.Core
         {
             var f=ClockCopy();f.Adoption=(ForagerAdoptionPlan[])Adoption.Clone();f.RegionResidents=(int[])RegionResidents.Clone();f.PopulationAt=(long[])PopulationAt.Clone();f.ProcessAt=(long[])ProcessAt.Clone();f.SpeciesShares=(double[])SpeciesShares.Clone();
             f.Cohorts=(ForagerCohort[])Cohorts.Clone();f.Resources=(ForagerResources[])Resources.Clone();f.Biota=(ForagerBiotaDistrict[])Biota.Clone();
-            f.Cultures=(ForagerCulture[])Cultures.Clone();f.Languages=(ForagerLanguage[])Languages.Clone();f.Beliefs=(ForagerBelief[])Beliefs.Clone();f.LanguageFamilies=(ForagerLanguageFamily[])LanguageFamilies.Clone();return f;
+            f.Cultures=(ForagerCulture[])Cultures.Clone();f.Languages=(ForagerLanguage[])Languages.Clone();f.Beliefs=(ForagerBelief[])Beliefs.Clone();f.LanguageFamilies=(ForagerLanguageFamily[])LanguageFamilies.Clone();f.RegionPolity=(int[])RegionPolity.Clone();f.RegionControl=(double[])RegionControl.Clone();f.RegionPolityCost=(double[])RegionPolityCost.Clone();f.PoliticalDue=(long[])PoliticalDue.Clone();f.Polities=(ForagerPolity[])Polities.Clone();f.PolityRelations=(ForagerPolityRelation[])PolityRelations.Clone();return f;
         }
-        public ForagerState Copy()=>new ForagerState{DevelopmentCap=DevelopmentCap,Adoption=(ForagerAdoptionPlan[])Adoption.Clone(),Version=Version,DomainHash=DomainHash,PendingEvents=PendingEvents,ProcessedEvents=ProcessedEvents,RegionResidents=(int[])RegionResidents.Clone(),PopulationAt=(long[])PopulationAt.Clone(),ProcessAt=(long[])ProcessAt.Clone(),InitialPopulation=InitialPopulation,Seconds=Seconds,BoundarySeconds=BoundarySeconds,NextReviewSeconds=NextReviewSeconds,NextCohort=NextCohort,NextCulture=NextCulture,NextLanguage=NextLanguage,NextBelief=NextBelief,NextFamily=NextFamily,NextPeople=NextPeople,Discoveries=Discoveries.Select(x=>x.Copy()).ToArray(),
+        public ForagerState Copy()=>new ForagerState{RegionPolity=(int[])RegionPolity.Clone(),RegionControl=(double[])RegionControl.Clone(),RegionPolityCost=(double[])RegionPolityCost.Clone(),PoliticalDue=(long[])PoliticalDue.Clone(),Polities=Polities.Select(p=>p.Copy()).ToArray(),PolityRelations=PolityRelations.Select(r=>r.Copy()).ToArray(),NextPolitySerial=NextPolitySerial,StatesEnded=StatesEnded,RulerSuccessions=RulerSuccessions,DevelopmentCap=DevelopmentCap,Adoption=(ForagerAdoptionPlan[])Adoption.Clone(),Version=Version,DomainHash=DomainHash,PendingEvents=PendingEvents,ProcessedEvents=ProcessedEvents,RegionResidents=(int[])RegionResidents.Clone(),PopulationAt=(long[])PopulationAt.Clone(),ProcessAt=(long[])ProcessAt.Clone(),InitialPopulation=InitialPopulation,Seconds=Seconds,BoundarySeconds=BoundarySeconds,NextReviewSeconds=NextReviewSeconds,NextCohort=NextCohort,NextCulture=NextCulture,NextLanguage=NextLanguage,NextBelief=NextBelief,NextFamily=NextFamily,NextPeople=NextPeople,Discoveries=Discoveries.Select(x=>x.Copy()).ToArray(),
             CellDistrict=CellDistrict,Districts=Districts,SpeciesShares=(double[])SpeciesShares.Clone(),Resources=Resources.Select(x=>x.Copy()).ToArray(),Biota=Biota.Select(x=>x.Copy()).ToArray(),Lineages=Lineages,Cohorts=Cohorts.Select(x=>x.Copy()).ToArray(),Cultures=Cultures.Select(x=>x.Copy()).ToArray(),Peoples=Peoples.Select(x=>x.Copy()).ToArray(),Languages=Languages.Select(x=>x.Copy()).ToArray(),LanguageFamilies=LanguageFamilies.Select(x=>x.Copy()).ToArray(),Beliefs=Beliefs.Select(x=>x.Copy()).ToArray(),Exchanges=Exchanges.Select(x=>x.Copy()).ToArray(),Events=Events.Select(x=>x.Copy()).ToArray()};
         public double SpeciesShare(ForagerCohort c,int lineage)=>SpeciesShares[c.District*Lineages.Length+lineage];
     }

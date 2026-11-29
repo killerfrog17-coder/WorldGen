@@ -22,6 +22,11 @@ static class UrbanProjectionTests
         check(Prehistory.SettledCommunityTarget(42,district,cohort,culture)<=350,"Advanced craft knowledge does not bypass insecure regional food support.");
 
         var site=new HumanCampSite{Id=91,Design=CampDesign.TimberOvalHouse,Cover=CampCover.Reed,Wall=CampWall.Wattle,PermanentBase=true,ShelterAvailable=true,ShelterWidth=4.8,ShelterDepth=6};
+        site.StreetLayout=CityStreetLayout.Prepare(42,site.Id,(x,z)=>new CityStreetGround(100));
+        check(site.StreetLayout.Parcels.Length>=2000&&site.StreetLayout.Roads.Length>100,"One bounded street graph provides real permanent frontage addresses for the representative city.");
+        check(site.StreetLayout.Parcels.Select(p=>Math.Round(p.Heading/5)).Distinct().Count()>12&&site.StreetLayout.Parcels.Select(p=>Math.Round(p.WidthM)).Distinct().Count()>3,"Road directions and parcel widths vary instead of repeating one citywide housing grid.");
+        var repeat=CityStreetLayout.Prepare(42,site.Id,(x,z)=>new CityStreetGround(100));
+        check(site.StreetLayout.Parcels.Select(p=>(p.SourceId,p.Offset.X,p.Offset.Z,p.Heading)).SequenceEqual(repeat.Parcels.Select(p=>(p.SourceId,p.Offset.X,p.Offset.Z,p.Heading))),"Permanent frontage addresses repeat exactly without a population, date or member seed.");
         ForagerBandSample Page(params int[] slots)=>new ForagerBandSample{Id=71,People=10000,HouseholdSlotCount=2000,Residence=ForagerResidence.SettledVillage,Techniques=Enumerable.Repeat(true,ForagerTechnology.Count).ToArray(),Members=slots.Select(i=>new ForagerPersonSample{Id=1000+i,Household=10000+i,HouseholdSlot=i,AgeYears=30}).ToArray()};
         var a=Page(30,31,32,999);var b=Page(31,32,33,1500);
         check((HumanCampLayout.HouseholdOffset(a,10031,site,42)-HumanCampLayout.HouseholdOffset(b,10031,site,42)).Length<1e-12,"A shared household keeps the same street position when nearby admissions change.");
@@ -30,7 +35,7 @@ static class UrbanProjectionTests
         check(Enumerable.Range(0,a.HouseholdSlotCount).All(i=>HumanCampLayout.HouseholdSlotOffset(a,i,site,42).Length<radius),"The computed city radius bounds every housing slot without depending on admitted members.");
         var lotPositions=Enumerable.Range(0,a.HouseholdSlotCount).Select(i=>HumanCampLayout.HouseholdSlotOffset(a,i,site,42)).ToArray();
         check(lotPositions.All(p=>p.Length>24),"The inner three-by-three lots remain available for a public square and hall.");
-        check(Enumerable.Range(0,40).All(i=>lotPositions.All(p=>(p-HumanCampLayout.HearthOffset(a,i,site,42)).Length>=7)),"City hearths occupy street intersections at least seven metres from every house centre.");
+        check(Enumerable.Range(0,120).Select(site.StreetLayout.CourtForSlot).Distinct().All(i=>lotPositions.All(p=>(p-HumanCampLayout.HearthOffset(a,i,site,42)).Length>=7)),"City hearths occupy street frontage clear of household centres.");
         var nearPlan=HumanCampLayout.HouseholdPlan(site,new[]{a.Members.First(p=>p.HouseholdSlot==31)},42);var farPlan=HumanCampLayout.HouseholdSlotPlan(a,31,site,42);
         check(WorldJson.Write(nearPlan)==WorldJson.Write(farPlan),"Near household construction and distant slot projection use the same complete plan and footprint.");
         var grown=Page();grown.HouseholdSlotCount=5000;grown.People=25000;
@@ -46,7 +51,8 @@ static class UrbanProjectionTests
         var second=HumanCampLayout.Create(group,b,new V(1,0,0),6371000,42,supplyMaterials:false).ToDictionary(o=>o.Id);
         var shared=first.Keys.Intersect(second.Keys).ToArray();
         check(shared.Length>4&&shared.All(id=>(first[id].Position-second[id].Position).Length<1e-12&&first[id].Heading==second[id].Heading),"Shared house, hearth and workplace identities retain their exact positions and headings across pages.");
-        check(first.Keys.Any(id=>id.EndsWith("hearth-10"))&&second.Keys.Any(id=>id.EndsWith("hearth-10")),"Communal hearth identity uses the absolute household court rather than page order.");
+        string commonHearth="hearth-"+HumanCampLayout.HouseholdCourt(a,10031,site);
+        check(first.Keys.Any(id=>id.EndsWith(commonHearth))&&second.Keys.Any(id=>id.EndsWith(commonHearth)),"Communal hearth identity uses the permanent street frontage court rather than page order.");
         var memory=new HumanLocalState{Camps=new List<HumanCampMemory>{new HumanCampMemory{Site=91,Group=71,Position=new V(1,0,0),ProjectedObjectIds=new List<string>{"removed-house-31"}}}};
         var decoded=WorldJson.Read<HumanLocalState>(WorldJson.Write(memory));decoded.Validate();
         var copy=decoded.Copy();copy.Camps[0].ProjectedObjectIds.Add("other");
@@ -76,11 +82,16 @@ static class UrbanProjectionTests
         var overlapA=a.Members.Where(p=>p.HouseholdSlot>=6&&p.HouseholdSlot<12).OrderBy(p=>p.Id).ToArray();
         var overlapB=b.Members.Where(p=>p.HouseholdSlot>=6&&p.HouseholdSlot<12).OrderBy(p=>p.Id).ToArray();
         Check(overlapA.Length>0&&WorldJson.Write(overlapA)==WorldJson.Write(overlapB),"Overlapping city pages preserve exact person identities, names, family links, appearance and skills.");
-        var clock=new HumanLifeClock(f.Seconds,0,60,1,1);var life=new HumanLocalLife(world,history);var group=life.Group(state,clock,cohort.Id,0);
+        var clock=new HumanLifeClock(f.Seconds,0,60,1,1);var life=new HumanLocalLife(world,history,(people,site,anchor)=>CityStreetLayout.Prepare(world.Recipe.Seed,site.Id,(x,z)=>new CityStreetGround(100)));var group=life.Group(state,clock,cohort.Id,0);
+        Check(group.Camp.StreetLayout==null,"Demographic city inspection does not prepare or publish a provisional street layout.");life.PrepareCityLayout(group,group.Camp.Position);
+        var streets=group.Camp.StreetLayout;var commonSlots=streets.CourtSlots(streets.CourtForSlot(6));
+        var pageA=history.ForagerBand(state,cohort.Id,0,commonSlots.Concat(streets.CourtSlots(streets.CourtForSlot(0))));
+        var pageB=history.ForagerBand(state,cohort.Id,0,commonSlots.Concat(streets.CourtSlots(streets.CourtForSlot(100))));
+        var commonPeople=pageA.Members.Where(p=>commonSlots.Contains(p.HouseholdSlot)).ToArray();
         foreach(double hour in new[]{2d,8,13,20})
         {
             group.LocalHour=hour;
-            Check(overlapA.Take(8).All(person=>WorldJson.Write(life.Activity(group,a,person,clock))==WorldJson.Write(life.Activity(group,b,overlapB.First(p=>p.Id==person.Id),clock))),"Local court routines, companions and destinations remain identical across overlapping pages at hour "+hour+".");
+            Check(commonPeople.Length>0&&commonPeople.Take(8).All(person=>WorldJson.Write(life.Activity(group,pageA,person,clock))==WorldJson.Write(life.Activity(group,pageB,pageB.Members.First(p=>p.Id==person.Id),clock))),"Local court routines, companions and destinations remain identical across overlapping pages at hour "+hour+".");
         }
         var defaultPage=history.ForagerBand(state,cohort.Id);
         Check(defaultPage.Members.Select(p=>p.HouseholdSlot).Distinct().Count()<=48,"The ordinary city sampling API cannot materialize every city household by accident.");

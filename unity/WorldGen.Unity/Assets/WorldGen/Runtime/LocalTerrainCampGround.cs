@@ -39,8 +39,9 @@ public sealed partial class LocalTerrainExplorer
             campFootprints.Add(new GroundFootprint{Source=obj,X=x,Z=z,W=w,D=d,Heading=obj.Heading,Strength=strength,Fire=obj.Kind==CampKind.Fire});
             unchecked{signature=signature*31+obj.Id.GetHashCode();signature=signature*31+(int)Math.Round(x*10);signature=signature*31+(int)Math.Round(z*10);signature=signature*31+(int)Math.Round(w*100+d*100+obj.Heading*10+strength*100);}
         }
+        signature=UrbanStreetWearSignature(signature);
         if(campMaskFrame==frame&&campMaskSignature==signature&&campMaskX==minX&&campMaskZ==minZ)return;
-        campMaskFrame=frame;campMaskSignature=signature;campMaskX=minX;campMaskZ=minZ;campMaskCount=campFootprints.Count;
+        campMaskFrame=frame;campMaskSignature=signature;campMaskX=minX;campMaskZ=minZ;campMaskCount=campFootprints.Count+UrbanStreetWearCount;
         if(campClearingPixels==null)campClearingPixels=new byte[CampMaskSide*CampMaskSide];else Array.Clear(campClearingPixels,0,campClearingPixels.Length);
         void Paint(double cx,double cz,double w,double d,double heading,double strength,BuildingFootprint polygon=null)
         {
@@ -59,6 +60,7 @@ public sealed partial class LocalTerrainExplorer
             }
         }
         foreach(var footprint in campFootprints)Paint(footprint.X,footprint.Z,footprint.W+.8,footprint.D+.8,footprint.Heading,footprint.Strength,footprint.Source.Crops?.Outline??footprint.Source.Blueprint?.Footprint);
+        PaintUrbanStreetWear(Paint);
         foreach(var house in campFootprints)
         {
             if(house.Fire)continue;GroundFootprint nearest=null;double best=80*80;

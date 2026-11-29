@@ -55,10 +55,15 @@ public sealed partial class LocalTerrainExplorer
         try
         {
             TerrainHandoff.Coordinates(frame,Position,out double px,out double pz);bool dry=false;
+            // The ordinary entry patch is deliberately tiny. This review's
+            // wider site search must request its own bounded worker patch,
+            // rather than sampling outside that indexed entry footprint.
+            var surveyWork=System.Threading.Tasks.Task.Run(()=>terrain.Patch(frame.Position(px,pz),200/HorizontalScale));
+            while(!surveyWork.IsCompleted)yield return null;var survey=surveyWork.GetAwaiter().GetResult();
             for(int i=0;i<160&&!dry;i++)
             {
                 double a=i*2.399963229728653,r=4+Math.Sqrt(i)*12,x=px+Math.Sin(a)*r,z=pz+Math.Cos(a)*r,floor=CampFloor(x,z);
-                if(walkingPatch.Sample(frame.Position(x,z)).Underwater||walkingPatch.Sample(frame.Position(x+1.8,z)).Underwater||Math.Abs(CampFloor(x+1.8,z)-floor)>.35||Math.Abs(CampFloor(x,z+1)-CampFloor(x,z-1))>.3)continue;
+                if(survey.Geometry(frame.Position(x,z)).Underwater||survey.Geometry(frame.Position(x+1.8,z)).Underwater||Math.Abs(CampFloor(x+1.8,z)-floor)>.35||Math.Abs(CampFloor(x,z+1)-CampFloor(x,z-1))>.3)continue;
                 var water=SampleMotionWater(x,z);if(double.IsFinite(water.Surface)&&water.Surface>floor-.05)continue;motion.Place(x,z,floor);PreparePlayerSolids();UpdateCamera();dry=true;
             }
             Check(dry,"A dry bank supports the actual player workshop");

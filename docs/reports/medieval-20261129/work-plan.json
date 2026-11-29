@@ -1,7 +1,7 @@
 {
-  "phase": "first native candidate; source frozen for build",
+  "phase": "v2 source frozen; focused Core checks passed; inactive B scripts-only candidate next",
   "baseline": "Weather selected A FULL4c3ad554+ScriptsOnly927dc3be; never overwrite selected A",
-  "candidate": "inactive slot-b full Mono non-development",
+  "candidate": "B FULL3090887b successful; NOT selected, A weather remains protected",
   "acceptance": [
     "Real current89regional town >600 people; matching stable near/far houses, bounded nearby actors, visible native street/skyline/interior",
     "Independent fitted clothes/hood/boots and carried gear; native front/side/walking inspection",
@@ -26,11 +26,12 @@
   },
   "fixture": "artifacts/medieval-20261129/world-89/regional58.world: fresh current history on reused static planet,200000 years,89 techniques; no compatibility upgrade",
   "next": [
-    "BuildB; inspect first clothes and actualtown native images early",
-    "Fix real native failures; process/save integration once",
-    "Representative town travel/frame-time check with actual settings/workload disclosure",
-    "Only afterward trend/polity audit; not started",
-    "One concise screenshot PDF at final delivery; open leftmost; select tested shortcut"
+    "Finish fitted-garment/boot/headhair/material-loader repairs, native review again",
+    "Authoritative transient terrain-backed street/frontage layout + canonical historical clearing, recheck actual town",
+    "Finite process native integration rerun",
+    "Regional aggregate politics (no legacy global city ledger) and current-version save/map/capital checks",
+    "Representative frame-time tests only after valid scenes; later broad historical trends",
+    "One final concise screenshot PDF + tested shortcut selection"
   ],
   "limits_pending": [
     "No claim of full medieval state/empire simulation yet; active Forager engine currently has no polity ledger",
@@ -38,5 +39,70 @@
     "No paid/cloud/GPU work by agents; root owns builds/reviews"
   ],
   "preserve_owner_paths": "AGENTS.md, deletedWorldGen_OneShot_Prompt.md, ai-settings layout, start_codex.bat, deer scripts untouched/unstaged",
-  "blocked_cleanup": "Historical blocked cleanup and3obsoleteweatherreportreceipts remain untouched; do not retry"
+  "blocked_cleanup": "Historical blocked cleanup and3obsoleteweatherreportreceipts remain untouched; do not retry",
+  "first_native_results": {
+    "clothes-v1": {
+      "exit": 1,
+      "images_inspected": [
+        "clothes-00-equipped-full",
+        "clothes-01-helmet-front-close"
+      ],
+      "findings": [
+        "Open shoulder seams; toes exposed; scalp hair penetrates helmet; shield generic wood looks like wicker",
+        "Fur material assertion failed with --worldgen-no-animals disabling coat loader; fix actual lazy material flow, keep assertion"
+      ],
+      "status": "NOT accepted"
+    },
+    "town-v1": {
+      "exit": 1,
+      "images_inspected": [
+        "01-real-town-street",
+        "02-real-town-skyline"
+      ],
+      "proof": "353 terrain-admitted far houses, active real houses/named residents; finite native materials/footing checks reached",
+      "findings": [
+        "Dense natural forest remains through established city; add canonical saved historical cuts",
+        "Grid lacks road frontage/organic growth; replace with prepared street-parcel layout before first publication",
+        "Review dereferenced a visual retired by skyline-camera paging; use geographic house origin and ordinary re-admission"
+      ],
+      "status": "NOT accepted"
+    },
+    "working-v1": {
+      "exit": 1,
+      "findings": [
+        "Review wider-bank search sampled outside deliberately tiny entry walking patch; request own bounded background geometry survey"
+      ],
+      "status": "Fixture corrected in source, not rerun yet"
+    }
+  },
+  "active_ownership": {
+    "fitted_clothing": "garments/equipment/coats",
+    "urban_projection": "local street-frontage/near-far renderer/clearing hooks",
+    "medieval_foundations": "regional polity records/events/wire/maps",
+    "root": "builds/native checks, independent clearing helper, dwelling geometry, evidence"
+  },
+  "v2_core_checks": {
+    "compile": "pass, knownVegetationBenchmarkSites nullable warning",
+    "joined_housing": 41,
+    "urban_street_projection": 32,
+    "regional_politics": 17,
+    "regional_food_production": 26,
+    "forager_mechanisms": 53
+  },
+  "current_version": "regional6 / RegionalWire5; regenerate fixtures, no old-save conversion",
+  "v2_changes": [
+    "Terrain-backed immutable road/frontage graph before first publication; per-slot headings/plans; ordinary road wear",
+    "Canonical saved tree felling budgeted32cuts/.35ms; publication waits clearance",
+    "Sewn shoulder loops, fitted shoe lofts, approved scalp/hair handling, lazycoat textures evenwithoutwildlife",
+    "Door finite24kgplanks, real open/closed collision, playerinteraction + oneNPCdoorchange/pulse",
+    "Generated original regional-language state names/capitals, conditional40?120yrpoliticalreviews, travel-boundfrontier/independentrulers/boundedretiredrecords",
+    "World-context NPC government/crop/herd/textile knowledge"
+  ],
+  "remaining_known_scope": [
+    "No full building redevelopment lifecycle / construction dating port yet; actual local saved structures preserved, but unvisited era progression needs later temporal pass",
+    "City/public architecture is lowrise halls/townhouses/market canopies; no rich castles/fortifications/multistorey civic set yet",
+    "Many simulated techniques (mills/traction/plate etc) still lack full physical machine/gameplay loops",
+    "Historical trend audit remains after native content acceptance; no realistic-global-trends claim yet",
+    "Political borders currentlyregional; continuous river-based territorial borders not implemented"
+  ]
 }

@@ -4,7 +4,7 @@ using System.Linq;
 using WorldGen.Core;
 namespace WorldGen.Presentation
 {
-    public static class ForagerView
+    public static partial class ForagerView
     {
         static AtlasFact F(string k,string v)=>new AtlasFact{Label=k,Value=v};
         static string Percent(double x)=>(x*100).ToString("0")+"%";
@@ -21,13 +21,14 @@ namespace WorldGen.Presentation
         public static AtlasLink? Selection(PrehistoryState s,int cell,HistoryOverlay overlay)
         {
             var map=ForagerMaps.For(s);var c=map.Dominant(cell);if(c==null)return null;
-            string kind=overlay==HistoryOverlay.Languages?"language":overlay==HistoryOverlay.Ethnicities?"ethnicity":overlay==HistoryOverlay.Religions?"religion":overlay==HistoryOverlay.Technology?"technology":overlay==HistoryOverlay.HumanSpecies?"human-species":overlay==HistoryOverlay.Cultures?"people":"";
-            if(kind.Length==0)return null;int id=kind=="technology"?c.Culture:kind=="human-species"?c.Lineage:map.Id(cell,overlay);
-            return new AtlasLink{Kind=kind,Id=id,Cell=cell,Name=kind=="technology"?s.Foragers.Cultures[c.Culture].Name+" toolkit":kind=="human-species"?s.Foragers.Lineages[c.Lineage].Name:map.Name(id,overlay)};
+            string kind=overlay==HistoryOverlay.States||overlay==HistoryOverlay.Territories||overlay==HistoryOverlay.Provinces?"state":overlay==HistoryOverlay.Languages?"language":overlay==HistoryOverlay.Ethnicities?"ethnicity":overlay==HistoryOverlay.Religions?"religion":overlay==HistoryOverlay.Technology?"technology":overlay==HistoryOverlay.HumanSpecies?"human-species":overlay==HistoryOverlay.Cultures?"people":"";
+            if(kind.Length==0)return null;int id=kind=="state"?map.Polity(cell):kind=="technology"?c.Culture:kind=="human-species"?c.Lineage:map.Id(cell,overlay);if(id<0)return null;
+            return new AtlasLink{Kind=kind,Id=id,Cell=cell,Name=kind=="state"?s.Foragers.Polities[id].Name:kind=="technology"?s.Foragers.Cultures[c.Culture].Name+" toolkit":kind=="human-species"?s.Foragers.Lineages[c.Lineage].Name:map.Name(id,overlay)};
         }
         static AtlasLink[] Techniques(ForagerCohort c)=>ForagerTechnology.All.Select(t=>new AtlasLink{Name=t.Name,Id=t.Id,Value=(long)Math.Round(c.Knowledge[t.Id]*1000),Detail="Tribes knowing "+Percent(c.Knowledge[t.Id])+" · practical access "+Percent(ForagerAdoption.Access(c,t.Id))+" · routine adoption "+Percent(c.Use[t.Id])+"\nRequirements: "+ForagerTechnology.Requirements(t.Id)+(c.FirstKnownYear.Length>t.Id&&c.FirstKnownYear[t.Id]>=0?"\nLocal learning: "+(c.FirstKnownYear[t.Id]==0?"inherited at the starting year":Year(c.FirstKnownYear[t.Id])):"")}).ToArray();
         public static SelectionCard Card(PrehistoryState s,int cell,HistoryOverlay overlay,Prehistory? engine)
         {
+            if(overlay==HistoryOverlay.States||overlay==HistoryOverlay.Territories||overlay==HistoryOverlay.Provinces)return PoliticalCard(s,cell,overlay);
             var f=s.Foragers;var map=ForagerMaps.For(s);double P(ForagerCohort p)=>map.Population(p);var local=map.Residents(cell);var c=local.FirstOrDefault();
             var card=new SelectionCard{Title="No resident community",Subtitle="Forager lifeways"};
             if(overlay==HistoryOverlay.States||overlay==HistoryOverlay.Territories||overlay==HistoryOverlay.Provinces||overlay==HistoryOverlay.ReligiousInstitutions)
@@ -64,6 +65,7 @@ namespace WorldGen.Presentation
         {var c=Card(s,cell,overlay,engine);return c.Title+"\n"+c.Subtitle+"\n"+string.Join("\n",c.Facts.Select(f=>f.Label+": "+f.Value))+"\n\n"+c.Note;}
         public static AtlasLink[] Directory(PrehistoryState s,string kind,string search,bool past)
         {
+            if(kind=="state")return PoliticalDirectory(s,search,past);
             var f=s.Foragers;var map=ForagerMaps.For(s);double P(ForagerCohort c)=>map.Population(c);
             var active=f.Cohorts.Where(c=>P(c)>=1).ToArray();IEnumerable<AtlasLink> rows=Array.Empty<AtlasLink>();
             int Cell(int district)=>f.Districts[district].Cell;
@@ -99,10 +101,11 @@ namespace WorldGen.Presentation
         static AtlasLink Link(string kind,int id,int cell,string name)=>new AtlasLink{Kind=kind,Id=id,Cell=cell,Name=name};
         public static AtlasDocument Document(PrehistoryState s,string kind,int id,Prehistory? engine)
         {
+            if(kind=="state")return PoliticalDocument(s,id);
             var f=s.Foragers;var map=ForagerMaps.For(s);double P(ForagerCohort p)=>map.Population(p);var live=f.Cohorts.Where(c=>P(c)>=1).ToArray();var doc=new AtlasDocument{Kind=kind,Id=id,Year=s.Years,EpochYear=-1,Title="Forager world",Subtitle=Year(s.Years)+" · "+Age(s)};var sections=new List<AtlasSection>();
             if(kind=="world")
             {
-                doc.Facts=new[]{F("All human lineages",live.Sum(c=>P(c)).ToString("N0")),F("Homo sapiens",live.Sum(c=>P(c)*f.SpeciesShare(c,0)).ToString("N0")),F("Resident districts",live.Select(c=>c.District).Distinct().Count().ToString()),F("Speech varieties / families",Directory(s,"language","",false).Length+" / "+Directory(s,"language-family","",false).Length),F("Local traditions",Directory(s,"religion","",false).Length.ToString()),F("States","0"),F("Food-producing districts",live.Where(c=>ForagerDevelopment.Classify(ForagerAdoption.Project(f,c))>=ForagerDevelopmentStage.Neolithic).Select(c=>c.District).Distinct().Count().ToString())};
+                doc.Facts=new[]{F("All human lineages",live.Sum(c=>P(c)).ToString("N0")),F("Homo sapiens",live.Sum(c=>P(c)*f.SpeciesShare(c,0)).ToString("N0")),F("Resident districts",live.Select(c=>c.District).Distinct().Count().ToString()),F("Speech varieties / families",Directory(s,"language","",false).Length+" / "+Directory(s,"language-family","",false).Length),F("Local traditions",Directory(s,"religion","",false).Length.ToString()),F("States",f.Polities.Count(p=>p.EndedYear<0).ToString()),F("Food-producing districts",live.Where(c=>ForagerDevelopment.Classify(ForagerAdoption.Project(f,c))>=ForagerDevelopmentStage.Neolithic).Select(c=>c.District).Distinct().Count().ToString())};
                 sections.Add(new AtlasSection{Title="Human lineages",Links=Directory(s,"human-species","",false)});sections.Add(new AtlasSection{Title="People and local toolkits",Links=Directory(s,"people","",false)});sections.Add(new AtlasSection{Title="Recorded speech communities",Links=Directory(s,"language","",false)});sections.Add(new AtlasSection{Title="Local spiritual traditions",Links=Directory(s,"religion","",false)});doc.Sections=sections.ToArray();return doc;
             }
             var entry=Directory(s,kind,"",true).FirstOrDefault(r=>r.Id==id);if(entry==null){doc.Title="Record unavailable";return doc;}doc.Title=entry.Name;doc.Cell=entry.Cell;

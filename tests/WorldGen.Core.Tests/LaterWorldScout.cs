@@ -15,7 +15,7 @@ static class LaterWorldScout
             {
                 var group=life.Group(state,clock,c.Id,ordinal);if(group.Band.People<=600)continue;
                 double lat=Math.Asin(group.Camp.Position.Z)*180/Math.PI,lon=Math.Atan2(group.Camp.Position.Y,group.Camp.Position.X)*180/Math.PI;
-                candidates.Add(new{cohort=c.Id,ordinal,population=group.Band.People,slots=group.Band.HouseholdSlotCount,era=group.Camp.BuildingEra,wall=group.Camp.Wall.ToString(),flat=group.Camp.FlatRoof,regionStage=ForagerDevelopment.Classify(projected).ToString(),lat,lon,admitted=HumanLocalLife.SpatialAdmission(world.Recipe.Seed,group.Band.Id,.1)});
+                candidates.Add(new{cohort=c.Id,ordinal,population=group.Band.People,slots=group.Band.HouseholdSlotCount,era=group.Camp.BuildingEra,wall=group.Camp.Wall.ToString(),flat=group.Camp.FlatRoof,regionStage=ForagerDevelopment.Classify(projected).ToString(),lat,lon,admitted=group.Band.People>600||HumanLocalLife.SpatialAdmission(world.Recipe.Seed,group.Band.Id,.1)});
             }
         }
         File.WriteAllText(Path.Combine(output,"town-candidates.json"),JsonSerializer.Serialize(candidates,new JsonSerializerOptions{WriteIndented=true}));

@@ -18,6 +18,8 @@ namespace WorldGen.Presentation
         public ForagerDevelopmentStage Frontier {get;private set;}
         public ForagerCohort[] Residents(int cell)=>cell>=0&&cell<state.Foragers.CellDistrict.Length&&state.Foragers.CellDistrict[cell]>=0?residents[state.Foragers.CellDistrict[cell]]:Array.Empty<ForagerCohort>();
         public ForagerCohort? Dominant(int cell)=>Residents(cell).FirstOrDefault();
+        public int Polity(int cell)=>cell>=0&&cell<state.Foragers.CellDistrict.Length?ForagerPolities.Owner(state.Foragers,state.Foragers.CellDistrict[cell]):-1;
+        public int Stage(int cell){var c=Dominant(cell);return c==null?-1:Polity(cell)>=0?(int)SocietyStage.Civilization:c.Culture<state.Society.Cultures.Length?(int)state.Society.Cultures[c.Culture].Stage:(int)SocietyStage.Foragers;}
         ForagerMaps(PrehistoryState s)
         {
             state=s;population=s.Foragers.Cohorts.ToDictionary(c=>c.Id,c=>ForagerDemography.Present(s.Foragers,c));var byDistrict=s.Foragers.Cohorts.Where(c=>Population(c)>=1).Select(c=>ForagerAdoption.Project(s.Foragers,c)).GroupBy(c=>c.District).ToDictionary(g=>g.Key,g=>g.OrderByDescending(c=>Population(c)).ThenBy(c=>c.Id).ToArray());
@@ -37,6 +39,8 @@ namespace WorldGen.Presentation
         }
         public int Id(int cell,HistoryOverlay overlay)
         {
+            if(overlay==HistoryOverlay.States||overlay==HistoryOverlay.Territories||overlay==HistoryOverlay.Provinces)
+            {int owner=Polity(cell);return owner<0?-1:overlay==HistoryOverlay.Provinces?state.Foragers.CellDistrict[cell]:owner;}
             var local=Residents(cell);if(local.Length==0)return -1;var c=local[0];
             switch(overlay)
             {
@@ -61,6 +65,8 @@ namespace WorldGen.Presentation
             var f=state.Foragers;if(id<0)return "";
             switch(overlay)
             {
+                case HistoryOverlay.States:case HistoryOverlay.Territories:return id<f.Polities.Length?f.Polities[id].Name:"";
+                case HistoryOverlay.Provinces:return id<f.Districts.Length&&ForagerPolities.Resident(f,id) is ForagerCohort resident?f.Cultures[resident.Culture].Name+" district":"";
                 case HistoryOverlay.Civilizations:return id==6?"Medieval communities present":id==5?"Iron Age communities present":id==4?"Bronze Age communities present":id==3?"Copper Age communities present":id==2?"Neolithic communities present":id==1?"Homo sapiens present":"Other human species present";
                 case HistoryOverlay.Cultures:return f.Cultures[id].Name;
                 case HistoryOverlay.Ethnicities:return f.Peoples[id].Name;
@@ -73,6 +79,8 @@ namespace WorldGen.Presentation
         }
         public V Color(int id,HistoryOverlay overlay)
         {
+            if(overlay==HistoryOverlay.States||overlay==HistoryOverlay.Territories)return SocietyView.CivilizationColor(id+113);
+            if(overlay==HistoryOverlay.Provinces)return SocietyView.CivilizationColor(id+271);
             if(overlay==HistoryOverlay.Civilizations)return id>=4?SocietyView.CivilizationColor(id+91):id==3?new V(.22,.22,.22):id==2?new V(.33,.33,.33):id==1?new V(.49,.49,.49):new V(.78,.78,.78);
             if(overlay==HistoryOverlay.HumanSpecies)
             {V sum=new V();int n=0;foreach(var l in state.Foragers.Lineages)if((id&(1<<l.Id))!=0){sum+=SocietyView.CivilizationColor(l.Id+3);n++;}return n>0?sum/n:new V();}
@@ -91,11 +99,15 @@ namespace WorldGen.Presentation
         }
         public HistoryLegendEntry[] Legend(HistoryOverlay overlay,string sort)
         {
+            if(overlay==HistoryOverlay.States||overlay==HistoryOverlay.Territories)
+            {
+                var f=state.Foragers;return f.Polities.Where(p=>p.EndedYear<0).Select(p=>new HistoryLegendEntry{Name=p.Name,LabelName=p.Name,ColorId=p.Id,Cell=f.Districts[p.CapitalDistrict].Cell,LabelCell=f.Districts[p.CapitalDistrict].Cell,Population=(long)Math.Round(ForagerPolities.Population(f,p)),AreaKm2=(long)Math.Round(p.Districts.Sum(d=>f.Districts[d].AreaKm2)),CustomColor=true,Color=Color(p.Id,overlay)}).OrderByDescending(e=>sort=="Land area"?e.AreaKm2:e.Population).ThenBy(e=>e.Name).ToArray();
+            }
             var entries=new Dictionary<int,HistoryLegendEntry>();var sums=new Dictionary<int,(double population,double area)>();
             foreach(var d in state.Foragers.Districts)
             {
                 var people=residents[d.Id];if(people.Length==0)continue;double total=people.Sum(c=>Population(c)),area=d.AreaKm2*people.Max(c=>c.Occupation);
-                if(overlay==HistoryOverlay.HumanSpecies||overlay==HistoryOverlay.Civilizations){Add(Id(d.Cell,overlay),total,area);continue;}
+                if(overlay==HistoryOverlay.HumanSpecies||overlay==HistoryOverlay.Civilizations||overlay==HistoryOverlay.Provinces){Add(Id(d.Cell,overlay),total,overlay==HistoryOverlay.Provinces?d.AreaKm2:area);continue;}
                 foreach(var c in people)
                 {
                     double population=Population(c);

@@ -88,6 +88,7 @@ public sealed partial class LocalTerrainExplorer
     double constructionDryAt;
     void UpdateNeolithicConstructionItems()
     {
+        UpdateLaterDoors();
         if(Time.unscaledTimeAsDouble<constructionDryAt)return;constructionDryAt=Time.unscaledTimeAsDouble+1;
         foreach(var p in Inventory.Items)if(NeolithicConstruction.Green(p))NeolithicConstruction.CatchUp(p,PlayerRules.SolarDays,p.Place==PossessionPlace.Ground&&CurrentWeather.TemperatureC>0?CurrentWeather.RainMmPerHour:1,CurrentWeather.Humidity);
     }
@@ -119,11 +120,13 @@ public sealed partial class LocalTerrainExplorer
     string NeolithicHousingPrompt(float maximum)
     {
         if(NeolithicLadderBusy)return "Climbing ladder";
+        string door=LaterDoorPrompt(maximum);if(door!=null)return door;
         return NeolithicLadderTarget(maximum,out _,out _,out bool down)?(down?"Climb down ladder [E]":"Climb roof ladder [E]"):null;
     }
     bool TryNeolithicHousingInteract(float maximum)
     {
         if(NeolithicLadderBusy)return true;
+        if(TryLaterDoorInteract(maximum))return true;
         if(!NeolithicLadderTarget(maximum,out var house,out var path,out bool down))return false;
         if(motion.Flying||motion.Swimming||Vitals.Incapacitated){InventoryFeedback("Stand beside the ladder to climb.");return true;}
         if(down)Array.Reverse(path);neolithicLadder=house;neolithicLadderPath=(new[]{PlayerFeet()}).Concat(path).ToArray();neolithicLadderStep=1;

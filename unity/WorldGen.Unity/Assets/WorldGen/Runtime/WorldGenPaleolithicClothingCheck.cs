@@ -21,6 +21,34 @@ public sealed partial class LocalTerrainExplorer
             var pixels=capture.GetPixels32();bool visible=pixels.Any(p=>p.r>45||p.g>45||p.b>45);
             Check(visible,"Native camera image contains rendered content: "+name);File.WriteAllBytes(Path.Combine(output,name+".png"),capture.EncodeToPNG());Destroy(capture);
         }
+        void CheckCoverage(Possession item,bool feet)
+        {
+            var root=inventoryPreviewGear.First(g=>portableRoots.TryGetValue(g,out var p)&&p==item);var visual=garmentVisuals[root];var native=HumanNativeMesh(visual.Source.sharedMesh);var fit=new GarmentPattern(native,visual.Source,inventoryPreviewActor.Root.transform);
+            var bodyMesh=new Mesh();var clothMesh=new Mesh();visual.Source.BakeMesh(bodyMesh);visual.Skin.BakeMesh(clothMesh);var points=bodyMesh.vertices;var normals=bodyMesh.normals;
+            var probe=new GameObject("Native fitted garment coverage probe");probe.transform.SetParent(visual.Skin.transform,false);var collider=probe.AddComponent<MeshCollider>();collider.sharedMesh=clothMesh;bool priorBackfaces=Physics.queriesHitBackfaces;
+            try
+            {
+                // Garments render both sides, so the CPU query uses the same
+                // two-sided physical surface for these few native skin points.
+                Physics.queriesHitBackfaces=true;Physics.SyncTransforms();int tested=0;
+                foreach(string side in new[]{"l","r"})
+                {
+                    float shoulderX=Mathf.Abs(fit.Bone("upperarm_"+side).x),shoulderY=fit.Bone("upperarm_"+side).y,footY=fit.Bone("foot_"+side).y;
+                    var candidates=Enumerable.Range(0,fit.Body.Length).Where(i=>feet?
+                        (fit.Dominant[i]=="foot_"+side||fit.Dominant[i]=="ball_"+side||fit.Dominant[i].StartsWith("toe")&&fit.Dominant[i].EndsWith("_"+side))&&fit.Body[i].y<footY+fit.Height*.025f:
+                        (fit.Dominant[i]=="clavicle_"+side||fit.Dominant[i]=="upperarm_"+side)&&Mathf.Abs(fit.Body[i].x)>fit.Height*.075f&&Mathf.Abs(fit.Body[i].x)<shoulderX+fit.Height*.025f&&fit.Body[i].y>shoulderY-fit.Height*.025f).ToArray();
+                    Check(candidates.Length>0,"The native body supplies actual "+(feet?"foot":"shoulder")+" coverage landmarks: "+side);
+                    var landmarks=new[]{candidates.OrderBy(i=>fit.Body[i].x).First(),candidates.OrderByDescending(i=>fit.Body[i].x).First(),candidates.OrderBy(i=>fit.Body[i].z).First(),candidates.OrderByDescending(i=>fit.Body[i].z).First(),candidates.OrderByDescending(i=>fit.Body[i].y).First()}.Distinct();
+                    foreach(int index in landmarks)
+                    {
+                        Vector3 point=visual.Source.transform.TransformPoint(points[index]),normal=visual.Source.transform.TransformDirection(normals[index]).normalized;
+                        Check(collider.Raycast(new Ray(point+normal*.06f,-normal),out _, .061f),"Actual posed skin landmark remains inside fitted "+item.Kind+" ("+side+", vertex "+index+")");tested++;
+                    }
+                }
+                Check(tested>=6,"Coverage uses both native "+(feet?"feet":"shoulders")+" in the current rendered pose");
+            }
+            finally{Physics.queriesHitBackfaces=priorBackfaces;collider.enabled=false;Destroy(probe);Destroy(bodyMesh);Destroy(clothMesh);}
+        }
         InitializeInventory();SetInventoryOpen(true);yield return null;
         var garments=new List<Possession>();
         foreach(var kind in new[]{PossessionKind.FurCoat,PossessionKind.HideLeggings,PossessionKind.HideFootwear,PossessionKind.HideHood})
@@ -32,13 +60,20 @@ public sealed partial class LocalTerrainExplorer
         UpdateInventoryVisuals();double until=Time.unscaledTimeAsDouble+30;
         while((inventoryPreviewActor==null||!animalModels.ContainsKey("deer"))&&Time.unscaledTimeAsDouble<until)yield return null;
         Check(inventoryPreviewActor!=null,"Actual native inventory actor exists");
+        Check(animalModels.TryGetValue("deer",out var coatSource)&&coatSource.Asset.Coats!=null,"The actual deer source coat is resident even when wildlife actors are disabled");
+        UpdatePortableAppearances();
         // One representative equipped scene is emitted first, so the owner can
         // judge actual fit before the remaining outfit views are produced.
+        var faceState=inventoryPreviewActor.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r=>GarmentBeard(r.name)||r.name.IndexOf("eyebrow",StringComparison.OrdinalIgnoreCase)>=0).ToDictionary(r=>r,r=>r.enabled);
         var helmet=PortableTechnology.Create(PossessionKind.MetalHelmet,Position);var shield=PortableTechnology.Create(PossessionKind.WoodenShield,Position);var earlyMail=PortableTechnology.Create(PossessionKind.MailShirt,Position);
         foreach(var item in new[]{helmet,shield,earlyMail})Inventory.Items.Add(item);
         Check(MovePossession(garments[3].Id,PossessionPlace.Ground)&&MovePossession(garments[0].Id,PossessionPlace.Ground),"Clear actual head and torso attachments for the armor review");
         Check(MovePossession(helmet.Id,PossessionPlace.Head)&&MovePossession(earlyMail.Id,PossessionPlace.Torso)&&MovePossession(shield.Id,PossessionPlace.LeftHand),"Equip actual helmet, mail and shield possessions");UpdateInventoryVisuals();
         inventoryPreviewYaw=180;RenderInventoryPreview();yield return Shot("clothes-00-equipped-full");
+        CheckCoverage(earlyMail,false);CheckCoverage(garments[2],true);
+        var scalp=inventoryPreviewActor.Root.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r=>GarmentHair(r.name)&&!GarmentBeard(r.name)).ToArray();
+        Check(scalp.Length>0&&scalp.All(r=>!r.enabled),"The actual native scalp hairstyle is covered by the worn helmet");
+        Check(faceState.All(p=>p.Key==null||p.Key.enabled==p.Value),"Helmet preserves the original beard and eyebrow visibility");
         var previewShield=inventoryPreviewGear.First(g=>portableRoots.TryGetValue(g,out var item)&&item==shield);var previewHelmet=inventoryPreviewGear.First(g=>portableRoots.TryGetValue(g,out var item)&&item==helmet);
         var previewBones=inventoryPreviewActor.Root.GetComponentsInChildren<Transform>(true).GroupBy(t=>t.name).ToDictionary(g=>g.Key,g=>g.First());
         Check(Vector3.Distance(previewShield.transform.TransformPoint(new Vector3(0,.5f,-.38f)),previewBones["hand_l"].position)<.015f,"The actual shield rear grip meets the native left palm");
@@ -48,6 +83,7 @@ public sealed partial class LocalTerrainExplorer
         inventoryPreviewCamera.transform.localPosition=new Vector3(0,armorHeight*.91f,-armorHeight*.7f);inventoryPreviewCamera.transform.LookAt(inventoryPreviewRoot.transform.position+Vector3.up*armorHeight*.87f);yield return Shot("clothes-01-helmet-front-close");
         inventoryPreviewYaw=90;RenderInventoryPreview();inventoryPreviewCamera.transform.localPosition=new Vector3(0,armorHeight*.78f,-armorHeight*.9f);inventoryPreviewCamera.transform.LookAt(inventoryPreviewRoot.transform.position+Vector3.up*armorHeight*.71f);yield return Shot("clothes-02-helmet-shield-side-close");
         for(int frame=0;frame<18;frame++)AnimateHuman(inventoryPreviewActor,2.5f,false,false,1f/30);inventoryPreviewYaw=145;RenderInventoryPreview();yield return Shot("clothes-03-equipped-walking");
+        CheckCoverage(earlyMail,false);CheckCoverage(garments[2],true);
         previewShield=inventoryPreviewGear.First(g=>portableRoots.TryGetValue(g,out var item)&&item==shield);Check(Vector3.Distance(previewShield.transform.TransformPoint(new Vector3(0,.5f,-.38f)),previewBones["hand_l"].position)<.015f,"Walking pose preserves native shield grip attachment");
         Check(MovePossession(helmet.Id,PossessionPlace.Ground)&&MovePossession(earlyMail.Id,PossessionPlace.Ground)&&MovePossession(shield.Id,PossessionPlace.Ground),"Remove reviewed armor without losing the actual items");
         Check(MovePossession(garments[3].Id,PossessionPlace.Head)&&MovePossession(garments[0].Id,PossessionPlace.Torso),"Restore winter clothing for fitted garment lifecycle checks");UpdateInventoryVisuals();
@@ -62,7 +98,7 @@ public sealed partial class LocalTerrainExplorer
         var markedItem=garments[0];var markedRoot=inventoryVisuals[markedItem.Id];var markedSkin=garmentVisuals[markedRoot].Skin;var markProps=new MaterialPropertyBlock();
         markedItem.PigmentMarked=true;markedItem.PigmentColour=new V(.7,.15,.03);RefreshPortableRoot(markedRoot,markedItem);markedSkin.GetPropertyBlock(markProps);
         Check(markProps.GetFloat("_MarkCoverage")==1&&Math.Abs(markProps.GetColor("_MarkColour").r-.7)<.001,"Cached appearance invalidates when actual pigment changes");
-        RefreshPortableRoot(markedRoot,markedItem);markedSkin.GetPropertyBlock(markProps);Check(markProps.GetFloat("_HasFur")==1&&markProps.GetFloat("_Wearer")==1,"Repeated cached appearance retains actual fur and player visibility");
+        RefreshPortableRoot(markedRoot,markedItem);markedSkin.GetPropertyBlock(markProps);Check(markProps.GetFloat("_HasFur")==1&&markProps.GetFloat("_Wearer")==1,"Repeated cached appearance retains actual fur and player visibility (fur="+markProps.GetFloat("_HasFur")+", wearer="+markProps.GetFloat("_Wearer")+")");
         markedItem.PigmentMarked=false;RefreshPortableRoot(markedRoot,markedItem);markedSkin.GetPropertyBlock(markProps);Check(markProps.GetFloat("_MarkCoverage")==0,"Removing pigment refreshes the same native garment skin");
         var coat=garments[0];Check(MovePossession(coat.Id,PossessionPlace.Ground),"Take coat off without losing it");UpdateInventoryVisuals();
         var folded=garmentVisuals[inventoryVisuals[coat.Id]];Check(!folded.Skin.enabled&&folded.Folded.All(r=>r.enabled),"Removing clothing restores the folded ground item");

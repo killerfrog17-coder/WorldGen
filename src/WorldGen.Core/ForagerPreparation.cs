@@ -60,6 +60,7 @@ namespace WorldGen.Core
             f.Cohorts=people.OrderBy(c=>c.Id).ToArray();
             f.Adoption=new ForagerAdoptionPlan[f.Districts.Length];foreach(var c in f.Cohorts)f.Adoption[c.District]=ForagerAdoption.Seed(c);
             f.RegionResidents=Enumerable.Repeat(-1,f.Districts.Length).ToArray();foreach(var c in f.Cohorts)f.RegionResidents[c.District]=c.Id;
+            ForagerPolities.Initialize(f);
             f.InitialPopulation=f.Cohorts.Sum(c=>c.Population);
             if(!f.Cohorts.Any(c=>f.Lineages[c.Lineage].PlayerSpecies))throw new InvalidOperationException("The ancestral region cannot support established sapiens under the starting climate.");
             if(!f.Cohorts.Any(c=>f.Lineages[c.Lineage].PlayerSpecies&&f.Districts[c.District].Patch==s.Origin))
@@ -75,6 +76,26 @@ namespace WorldGen.Core
         ForagerEnvironment[] ForagerEnvironments(ForagerState f,double year)=>f.Districts.Select(d=>ForagerBiota.Apply(ForagerEcology.At(World.Recipe.Seed,d,year,World.ElevationM[d.Cell]),f.Biota.Length>d.Id?f.Biota[d.Id]:null)).ToArray();
         public PrehistoryState StartForagers(PrehistoryState source)
         {ValidateForagers(source);if(source.Started)return source;var s=source.Copy();s.Started=true;s.Seal();return s;}
+        CultureIdentity ForagerCultureSummary(PrehistoryState state,ForagerCulture culture)
+        {
+            var f=state.Foragers;double population=0,area=0,farming=0,herding=0,hunting=0,gathering=0,fishing=0,organization=0;var stage=SocietyStage.Foragers;
+            foreach(var raw in f.Cohorts.Where(c=>c.Culture==culture.Id))
+            {
+                double present=ForagerDemography.Present(f,raw);if(present<.5)continue;var c=ForagerAdoption.Project(f,raw);var d=f.Districts[c.District];var e=ForagerBiota.Apply(ForagerEcology.At(World.Recipe.Seed,d,f.Seconds/(double)SimulationTime.Year,World.ElevationM[d.Cell]),f.Biota[d.Id]);
+                var life=ForagerEcology.Livelihood(d,e,f.Lineages[c.Lineage],c,culture,f.Resources[d.Id],true);
+                population+=present;area+=d.AreaKm2*c.Occupation;farming+=present*life.CultivationShare;herding+=present*life.HerdingShare;
+                gathering+=present*Math.Max(0,life.Diet[0]-life.CultivationShare);hunting+=present*Math.Max(0,life.Diet[1]+life.Diet[2]-life.HerdingShare);fishing+=present*(life.Diet[3]+life.Diet[4]);organization+=present*ForagerPolities.Administration(c);
+                var local=ForagerPolities.Owner(f,c.District)>=0?SocietyStage.Civilization:ForagerDevelopment.Classify(c)>=ForagerDevelopmentStage.BronzeAge&&ForagerPoliticalSiteAt(state,c.District).Population>=400?SocietyStage.EmbryonicCivilization:ForagerDevelopment.Classify(c)>=ForagerDevelopmentStage.Neolithic?SocietyStage.AdvancedCulture:SocietyStage.Foragers;if(local>stage)stage=local;
+            }
+            int Share(double value)=>(int)Math.Round(1000*D.Clamp(value/Math.Max(1,population)));
+            return new CultureIdentity{Id=culture.Id,Name=culture.Name,OriginCell=f.Districts[culture.OriginDistrict].Cell,FoundedYear=culture.FoundedYear,Stage=stage,Population=(long)Math.Round(population),AreaKm2=(long)Math.Round(area),Farming=Share(farming),Herding=Share(herding),Hunting=Share(hunting),Gathering=Share(gathering),Fishing=Share(fishing),Organization=Share(organization),
+                Subsistence=farming+herding>population*.05?"Cultivation, herding and retained wild-food work":culture.Residence==ForagerResidence.AquaticResidence?"Aquatic foraging and collecting parties":"Local foraging and social exchange",Resources=stage>=SocietyStage.EmbryonicCivilization?"Food stores, specialised crafts and connected settlements":"Local foods, materials and social exchange"};
+        }
+        void PublishRegionalCultureSummaries(PrehistoryState state,IEnumerable<int> touched)
+        {
+            var f=state.Foragers;var society=state.Society=state.Society.CopyDemographicKnowledge();var values=new CultureIdentity[f.Cultures.Length];Array.Copy(society.Cultures,values,Math.Min(values.Length,society.Cultures.Length));
+            foreach(int id in touched.Concat(Enumerable.Range(society.Cultures.Length,Math.Max(0,values.Length-society.Cultures.Length))).Distinct())if(id>=0&&id<values.Length)values[id]=ForagerCultureSummary(state,f.Cultures[id]);society.Cultures=values;
+        }
         void PublishForagers(PrehistoryState s)
         {
             var f=s.Foragers;double elapsed=(f.Seconds-f.BoundarySeconds)/(double)SimulationTime.Year;Array.Clear(s.Population,0,s.Population.Length);Array.Clear(s.Ancestry,0,s.Ancestry.Length);Array.Fill(s.Society.CellCulture,-1);
@@ -95,7 +116,7 @@ namespace WorldGen.Core
             foreach(var record in dominant)
             {foreach(int cell in f.Districts[record.Key].Cells)s.Society.CellCulture[cell]=record.Value.people.Culture;}
             for(int p=0;p<Patches.Length;p++)if(s.Population[p]>0)for(int k=0;k<8;k++)s.Ancestry[p*8+k]=(int)Math.Round(D.Clamp(patchTraits[p*8+k]/s.Population[p])*10000);
-            s.Society.Cultures=f.Cultures.Select(c=>new CultureIdentity{Id=c.Id,Name=c.Name,OriginCell=f.Districts[c.OriginDistrict].Cell,FoundedYear=c.FoundedYear,Stage=SocietyStage.Foragers,Population=(long)Math.Round(culturePopulation[c.Id]),AreaKm2=(long)Math.Round(cultureArea[c.Id]),Farming=0,Hunting=350,Gathering=450,Fishing=200,Subsistence=c.Residence==ForagerResidence.AquaticResidence?"Aquatic foraging and seasonal camps":c.Residence==ForagerResidence.CollectorCamps?"Seasonal base camps and collecting parties":"Mobile foraging and reciprocal access",Resources="Local wild foods, materials and social exchange"}).ToArray();
+            s.Society.Cultures=f.Cultures.Select(c=>ForagerCultureSummary(s,c)).ToArray();
             int EventCulture(int id)=>id<0?-1:id<f.Cohorts.Length&&f.Cohorts[id].Id==id?f.Cohorts[id].Culture:f.Cohorts.FirstOrDefault(c=>c.Id==id)?.Culture??-1;
             s.Society.Events=f.Events.OrderBy(e=>e.Seconds).TakeLast(256).Select(e=>new ChronicleEvent{Year=(int)(e.Seconds/SimulationTime.Year),Cell=e.District>=0?f.Districts[e.District].Cell:-1,CultureId=EventCulture(e.Cohort),Category=e.Kind==ForagerEventKind.Innovation||e.Kind==ForagerEventKind.KnowledgeLoss?ChronicleCategory.Discoveries:ChronicleCategory.Society,Text=e.Text}).ToArray();
             s.Years=(int)(f.Seconds/SimulationTime.Year);s.Paleolithic.Seconds=f.Seconds;s.Paleolithic.BoundarySeconds=f.BoundarySeconds;
@@ -115,7 +136,7 @@ namespace WorldGen.Core
             // make two distinct communities the same demographic ledger.
             if(f.Cohorts.Select(c=>c.Id).Distinct().Count()!=f.Cohorts.Length)throw new ArgumentException("Duplicate demographic cohort.");
             foreach(var l in f.Languages)if(l.Id<0||l.Id>=f.Languages.Length||!LanguageGenerator.Valid(l.Sounds)||l.Roots.Length!=ForagerLanguages.Concepts.Length||l.Rates.Length!=l.Roots.Length||l.Family<0||l.Family>=f.LanguageFamilies.Length)throw new ArgumentException("Invalid foraging speech ancestry.");
-            if(s.Society.Settlements.Length!=0||s.Society.Cultures.Any(c=>c.Stage!=SocietyStage.Foragers||c.Farming!=0))throw new ArgumentException("Later-age institutions are not part of this foraging model.");
+            if(s.Society.Settlements.Length!=0||s.Society.Cultures.Any(c=>!Enum.IsDefined(typeof(SocietyStage),c.Stage)||new[]{c.Farming,c.Herding,c.Hunting,c.Gathering,c.Fishing,c.Organization}.Any(v=>v<0||v>1000)))throw new ArgumentException("Invalid derived regional culture summary.");
             ValidateForagerLedger(s);
         }
     }

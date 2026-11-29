@@ -1,6 +1,7 @@
 using WorldGen.Core;
 using WorldGen.Serialization;
 using WorldGen.Presentation;
+if(args.Contains("--regional-politics-only")){ForagerPolityTests.Run();return;}
 if(args.Contains("--later-crafting-only")){LaterCraftingTests.Run();return;}
 if(args.Contains("--weather-season-surface")){WeatherSeasonSurfaceTests.Run();return;}
 if(args.Contains("--terrain-surface-consistency")){TerrainSurfaceConsistencyTests.Run(args[1],args[2]);return;}

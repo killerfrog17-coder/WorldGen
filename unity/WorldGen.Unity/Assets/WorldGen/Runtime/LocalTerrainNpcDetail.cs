@@ -32,7 +32,7 @@ public sealed partial class LocalTerrainExplorer
             actor.DetailRenderers=actor.Root.GetComponentsInChildren<SkinnedMeshRenderer>();actor.DetailKinds=new byte[actor.DetailRenderers.Length];
             for(int i=0;i<actor.DetailRenderers.Length;i++)
             {
-                string name=actor.DetailRenderers[i].name.ToLowerInvariant();actor.DetailKinds[i]=(byte)(name.Contains("high-poly")||name.EndsWith("_eyes")?2:name.Contains("teeth")?4:name.Contains("eyebrow")||name.Contains("eyelash")?1:name.Contains("hair")||name.Contains("ponytail")||name.Contains("short0")?3:0);
+                string name=actor.DetailRenderers[i].name.ToLowerInvariant();actor.DetailKinds[i]=(byte)(name.Contains("high-poly")||name.EndsWith("_eyes")?2:name.Contains("teeth")?4:name.Contains("eyebrow")||name.Contains("eyelash")?1:GarmentHair(name)?3:0);
             }
         }
         EnsureHumanDetail();double distance=NpcViewDistance(actor);
@@ -40,7 +40,7 @@ public sealed partial class LocalTerrainExplorer
         bool helmet=actor.Belongings?.Items.Exists(p=>p.Place==WorldGen.Core.PossessionPlace.Head&&p.Kind==WorldGen.Core.PossessionKind.MetalHelmet)==true;
         for(int i=0;i<actor.DetailRenderers.Length;i++)
         {
-            var renderer=actor.DetailRenderers[i];byte kind=actor.DetailKinds[i];bool visible=kind==3&&(hood||helmet&&!GarmentBeard(renderer.name))?false:kind==4?distance<6:kind==1?distance<12:kind==2?distance<40:true;
+            var renderer=actor.DetailRenderers[i];byte kind=actor.DetailKinds[i];bool visible=kind==3&&(hood||helmet)&&!GarmentBeard(renderer.name)?false:kind==4?distance<6:kind==1?distance<12:kind==2?distance<40:true;
             if(renderer.enabled!=visible)renderer.enabled=visible;
             if(kind==0&&humanDetailMeshes.TryGetValue(renderer.sharedMesh,out var mesh))
             {

@@ -48,12 +48,16 @@ public sealed partial class LocalTerrainExplorer
     public string AnimalFaunaDebug=>animalPlanner==null?"Wildlife off":"Wildlife "+animals.Count+" animals; "+wildlifeGroups.Count+" tracked groups; GPU capacity "+animalBoneData.Length/AnimalBones+", "+animalModels.Count+" loaded models; "+animalPlanner.MappedTaxa+" native taxa mapped"+(animalPlan!=null?"; planning":"")+(animalLoading!=null?"; loading":"")+(animalLoadFailures.Count>0?"; "+animalLoadFailures.Count+" asset failures":"");
     void InitializeAnimalFauna()
     {
-        if(animalDisabled||sourceWorld==null||sourceWorld.Ecology==null)return;
+        if(sourceWorld==null||sourceWorld.Ecology==null||animalDisabled&&portableCoatWanted.Count==0)return;
         var catalogue=Resources.Load<TextAsset>("WorldGenFaunaCatalogue");animalShader=Resources.Load<Shader>("WorldGenFauna");
         if(catalogue==null||animalShader==null||!animalShader.isSupported){Debug.LogWarning("Visible fauna assets/shader unavailable.");return;}
         var profiles=JsonUtility.FromJson<FaunaPrototypeCatalogue>(catalogue.text);
         if(profiles.version!=1||profiles.animals.Length!=177)throw new InvalidDataException("Visible fauna catalogue mismatch");
-        animalProfiles=profiles.animals;foreach(var profile in animalProfiles)profile.PrepareLocomotion();
+        animalProfiles=profiles.animals;
+        // Portable hides still need their exact source coats when wildlife
+        // actors are disabled. They do not need an animal planner or palette.
+        if(animalDisabled)return;
+        foreach(var profile in animalProfiles)profile.PrepareLocomotion();
         animalPlanner=new FaunaPrototypePlanner(sourceWorld,terrain,animalProfiles,HorizontalScale);InitializeWildlifeHealth();
         GrowAnimalPalette();animalSceneOwner=this;MergeSavedWildlifeCandidates(animalWanted);
     }
@@ -110,7 +114,22 @@ public sealed partial class LocalTerrainExplorer
     }
     void UpdateAnimalFauna()
     {
-        if(animalPlanner==null||animalDisposed||!Ready)return;
+        if(animalDisposed||!Ready)return;
+        if(animalDisabled)
+        {
+            if(animalProfiles.Length==0)
+            {
+                if(portableCoatWanted.Count==0)return;
+                InitializeAnimalFauna();
+            }
+            if(animalLoading==null&&CenterReady)
+            {
+                var profile=NextPortableCoatModel();
+                if(profile!=null){EvictAnimalModel();animalLoading=StartCoroutine(LoadAnimalModel(profile));}
+            }
+            return;
+        }
+        if(animalPlanner==null)return;
         double now=Time.realtimeSinceStartupAsDouble;
         if(!ReferenceEquals(animalFrame,frame))
         {
@@ -220,12 +239,12 @@ public sealed partial class LocalTerrainExplorer
         if(asset==null||asset.Slug!=profile.slug||asset.BoneCount>AnimalBones||asset.Clips==null||asset.Clips.Length==0)
         {animalPendingBundle.Unload(true);animalPendingBundle=null;animalLoadFailures.Add(profile.slug);animalLoading=null;yield break;}
         string hitRoot=Path.Combine(Application.streamingAssetsPath,"fauna-collision"),hitSlug=asset.Slug,hitSource=asset.SourceSha256;int hitBones=asset.BoneCount;
-        var hitSkin=Task.Run(()=>new FaunaCollisionSurface(hitSlug,hitSource,hitBones,hitRoot));while(!hitSkin.IsCompleted)yield return null;
+        var hitSkin=animalDisabled?null:Task.Run(()=>new FaunaCollisionSurface(hitSlug,hitSource,hitBones,hitRoot));while(hitSkin!=null&&!hitSkin.IsCompleted)yield return null;
         WorldGenPerformance.TraceFauna(profile.slug,"collision-ready");
-        if(animalDisposed||hitSkin.IsFaulted)
-        {if(hitSkin.IsFaulted)Debug.LogError("Wildlife hit-skin load: "+hitSkin.Exception.GetBaseException().Message);animalPendingBundle?.Unload(true);animalPendingBundle=null;animalLoadFailures.Add(profile.slug);animalLoading=null;yield break;}
+        if(animalDisposed||hitSkin?.IsFaulted==true)
+        {if(hitSkin?.IsFaulted==true)Debug.LogError("Wildlife hit-skin load: "+hitSkin.Exception.GetBaseException().Message);animalPendingBundle?.Unload(true);animalPendingBundle=null;animalLoadFailures.Add(profile.slug);animalLoading=null;yield break;}
         string extraPath=Path.Combine(Application.streamingAssetsPath,"fauna-motion",profile.slug+".bin.gz");
-        if(File.Exists(extraPath))
+        if(!animalDisabled&&File.Exists(extraPath))
         {
             var basePoses=asset.Poses;var baseMorphs=asset.Morphs;var baseClips=asset.Clips;var extraToken=cancellation.Token;
             var extra=Task.Run(()=>new FaunaAdditionalMotion(extraPath,hitSlug,hitSource,hitBones,basePoses,baseMorphs,baseClips,extraToken));while(!extra.IsCompleted)yield return null;
@@ -266,7 +285,7 @@ public sealed partial class LocalTerrainExplorer
         }
         var material=new Material(animalShader){name="Wildlife "+profile.slug};
         material.SetTexture("_Coats",asset.Coats);material.SetTexture("_Mask",asset.Mask);material.SetTexture("_Normals",asset.Normal);material.SetFloat("_VegetationSceneEnabled",1);
-        animalModels.Add(profile.slug,new AnimalModel{Asset=asset,Bundle=animalPendingBundle,Material=material,Collision=hitSkin.Result,LastUse=Time.realtimeSinceStartupAsDouble,OwnCoats=ownCoats});
+        animalModels.Add(profile.slug,new AnimalModel{Asset=asset,Bundle=animalPendingBundle,Material=material,Collision=hitSkin?.Result,LastUse=Time.realtimeSinceStartupAsDouble,OwnCoats=ownCoats});
         WorldGenPerformance.TraceFauna(profile.slug,"model-published");
         animalPendingBundle=null;animalLoading=null;
     }

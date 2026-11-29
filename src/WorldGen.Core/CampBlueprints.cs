@@ -8,7 +8,7 @@ namespace WorldGen.Core
     public enum CampCover { Brush,Hide,Bark,Reed }
     public enum CampWall { Wattle,Daub,MudBrick,Stone }
     public enum CampStore { Wood,Stone,Vegetation }
-    public enum CampPartKind { Post,Beam,Rib,Binding,Cover,Stonework,Bonework,Deck,Reedwork,Seal,Earthwork,Wall,Floor,Hull,RoofEarth }
+    public enum CampPartKind { Post,Beam,Rib,Binding,Cover,Stonework,Bonework,Deck,Reedwork,Seal,Earthwork,Wall,Floor,Hull,RoofEarth,Door }
     [Serializable] public sealed class CampPartState
     {
         public string Key=""; public double WorkSeconds;
@@ -150,6 +150,7 @@ namespace WorldGen.Core
         {
             if(item==null||item.MassKg<=0||item.UseDamage>=.8)return false;
             if(c.Kind==CampPartKind.Earthwork)return false;
+            if(c.Kind==CampPartKind.Door)return item.Kind==PossessionKind.WoodBoard;
             if(p.BuildingEra>0&&c.Key.StartsWith("later-footing-",StringComparison.Ordinal))return StoneCrafting.Rock(item);
             if(c.Kind==CampPartKind.Hull)return MesolithicWaterworks.SuitableHull(p,c,item);
             if(c.Kind==CampPartKind.Floor)return item.Kind==PossessionKind.WovenMat||item.Kind==PossessionKind.ReedBundle||item.Kind==PossessionKind.DryGrass;

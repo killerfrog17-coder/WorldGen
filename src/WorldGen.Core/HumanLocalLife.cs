@@ -20,6 +20,7 @@ namespace WorldGen.Core
         // Derived local layout size, filled once when real households arrive.
         public double HouseholdRadiusM;
         public double SettlementRadiusM;
+        public CityStreetLayout StreetLayout;
         public CampDesign Design;public CampCover Cover;public CampWall Wall;public bool FlatRoof,RoofEntry;public int BuildingEra;public string Purpose="";public bool LongStay,PermanentBase,ShelterAvailable,CarryPoles,StoneFootings;
     }
     public sealed class HumanGroupSituation
@@ -44,13 +45,23 @@ namespace WorldGen.Core
     public sealed class HumanLocalLife
     {
         readonly World world;readonly Prehistory history;
+        readonly Func<ForagerBandSample,HumanCampSite,V,CityStreetLayout> prepareCity;
         readonly Dictionary<long,Plan> plans=new Dictionary<long,Plan>();
         PrehistoryState snapshot;object domain;int planYear=int.MinValue;
         double planScale,planDay,planCalendar;
         ForagerBandSample[] spatialCandidates;V spatialCenter;double spatialRadius;
         sealed class Plan {public ForagerBandSample Band,Residents;public int[] ResidentSlots;public HumanCampSite[] Sites;public double[] Weights;public bool Permanent;public double Phase,SecurityRisk;}
         public int CachedGroups=>plans.Count;
-        public HumanLocalLife(World world,Prehistory history){this.world=world;this.history=history;}
+        public HumanLocalLife(World world,Prehistory history,Func<ForagerBandSample,HumanCampSite,V,CityStreetLayout> prepareCity=null){this.world=world;this.history=history;this.prepareCity=prepareCity;}
+        public void PrepareCityLayout(HumanGroupSituation group,V acceptedAnchor)
+        {
+            if(group.Band.People<=600||group.Camp.StreetLayout!=null)return;
+            if(prepareCity==null)throw new InvalidOperationException("A city terrain layout factory is required before publishing local houses.");
+            var layout=prepareCity(group.Band,group.Camp,acceptedAnchor);
+            if(group.Band.HouseholdSlotCount>layout.Parcels.Length)throw new InvalidOperationException("City population requires "+group.Band.HouseholdSlotCount+" frontage slots; accepted local streets provide "+layout.Parcels.Length+".");
+            group.Camp.StreetLayout=layout;
+            group.Camp.SettlementRadiusM=group.Camp.StreetLayout.Radius(group.Band.HouseholdSlotCount);
+        }
         static double Unit(long id,int seed,string stream,int slot=0)=>Rng.Value(seed,stream,unchecked((int)id^(int)(id>>32)^slot*7919));
         public static bool SpatialAdmission(int seed,long band,double horizontalScale)
         {
@@ -107,6 +118,8 @@ namespace WorldGen.Core
         public ForagerBandSample ResidentsNear(HumanGroupSituation group,HumanLifeClock clock,V observer,double radiusM=220,V? groundedAnchor=null)
         {
             if(group.Band.People<=600)return Residents(group);
+            if(!groundedAnchor.HasValue)return Residents(group);
+            PrepareCityLayout(group,groundedAnchor.Value);
             V anchor=groundedAnchor??group.Camp.Position,east=V.Cross(new V(0,0,1),anchor).Unit;
             if(east.Length<.1)east=new V(0,1,0);var north=V.Cross(anchor,east).Unit;
             double metres=world.Recipe.RadiusKm*1000*clock.HorizontalScale;V delta=observer-anchor;
@@ -114,9 +127,12 @@ namespace WorldGen.Core
             var offset=new V(Dot(delta,east)*metres,0,Dot(delta,north)*metres);
             // Stable local pages avoid changing admission for every footstep.
             offset=new V(Math.Round(offset.X/64)*64,0,Math.Round(offset.Z/64)*64);
-            var slots=HumanCampLayout.HouseholdSlotsNear(group.Band,group.Camp,world.Recipe.Seed,offset,radiusM)
-                .GroupBy(slot=>slot/3).OrderBy(court=>(HumanCampLayout.HearthOffset(group.Band,court.Key,group.Camp,world.Recipe.Seed)-offset).Length).ThenBy(court=>court.Key).Take(16)
-                .SelectMany(court=>Enumerable.Range(court.Key*3,Math.Min(3,group.Band.HouseholdSlotCount-court.Key*3))).OrderBy(slot=>slot).ToArray();
+            var layout=group.Camp.StreetLayout;var selected=new List<int>();
+            foreach(int court in HumanCampLayout.HouseholdSlotsNear(group.Band,group.Camp,world.Recipe.Seed,offset,radiusM).Select(layout.CourtForSlot).Distinct().OrderBy(c=>(layout.CourtPosition(c)-offset).Length).ThenBy(c=>c))
+            {
+                var families=layout.CourtSlots(court).Where(i=>i<group.Band.HouseholdSlotCount).ToArray();if(selected.Count+families.Length>48)continue;selected.AddRange(families);if(selected.Count==48)break;
+            }
+            var slots=selected.OrderBy(slot=>slot).ToArray();
             plans.TryGetValue(group.Band.Id,out var plan);
             if(plan?.ResidentSlots!=null&&plan.ResidentSlots.SequenceEqual(slots))return plan.Residents;
             int ordinal=unchecked((int)(uint)group.Band.Id)-1;
@@ -218,10 +234,12 @@ namespace WorldGen.Core
         }
         public HumanActivitySample Activity(HumanGroupSituation group,ForagerBandSample residents,ForagerPersonSample person,HumanLifeClock clock,double temperatureC=18,double rainMmHour=0,ForagerCulture localCulture=null)
         {
+            if(residents.People>600&&group.Camp.StreetLayout==null)
+                return new HumanActivitySample{Person=person.Id,Group=group.Band.Id,Position=group.Position,Destination=group.Position,Activity=HumanActivity.Rest,Role="Arriving at the public square"};
             var f=snapshot.Foragers;var culture=localCulture??f.Cultures[group.Band.Culture];var belief=f.Beliefs[group.Band.Belief];int seed=world.Recipe.Seed;
             double age=person.AgeYears,personality=Unit(person.Id,seed,"human-work-personality"),social=Unit(person.Id,seed,"human-social-personality"),day=HumanDailyLife.LocalDay(clock.SolarDays,group.LocalHour);
-            bool city=residents.People>600;int localCourt=city?HumanCampLayout.HouseholdSlot(residents,person.Household)/3:0;
-            var localMembers=city?residents.Members.Where(p=>(p.HouseholdSlot>=0?p.HouseholdSlot:HumanCampLayout.HouseholdSlot(residents,p.Household))/3==localCourt).ToArray():residents.Members;
+            bool city=residents.People>600;int localCourt=city?HumanCampLayout.HouseholdCourt(residents,person.Household,group.Camp):0;
+            var localMembers=city?residents.Members.Where(p=>group.Camp.StreetLayout.CourtForSlot(p.HouseholdSlot>=0?p.HouseholdSlot:HumanCampLayout.HouseholdSlot(residents,p.Household))==localCourt).ToArray():residents.Members;
             var localBand=city?new ForagerBandSample{Id=residents.Id,Members=localMembers}:residents;
             var courtOffset=city?HumanCampLayout.HearthOffset(residents,localCourt,group.Camp,seed):new V();
             V workCenter=city?Offset(group.Camp.Position,courtOffset.Length/1000/clock.HorizontalScale,Math.Atan2(courtOffset.Z,courtOffset.X)):group.Position;

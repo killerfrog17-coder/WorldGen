@@ -41,7 +41,7 @@ public sealed partial class LocalTerrainExplorer
             var occupied=new HumanGroupSituation{Band=situation.Band,Camp=situation.Camp,Phase=HumanCampPhase.Occupied,LocalHour=situation.LocalHour};
             var east=V.Cross(new V(0,0,1),center).Unit;var north=V.Cross(center,east).Unit;
             double Dot(V a,V b)=>a.X*b.X+a.Y*b.Y+a.Z*b.Z;
-            var shapes=HumanCampLayout.Create(occupied,people,center,planet,seed).Where(o=>o.Blueprint!=null||o.Kind==CampKind.Fire).Select(o=>
+            var shapes=people.People>600?new[]{new NpcSiteShape{Position=center,Width=22,Depth=22,Cos=1,Sin=0}}:HumanCampLayout.Create(occupied,people,center,planet,seed).Where(o=>o.Blueprint!=null||o.Kind==CampKind.Fire).Select(o=>
             {
                 // Trample grass around seats without demanding a treeless court.
                 // The fire itself needs clearance; a forest camp can keep trees.
@@ -67,6 +67,7 @@ public sealed partial class LocalTerrainExplorer
         {
             int i=nearby.Current;
             var solid=survey.Solids[i];
+            if(group.Situation.Band.People>600&&solid.Kind==ScatterKind.GeneratedTree)continue;
             if(CollectedRock(solid))continue;
             double sx=survey.SolidX[i],sz=survey.SolidZ[i],radius=survey.SolidRadius[i];
             if((sx-x)*(sx-x)+(sz-z)*(sz-z)>Math.Pow(survey.FootprintRadius+radius,2))continue;

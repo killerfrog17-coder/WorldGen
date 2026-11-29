@@ -141,40 +141,7 @@ public sealed partial class LocalTerrainExplorer
             },torso,wool,v=>new Vector3(v.x,Mathf.Max(pelvis.y,v.y),v.z));
         }
         else if(kind==PossessionKind.HideTunic||kind==PossessionKind.HideWrap||kind==PossessionKind.FurCoat)
-        {
-            bool wrap=kind==PossessionKind.HideWrap,coat=kind==PossessionKind.FurCoat;
-            float hem=pelvis.y-h*(coat?.16f:wrap?.075f:.11f),waist=pelvis.y+h*.055f,chest=neck.y-h*.075f,shoulder=p.Bone("upperarm_l").y;
-            var hip=p.Section(pelvis.y,torso,.045f);var middle=p.Section(waist,torso);var upper=p.Section(chest,torso,.04f);
-            var y=new[]{hem+h*.004f,hem,hem+h*.014f,pelvis.y,waist,chest,shoulder,neck.y+h*.012f,neck.y+h*.012f};
-            p.Surface(y.Length,32,(row,u)=>
-            {
-                float a=coat?Mathf.Lerp(.075f,Mathf.PI*2-.075f,u):u*Mathf.PI*2,side=Mathf.Sin(a),front=Mathf.Cos(a);Vector3 s=row<4?hip:row==4?middle:upper;
-                float width=s.x+ease,depth=(front>=0?s.y:s.z)+ease;
-                if(row<3){width+=h*.022f;depth+=h*.018f;}
-                if(row==0){width-=h*.003f;depth-=h*.003f;}
-                float yy=y[row];
-                if(row==6){width=Mathf.Max(width,Mathf.Abs(p.Bone("upperarm_l").x)+h*.016f);yy=Mathf.Lerp(neck.y-h*.01f,shoulder,Mathf.Abs(side));depth*=.88f;}
-                if(row>=7){width=h*.065f;depth=h*(front>=0?.052f:.047f);yy-=front>0?h*.026f*front:0;if(row==8){width+=h*.003f;depth+=h*.003f;yy-=h*.004f;}}
-                float fold=(row<6?h*.003f:0)*Mathf.Cos(a*8)*(row==4?.3f:1);
-                return new Vector3(side*(width+fold),yy,front*(depth+fold));
-            },torso,cloth,v=>new Vector3(v.x,Mathf.Max(pelvis.y,v.y),v.z));
-            if(!wrap)foreach(string side in new[]{"l","r"})
-            {
-                var arm=p.Region(n=>n=="clavicle_"+side||n=="upperarm_"+side||n=="lowerarm_"+side);
-                Vector3 start=p.Bone("upperarm_"+side),elbow=p.Bone("lowerarm_"+side),wrist=p.Bone("hand_"+side);float upperRadius=0,lowerRadius=0;
-                foreach(int i in arm)
-                {
-                    Vector3 axis=(elbow-start).normalized;float t=Vector3.Dot(p.Body[i]-start,axis);float r=(p.Body[i]-start-axis*t).magnitude;
-                    if(t>0&&t<Vector3.Distance(start,elbow)*.65f)upperRadius=Mathf.Max(upperRadius,r);
-                    axis=(wrist-elbow).normalized;t=Vector3.Dot(p.Body[i]-elbow,axis);r=(p.Body[i]-elbow-axis*t).magnitude;
-                    if(t>Vector3.Distance(elbow,wrist)*.3f&&t<Vector3.Distance(elbow,wrist)*.8f)lowerRadius=Mathf.Max(lowerRadius,r);
-                }
-                upperRadius=Mathf.Clamp(upperRadius,h*.043f,h*.085f)+ease*.65f;lowerRadius=Mathf.Clamp(lowerRadius,h*.028f,h*.05f)+ease*.55f;
-                var end=Vector3.Lerp(elbow,wrist,coat?.94f:garmentKind==PossessionKind.WovenTunic?.85f:garmentKind==PossessionKind.MailShirt?.08f:.4f);var centers=new[]{Vector3.Lerp(start,neck,.12f),start,Vector3.Lerp(start,elbow,.45f),elbow,Vector3.Lerp(elbow,end,.7f),end,end-(end-elbow).normalized*h*.004f};
-                var radii=new[]{upperRadius,upperRadius,upperRadius*.95f,Mathf.Lerp(upperRadius,lowerRadius,.7f),lowerRadius,lowerRadius,lowerRadius-h*.002f};
-                p.Tube(centers,radii,radii,Vector3.forward,arm,cloth);
-            }
-        }
+            SewSleevedGarment(p,garmentKind,cloth,kind==PossessionKind.HideWrap);
         else if(kind==PossessionKind.HideLeggings)
         {
             var hip=p.Section(pelvis.y,torso,.045f);float waist=pelvis.y+h*.065f,crotch=pelvis.y-h*.065f;
@@ -228,23 +195,108 @@ public sealed partial class LocalTerrainExplorer
         {
             foreach(string side in new[]{"l","r"})
             {
-                var foot=p.Region(n=>(n.StartsWith("foot")||n.StartsWith("ball")||n.StartsWith("toe"))&&n.EndsWith("_"+side));var region=p.Region(n=>(n.StartsWith("foot")||n.StartsWith("ball")||n.StartsWith("toe")||n.StartsWith("calf"))&&n.EndsWith("_"+side));
-                var ankle=p.Bone("foot_"+side);float minx=foot.Min(i=>p.Body[i].x)-h*.006f,maxx=foot.Max(i=>p.Body[i].x)+h*.006f,minz=foot.Min(i=>p.Body[i].z)-h*.008f,maxz=foot.Max(i=>p.Body[i].z)+h*.009f,sole=foot.Min(i=>p.Body[i].y)-h*.003f;
-                p.Surface(8,24,(row,u)=>
+                var region=p.Region(n=>(n.StartsWith("foot")||n.StartsWith("ball")||n.StartsWith("toe")||n.StartsWith("calf"))&&n.EndsWith("_"+side));var ankle=p.Bone("foot_"+side);
+                float margin=h*.0025f,sole=region.Min(i=>p.Body[i].y)-margin,top=ankle.y+h*.105f;const int levels=32,sides=32;
+                var rings=new Vector3[levels+1][];float step=(top-sole)/levels;var covered=region.Where(i=>p.Body[i].y<=top+step).ToArray();
+                for(int row=0;row<=levels;row++)
                 {
-                    float a=u*Mathf.PI*2;Vector3 c;float x,z,y;
-                    if(row<4)
+                    float y=sole+row*step;var slice=covered.Where(i=>Mathf.Abs(p.Body[i].y-y)<=step*1.1f).ToArray();
+                    if(slice.Length==0){float closest=covered.OrderBy(i=>Mathf.Abs(p.Body[i].y-y)).Select(i=>p.Body[i].y).First();slice=covered.Where(i=>Mathf.Abs(p.Body[i].y-closest)<=step*1.1f).ToArray();}
+                    // Circumscribed support planes, rather than an ellipse
+                    // inscribed in foot bounds: broad toes and forefoot corners
+                    // remain inside the genuine rounded shoe with a 4mm margin.
+                    var support=new float[sides];
+                    for(int edge=0;edge<sides;edge++)
                     {
-                        c=new Vector3((minx+maxx)*.5f,0,(minz+maxz)*.5f);x=(maxx-minx)*.5f;z=(maxz-minz)*.5f;y=sole+h*(row<2?0:row==2?.009f:.037f);
-                        if(row==0){x=0;z=0;}else if(row==1){x*=.95f;z*=.97f;}
+                        float a=edge*Mathf.PI*2/sides,nx=Mathf.Cos(a),nz=Mathf.Sin(a),value=float.NegativeInfinity;
+                        foreach(int i in slice)value=Mathf.Max(value,p.Body[i].x*nx+p.Body[i].z*nz);support[edge]=value+margin;
                     }
-                    else{c=ankle;x=h*.04f;z=h*.045f;y=Mathf.Lerp(ankle.y,ankle.y+h*.105f,(row-4)/3f);if(row==7){x-=h*.002f;z-=h*.002f;}}
-                    return new Vector3(c.x+Mathf.Sin(a)*x,y,c.z+Mathf.Cos(a)*z);
+                    rings[row]=new Vector3[sides];
+                    for(int edge=0;edge<sides;edge++)
+                    {
+                        int next=(edge+1)%sides;float a=edge*Mathf.PI*2/sides,b=next*Mathf.PI*2/sides,nx=Mathf.Cos(a),nz=Mathf.Sin(a),mx=Mathf.Cos(b),mz=Mathf.Sin(b),det=nx*mz-nz*mx;
+                        rings[row][edge]=new Vector3((support[edge]*mz-nz*support[next])/det,y,(nx*support[next]-support[edge]*mx)/det);
+                    }
+                }
+                var bottom=rings[0].Aggregate(Vector3.zero,(sum,v)=>sum+v)/sides;
+                p.Surface(levels+3,sides,(row,u)=>
+                {
+                    if(row==0)return bottom;var point=rings[Mathf.Min(levels,row-1)][Mathf.RoundToInt(u*sides)%sides];
+                    if(row==levels+2){point=Vector3.Lerp(point,new Vector3(ankle.x,point.y,ankle.z),.035f);point.y-=margin;}
+                    return point;
                 },region,leather);
             }
         }
         else throw new InvalidOperationException("No fitted garment pattern for "+kind);
         var mesh=p.Finish(garmentKind);garmentMeshes.Add(key,mesh);return mesh;
+    }
+    static void SewSleevedGarment(GarmentPattern p,PossessionKind kind,Color color,bool sleeveless)
+    {
+        float h=p.Height,ease=h*(kind==PossessionKind.FurCoat?.018f:.012f);var pelvis=p.Bone("pelvis");var neck=p.Bone("neck_01");
+        var region=p.Region(n=>GarmentPattern.Torso(n)||n.StartsWith("upperarm")||n.StartsWith("lowerarm"));var body=p.Region(GarmentPattern.Torso);
+        var left=p.Bone("upperarm_l");var right=p.Bone("upperarm_r");float rootX=Mathf.Max(Mathf.Abs(left.x),Mathf.Abs(right.x)),rootY=(left.y+right.y)*.5f,rootZ=(left.z+right.z)*.5f,upperRadius=h*.035f;
+        foreach(string side in new[]{"l","r"})
+        {
+            var start=p.Bone("upperarm_"+side);var elbow=p.Bone("lowerarm_"+side);var axis=(elbow-start).normalized;float length=(elbow-start).magnitude;
+            foreach(int i in p.Region(n=>n=="upperarm_"+side))
+            {float t=Vector3.Dot(p.Body[i]-start,axis);if(t>length*.12f&&t<length*.6f)upperRadius=Mathf.Max(upperRadius,(p.Body[i]-start-axis*t).magnitude);}
+        }
+        upperRadius=Mathf.Clamp(upperRadius,h*.035f,h*.065f)+ease*.65f;
+        var shoulderPoints=region.Where(i=>Mathf.Abs(Mathf.Abs(p.Body[i].x)-rootX)<h*.025f&&Mathf.Abs(p.Body[i].y-rootY)<h*.11f).ToArray();
+        float bottom=shoulderPoints.Min(i=>p.Body[i].y),top=shoulderPoints.Max(i=>p.Body[i].y),margin=h*.003f;
+        rootY=(bottom+top)*.5f;float rootRY=(top-bottom)*.5f+margin,rootRZ=shoulderPoints.Max(i=>Mathf.Abs(p.Body[i].z-rootZ))+margin,ellipse=1;
+        foreach(int i in shoulderPoints){var v=p.Body[i];ellipse=Mathf.Max(ellipse,Mathf.Sqrt((v.y-rootY)*(v.y-rootY)/(rootRY*rootRY)+(v.z-rootZ)*(v.z-rootZ)/(rootRZ*rootRZ)));}
+        rootRY*=ellipse;rootRZ*=ellipse;float underarm=rootY-rootRY,shoulderTop=rootY+rootRY,neckX=h*.065f;
+        Vector3 Armhole(float sign,float angle)=>new Vector3(sign*rootX,rootY-rootRY*Mathf.Cos(angle),rootZ+rootRZ*Mathf.Sin(angle));
+        var hip=p.Section(pelvis.y,body,.045f);var waist=p.Section(pelvis.y+h*.055f,body);var chest=p.Section(underarm,body,.04f);
+        float hem=pelvis.y-h*(kind==PossessionKind.FurCoat?.16f:sleeveless?.075f:.11f);var ys=new[]{hem+h*.004f,hem,hem+h*.014f,pelvis.y,pelvis.y+h*.055f,underarm};
+        // The lower body seam is one ring. Upper front/back panels continue
+        // it and terminate in matching full armhole loops, never open caps.
+        p.Surface(ys.Length,32,(row,u)=>
+        {
+            float a=u*Mathf.PI*2,x=Mathf.Sin(a),z=Mathf.Cos(a);var section=row<4?hip:row==4?waist:chest;
+            float w=row==5?rootX:section.x+ease,depth=(z>=0?section.y-rootZ:section.z+rootZ)+ease;
+            if(row<3){w+=h*.022f;depth+=h*.018f;}if(row==0){w-=h*.003f;depth-=h*.003f;}
+            return new Vector3(x*w,ys[row],rootZ+z*depth);
+        },region,color,v=>new Vector3(v.x,Mathf.Max(pelvis.y,v.y),v.z));
+        foreach(float front in new[]{1f,-1f})
+        {
+            p.Surface(11,16,(row,u)=>
+            {
+                float t=row/10f,a=Mathf.Lerp(-Mathf.PI*.5f,Mathf.PI*.5f,u),x=rootX*Mathf.Sin(a),q=(1-Mathf.Cos(t*Mathf.PI))*.5f;
+                if(u==0||u==1)return Armhole(u==0?-1:1,front*t*Mathf.PI);
+                float outside=Mathf.Clamp01((Mathf.Abs(x)-neckX)/Mathf.Max(h*.01f,rootX-neckX)),neckCurve=Mathf.Sqrt(Mathf.Max(0,1-x*x/(neckX*neckX)));
+                float topY=Mathf.Lerp(neck.y+h*.01f,shoulderTop,outside)-(front>0?h*.026f*neckCurve:0),topZ=rootZ+front*(front>0?h*.052f:h*.047f)*neckCurve;
+                if(Mathf.Abs(x)>neckX)foreach(int i in region)if(Mathf.Abs(p.Body[i].x-x)<h*.012f&&p.Body[i].y>underarm&&p.Body[i].y<neck.y+h*.04f)topY=Mathf.Max(topY,p.Body[i].y+margin);
+                float depth=(front>0?chest.y-rootZ:chest.z+rootZ)+ease,baseZ=rootZ+front*depth*Mathf.Cos(a),bulge=front*rootRZ*Mathf.Sin(t*Mathf.PI)*Mathf.SmoothStep(0,1,Mathf.Abs(x)/neckX);
+                var point=new Vector3(x,Mathf.Lerp(underarm,topY,q),Mathf.Lerp(baseZ,topZ,q)+bulge);
+                // Fit the independent panel grid over the native clavicle and
+                // shoulder cross-section; its sewn rim remains exactly shared.
+                if(row>0&&row<10)foreach(int i in region)
+                    if(Mathf.Abs(p.Body[i].x-x)<h*.012f&&Mathf.Abs(p.Body[i].y-point.y)<h*.012f)
+                        point.z=front>0?Mathf.Max(point.z,p.Body[i].z+margin):Mathf.Min(point.z,p.Body[i].z-margin);
+                return point;
+            },region,color);
+        }
+        if(sleeveless)return;
+        foreach(string side in new[]{"l","r"})
+        {
+            var start=p.Bone("upperarm_"+side);var elbow=p.Bone("lowerarm_"+side);var wrist=p.Bone("hand_"+side);float sign=Mathf.Sign(start.x),lowerRadius=h*.026f;
+            var forearm=(wrist-elbow).normalized;float length=(wrist-elbow).magnitude;
+            foreach(int i in p.Region(n=>n=="lowerarm_"+side))
+            {float t=Vector3.Dot(p.Body[i]-elbow,forearm);if(t>length*.35f&&t<length*.85f)lowerRadius=Mathf.Max(lowerRadius,(p.Body[i]-elbow-forearm*t).magnitude);}
+            lowerRadius=Mathf.Clamp(lowerRadius,h*.026f,h*.045f)+ease*.55f;
+            var end=Vector3.Lerp(elbow,wrist,kind==PossessionKind.FurCoat?.94f:kind==PossessionKind.WovenTunic?.85f:kind==PossessionKind.MailShirt?.08f:.4f);
+            var centers=new[]{new Vector3(sign*rootX,rootY,rootZ),start+(elbow-start).normalized*h*.018f,Vector3.Lerp(start,elbow,.45f),elbow,Vector3.Lerp(elbow,end,.7f),end,end-(end-elbow).normalized*h*.004f};
+            var radii=new[]{upperRadius,Mathf.Max(upperRadius,Mathf.Min(rootRY,rootRZ)*.9f),upperRadius*.96f,Mathf.Lerp(upperRadius,lowerRadius,.7f),lowerRadius,lowerRadius,lowerRadius-h*.002f};
+            p.Surface(centers.Length,20,(row,u)=>
+            {
+                if(row==0)return Armhole(sign,u*Mathf.PI*2);
+                var axis=(centers[Mathf.Min(row+1,centers.Length-1)]-centers[row-1]).normalized;var across=(Vector3.forward-axis*Vector3.Dot(axis,Vector3.forward)).normalized;var vertical=Vector3.Cross(across,axis).normalized;float a=u*Mathf.PI*2;
+                // Keep the ring's winding around both native left/right arms.
+                return centers[row]+across*(Mathf.Sin(a)*radii[row])-vertical*(Mathf.Cos(a)*radii[row]*sign);
+            },region,color);
+        }
     }
     void PoseGarment(GameObject root,Possession item,Transform body)
     {
@@ -255,7 +307,7 @@ public sealed partial class LocalTerrainExplorer
             var renderer=child.AddComponent<SkinnedMeshRenderer>();renderer.sharedMesh=GarmentMesh(source,item.Kind,body);renderer.bones=source.bones;renderer.rootBone=source.rootBone;renderer.sharedMaterial=PortableMaterial();renderer.localBounds=source.localBounds;
             renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;renderer.receiveShadows=true;
             visual=new GarmentVisual{Skin=renderer,Source=source,Folded=root.GetComponentsInChildren<MeshRenderer>()};garmentVisuals.Add(root,visual);
-            if(item.Kind==PossessionKind.HideHood){visual.HoodHair=body.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r=>GarmentHair(r.name)).ToArray();visual.HairEnabled=visual.HoodHair.Select(r=>r.enabled).ToArray();}
+            if(item.Kind==PossessionKind.HideHood){visual.HoodHair=body.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r=>GarmentHair(r.name)&&!GarmentBeard(r.name)).ToArray();visual.HairEnabled=visual.HoodHair.Select(r=>r.enabled).ToArray();}
         }
         foreach(var folded in visual.Folded)folded.enabled=false;foreach(var hair in visual.HoodHair)if(hair!=null)hair.enabled=false;
         visual.Skin.enabled=true;root.transform.SetPositionAndRotation(visual.Source.transform.position,visual.Source.transform.rotation);
@@ -277,6 +329,6 @@ public sealed partial class LocalTerrainExplorer
         RestoreCarryVisual(root);if(!garmentVisuals.TryGetValue(root,out var visual))return;if(visual.Skin!=null)visual.Skin.enabled=false;foreach(var folded in visual.Folded)folded.enabled=true;
         for(int i=0;i<visual.HoodHair.Length;i++)if(visual.HoodHair[i]!=null)visual.HoodHair[i].enabled=visual.HairEnabled[i];
     }
-    static bool GarmentHair(string name){name=name.ToLowerInvariant();return name.Contains("hair")||name.Contains("ponytail")||name.Contains("short0");}
+    static bool GarmentHair(string name){name=name.ToLowerInvariant();if(name.Contains("eyebrow")||name.Contains("eyelash"))return false;return name.Contains("hair")||name.Contains("ponytail")||name.Contains("short0")||name.Contains("braid")||name.Contains("long01")||name.Contains("afro");}
     void DisposeGarments(){foreach(var carry in carryVisuals.Values)if(carry.Skin!=null)Destroy(carry.Skin.gameObject);carryVisuals.Clear();carryProfiles.Clear();carryBodies.Clear();garmentVisuals.Clear();foreach(var mesh in garmentMeshes.Values)if(mesh!=null)Destroy(mesh);garmentMeshes.Clear();}
 }

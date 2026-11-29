@@ -12,14 +12,14 @@ static partial class LocalScatterMeshes
             int n=b.V.Count;float w=Vector3.Distance(a,c),h=Vector3.Distance(a,e);
             b.Add(a,color,Vector2.zero);b.Add(c,color,new Vector2(w,0));b.Add(d,color,new Vector2(w,h));b.Add(e,color,new Vector2(0,h));b.Triangle(n,n+1,n+2);b.Triangle(n,n+2,n+3);
         }
-        if(part.Kind==CampPartKind.Wall)
+        if(part.Kind==CampPartKind.Wall||part.Kind==CampPartKind.Door)
         {
-            bool stone=part.Key.StartsWith("later-footing-",StringComparison.Ordinal)||plan.Wall==CampWall.Stone;
-            var a=p[0];var c=p[1];var d=p[2];var e=p[3];var along=(c-a).normalized;var across=Vector3.Cross(along,Vector3.up).normalized*(float)(stone?.19:NeolithicConstruction.WallWidth(plan.Wall)*.5);
-            var tint=stone?new Color(.8f,.81f,.77f,0):plan.Wall==CampWall.MudBrick?new Color(.9f,.7f,.49f,0):plaster;
+            bool door=part.Kind==CampPartKind.Door,stone=!door&&(part.Key.StartsWith("later-footing-",StringComparison.Ordinal)||plan.Wall==CampWall.Stone);
+            var a=p[0];var c=p[1];var d=p[2];var e=p[3];var along=(c-a).normalized;var across=Vector3.Cross(along,Vector3.up).normalized*(float)(door?part.WidthM*.5:stone?.19:NeolithicConstruction.WallWidth(plan.Wall)*.5);
+            var tint=door?wood:stone?new Color(.8f,.81f,.77f,0):plan.Wall==CampWall.MudBrick?new Color(.9f,.7f,.49f,0):plaster;
             Quad(a+across,c+across,d+across,e+across,tint);Quad(c-across,a-across,e-across,d-across,tint);
             Quad(a-across,a+across,e+across,e-across,tint);Quad(c+across,c-across,d-across,d+across,tint);Quad(e-across,e+across,d+across,d-across,tint);
-            return stone?19:18;
+            return door?21:stone?19:18;
         }
         if(part.Kind==CampPartKind.Cover||part.Kind==CampPartKind.RoofEarth||part.Kind==CampPartKind.Floor||part.Kind==CampPartKind.Earthwork)
         {
@@ -28,8 +28,18 @@ static partial class LocalScatterMeshes
             for(int i=0;i+3<p.Length;i+=4)
             {
                 Quad(p[i],p[i+1],p[i+2],p[i+3],tint);
-                if(part.Kind==CampPartKind.Cover)
-                {var down=Vector3.down*.12f;for(int e=0;e<3;e++){var a=p[i+e];var c=p[i+(e+1)%3];Quad(a,c,c+down,a+down,tint);}}
+            }
+            if(part.Kind==CampPartKind.Cover&&!plan.FlatRoof)
+            {
+                // Only the outside eaves have fascia. Internal triangulation
+                // edges must not turn into hanging strips under the ceiling.
+                var outline=LaterDwellings.RoofOutline(plan).Vertices;
+                for(int i=0;i<outline.Length;i++)
+                {
+                    var a=outline[i];var c=outline[(i+1)%outline.Length];
+                    var x=new Vector3((float)a.X,(float)LaterDwellings.Roof(plan,a),(float)a.Z);var y=new Vector3((float)c.X,(float)LaterDwellings.Roof(plan,c),(float)c.Z);
+                    Quad(x,y,y-Vector3.up*.12f,x-Vector3.up*.12f,tint);
+                }
             }
             return surface;
         }

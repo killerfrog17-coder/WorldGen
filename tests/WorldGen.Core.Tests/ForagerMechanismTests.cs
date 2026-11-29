@@ -23,7 +23,9 @@ static class ForagerMechanismTests
         var learned=ForagerTechnology.Advance(42,experiment,d,experimentEnvironment,culture,5,5,null,1e9);
         Check(learned?.Contains(17)==true&&experiment.Skill[17]>0,"An observed invention introduces actual trained makers rather than only knowledge with no possible teacher");
         var lateExperiment=c.Copy();lateExperiment.Knowledge[ForagerDevelopment.ScholarlyLearning]=lateExperiment.Skill[ForagerDevelopment.ScholarlyLearning]=0;
-        var lateLearned=ForagerTechnology.Advance(42,lateExperiment,d,experimentEnvironment,culture,5,5,null,1e9);
+        // Force a realised invention to test ID transport, independently from
+        // the deliberately very low natural hazard of a scholarly institution.
+        var lateLearned=ForagerTechnology.Advance(42,lateExperiment,d,experimentEnvironment,culture,5,5,null,1e15);
         Check(lateLearned?.Contains(ForagerDevelopment.ScholarlyLearning)==true&&!lateLearned.Contains(ForagerDevelopment.ScholarlyLearning-64),"An invention above ID63 retains its exact ID without aliasing an earlier technique");
         experiment.FirstKnownYear[17]=5;
         for(int year=10;year<=1500;year+=5)ForagerTechnology.Advance(42,experiment,d,experimentEnvironment,culture,5,year,null,0);

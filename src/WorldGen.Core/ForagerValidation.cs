@@ -73,6 +73,26 @@ namespace WorldGen.Core
             Require(f.Exchanges.Select(e=>(e.A,e.B)).Distinct().Count()==f.Exchanges.Length&&f.Exchanges.All(e=>e.A<e.B&&ids.Contains(e.A)&&ids.Contains(e.B)&&e.SinceYear<=year&&e.LastMeetingYear<=year&&new[]{e.Strength,e.Kinship,e.Hospitality,e.Trade,e.Bilingualism,e.Hostility}.All(Unit)),"exchange network");
             Require(f.Discoveries.Select(x=>x.Id).SequenceEqual(Enumerable.Range(0,f.Discoveries.Length))&&f.Discoveries.All(x=>x.Technique>=0&&x.Technique<ForagerTechnology.Count&&ids.Contains(x.Cohort)&&x.District>=0&&x.District<f.Districts.Length&&x.Year>=0&&x.Year<=year),"persistent local innovation provenance");
             Require(f.Events.All(e=>e.Seconds>=0&&e.Seconds<=f.Seconds&&(e.Cohort<0||ids.Contains(e.Cohort))&&e.District>=-1&&e.District<f.Districts.Length),"recent event chronology");
+            Require(f.RegionPolity.Length==f.Districts.Length&&f.RegionControl.Length==f.Districts.Length&&f.RegionPolityCost.Length==f.Districts.Length&&f.PoliticalDue.Length==f.Districts.Length,"regional administrative lookup sizes");
+            var politicalEvents=RegionalQueueNode.Entries(f.PendingEvents).Where(e=>e.Process==7).Select(e=>(e.Entity,e.Due)).ToHashSet();
+            Require(f.NextPolitySerial>=1&&f.StatesEnded>=0&&f.RulerSuccessions>=0&&f.Polities.Length<=Math.Max(8,f.Districts.Length*2),"bounded polity history and counters");
+            Require(f.Polities.Select(p=>p.Serial).Distinct().Count()==f.Polities.Length,"retained polity serials");
+            foreach(var polity in f.Polities)
+            {
+                Require(polity.Id>=0&&polity.Id<f.Polities.Length&&ReferenceEquals(polity,f.Polities[polity.Id])&&polity.Serial>0&&polity.Serial<f.NextPolitySerial&&polity.PredecessorSerial>=0&&polity.PredecessorSerial<polity.Serial,"polity identity and predecessor serial");
+                Require(polity.Culture>=0&&polity.Culture<f.Cultures.Length&&polity.CapitalDistrict>=0&&polity.CapitalDistrict<f.Districts.Length&&ids.Contains(polity.CapitalCohort)&&f.Cohorts[polity.CapitalCohort].District==polity.CapitalDistrict&&polity.CapitalBand==(((long)(polity.CapitalCohort+1)<<32)|1u),"stable procedural capital provenance");
+                Require(polity.FoundedYear>=0&&polity.FoundedYear<=year&&(polity.EndedYear<0||polity.EndedYear>=polity.FoundedYear&&polity.EndedYear<=year)&&polity.LastReviewYear>=polity.FoundedYear&&polity.LastReviewYear<=year&&polity.RulerSince>=polity.FoundedYear&&polity.RulerSince<=year&&polity.NextSuccessionYear>polity.RulerSince&&polity.Dynasty>=1&&polity.Successions>=0,"political and succession chronology");
+                Require(new[]{polity.Administration,polity.Cohesion,polity.Legitimacy,polity.Exhaustion}.All(Unit)&&double.IsFinite(polity.Treasury)&&polity.Name!=null&&polity.Name.Length>0&&polity.Ruler!=null&&polity.Government!=null,"finite polity support and labels");
+                Require(polity.Districts.Length<=ForagerPolities.MaximumDistricts&&polity.Districts.SequenceEqual(polity.Districts.OrderBy(d=>d).Distinct())&&polity.Districts.All(d=>d>=0&&d<f.Districts.Length),"bounded sorted regional membership");
+                if(polity.EndedYear<0)Require(polity.Districts.Length>0&&polity.Districts.Contains(polity.CapitalDistrict)&&polity.Districts.All(d=>f.RegionPolity[d]==polity.Id),"live polity ownership and capital");
+            }
+            for(int region=0;region<f.Districts.Length;region++)
+            {
+                int owner=f.RegionPolity[region];Require(owner>=-1&&owner<f.Polities.Length&&Unit(f.RegionControl[region])&&Finite(f.RegionPolityCost[region])&&(owner<0?f.RegionControl[region]==0&&f.RegionPolityCost[region]==0:f.Polities[owner].EndedYear<0&&f.Polities[owner].Districts.Contains(region)),"reciprocal region administration lookup");
+                Require(f.PoliticalDue[region]==0||f.PoliticalDue[region]>f.Seconds&&politicalEvents.Contains((region,f.PoliticalDue[region])),"admitted political review has a matching queued event");
+            }
+            Require(f.PolityRelations.Length<=Math.Max(32,f.Districts.Length*4)&&f.PolityRelations.Select(r=>r.Key).SequenceEqual(f.PolityRelations.Select(r=>r.Key).OrderBy(x=>x).Distinct()),"bounded sparse sorted state relations");
+            foreach(var relation in f.PolityRelations)Require(relation.A>=0&&relation.A<relation.B&&relation.B<f.Polities.Length&&f.Polities[relation.A].EndedYear<0&&f.Polities[relation.B].EndedYear<0&&double.IsFinite(relation.Trust)&&relation.Trust>=-1&&relation.Trust<=1&&relation.WarSince<=year&&relation.LastConflictYear<=year&&relation.LastContactYear<=year&&relation.TruceUntil>=0,"current state diplomacy");
         }
     }
 }

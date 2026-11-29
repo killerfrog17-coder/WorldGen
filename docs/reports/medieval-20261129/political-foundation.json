@@ -1,0 +1,76 @@
+{
+  "date": "2026-11-29",
+  "scope": "Bounded active-regional political content foundation. This is not the requested later multi-world historical-trend audit.",
+  "status": "Source checkpoint frozen for coordinator compilation, focused checks and native review. No builds, tests, GPU work or history sweeps were run by the implementing agent.",
+  "model_version": "foragers-regional-6",
+  "runtime_wire_version": 5,
+  "research": [
+    {
+      "url": "https://www.getty.edu/art/exhibitions/mesopotamia/explore.html",
+      "title": "Mesopotamia: Civilization Begins",
+      "institution": "Getty Museum",
+      "consulted": "Full official exhibition page",
+      "type": "Institutional interpretation of archaeological and textual evidence",
+      "used_for": "Cities combined food production, infrastructure, specialist institutions and administration; multiple city-states and larger empires existed. This motivates conditional support and expansion rather than a compulsory world government. Mesopotamian examples are not asserted to be universal state-formation rules."
+    },
+    {
+      "url": "https://www.metmuseum.org/essays/the-isin-larsa-and-old-babylonian-periods-2004-1595-b-c",
+      "title": "The Isin-Larsa and Old Babylonian Periods",
+      "institution": "The Metropolitan Museum of Art",
+      "consulted": "Full official scholarly essay",
+      "type": "Museum scholarship using surviving archaeological objects and texts",
+      "used_for": "Diplomacy, competing local dynasties, conquest and successor rulers are distinct processes. Cities and populations can continue after a particular government's defeat. Ruler accession therefore does not automatically destroy or recreate the state or its residents."
+    },
+    {
+      "url": "https://oracc2.museum.upenn.edu/saao/aebp/essentials/governors/assyriangovernance/index.html",
+      "title": "Running the empire: Assyrian governance",
+      "author": "Karen Radner",
+      "institution": "Assyrian Empire Builders, University College London; ORACC hosted by the University of Pennsylvania Museum",
+      "consulted": "Official project search excerpt; direct request returned HTTP 502",
+      "type": "Scholarly interpretation associated with a primary-text corpus",
+      "used_for": "Provincial administration requires offices and sustained governing capacity. The prototype represents administrative support and connected regional membership rather than colouring every advanced culture as an empire. It does not reproduce Assyrian provincial institutions."
+    },
+    {
+      "url": "https://oracc.museum.upenn.edu/saao/aebp/essentials/diplomats/representingassyria/index.html",
+      "title": "Representing Assyrian interests in the vassal states",
+      "institution": "Assyrian Empire Builders / ORACC",
+      "consulted": "Official project search excerpt",
+      "type": "Scholarly interpretation associated with a primary-text corpus",
+      "used_for": "Geography and the cost of direct control could produce different political arrangements. This supports a transport-limited prototype; vassal hierarchies themselves are not implemented in this slice."
+    }
+  ],
+  "data_and_queue": {
+    "authoritative_population": "The existing regional cohort population only. No new global city, tribe, household or ruler-person demographic ledger.",
+    "membership": "RegionPolity provides constant-time regional owner lookup. RegionControl and RegionPolityCost describe administrative reach, not a separate population.",
+    "country": "ForagerPolity stores a slot ID, monotonic historical Serial, stable procedural CapitalBand, CapitalDistrict/CapitalCohort/name, regional membership, government, support, public stores, exhaustion, accession and dynasty metadata.",
+    "clock": "Existing regional process 7. Political opportunities are activated after actual advanced-settlement eligibility. Only an independent eligible unruled district or a live country's capital is scheduled, with independently sampled 40-120 year intervals. Owned provinces receive no separate political clock.",
+    "cancelled_events": "PoliticalDue identifies the currently admitted event. Stale queued events left by conquest or capital relocation cannot execute a second review or reschedule an owned province.",
+    "succession": "Ordinary reign lengths are independently sampled at 18-54 years and caught up analytically during a political review. Successions and occasional ruling-house changes retain the country serial and regional population. They do not impose a generation-long state lifespan.",
+    "bounded_retention": "At most max(8, 2*district_count) retained polity slots. New countries reuse the oldest ended slot once full, while a new monotonic Serial distinguishes identities. Current live IDs remain coherent. Recent lore uses the existing bounded 256-event feed rather than a new archive framework.",
+    "relations": "Sorted sparse current-contact relation records, bounded to max(32, 4*district_count). Retirement removes dead-country relations; at capacity the oldest contacts are replaced, preferring peaceful records.",
+    "replication": "Political fields participate in current save/copy/hash contracts and existing RegionalPublication/RegionalWire replication. Culture summaries update only touched cultures at publication."
+  },
+  "behavior": {
+    "formation": "Requires a real deterministic major-settlement candidate plus practiced advanced capabilities, food security, stores, connectivity and administrative coordination. Knowledge alone, a small camp or famine is insufficient. Strong stores/exchange/joinery coordination can satisfy support without imposing writing as a universal requirement.",
+    "expansion": "Uses existing geographic passages and their travel costs. Only connected frontier candidates within the capital's administrative reach and current support budget are considered; at most twelve candidates per review and at most one transfer are admitted. Each state is capped at 64 member regions, with a lower support-dependent practical capacity.",
+    "conflict": "Neighbouring state diplomacy can lead to an aggregate regional campaign, exhaustion, a changed administrator, truce and existing regional conflict shocks. Conquest transfers control over existing people and settlements; it does not respawn them.",
+    "fragmentation": "Weak remote control, fiscal stress, food failure and lost connectivity can cause secession or collapse. A suitable seceding centre can found another state. Neither collapse nor ruler change is scheduled as an inevitable universal cycle.",
+    "empires": "A sufficiently extensive multi-regional state with diverse communities or conquests can be displayed as a regional empire. This is an administrative scale category, not a new globally enumerated set of cities or peoples.",
+    "visible_projection": "States/Territories/Provinces expose regional owner identity; state cards and atlas records show government, capital, ruler, support and relations. Capital markers match the exact existing procedural settlement Band ID. Culture summaries publish actual managed food shares and advanced/state stages instead of fixed Foragers/Farming=0 values."
+  },
+  "explicit_game_priors": [
+    "Settlement, population, food, connectivity and coordination admission thresholds are prototype priors, not inferred universal archaeological probabilities.",
+    "Fiscal, campaign, cohesion, administrative reach, reign-length and collapse coefficients are gameplay approximations. They have not been calibrated by a broad historical trend sweep in this task.",
+    "Public provision reserves and military strength are aggregate model quantities, not a complete tax, currency, logistics or army-unit simulation."
+  ],
+  "extent_and_limits": [
+    "Political ownership is assigned to existing coarse ecoregional administrative areas. The map consequently colours the cells of an administered region; it does not delineate continuous borders along rivers, ridgelines, individual farms or local estates. Occupied population and local control can be uneven within that area.",
+    "This first slice models direct regional administration, contacts and limited campaigns. It does not implement indirect vassal chains, treaty texts, detailed law, feudal tenures, worldwide legitimacy claims or every historical government form.",
+    "Ruler names describe aggregate offices and are not globally simulated individual NPCs. Political records are updated on their broad review clock; exact daily court or succession scenes are outside scope.",
+    "The model is conditional, so rural communities, independent advanced towns and unruled regions remain possible. No particular measured worldwide state share, empire frequency or lifespan distribution is claimed without the separately authorized later audit.",
+    "Ended-state retention is deliberately bounded. Recent retained records and the existing event feed are not a complete permanent archive of every ancient state or ruler over an 800000-year run.",
+    "Current-version persistence is required. Older regional/wire fixtures must be regenerated rather than silently converted."
+  ],
+  "focused_check_entry": "dotnet run --project tests/WorldGen.Core.Tests -- --regional-politics-only",
+  "verification_claim": "Only source inspection and git diff --check were performed by the implementing agent at freeze. The coordinator owns compilation, focused test results, native evidence and final selected build."
+}

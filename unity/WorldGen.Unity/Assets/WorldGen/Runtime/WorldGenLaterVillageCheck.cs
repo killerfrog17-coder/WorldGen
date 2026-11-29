@@ -21,7 +21,7 @@ public sealed partial class LocalTerrainExplorer
         var hiddenViewer=humanPlayer?.Root.GetComponentsInChildren<Renderer>(true)??Array.Empty<Renderer>();var viewerEnabled=hiddenViewer.Select(r=>r.enabled).ToArray();
         CampObject[] Homes()=>Camp.Objects.Where(c=>c.NpcGroup==band&&c.NpcSite==site&&c.NpcHousehold!=0&&c.Blueprint?.BuildingEra>0&&PermanentDwellings.Design(c.Blueprint.Design)&&CampBlueprints.Complete(c.Blueprint)).ToArray();
         Vector3 At(V point,float height=0){TerrainHandoff.Coordinates(frame,point,out double x,out double z);return new Vector3((float)(x-originX),(float)VisibleGround(x,z,0)+height,(float)(z-originZ));}
-        Vector3 HouseAt(CampObject house,V point)=>transform.InverseTransformPoint(campVisuals[house.Id].Root.transform.TransformPoint(new Vector3((float)point.X,(float)point.Y,(float)point.Z)));
+        Vector3 HouseAt(CampObject house,V point)=>BlueprintOrigin(house)+Quaternion.Euler(0,(float)house.Heading,0)*new Vector3((float)point.X,(float)point.Y,(float)point.Z);
         string UrbanProof(){var p=UrbanBandRendering(band);return "prepared="+p.Prepared+" admitted="+p.Admitted+" submitted="+p.Submitted+" complete="+p.Complete+"; "+UrbanRenderingDebug;}
         IEnumerator Shot(string name,Vector3 camera,Vector3 focus,double subjectRadius=0,bool requireFar=false)
         {
@@ -77,6 +77,21 @@ public sealed partial class LocalTerrainExplorer
             }
             double radius=Math.Max(40,group.Situation.Camp.SettlementRadiusM);var focus=At(group.Anchor,3);float distance=(float)Math.Min(240,radius*.9+30),rise=(float)Math.Min(75,radius*.3+15);
             yield return Shot("02-real-town-skyline",focus+new Vector3(distance,rise,distance*.8f),focus,radius,true);
+            TerrainHandoff.Coordinates(frame,home.Position,out double homeX,out double homeZ);motion.Place(homeX,homeZ,VisibleGround(homeX,homeZ,0));
+            paused=false;livingBenchmarkFreeze=false;until=Time.unscaledTimeAsDouble+120;
+            while((!Camp.Objects.Any(o=>o.Id==home.Id)||!campVisuals.TryGetValue(home.Id,out var returned)||returned.Root==null||!returned.Root.activeInHierarchy)&&Time.unscaledTimeAsDouble<until)yield return null;
+            Check(Camp.Objects.Any(o=>o.Id==home.Id)&&campVisuals.TryGetValue(home.Id,out var returnedHome)&&returnedHome.Root!=null&&returnedHome.Root.activeInHierarchy,"Returning from the skyline camera restores the same normal nearby house page");
+            home=Camp.Objects.First(o=>o.Id==home.Id);plan=home.Blueprint;door=PermanentDwellings.Entrance(plan);outward=PermanentDwellings.EntranceOutward(plan);eyeDoor=door+new V(0,1.7,0);
+            // Exercise the normal interaction method against the actual owned
+            // door/collider; pause only the unrelated schedules for this probe.
+            paused=true;livingBenchmarkFreeze=true;plan.GateOpen=false;plan.Revision++;InvalidateCampVisual(home);campUpdateAt=0;UpdateCamp();Physics.SyncTransforms();
+            var doorCenter=LaterDwellings.DoorHinge(plan)+LaterDwellings.DoorSpan(plan)*.5+new V(0,.95,0);var doorFocus=HouseAt(home,doorCenter);
+            landscapeReviewCamera=HouseAt(home,door+outward*1.7+new V(0,1.6,0));landscapeReviewRotation=Quaternion.LookRotation(doorFocus-landscapeReviewCamera.Value,Vector3.up);UpdateCamera();
+            Check(LaterDoorTarget(float.MaxValue,out var aimedDoor)&&aimedDoor.Id==home.Id,"Player aim identifies the actual fitted plank door and its collider");
+            Check(TryLaterDoorInteract(float.MaxValue)&&plan.GateOpen,"The normal player interaction opens the same finite supplied door");
+            campUpdateAt=0;UpdateCamp();Physics.SyncTransforms();var toward=HouseAt(home,door-outward*1.5+new V(0,1,0));var from=HouseAt(home,door+outward*1.5+new V(0,1,0));
+            var doorCollider=campVisuals[home.Id].Root.GetComponent<MeshCollider>();
+            Check(!doorCollider.Raycast(new Ray(transform.TransformPoint(from),transform.TransformDirection((toward-from).normalized)),out _,Vector3.Distance(from,toward)),"Opening removes collision from the real doorway passage instead of only changing appearance");
             // Frame the real open entrance, room partition and wall joinery.
             Check(CampBlueprints.Components(plan).Any(c=>c.Name=="Door lintel")&&CampBlueprints.Components(plan).Any(c=>c.Name=="Window lintel")&&CampBlueprints.Components(plan).Any(c=>c.Name=="Room partition"),"The actual house has fitted doorway/window frames and a separated inner room");
             yield return Shot("03-house-interior-doorway",HouseAt(home,eyeDoor-outward*1.1),HouseAt(home,door-outward*5+new V(0,1.5,0)));

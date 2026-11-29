@@ -10,6 +10,16 @@ namespace WorldGen.Core
     {
         public static double Eaves(CampBlueprint p)=>p.BuildingEra>=3?2.8:2.5;
         public static double Peak(CampBlueprint p)=>Eaves(p)+(p.BuildingEra>=3?2:1.6);
+        public static V DoorHinge(CampBlueprint p)
+        {
+            var v=p.Footprint.Vertices;int edge=PermanentDwellings.EntranceEdge(p);var a=v[edge];var b=v[(edge+1)%v.Length];var along=(b-a).Unit;
+            return (a+b)*.5-along*.55+new V(0,PermanentDwellings.Floor(p)+.06,0);
+        }
+        public static V DoorSpan(CampBlueprint p)
+        {
+            var v=p.Footprint.Vertices;int edge=PermanentDwellings.EntranceEdge(p);var span=(v[(edge+1)%v.Length]-v[edge]).Unit*1.04;
+            return p.GateOpen?new V(span.Z,0,-span.X):span;
+        }
         public static void FitPlan(CampBlueprint p,int residents)
         {
             p.Design=CampDesign.FreeformHouse;p.RoofEntry=false;
@@ -21,7 +31,20 @@ namespace WorldGen.Core
             p.Footprint=recessed?BuildingFootprint.Polygon(new V(-w,0,-d),new V(w,0,-d),new V(w,0,d*.25),new V(w*.45,0,d*.25),new V(w*.45,0,d),new V(-w,0,d)):
                 BuildingFootprint.Rectangle(p.WidthM,p.DepthM);
         }
-        public static double Roof(CampBlueprint p,V at)=>PermanentDwellings.Floor(p)+(p.FlatRoof?Eaves(p):Eaves(p)+(Peak(p)-Eaves(p))*Math.Max(0,1-Math.Abs(at.X)/(p.WidthM*.5)));
+        public static double Roof(CampBlueprint p,V at)=>PermanentDwellings.Floor(p)+(p.FlatRoof?Eaves(p):Eaves(p)+(Peak(p)-Eaves(p))*(1-Math.Abs(at.X)/(p.WidthM*.5)));
+        public static BuildingFootprint RoofOutline(CampBlueprint p)
+        {
+            if(p.FlatRoof)return p.Footprint;
+            var v=p.Footprint.Vertices;double area=0;for(int i=0;i<v.Length;i++)area+=v[i].X*v[(i+1)%v.Length].Z-v[(i+1)%v.Length].X*v[i].Z;
+            double sign=area>=0?1:-1;var expanded=new V[v.Length];
+            for(int i=0;i<v.Length;i++)
+            {
+                var a=(v[i]-v[(i+v.Length-1)%v.Length]).Unit;var b=(v[(i+1)%v.Length]-v[i]).Unit;
+                var n1=new V(a.Z*sign,0,-a.X*sign);var n2=new V(b.Z*sign,0,-b.X*sign);
+                var offset=(n1+n2)*(.28/Math.Max(.2,1+V.Dot(n1,n2)));if(offset.Length>.6)offset=offset.Unit*.6;expanded[i]=v[i]+offset;
+            }
+            try{return BuildingFootprint.Polygon(expanded);}catch(ArgumentException){return p.Footprint;}
+        }
         static List<V> Clip(List<V> polygon,bool right)
         {
             var result=new List<V>();for(int i=0;i<polygon.Count;i++)
@@ -61,6 +84,14 @@ namespace WorldGen.Core
                     Panel(left,right,head,eaves);Member(At(left,head),At(right,head),.13,i==door?"Door lintel":"Window lintel");
                     Member(At(left,sill),At(left,head),.09,"Opening jamb");Member(At(right,sill),At(right,head),.09,"Opening jamb");
                     if(i!=door)Member(At(left,sill),At(right,sill),.1,"Window sill");
+                    else
+                    {
+                        // A boarded leaf on a timber pivot; its actual face is
+                        // shared by rendering, collision and player targeting.
+                        V hinge=DoorHinge(p),across=DoorSpan(p);
+                        var edge=hinge+across;double height=1.84;
+                        result.Add(new CampComponent{Key="later-door",Name="Planked timber door",Kind=CampPartKind.Door,Stage=3,Points=new[]{hinge,edge,edge+new V(0,height,0),hinge+new V(0,height,0)},WidthM=.025,Kg=24,Seconds=3600});
+                    }
                 }
                 else Panel(a,b,floor,eaves);
                 if(!p.FlatRoof)Panel(a,b,eaves,floor+Peak(p),"Gable infill",true);
@@ -72,6 +103,11 @@ namespace WorldGen.Core
             {
                 var tri=new List<V>{outline[faces[i]],outline[faces[i+1]],outline[faces[i+2]]};
                 groundFaces.AddRange(new[]{At(tri[0],floor),At(tri[1],floor),At(tri[2],floor),At(tri[2],floor)});
+            }
+            var roofOutline=RoofOutline(p);var roofVertices=roofOutline.Vertices;var roofTriangles=roofOutline.Triangulate();
+            for(int i=0;i<roofTriangles.Length;i+=3)
+            {
+                var tri=new List<V>{roofVertices[roofTriangles[i]],roofVertices[roofTriangles[i+1]],roofVertices[roofTriangles[i+2]]};
                 foreach(bool right in new[]{false,true})
                 {var cut=Clip(tri,right);for(int k=1;k+1<cut.Count;k++)roofFaces.AddRange(new[]{At(cut[0],Roof(p,cut[0])),At(cut[k],Roof(p,cut[k])),At(cut[k+1],Roof(p,cut[k+1])),At(cut[k+1],Roof(p,cut[k+1]))});}
             }
