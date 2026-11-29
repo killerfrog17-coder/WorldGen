@@ -15,6 +15,66 @@ public sealed partial class LocalTerrainExplorer
     }
     readonly Dictionary<GameObject,GarmentVisual> garmentVisuals=new Dictionary<GameObject,GarmentVisual>();
     readonly Dictionary<(Mesh,PossessionKind),Mesh> garmentMeshes=new Dictionary<(Mesh,PossessionKind),Mesh>();
+    const float FittedShadowDistance=24;
+    static bool TightGarmentShadow(PossessionKind kind)=>kind==PossessionKind.HideTunic||kind==PossessionKind.WovenTunic||kind==PossessionKind.MailShirt||kind==PossessionKind.HideLeggings||kind==PossessionKind.WovenTrousers||kind==PossessionKind.HideFootwear||kind==PossessionKind.LeatherBoots;
+    UnityEngine.Rendering.ShadowCastingMode FittedShadowMode(Transform body,int layer)
+    {
+        bool far=layer==30&&body!=humanPlayer?.Root.transform&&(body.position-view.transform.position).sqrMagnitude>FittedShadowDistance*FittedShadowDistance;
+        return far?UnityEngine.Rendering.ShadowCastingMode.Off:UnityEngine.Rendering.ShadowCastingMode.On;
+    }
+    void UpdateNpcGarmentShadows(HumanActor actor)
+    {
+        var mode=FittedShadowMode(actor.Root.transform,30);
+        foreach(var prop in actor.NpcProps)
+        {
+            if(garmentVisuals.TryGetValue(prop.Root,out var garment)&&garment.Skin!=null&&TightGarmentShadow(prop.Item.Kind)&&garment.Skin.shadowCastingMode!=mode)garment.Skin.shadowCastingMode=mode;
+            if(carryVisuals.TryGetValue(prop.Root,out var carry)&&carry.Skin!=null&&carry.Skin.shadowCastingMode!=mode)carry.Skin.shadowCastingMode=mode;
+        }
+    }
+    // Invoked by the existing native performance runner on its actual actors.
+    // Change only the camera position and caster policy, never poses or meshes.
+    string VerifyNpcGarmentShadowDetail(int expectedResidents=96)
+    {
+        if(livingPeople.Count!=expectedResidents)throw new InvalidOperationException("Garment shadow proof requires "+expectedResidents+" actual live residents, got "+livingPeople.Count);
+        var camera=view.transform.position;var actors=livingPeople.Values.ToArray();
+        foreach(var actor in actors)UpdateNpcGarmentShadows(actor);
+        var renderers=actors.SelectMany(a=>a.Root.GetComponentsInChildren<Renderer>(true)).ToArray();
+        Mesh MeshOf(Renderer r)=>r is SkinnedMeshRenderer skin?skin.sharedMesh:r.GetComponent<MeshFilter>()?.sharedMesh;
+        var baseline=renderers.Select(r=>(Renderer:r,Enabled:r.enabled,Active:r.gameObject.activeInHierarchy,Receive:r.receiveShadows,Shadow:r.shadowCastingMode,Mesh:MeshOf(r))).ToArray();
+        int enabled=renderers.Count(r=>r.enabled&&r.gameObject.activeInHierarchy),targets=0;long vertices=renderers.Where(r=>r.enabled&&r.gameObject.activeInHierarchy).Sum(r=>(long)(MeshOf(r)?.vertexCount??0));
+        try
+        {
+            foreach(var actor in actors)
+            {
+                var ownedStates=baseline.Where(s=>s.Renderer.transform.IsChildOf(actor.Root.transform)).ToArray();
+                var reduced=new HashSet<Renderer>();
+                foreach(var prop in actor.NpcProps)
+                {
+                    if(garmentVisuals.TryGetValue(prop.Root,out var garment)&&garment.Skin!=null&&TightGarmentShadow(prop.Item.Kind))reduced.Add(garment.Skin);
+                    if(carryVisuals.TryGetValue(prop.Root,out var carry)&&carry.Skin!=null)reduced.Add(carry.Skin);
+                }
+                targets+=reduced.Count;
+                foreach(float distance in new[]{2f,32f,2f})
+                {
+                    view.transform.position=actor.Root.transform.position+Vector3.up*distance;UpdateNpcGarmentShadows(actor);
+                    var expected=distance>FittedShadowDistance?UnityEngine.Rendering.ShadowCastingMode.Off:UnityEngine.Rendering.ShadowCastingMode.On;
+                    if(reduced.Any(r=>r.shadowCastingMode!=expected))throw new InvalidOperationException("Actual fitted garment/strap failed near/far shadow policy: "+actor.ResidentId);
+                    var body=GarmentBody(actor.Root.transform);
+                    if(body==null||body.shadowCastingMode!=UnityEngine.Rendering.ShadowCastingMode.On)throw new InvalidOperationException("The actual complete native body stopped casting: "+actor.ResidentId);
+                    foreach(var state in ownedStates)
+                    {
+                        if(state.Renderer.enabled!=state.Enabled||state.Renderer.gameObject.activeInHierarchy!=state.Active||state.Renderer.receiveShadows!=state.Receive||MeshOf(state.Renderer)!=state.Mesh)throw new InvalidOperationException("Garment shadow LOD changed forward geometry, visibility or reception");
+                        if(!reduced.Contains(state.Renderer)&&state.Renderer.shadowCastingMode!=state.Shadow)throw new InvalidOperationException("Garment shadow LOD changed a body, cloak, coat, hood or rigid silhouette caster");
+                    }
+                }
+            }
+            if(targets==0)throw new InvalidOperationException("The actual resident fixture has no fitted garment/strap casters to verify");
+        }
+        finally{view.transform.position=camera;foreach(var actor in actors)UpdateNpcGarmentShadows(actor);}
+        if(baseline.Any(s=>s.Renderer.shadowCastingMode!=s.Shadow))throw new InvalidOperationException("Garment caster states did not restore at the requested camera distance");
+        if(enabled!=renderers.Count(r=>r.enabled&&r.gameObject.activeInHierarchy)||vertices!=renderers.Where(r=>r.enabled&&r.gameObject.activeInHierarchy).Sum(r=>(long)(MeshOf(r)?.vertexCount??0)))throw new InvalidOperationException("Garment shadow LOD changed the actual enabled mesh/vertex counts");
+        return "PASS "+actors.Length+" actual residents; "+targets+" tight garment/strap casters switch at 24 m and restore; complete body and outer/bag silhouettes retained; unchanged enabled renderers="+enabled+", vertices="+vertices+", meshes and shadow reception; camera restored.";
+    }
     static SkinnedMeshRenderer GarmentBody(Transform body)
     {
         return body.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r=>r.sharedMesh!=null&&(r.name.EndsWith(".body",StringComparison.OrdinalIgnoreCase)||r.name.EndsWith("_body",StringComparison.OrdinalIgnoreCase)))
@@ -352,7 +412,7 @@ public sealed partial class LocalTerrainExplorer
             if(item.Kind==PossessionKind.HideHood){visual.HoodHair=body.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r=>GarmentHair(r.name)&&!GarmentBeard(r.name)).ToArray();visual.HairEnabled=visual.HoodHair.Select(r=>r.enabled).ToArray();}
         }
         foreach(var folded in visual.Folded)folded.enabled=false;foreach(var hair in visual.HoodHair)if(hair!=null)hair.enabled=false;
-        visual.Skin.enabled=true;root.transform.SetPositionAndRotation(visual.Source.transform.position,visual.Source.transform.rotation);
+        visual.Skin.enabled=true;visual.Skin.shadowCastingMode=TightGarmentShadow(item.Kind)?FittedShadowMode(body,root.layer):UnityEngine.Rendering.ShadowCastingMode.On;root.transform.SetPositionAndRotation(visual.Source.transform.position,visual.Source.transform.rotation);
         var size=visual.Source.transform.lossyScale;var parent=root.transform.parent==null?Vector3.one:root.transform.parent.lossyScale;
         root.transform.localScale=new Vector3(size.x/parent.x,size.y/parent.y,size.z/parent.z);RefreshPortableRoot(root,item);
     }
