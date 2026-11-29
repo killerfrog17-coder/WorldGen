@@ -16,7 +16,7 @@ Shader "WorldGen/PlayableSky"
             #include "WorldGenFog.hlsl"
             TEXTURE2D(_Stars);SAMPLER(sampler_Stars);
             float4 _Zenith,_Horizon,_StarRight,_StarUp,_StarForward,_GalaxyPole,_LocalUp,_NightAirGlow;
-            float4 _AuroraPole,_AuroraObserver,_AuroraState,_RainbowState;
+            float4 _AuroraPole,_AuroraObserver,_AuroraState;
             float _SkyEffectsQuality,_SkyEffectsTime;
             float _StarVisibility,_Daylight,_Twilight,_GalacticGlow,_StellarGlow,_FieldSeed,_AirDensity,_AerosolHaze;int _BodyCount;
             float4 _BodyDirections[8],_BodyColors[8],_BodyParameters[8],_BodyLightDirections[8];
@@ -72,10 +72,6 @@ Shader "WorldGen/PlayableSky"
                 float3 tint=lerp(float3(.35,1,.52),float3(.75,.28,.32),red);
                 return tint*height*baseGlow*rays;
             }
-            float3 RainbowSpectrum(float t)
-            {
-                return float3(exp(-pow((t-.91)*3.1,2)),exp(-pow((t-.51)*4.2,2)),exp(-pow((t-.12)*4.1,2)));
-            }
             half4 frag(O i):SV_Target
             {
                 float3 d=normalize(i.direction),zenith=_Zenith.rgb,horizon=_Horizon.rgb;
@@ -112,21 +108,6 @@ Shader "WorldGen/PlayableSky"
                     float3 aurora=AuroraCurtain(d,longitude,0);
                     if(_SkyEffectsQuality>=2)aurora+=AuroraCurtain(d,longitude,.95)*.38;
                     color+=aurora*_AuroraState.x*.022*smoothstep(0,.055,localHeight);
-                }
-                if(_RainbowState.x>.001&&_BodyCount>0&&localHeight>0)
-                {
-                    float mu=dot(d,-_BodyDirections[0].xyz);
-                    // cos(40deg)..cos(42deg), with red on the outside. No acos,
-                    // screen-space ring or rainbow following the camera heading.
-                    float spectrum=(.76604444-mu)/(.76604444-.74314483);
-                    float edge=smoothstep(-.12,.08,spectrum)*(1-smoothstep(.92,1.12,spectrum));
-                    color+=RainbowSpectrum(spectrum)*edge*_RainbowState.x*.075;
-                    if(_RainbowState.z>=3&&_RainbowState.y>.001)
-                    {
-                        float secondary=(.64278761-mu)/(.64278761-.60181502);
-                        float outer=smoothstep(-.1,.1,secondary)*(1-smoothstep(.9,1.1,secondary));
-                        color+=RainbowSpectrum(1-secondary)*outer*_RainbowState.y*.075;
-                    }
                 }
                 // Body order is sun, then far-to-near moons. Dark limbs hide the
                 // background stars/sun instead of being additive glowing circles.

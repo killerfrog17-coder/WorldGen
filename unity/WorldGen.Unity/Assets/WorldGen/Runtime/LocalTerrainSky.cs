@@ -120,12 +120,13 @@ public sealed partial class LocalTerrainExplorer
         var observerUp=Vector(new V(0,1,0));
         skyMaterial.SetVector("_AuroraObserver",new Vector4(observerUp.x,observerUp.y,observerUp.z,(float)((sourceWorld?.Recipe.RadiusKm??6371)*1000d)));
         skyMaterial.SetVector("_AuroraState",new Vector4((float)aurora.Strength,(float)aurora.OvalLatitudeRadians,(float)aurora.OvalWidthRadians,(float)aurora.Phase));
-        skyMaterial.SetFloat("_SkyEffectsTime",(float)aurora.Phase);skyMaterial.SetFloat("_SkyEffectsQuality",WeatherVideoOptions.Current.Clouds);
+        skyMaterial.SetFloat("_SkyEffectsTime",(float)aurora.Phase);skyMaterial.SetFloat("_SkyEffectsQuality",WeatherVideoOptions.Current.SkyEffects);
         // Local rain is only a first approximation to rain ahead of the observer.
         // The weather compositor can replace this with its sampled rain/sun access.
         double sunAccess=1-Math.Pow(D.Clamp(CurrentWeather.CloudCover),4);
-        float rainbow=(float)PlayableSky.RainbowVisibility(sampled.SunAltitudeDegrees,CurrentWeather.RainMmPerHour,sunAccess);
-        skyMaterial.SetVector("_RainbowState",new Vector4(rainbow,rainbow*.16f,WeatherVideoOptions.Current.Clouds,0));
+        if(weatherScreen!=null)weatherScreen.RainbowPotential=(float)PlayableSky.RainbowVisibility(sampled.SunAltitudeDegrees,1,sunAccess);
+        // The weather compositor colours actual rain in front of its clouds.
+        // A bow painted into the skybox would disappear behind that same rain.
         Color RenderColour(V value){var c=ColorOf(value);return QualitySettings.activeColorSpace==ColorSpace.Linear?c.linear:c;}
         fogSkyZenith=RenderColour(sampled.Zenith);fogSkyHorizon=RenderColour(sampled.Horizon);fogSkyHorizon.w=1;
         fogSkyGlow=ColorOf(sampled.NightAirGlow);fogSkyGlow.w=(float)Math.Exp(-Math.Max(0,altitude)/8000);

@@ -20,7 +20,7 @@ Shader "WorldGen/Weather"
         float4x4 _WeatherInvVP;
         float3 _WeatherCamera,_WeatherCenter,_WeatherEast,_WeatherNorth,_WeatherUp,_WeatherAnchor,_WeatherSun;
         float4 _WeatherLayers,_WeatherCover,_WeatherWind,_WeatherSunScreen,_WeatherEffects,_WeatherFieldRect,_WeatherShell,_WeatherWet,_WeatherFog;
-        int _WeatherUseField,_WeatherCloudsEnabled,_WeatherCloudQuality;float _WeatherDust;
+        int _WeatherUseField,_WeatherCloudsEnabled,_WeatherCloudQuality,_WeatherSkyEffects;float _WeatherDust,_WeatherRainbowPotential;
         float4 _PreviousWeatherRect;float _WeatherFieldBlend;
         float3 _WeatherSunColor,_WeatherAmbient;float _WeatherRadius;int _WeatherDebugDepth;
         float DepthDistance(float2 uv)
@@ -77,7 +77,8 @@ Shader "WorldGen/Weather"
                 }
             }
             weather.x=max(weather.x,1-exp(-weather.z/.035));
-            if(_WeatherCloudsEnabled==0)weather.xy=0;
+            // Keep physical rain-column conditions even when volume rendering
+            // is disabled. Clouds themselves have an independent render gate.
         }
         float CloudDensity(float3 p,float height,float4 weather,float4 layers,bool fine)
         {
@@ -147,6 +148,8 @@ Shader "WorldGen/Weather"
             float3 sunlight=_WeatherSunColor*_WeatherCover.w*(direct*phase+multiple)*relief*lerp(1,.72,dark)*lerp(.35,1,powder);
             return ambient+sunlight;
         }
+        float3 RainSpectrum(float t)
+        {return float3(exp(-pow((t-.91)*3.1,2)),exp(-pow((t-.51)*4.2,2)),exp(-pow((t-.12)*4.1,2)));}
         half4 CloudFrag(Varyings input):SV_Target
         {
             float2 uv=input.texcoord;float3 ray=Ray(uv),o=_WeatherCamera-_WeatherCenter;float limit=min(120000,DepthDistance(uv));
@@ -187,17 +190,45 @@ Shader "WorldGen/Weather"
                 color+=transmission*alpha*(_WeatherAmbient+_WeatherSunColor*.6*_WeatherCover.w);transmission*=1-alpha;
             }
             // Spatial rain/snow curtains below their actual cloud columns, including distant storms.
-            float optical=0,span=max(0,limit-300),curtainDark=0;
-            if(_WeatherFog.z>0&&span>0)for(int j=0;j<6;j++)
+            float2 rainShell=Sphere(o,ray,_WeatherRadius+max(top,_WeatherLayers.x+_WeatherLayers.y));
+            float rainLimit=min(limit,max(0,rainShell.y)),span=max(0,rainLimit-300),optical=0,curtainDark=0;
+            float cameraAltitude=length(o)-_WeatherRadius;
+            float nearBelow=1-smoothstep(_WeatherLayers.x,_WeatherLayers.x+200,cameraAltitude);
+            float rainColumn=(1-exp(-max(0,_WeatherWet.z)/.6))*min(limit,300)*nearBelow;
+            if((_WeatherFog.z>0||_WeatherRainbowPotential>.001)&&span>0)for(int j=0;j<6;j++)
             {
-                float3 p=_WeatherCamera+ray*(300+span*(j+.5)/6);float4 weather,layers;WeatherAt(p,weather,layers);
+                // Near-biased integration still uses exactly six field queries.
+                // Uniform120km samples could all lie above nearby rain columns.
+                float a=j/6.0,b=(j+1)/6.0,stepM=span*(b*b-a*a);
+                float3 p=_WeatherCamera+ray*(300+span*(a*a+b*b)*.5);float4 weather,layers;WeatherAt(p,weather,layers);
                 float altitude=length(p-_WeatherCenter)-_WeatherRadius;
                 float below=(1-smoothstep(layers.x,layers.x+200,altitude))*smoothstep(.1,.5,weather.x),snow=min(weather.z,layers.w);
                 curtainDark=max(curtainDark,saturate((1-exp(-weather.z/3))*.8+weather.w*.2)*below);
-                optical+=(.0014*pow(max(0,weather.z-snow),.85)+.0045*pow(max(0,snow),.8))*below*span/6*_WeatherFog.z;
+                optical+=(.0014*pow(max(0,weather.z-snow),.85)+.0045*pow(max(0,snow),.8))*below*stepM*_WeatherFog.z;
+                rainColumn+=(1-exp(-max(0,weather.z-snow)/.6))*below*stepM;
             }
             float rainTransmission=exp(-min(30,optical));float3 mist=_WeatherAmbient*.55+_WeatherSunColor*_WeatherCover.w*.28*lerp(1,.45,curtainDark);
             color=color*rainTransmission+mist*(1-rainTransmission);transmission*=rainTransmission;
+            if(_WeatherRainbowPotential>.001&&rainColumn>0&&dot(ray,normalize(o))>0)
+            {
+                // Droplets scatter sunlight toward the observer in front of the
+                // rain cloud. A skybox bow would incorrectly be hidden behind it.
+                float mu=dot(ray,-_WeatherSun),spectrum=(.76604444-mu)/(.76604444-.74314483);
+                float edge=smoothstep(-.12,.08,spectrum)*(1-smoothstep(.92,1.12,spectrum));
+                float rainPresence=1-exp(-rainColumn/1200);
+                float primary=edge*_WeatherRainbowPotential*rainPresence;
+                float3 bow=RainSpectrum(spectrum)*primary;float bowAmount=primary;
+                if(_WeatherSkyEffects>=2)
+                {
+                    float secondary=(.64278761-mu)/(.64278761-.60181502);
+                    float outer=smoothstep(-.1,.1,secondary)*(1-smoothstep(.9,1.1,secondary));
+                    float strength=outer*_WeatherRainbowPotential*rainPresence*.16;
+                    bow+=RainSpectrum(1-secondary)*strength;bowAmount+=strength;
+                }
+                float alpha=saturate(bowAmount*.12);
+                color=color*(1-alpha)+bow*(.18+.45*_WeatherCover.w)*.12;
+                transmission*=1-alpha;
+            }
             // Premultiplied scatter plus transmittance, composited before particles.
             return half4(color,1-transmission);
         }

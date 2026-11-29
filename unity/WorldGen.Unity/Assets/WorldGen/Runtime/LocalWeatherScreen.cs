@@ -8,7 +8,7 @@ using WorldGen.Presentation;
 public sealed class LocalWeatherScreen:MonoBehaviour
 {
     [NonSerialized]public WeatherFrame Weather;public Vector3 PlanetCenter,PlanetEast,PlanetNorth,PlanetUp,Anchor,SunDirection;
-    public Color SunColor=Color.white,Ambient=new Color(.12f,.15f,.2f);public float RadiusM,Daylight,LightLevel,Flash,Dust,Exposure=1;public double Days;
+    public Color SunColor=Color.white,Ambient=new Color(.12f,.15f,.2f);public float RadiusM,Daylight,LightLevel,Flash,Dust,RainbowPotential,Exposure=1;public double Days;
     public Vector2 WindDisplacement;public int DebugDepth;public bool Ready;public Material Material {get;private set;}
     public int DrawCount {get;set;}
     public Texture2D FieldConditions,FieldLayers;public WeatherFieldTile Field;public bool UseField;public double GroundM;
@@ -58,6 +58,7 @@ public sealed class LocalWeatherScreen:MonoBehaviour
         Material.SetVector("_WeatherLayers",new Vector4((float)Weather.CloudBaseM,(float)Weather.CloudThicknessM,(float)Weather.CirrusBaseM,450));
         Material.SetVector("_WeatherCover",new Vector4(o.Clouds==0?0:(float)Weather.CloudCover,o.Clouds==0?0:(float)Weather.CirrusCover,o.Clouds<=1?32:o.Clouds==2?48:72,Daylight));
         Material.SetInt("_WeatherCloudQuality",o.Clouds);Material.SetFloat("_WeatherDust",Mathf.Clamp01(Dust));
+        Material.SetInt("_WeatherSkyEffects",o.SkyEffects);Material.SetFloat("_WeatherRainbowPotential",o.SkyEffects>0?Mathf.Clamp01(RainbowPotential):0);
         Material.SetInt("_WeatherUseField",UseField?1:0);Material.SetInt("_WeatherCloudsEnabled",o.Clouds>0?1:0);
         if(UseField)
         {

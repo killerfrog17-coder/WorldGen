@@ -18,6 +18,7 @@ public sealed partial class LocalTerrainExplorer
     {
         public FaunaPrototypeSpawn Spawn;public AnimalModel Model;public GameObject Root;public MeshRenderer Renderer;public MaterialPropertyBlock Props;
         public int Slot;public double X,Z,HomeX,HomeZ,GroundY,NextDecision,Time,OldTime,BlendAge,Life,NextGround;
+        public double SnowOffset;public V SnowOffsetPosition;
         public float Heading,TargetHeading,Speed,TargetSpeed,Fade,NominalSpeed;
         public FaunaRuntimeClip Clip,OldClip;public bool Wanted=true,Manual,Retired;public Vector4 Parts;
         public V Planet,TrackAnchor;public Rng Random;public AmbientFaunaSpecies Firefly;public float FireflyGlow;
@@ -379,7 +380,15 @@ public sealed partial class LocalTerrainExplorer
         if(profile.medium=="air")
         {animal.AirHeight=Mathf.MoveTowards((float)animal.AirHeight,(float)animal.AirTargetHeight,dt*Math.Max(1,(float)profile.walkMps));double bob=Math.Min(profile.tiny?.15:.65,Math.Max(0,animal.AirHeight)*(profile.tiny?.3:.12));vertical=animal.GroundY+animal.AirHeight+(animal.PerchSelected?0:Math.Sin(animal.Life*(profile.tiny?1.8:.45)+animal.Spawn.Hash%31)*bob);}
         else if(profile.medium=="water")vertical=Math.Max(floor+.1,water+animal.Spawn.HeightM-profile.lengthM*animal.Model.Asset.Height*.5);
-        else vertical=floor;
+        else
+        {
+            if(Time.unscaledTimeAsDouble>=animal.NextGround||(point-animal.SnowOffsetPosition).Length*frame.RadiusM>2)
+            {
+                animal.NextGround=Time.unscaledTimeAsDouble+.5+(animal.Spawn.Hash%13)*.015;
+                animal.SnowOffset=SnowSupportOffset(x,z,floor);animal.SnowOffsetPosition=point;
+            }
+            vertical=floor+animal.SnowOffset;
+        }
         var position=new Vector3((float)(x-originX),(float)vertical,(float)(z-originZ));
         float pitch=profile.medium=="air"&&!animal.Perched&&animal.Speed>.2?Mathf.Clamp(-Mathf.Atan2(position.y-animal.Root.transform.localPosition.y,Mathf.Max(.01f,animal.Speed*dt))*Mathf.Rad2Deg,-40,40):0;
         animal.AirPitch=Mathf.MoveTowards(animal.AirPitch,pitch,dt*65);

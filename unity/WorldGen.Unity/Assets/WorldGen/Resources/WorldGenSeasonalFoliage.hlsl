@@ -15,10 +15,14 @@ float WorldGenSeasonalLeafNoise(float3 local)
 }
 half WorldGenBakedLeafMask(half3 colour)
 {
-    // Existing prepared atlases have no material channel. Preserve brown wood
-    // and classify their original green pigments before applying autumn tint.
+    // Existing prepared atlases have no material channel. Classify their
+    // original green pigments BEFORE autumn tint. Visibility needs a binary
+    // material choice: a fractional foliage mask caps winter leaf loss and
+    // leaves far crowns green even when near geometry is completely bare.
+    // The low positive margin keeps neutral/brown wood; summer alpha, atlas
+    // coverage and all view/LOD paths are unchanged.
     half strongest=max(.008,max(colour.r,max(colour.g,colour.b)));
-    return smoothstep(.065,.25,(colour.g-max(colour.r,colour.b))/strongest);
+    return step(.02,(colour.g-max(colour.r,colour.b))/strongest);
 }
 half3 WorldGenAutumnLeafColour(half3 colour)
 {

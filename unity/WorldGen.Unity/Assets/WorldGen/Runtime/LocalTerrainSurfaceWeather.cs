@@ -51,9 +51,9 @@ public sealed partial class LocalTerrainExplorer
             // updates, terrain survey or planet-wide surface-state cache.
             surfaceWeatherTask=Task.Run(()=>{
                 var node=weather.AtPosition(point,ground);
-                var value=new LocalSurfaceWeather{Position=point,Days=days,BaseElevation=Math.Floor(ground/SnowElevationStep)*SnowElevationStep-1500,
+                var value=new LocalSurfaceWeather{Position=point,Days=days,BaseElevation=ground-2*SnowElevationStep,
                     Surface=node.SurfaceAt(days),Season=node.SeasonalAt(days)};
-                for(int i=0;i<8;i++){value.Depth[i]=(float)weather.AtPosition(point,value.BaseElevation+i*SnowElevationStep).SurfaceAt(days).SnowDepthM;value.MaximumDepth=Math.Max(value.MaximumDepth,value.Depth[i]);}
+                for(int i=0;i<8;i++){value.Depth[i]=(float)(i==2?value.Surface.SnowDepthM:weather.AtPosition(point,value.BaseElevation+i*SnowElevationStep).SurfaceAt(days).SnowDepthM);value.MaximumDepth=Math.Max(value.MaximumDepth,value.Depth[i]);}
                 return value;
             });
         }
@@ -86,8 +86,9 @@ public sealed partial class LocalTerrainExplorer
     double SnowSupportOffset(double x,double z,double bare)
     {
         double elevation=bare+frame.AltitudeM+(x*x+z*z)*.5/frame.RadiusM;
-        double depth=SurfaceSnowDepth(elevation);if(depth<.001||walkingPatch==null||elevation<0)return 0;
-        var at=frame.Position(x,z);var normal=(at-walkingPatch.SurfaceGradient(at,double.NaN,elevation)).Unit;
+        double depth=SurfaceSnowDepth(elevation);if(depth<.001||walkingPatch==null)return 0;
+        var at=frame.Position(x,z);var geometry=walkingPatch.Geometry(at);if(geometry.Underwater)return 0;
+        var normal=(at-walkingPatch.SurfaceGradient(at,geometry.WaterSurfaceM,geometry.PreWaterElevationM)).Unit;
         double up=V.Dot(normal,frame.Origin),t=Math.Max(0,Math.Min(1,(up-.36)/.48));
         return depth*t*t*(3-2*t)*SnowShelterExposure(x,z,bare);
     }

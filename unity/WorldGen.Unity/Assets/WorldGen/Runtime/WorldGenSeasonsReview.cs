@@ -23,14 +23,14 @@ public sealed partial class WorldGenRuntime
         };
         Application.logMessageReceived+=listener;
         var graphics=TerrainVideoOptions.Current;graphics.ViewDistanceM=1800;graphics.Quality=2;graphics.Effort=1;graphics.FullDetailTiles=1.5;TerrainVideoOptions.Revision++;
-        var weather=WeatherVideoOptions.Current;int oldClouds=weather.Clouds,oldParticles=weather.Particles;bool oldSurface=weather.SurfaceWeather;float oldAdaptation=weather.Adaptation;
+        var weather=WeatherVideoOptions.Current;int oldClouds=weather.Clouds,oldParticles=weather.Particles,oldSkyEffects=weather.SkyEffects;bool oldSurface=weather.SurfaceWeather;float oldAdaptation=weather.Adaptation;
         double oldCalendar=play.CalendarOffsetSeconds,oldSolar=play.SolarDays;
-        weather.Clouds=1;weather.Particles=1;weather.SurfaceWeather=true;weather.Adaptation=0;
+        weather.Clouds=1;weather.Particles=1;weather.SkyEffects=1;weather.SurfaceWeather=true;weather.Adaptation=0;
         QualitySettings.vSyncCount=0;Application.targetFrameRate=60;play.Settings.HorizontalScale=.1;
         var pole=PlayableSky.MagneticPole(world.Recipe.Seed);
         int cell=Enumerable.Range(0,world.ElevationM.Length)
             .Where(i=>world.ElevationM[i]>30&&world.ElevationM[i]<1100&&world.Ecology.Habitat[i].Biome==Biome.TemperateForest)
-            .OrderBy(i=>Math.Abs(Math.Asin(Math.Abs(V.Dot(world.Surface.Cells[i].Position,pole)))*180/Math.PI-59)+world.Ecology.Habitat[i].ReliefM*.008)
+            .OrderBy(i=>Math.Abs(Math.Asin(Math.Abs(world.Surface.Cells[i].Position.Z))*180/Math.PI-45)+world.Ecology.Habitat[i].ReliefM*.008)
             .DefaultIfEmpty(-1).First();
         var nominated=Argument("--worldgen-seasons-site","").Split(',');
         if(nominated.Length==3)cell=int.Parse(nominated[0],CultureInfo.InvariantCulture);
@@ -77,6 +77,7 @@ public sealed partial class WorldGenRuntime
                 (Name:"03-winter-snow",Day:15+southern,Hour:12d,Season:new SeasonalVegetation(.04,0,0,1,1,0,0),Surface:new WeatherSurfaceEstimate(300,4,.65,0,250,.35,1,.35,0,0),Cloud:.55,Rain:0d,Snow:.35,Storm:0d,Temperature:-8d),
                 (Name:"04-wet-ground",Day:196+southern,Hour:12d,Season:summer,Surface:new WeatherSurfaceEstimate(0,70,.95,20,100,.98,0,0,.9,0),Cloud:.45,Rain:0d,Snow:0d,Storm:0d,Temperature:18d),
                 (Name:"05-storm-cloud",Day:196+southern,Hour:12d,Season:summer,Surface:new WeatherSurfaceEstimate(0,80,.98,30,100,1,0,0,.95,0),Cloud:1d,Rain:5d,Snow:0d,Storm:.6,Temperature:16d),
+                (Name:"05b-broken-cloud",Day:196+southern,Hour:14d,Season:summer,Surface:dry,Cloud:.55,Rain:0d,Snow:0d,Storm:0d,Temperature:23d),
                 (Name:"06-night-aurora",Day:nightDay,Hour:0d,Season:summer,Surface:dry,Cloud:0d,Rain:0d,Snow:0d,Storm:0d,Temperature:6d)
             };
             foreach(var shot in cases)
@@ -89,17 +90,20 @@ public sealed partial class WorldGenRuntime
                 e.TestAnimateWeather=true;e.SetDaylight(shot.Hour,shot.Day/365);
                 // Same geographic viewpoint. Sky shots tilt upward to reveal the
                 // cloud/aurora rather than treating a tree canopy as sky evidence.
-                float shotTilt=shot.Name.StartsWith("05")?-18:shot.Name.StartsWith("06")?-35:tilt;
-                e.TestView(cameraHeight,yaw,shotTilt);
+                float shotTilt=shot.Name.StartsWith("05")?-15:shot.Name.StartsWith("06")?-12:tilt;
+                e.TestView(shot.Name.StartsWith("05")||shot.Name.StartsWith("06")?60:cameraHeight,yaw,shotTilt);
+                e.ResetSeasonReviewParticles();
                 yield return new WaitForSecondsRealtime(2);
                 if(e.StreamingFogDistance<subjectDistance+64)throw new InvalidOperationException("Seasons subject became hidden by loading fog before "+shot.Name);
                 e.Capture(Path.Combine(output,shot.Name+".png"));
                 report.Add(shot.Name+" calendarDay="+shot.Day+" localHour="+shot.Hour+" pitch="+shotTilt+"; fixture leaf="+shot.Season.LeafAmount+" autumn="+shot.Season.Autumn+" fall="+shot.Season.LeafFall+
                     "; snow="+shot.Surface.SnowDepthM+"m SWE="+shot.Surface.SnowWaterMm+"mm density="+shot.Surface.SnowDensityKgM3+"kg/m3 wet="+shot.Surface.SurfaceWetness+" puddlePotential="+shot.Surface.PuddlePotential+
                     "; actual leaves="+e.SeasonalLeafParticleCount+" particles="+e.WeatherParticleCount+" fog="+e.StreamingFogDistance+"; "+e.PerformanceForestState);
-                if(shot.Name=="03-winter-snow")yield return e.CheckSeasonSnowTrail(output,report);
+                if(shot.Name=="03-winter-snow")
+                {yield return e.CheckSeasonSnowTrail(output,report);yield return e.CheckSeasonShelterSnow(output,report);}
             }
             report.Add("Night uses naturally selected source-seed aurora activity at this same location; predicted strength="+nightStrength.ToString("F3",CultureInfo.InvariantCulture)+". A weak value is not proof of visible aurora.");
+            yield return CheckExtraSeasonSkies(e,output,report);
             if(StateHash.Compute(world)!=hash)throw new InvalidOperationException("Seasons review changed authoritative world/history.");
             if(errors.Count>0)throw new InvalidOperationException(string.Join(" | ",errors));
             report.Add("PASS unchanged source "+hash+"; six actual-camera RenderTexture captures. Visual inspection still required.");
@@ -109,7 +113,7 @@ public sealed partial class WorldGenRuntime
         finally
         {
             Application.logMessageReceived-=listener;
-            weather.Clouds=oldClouds;weather.Particles=oldParticles;weather.SurfaceWeather=oldSurface;weather.Adaptation=oldAdaptation;
+            weather.Clouds=oldClouds;weather.Particles=oldParticles;weather.SkyEffects=oldSkyEffects;weather.SurfaceWeather=oldSurface;weather.Adaptation=oldAdaptation;
             play.CalendarOffsetSeconds=oldCalendar;play.SolarDays=oldSolar;
         }
         Application.Quit(0);
@@ -164,12 +168,22 @@ public sealed partial class LocalTerrainExplorer
             paused=true;TestView(3,(float)(walkHeading+180),48);huntingTracksDirty=true;huntingMeshAt=0;
             double deadline=Time.realtimeSinceStartupAsDouble+2;
             do{UpdateHuntingEvidence();yield return null;}while(huntingBuildCursor>=0&&Time.realtimeSinceStartupAsDouble<deadline);
-            Capture(Path.Combine(output,"03b-winter-own-footprints.png"));
+            // A spectator photograph of the actual walked trail: the player's
+            // nearby third-person body otherwise blocks this downward camera.
+            bool playerVisible=humanPlayer?.Root!=null&&humanPlayer.Root.activeSelf;
+            if(playerVisible)humanPlayer.Root.SetActive(false);
+            try{Capture(Path.Combine(output,"03b-winter-own-footprints.png"));}
+            finally{if(playerVisible)humanPlayer.Root.SetActive(true);}
             report.Add("PASS actual motor walked"+travelled.ToString("F2",CultureInfo.InvariantCulture)+"m on snow; "+signs.Length+" HumanFoot signs preserved by Wildlife.Copy and standard JSON roundtrip. Own trail captured without hunting-vision reveal.");
         }
         finally
         {
             motion.Place(oldX,oldZ,SurfaceGround(oldX,oldZ));heading=oldHeading;pitch=oldPitch;paused=oldPaused;ResetFootsteps();UpdateCamera();
         }
+    }
+    public void ResetSeasonReviewParticles()
+    {
+        nextDaylightAt=0;SetDaylight(LocalSolarHour,skyYear);
+        rainParticles?.Clear();snowParticles?.Clear();seasonalLeaves?.Clear();
     }
 }

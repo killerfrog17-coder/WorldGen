@@ -426,7 +426,7 @@ half4 ShadeTerrainSurface(O i,float distance,float3 farColor,float3 fogColor)
         color=lerp(color,color*.65+reflection*(.08+.65*fresnel),puddle);
         float frozen=_WorldGenSurfaceWeather.z*puddle;
         color=lerp(color,color*.80+TerrainAmbient().rgb*.45,frozen*.6);
-        float snow=WorldGenSnowMask(i.position,normalize(i.normal));
+        float snow=i.color.a>=0?WorldGenSnowMask(i.position,normalize(i.normal)):0;
         [branch] if(snow>.001)
         {
             float3 snowColour=float3(.79,.85,.91);
@@ -435,7 +435,10 @@ half4 ShadeTerrainSurface(O i,float distance,float3 farColor,float3 fogColor)
                 float3 snowScan=SurfaceArray(TEXTURE2D_ARRAY_ARGS(_GroundAlbedo,sampler_GroundAlbedo),p,dx,dy,SurfaceAxes(TerrainUp().xyz,1,0),7).rgb;
                 snowColour*=lerp(1,clamp(snowScan*2,.65,1.25),detail*.45);
             }
-            float3 snowLight=SurfaceLeafLight(snowColour,n,sun,0,canopyShade);
+            // Snow is diffuse ground, not a translucent leaf. The foliage wrap
+            // term over-lit horizontal snow with orange low winter sunlight.
+            float3 snowLight=TerrainTest(TD_UNLIT)?snowColour:snowColour*(TerrainAmbient().rgb*WorldGenCanopyAmbient(canopyShade)*1.35+
+                sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation*lerp(.025,1,TerrainDaylight()));
             if(!TerrainTest(TD_UNLIT))snowLight+=SecondaryCelestialLight(n,snowColour)+CampDiffuseLight(i.position,n,snowColour);
             color=lerp(color,snowLight,snow);
         }
