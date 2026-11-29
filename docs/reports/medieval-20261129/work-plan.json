@@ -68,6 +68,36 @@
       }
     ]
   },
+  "remaining_medieval_scope": {
+    "meaning": "Implementation backlog, not delivered features. A technique appearing in the regional tree does not imply a matching physical gameplay system exists.",
+    "priority_order": [
+      {
+        "area": "City entry, stable growth and frame times",
+        "reuse": "CityStreetLayout, HumanCampLayout, existing instanced shells and bounded household/NPC admission",
+        "observable_result": "Enter a real city household quickly; approach and revisit the same town without relocation, missing streets or large NPC update spikes. Resolve the documented 96-person frame-time shortfall."
+      },
+      {
+        "area": "Architecture and fortifications",
+        "reuse": "LaterDwellings finite components, polygon footprints, door collision and construction state",
+        "observable_result": "Varied streets include usable multistorey houses, civic/workshop buildings and built walls/gates; NPC and player construction use the same real supported parts. Current single-storey timber/plaster houses are only the starting point."
+      },
+      {
+        "area": "Physical production and urban livelihoods",
+        "reuse": "Actual crops, seed/food inventories, ownership, contextual crafting, spinning/weaving and finite metalworking",
+        "observable_result": "A mill processes real grain with available power; workshops and households exchange and consume finite goods rather than spawning stock. Physical water/wind mills and a complete urban supply/occupation loop are not delivered."
+      },
+      {
+        "area": "Agricultural transport and advanced equipment",
+        "reuse": "Managed livestock, existing crop fields and actual metal stock/workshop tools",
+        "observable_result": "Physical traction/plough/cart operations, deliberate crop husbandry and complete steel heat-treatment/equipment loops accompany their regional techniques. Existing bronze/iron axe proof is not evidence for every advanced product or vehicle."
+      },
+      {
+        "area": "Historical realism audit, after the playable medieval content",
+        "reuse": "Existing regional simulation and its normal saved worlds; no global local-tribe ledger",
+        "observable_result": "Several untouched seeded worlds have recorded era durations, regional adoption, population/spread under glaciation, settled coverage and polity lifetimes/competition. Compare distributions with research; investigate long Mesolithic plateaus and persistent global dominance or excessive collapse without imposing a universal real-world calendar. This audit has not begun."
+      }
+    ]
+  },
   "owner_paths": "AGENTS.md, deleted WorldGen_OneShot_Prompt.md, ai-settings layout, start_codex.bat, deer scripts untouched/unstaged.",
   "blocked_cleanup": "Historical blocked targets and three obsolete weather review receipts remain; do not retry."
 }
