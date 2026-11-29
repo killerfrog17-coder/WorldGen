@@ -791,6 +791,16 @@ public sealed partial class LocalTerrainExplorer
         }
         foreach(var actor in livingPeople.Values)CaptureLivingPerson(actor);foreach(var group in livingGroups.Values)StoreLivingCamp(group);foreach(var trace in livingTraces.Values)StoreLivingCamp(trace);}
     void DisposeLivingHumans(){DisposeUrbanBuildings();DisposeUrbanClearings();DisposeCampClearing();npcInitialSupplyQueue.Clear();npcMaterialAdmission.Clear();npcCampGeometry.Clear();wildlifeHumanNeighbours.Clear();npcAwareness.Clear();livingGroups.Clear();livingPeople.Clear();livingTraces.Clear();livingOrdered=Array.Empty<LivingGroup>();}
+    // Snapshot once when opening the map. Drawing each marker then needs only
+    // a dictionary lookup, not a scan of visited camp memories every frame.
+    public Dictionary<long,V> KnownSettlementPositions()
+    {
+        var positions=new Dictionary<long,V>();
+        foreach(var camp in LivingState.Camps.Where(c=>c.AbandonedCalendarDay<0&&c.Position.Length>.5).OrderBy(c=>c.LastSolarDay))positions[camp.Group]=camp.Position;
+        foreach(var group in livingGroups.Values.Where(g=>g.Situation.PermanentBase))
+            if(group.CityRecommendedAnchor.HasValue||group.Grounded)positions[group.Situation.Band.Id]=group.CityRecommendedAnchor??group.Anchor;
+        return positions;
+    }
     PlayCommandResult ExecuteLivingCamps(string[] words)
     {
         var groups=livingGroups.Values.OrderBy(g=>g.Situation.DistanceToPlayerM).ToArray();
@@ -806,7 +816,7 @@ public sealed partial class LocalTerrainExplorer
         var group=groups[index-1];var band=group.Situation.Band;var f=sourceWorld.Prehistory.Foragers;
         if(visit)
         {
-            V destination=group.Grounded?group.Anchor:group.Situation.Position;var east=V.Cross(new V(0,0,1),destination).Unit;
+            V destination=group.CityRecommendedAnchor??(group.Grounded?group.Anchor:group.Situation.Position);var east=V.Cross(new V(0,0,1),destination).Unit;
             destination=(destination+east*(25/frame.RadiusM)).Unit;Teleport(destination);motion.Y=Ground(0,0)+TerrainMotion.EyeHeightM;
             motion.VerticalSpeed=0;UpdateCamera();livingQueryAt=0;return new PlayCommandResult(true,"Visiting "+band.Name+".");
         }

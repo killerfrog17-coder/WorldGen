@@ -129,7 +129,7 @@ public sealed partial class WorldGenRuntime
     void SelectMapSettlement(SettlementMarker mark)
     {
         selectedCell=mark.Cell;selectedSettlement=mark;detailsOpen=true;mapSettings=false;
-        terrainPickedPosition=mark.Site.Position;terrainPickedCell=mark.Cell;terrainPickedWorld=world;
+        terrainPickedPosition=SharedSettlementPosition(mark.Site);terrainPickedCell=mark.Cell;terrainPickedWorld=world;
     }
     SelectionCard CurrentSelectionCard(){if(!SameHumanDomain(cardState,world?.Prehistory)||cardCell!=selectedCell||cardOverlay!=historyOverlay||cardSettlement!=selectedSettlement){cardState=world?.Prehistory;cardCell=selectedCell;cardOverlay=historyOverlay;cardSettlement=selectedSettlement;selectionCard=Prehistory.Foraging(cardState)&&selectedSettlement?.Site!=null&&selectedSettlement.Cell==selectedCell?SettlementMarkers.RegionalCard(cardState,selectedSettlement):HistoryAtlas.Card(cardState,selectedCell,historyOverlay,humans);}return selectionCard;}
     void DrawSelectionCard(SelectionCard card)
@@ -205,7 +205,7 @@ public sealed partial class WorldGenRuntime
                 bool major=t.Capital||t.Prominent;
                 bool visible=VisibleProjection==Projection.Map?mapZoom<(major?2f:t.City?.5f:.18f):globeDistance<(major?6f:t.City?2.5f:1.7f);
                 if(!visible)continue;Vector2 p;
-                if(!(t.Site!=null?SocietyPosition(t.Site.Position,out p):SocietyPosition(t.Cell,out p)))continue;
+                if(!(t.Site!=null?SocietyPosition(SharedSettlementPosition(t.Site),out p):SocietyPosition(t.Cell,out p)))continue;
                 bool chosen=interactive&&t.Site!=null&&selectedSettlement?.Site?.Band==t.Site.Band;
                 long pixel=((long)(int)(p.x/12)<<32)|(uint)(int)(p.y/12);
                 if(!settlementPixels.Add(pixel)&&!chosen)continue;

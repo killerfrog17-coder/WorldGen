@@ -128,6 +128,7 @@ public sealed partial class LocalTerrainExplorer
         landMaterial.SetTexture("_GroundAlbedo",groundArt?artSet.Albedo:generatedGround[0]);
         landMaterial.SetTexture("_GroundNormals",groundArt?artSet.Normals:generatedGround[1]);
         landMaterial.SetTexture("_GroundMasks",groundArt?artSet.Masks:generatedGround[2]);
+        if(portableItemMaterial!=null)portableItemMaterial.SetTexture("_UrbanSoil",landMaterial.GetTexture("_GroundAlbedo"));
         landMaterial.SetFloat("_TextureMetres",artSet==null?2:Math.Max(.05f,artSet.TextureRepeatMetres));
         landMaterial.SetFloat("_RockLayers",groundArt&&artSet.Albedo.depth<14?0:1);
         bool cliffArt=artSet!=null&&artSet.CliffAlbedo!=null&&artSet.CliffNormals!=null&&artSet.CliffAlbedo.depth==2&&artSet.CliffNormals.depth==2;

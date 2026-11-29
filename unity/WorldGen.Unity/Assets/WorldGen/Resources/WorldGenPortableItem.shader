@@ -10,6 +10,7 @@ Shader "WorldGen/PortableItem"
         _ClothingAlbedo("Shared cloth leather and mail atlas",2D)="white"{}
         _ClothingNormal("Shared clothing normal atlas",2D)="bump"{}
         _BuildingAlbedo("Shared plaster stone and timber atlas",2D)="white"{}
+        _UrbanSoil("Existing terrain soil array",2DArray)=""{}
         _HasFur("Use original coat",Float)=0 _Coat("Coat",Float)=0
         _FurRect("Torso UV rectangle",Vector)=(0,0,1,1)
         _MarkColour("Ochre marking",Color)=(.65,.24,.1,1) _MarkCoverage("Applied pigment",Float)=0
@@ -33,11 +34,22 @@ Shader "WorldGen/PortableItem"
         TEXTURE2D(_ClothingAlbedo);SAMPLER(sampler_ClothingAlbedo);
         TEXTURE2D(_ClothingNormal);SAMPLER(sampler_ClothingNormal);
         TEXTURE2D(_BuildingAlbedo);SAMPLER(sampler_BuildingAlbedo);
+        TEXTURE2D_ARRAY(_UrbanSoil);SAMPLER(sampler_UrbanSoil);
         float _SkyExposure,_HuntingClue,_WorldGenHuntingVision;float _HasFur,_Coat,_Preview,_Wearer,_FogDistance,_MarkCoverage;float4 _FurRect,_MarkColour;float _WorldGenFirstPersonHumanId;
         struct A{float4 position:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;float2 surface:TEXCOORD1;half4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID};
         struct O{float4 position:SV_POSITION;float3 world:TEXCOORD0;float3 normal:TEXCOORD1;float2 uv:TEXCOORD2;half4 color:COLOR;nointerpolation float surface:TEXCOORD3;};
         O vert(A a){UNITY_SETUP_INSTANCE_ID(a);O o;o.position=TransformObjectToHClip(a.position.xyz);o.world=TransformObjectToWorld(a.position.xyz);o.normal=TransformObjectToWorldNormal(a.normal);o.uv=a.uv;o.color=a.color;o.surface=a.surface.x;return o;}
         void ClipWearer(){clip(_Preview<.5&&_Wearer>.5&&_WorldGenFirstPersonHumanId>.5&&abs(_Wearer-_WorldGenFirstPersonHumanId)<.25?-1:1);}
+        void ClipUrbanEdge(O i)
+        {
+            [branch] if(i.surface>23.5&&i.surface<24.5)
+            {
+                float edge=saturate(min(i.uv.x,i.color.a-i.uv.x)/.15);
+                float2 pixel=floor(i.uv*64);
+                float threshold=frac(sin(dot(pixel,float2(12.9898,78.233)))*43758.5453);
+                clip(edge-threshold-.001);
+            }
+        }
         ENDHLSL
         Pass
         {
@@ -51,12 +63,19 @@ Shader "WorldGen/PortableItem"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             half4 frag(O i,FRONT_FACE_TYPE face:FRONT_FACE_SEMANTIC):SV_Target
             {
-                ClipWearer();half3 color=i.color.rgb;bool copper=i.surface>9.5&&i.surface<10.5;
+                ClipWearer();ClipUrbanEdge(i);half3 color=i.color.rgb;bool copper=i.surface>9.5&&i.surface<10.5;
                 float slot=clamp(round(i.surface),0,7);float2 tile=float2(fmod(slot,4),1-floor(slot/4));
                 float2 grain=1-abs(frac(i.uv*2)*2-1);float2 texuv=(tile+lerp(.012,.988,grain))*float2(.25,.5);
                 half3 surface=i.surface>7.5?half3(1,1,1):SAMPLE_TEXTURE2D(_ItemSurfaces,sampler_ItemSurfaces,texuv).rgb;
                 color=i.surface>7.5?i.color.rgb:surface*(.7+.6*i.color.rgb);
                 [branch] if(i.surface>8.5&&i.surface<9.5)color=SAMPLE_TEXTURE2D(_CampThatch,sampler_CampThatch,i.uv*.7).rgb*(.8+.3*i.color.rgb);
+                [branch] if(i.surface>23.5&&i.surface<24.5)
+                {
+                    // Reuse the generated terrain soil, at its existing two
+                    // metre scale. A narrow stable stipple softens lane edges
+                    // without transparent overdraw or a second ground asset.
+                    color=SAMPLE_TEXTURE2D_ARRAY(_UrbanSoil,sampler_UrbanSoil,i.uv*.5,0).rgb*i.color.rgb;
+                }
                 if(_HasFur>.5&&i.color.a>.5)color=SAMPLE_TEXTURE2D_ARRAY(_SourceCoats,sampler_SourceCoats,lerp(_FurRect.xy,_FurRect.zw,saturate(i.uv)),_Coat).rgb;
                 if(_MarkCoverage>.5)color=lerp(color,_MarkColour.rgb,.8*step(.34,frac(i.uv.y*3)));
                 half3 n=normalize(i.normal)*IS_FRONT_VFACE(face,1,-1);
@@ -115,7 +134,7 @@ Shader "WorldGen/PortableItem"
             #pragma vertex vert
             #pragma fragment fragDepth
             #pragma multi_compile_instancing
-            half4 fragDepth(O i):SV_Target{ClipWearer();return 0;}
+            half4 fragDepth(O i):SV_Target{ClipWearer();ClipUrbanEdge(i);return 0;}
             ENDHLSL
         }
     }

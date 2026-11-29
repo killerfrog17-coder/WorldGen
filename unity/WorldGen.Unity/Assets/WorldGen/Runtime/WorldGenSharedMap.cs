@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -12,6 +13,8 @@ public sealed partial class WorldGenRuntime
     public bool SharedWorldMapActive=>terrainExplorer!=null&&terrainExplorer.MapVisible;
     bool sharedBaseMenu,sharedHistoryMenu,sharedMapHasSelection;
     Vector2 sharedMapMenuScroll;V sharedMapSelection;World sharedMapOpenedWorld;
+    Dictionary<long,V> sharedSettlementPositions=new Dictionary<long,V>();
+    V SharedSettlementPosition(Prehistory.SettlementSite site)=>SharedWorldMapActive&&sharedSettlementPositions.TryGetValue(site.Band,out var position)?position:site.Position;
     Rect SharedMapMenuRect=>new Rect(Screen.width-300,52,292,Mathf.Min(440,Screen.height-108));
     static void AssignSharedMapLayer(GameObject root)
     {
@@ -31,6 +34,7 @@ public sealed partial class WorldGenRuntime
         cameraView.enabled=open;
         if(globe!=null)globe.SetActive(open);
         if(!open)return;
+        sharedSettlementPositions=terrainExplorer.KnownSettlementPositions();
         SetProjection(Projection.Map);humanPlaying=false;
         if(sharedMapOpenedWorld!=world)
         {

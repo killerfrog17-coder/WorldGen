@@ -69,13 +69,14 @@ public sealed partial class LocalTerrainExplorer
         var producer=new TerrainMeshProcess(workerPath,world,scale,Path.GetFullPath(path));
         var setup=Task.Run(()=>LocalTerrainDerivationCache.Create(world,horizontalScale:scale,deferRiverFitting:true,resolveRiverComponent:component=>producer.RiverComponent(component,default)));
         bool performance=Environment.GetCommandLineArgs().Contains("--worldgen-npc-perf");
-        TerrainVideoOptions.Current.ViewDistanceM=performance?6000:1800;TerrainVideoOptions.Revision++;
+        int reviewViewDistance=performance?6000:context=="medieval"?2400:1800;
+        TerrainVideoOptions.Current.ViewDistanceM=reviewViewDistance;TerrainVideoOptions.Revision++;
         if(performance){TerrainVideoOptions.ApplyAllPlantQuality(2);TerrainVideoOptions.Current.Quality=2;TerrainVideoOptions.SurfaceQuality=2;TerrainVideoOptions.SurfaceTextures=true;}
         // Match ExploreTerrain: the world-map/menu camera does not render
         // underneath the physical exploration scene in ordinary play.
         var backdropCamera=Camera.main;
         if(backdropCamera!=null){File.WriteAllText(Path.Combine(output,"world-camera-control.txt"),"Disabled bootstrap camera before exploration, matching production ExploreTerrain: "+backdropCamera.name+"; previous enabled="+backdropCamera.enabled+"; mask="+backdropCamera.cullingMask);backdropCamera.enabled=false;}
-        var owner=new GameObject("Living human actual-terrain fixture").AddComponent<LocalTerrainExplorer>();owner.viewDistance=performance?6000:context=="medieval"?2400:1800;
+        var owner=new GameObject("Living human actual-terrain fixture").AddComponent<LocalTerrainExplorer>();owner.viewDistance=reviewViewDistance;
         owner.Initialize(setup,chosen.Position,()=>{},world,play,worker:producer);
         owner.npcModel??=new NpcModelClient();owner.npcModel.Config.Enabled=false;
         double deadline=Time.realtimeSinceStartupAsDouble+180;
