@@ -1,0 +1,52 @@
+﻿{
+    "status":  "Delivered: slot-b fullc80eb340 +ScriptsOnlyb31af7e9 selected; normal root shortcut target, working directory, icon and empty arguments verified. Slot-a retains the previous slope-reconstruction build. Own game/build jobs finished.",
+    "source":  "b31af7e90cc2e41267e786bad1c88529b91529df",
+    "scope":  "Remove ordinary-ground material/lighting changes at terrain LOD boundaries, reduce grassland density noise, and show the rooted mat between shoots without adding plant geometry.",
+    "causes":  [
+                   "The material function switched between exact and32m interpolation at a16m geometry-spacing threshold.",
+                   "Corner biome/water classifications switched entire32m material squares between exact and interpolated functions.",
+                   "Soil, cover and lighting used geometry-spacing-dependent slopes.",
+                   "Visible grass cover reused shoot coverage, exposing too much substrate between plants."
+               ],
+    "changes":  [
+                    "One land-material interpolation rule across near/intermediate LODs, with a continuous physical-distance blend into exact river alluvium.",
+                    "Filtered source-surface analytic derivatives reuse existing cached cubic controls, including local hills beyond the foundation. A fixed physical source band filters terminal micro-creases. No new normal texture, neighbouring height stencil, or per-frame smoothing pass.",
+                    "Grassland density noise keeps its mean with a smaller local amplitude.",
+                    "Surface alpha represents the mature rooted sward, including meadow herbs and sedges, separately from physical shoot weights. Existing texture channels carry this additional mat colour; mesh and texture-fetch budgets do not grow.",
+                    "The virtual mat also obeys the existing physical rooted-grass exclusions, including desert/underwater/ice exclusions."
+                ],
+    "verification":  {
+                         "fixture":  "Existing 200k-cell regional58 planet, scale0.1, same actual coastal Grassland at cell44506 offset(300,300)",
+                         "baseline":  "Previous selected slot-a source eb848a2f; its actual packaged assemblies run by the same regression harness",
+                         "baselineResult":  "Expected reproduction failure: identical hillside positions change normals by up to0.3083508611 and colour/cover channels by0.3872266114 as geometry LOD changes. Shared heights are identical.",
+                         "candidateResult":  "PASS225 ordinary hillside points at6.4/12.8/25.6m geometry: normal, colour, physical flora and shared-height gaps all exactly0. Actual normal-up varies0.55190..0.99992; local hills remain lit as slopes.201 locations carry additional visual mat coverage independently of physical shoot data.",
+                         "groundFlora":  "Existing focused ground-flora checks passed after density-noise change; no unchanged whole-game suite run.",
+                         "vertices":  [
+                                          4225,
+                                          1089,
+                                          289
+                                      ],
+                         "native":  "Original .world input, same actual cell44506 offset300,300, camera, quality2, effort1, range6km, controlled clear/noon. Exit0. Ordinary loading fog revealed512.1m. Both original captures inspected and source world/history hash62b27cd9600205c80f73fd3b16b88894ff627a205dcb415ff0dfaf2c1dbea939 unchanged.",
+                         "rejectedReview":  "A same-data .runtime fixture produced a black sky and different lighting. That capture is excluded from the comparison, and no sky fix or runtime-snapshot validation claim is made. Repeated final review from the original saved .world has correct sky/light.",
+                         "cpuCost":  {
+                                         "baselineBuildMs":  [
+                                                                 191.0809,
+                                                                 22.0902,
+                                                                 8.3017
+                                                             ],
+                                         "candidateBuildMs":  [
+                                                                  190.5048,
+                                                                  21.459,
+                                                                  9.2993
+                                                              ],
+                                         "note":  "Shared-PC focused CPU diagnostic; not an isolated FPS comparison"
+                                     }
+                     },
+    "limits":  [
+                   "No isolated gameplay FPS claim. Source-normal preparation adds CPU arithmetic while tiles build, with no extra neighbouring terrain-height probes, mesh vertices, normal-map memory or draw calls.",
+                   "Large distant coverage meshes and actual sharp landforms retain their existing approximations; the exact LOD invariance check covers ordinary hillside source surfaces.",
+                   "Prior recorded river-flow and mixed-LOD geometry gaps are not declared fixed by this material/lighting pass."
+               ],
+    "workflow":  "Previously policy-blocked cleanup and checkpoint edits remain untouched. Unrelated owner files, apps, saves and preferences preserved.",
+    "visualAssessment":  "Matched near/overhead native grassland views inspected: ground is more continuous with reduced small substrate patches and consistent ordinary-surface lighting. Genuine exposed-rock bands remain. Far terrain readiness differs slightly, so those images are not proof of universal distant LOD quality."
+}

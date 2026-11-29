@@ -1,0 +1,20 @@
+{
+  "admitted": 225,
+  "matSites": 201,
+  "normalGap": 0,
+  "colorGap": 0,
+  "coverGap": 0,
+  "heightGap": 0,
+  "minUp": 0.5518984794616699,
+  "maxUp": 0.9999182224273682,
+  "vertices": [
+    4225,
+    1089,
+    289
+  ],
+  "buildMs": [
+    190.5048,
+    21.459,
+    9.2993
+  ]
+}
