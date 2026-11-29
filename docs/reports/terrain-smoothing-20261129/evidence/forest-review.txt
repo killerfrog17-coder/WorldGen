@@ -1,0 +1,4 @@
+mountain near 1.100s; 4 / 196 tiles · last 659.3 ms · max 659.3 ms/tile
+Nominated actual slope 21457,-480,-360; ordinary fog reveal 568.2m
+1730 frames; median 16.67ms; p99 23.03ms; worst 223.48ms; over100ms 3; collections 6; largest mesh apply/bind 8.50ms; largest controller query 0.00ms; incremental True / Enabled
+PASS source 62b27cd9600205c80f73fd3b16b88894ff627a205dcb415ff0dfaf2c1dbea939

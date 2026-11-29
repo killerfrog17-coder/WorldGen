@@ -1,0 +1,73 @@
+﻿{
+    "status":  "Delivered: slot-a full eb848a2f selected; normal shortcut target/working directory/icon/empty args verified. Own game/build jobs finished. Slot-b retains the previous map-comparison build.",
+    "source":  "eb848a2fa6cb59a2bbd2921941735ab50a114cda",
+    "candidate":  "slot-a, full Mono non-development build",
+    "problem":  "The amplified source height field retains broad flat triangular wedges. Rounding only the terminal triangle with a +/-1.5m correction cannot remove inherited broad creases.",
+    "change":  "Replace the shared hundreds-of-metres triangular foundation with bounded cubic reconstruction using cached broad derivatives, retaining the complete finer relief residual. Apply this before analytical landforms and riverbank fitting so render, movement and fitting use the same actual surface. Existing standing-water bed/shore protection and finer surface detail remain.",
+    "versions":  {
+                     "localTerrain":  "local-terrain-smooth-foundation-123",
+                     "amplification":  "hyper-amplification-smooth-foundation-106"
+                 },
+    "rendering":  "No increase to terrain LOD segment counts, no new draw calls, no shader/postprocess, no added per-frame smoothing pass.",
+    "comparison":  {
+                       "fixture":  "artifacts/settlement-map-20261128/world/regional58.world; 200k cells, horizontal scale 0.1",
+                       "baseline":  "slot-b full 7d04e9ba, actual packaged Core/Presentation/Serialization DLLs run by the same existing CLI check",
+                       "verticesBefore":  [
+                                              18791,
+                                              18143,
+                                              17691,
+                                              19518,
+                                              16889,
+                                              16641
+                                          ],
+                       "verticesAfter":  [
+                                             18791,
+                                             18143,
+                                             17691,
+                                             19518,
+                                             16889,
+                                             16641
+                                         ],
+                       "meshBuildMillisecondsBefore":  [
+                                                           430.6,
+                                                           514.3,
+                                                           226.5,
+                                                           244.6,
+                                                           268.9,
+                                                           92.1
+                                                       ],
+                       "meshBuildMillisecondsAfter":  [
+                                                          460.3,
+                                                          533.2,
+                                                          220.9,
+                                                          228.1,
+                                                          196.4,
+                                                          101.9
+                                                      ],
+                       "timingCaveat":  "Shared-PC CPU diagnostic, not an isolated timing comparison or gameplay FPS measurement. Same requested mesh resolution and exact counts in these six actual cases are the meaningful render-budget comparison."
+                   },
+    "verification":  {
+                         "build":  "Full guarded Unity build succeeded, source eb848a2f",
+                         "hyperReview":  "Both baseline and candidate pass the preceding six-case sampled patch equality, terminal-edge continuity, mixed-detail edge and lake controls before failing the existing actual-river flow assertion at source 15603/4. Candidate water 0.7829164822488837 after 0; baseline 1.4399731355744994 after 0. Neither whole run is recorded as passing.",
+                         "surfaceSeams":  "Both baseline and candidate fail the existing scale0.1/turn0 mixed-LOD geometry assertion at cell180900: candidate gap0.19317626953125m, baseline0.21917724609375m. Not waived or called passing.",
+                         "forestSlopeNative":  "Exit0; actual cell21457 offset(-480,-360), ordinary fog revealed568.2m, source hash unchanged. Images inspected; forested rock wall is unsuitable as the primary demonstration of ordinary open hills.",
+                         "openHillNative":  "Exit0; actual Grassland hillside at cell44506 offset(300,300); ordinary loading fog revealed509.5m; both near and overhead original native images inspected. Source world/history hash unchanged. No competing own game or build during capture. Capped60 functional check, animals disabled; no isolated FPS claim."
+                     },
+    "limits":  [
+                   "No isolated gameplay FPS guarantee. Native checks are capped60, hidden and have animals disabled; AI is disabled only within the review process.",
+                   "The existing mixed-LOD gap and sampled river-flow failures remain real outstanding issues; no global terrain-perfect claim.",
+                   "Model caches are invalidated by terrain versions; saved coarse worlds/history are not rewritten. Prior-version local placements have no compatibility guarantee."
+               ],
+    "reference":  "https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-2-terrain-rendering-using-gpu-based-geometry",
+    "workflow":  "Previously policy-blocked cleanup and checkpoint edits remain untouched. Owner apps, saves, AI preferences and unrelated source changes preserved.",
+    "visualAssessment":  "Open hillside reads as rounded terrain at unchanged geometry quality. Forested rock outcrop and ordinary coastal grassland inspected. Fine distant facets, loading transitions and pre-existing mixed-LOD gaps are not universally resolved by this pass.",
+    "nativeTiming":  {
+                         "over100Ms":  1,
+                         "worstMs":  186.24,
+                         "notes":  "Capped60 includes terrain loading, fog reveal and capture setup. Not a steady-state or isolated gameplay FPS comparison.",
+                         "medianMs":  16.69,
+                         "collections":  8,
+                         "p99Ms":  18.93,
+                         "frames":  1842
+                     }
+}
