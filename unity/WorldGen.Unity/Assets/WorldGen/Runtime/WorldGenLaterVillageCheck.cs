@@ -86,7 +86,13 @@ public sealed partial class LocalTerrainExplorer
             // door/collider; pause only the unrelated schedules for this probe.
             paused=true;livingBenchmarkFreeze=true;plan.GateOpen=false;plan.Revision++;InvalidateCampVisual(home);campUpdateAt=0;UpdateCamp();Physics.SyncTransforms();
             var doorCenter=LaterDwellings.DoorHinge(plan)+LaterDwellings.DoorSpan(plan)*.5+new V(0,.95,0);var doorFocus=HouseAt(home,doorCenter);
-            landscapeReviewCamera=HouseAt(home,door+outward*1.7+new V(0,1.6,0));landscapeReviewRotation=Quaternion.LookRotation(doorFocus-landscapeReviewCamera.Value,Vector3.up);UpdateCamera();
+            landscapeReviewCamera=HouseAt(home,door+outward*1.7+new V(0,1.6,0));landscapeReviewRotation=Quaternion.LookRotation(doorFocus-landscapeReviewCamera.Value,Vector3.up);
+            // A detached photo camera does not extend the player's reach.
+            // Exercise E with the actual observer standing at this doorway.
+            double doorX=landscapeReviewCamera.Value.x+originX,doorZ=landscapeReviewCamera.Value.z+originZ;
+            motion.Place(doorX,doorZ,CampFloor(doorX,doorZ));UpdateCamera();
+            var doorRay=new Ray(view.transform.localPosition,view.transform.forward);bool doorHit=BlueprintRay(home,doorRay,out float hitDistance);
+            File.WriteAllText(Path.Combine(output,"door-contact.txt"),"installed="+LaterDoorInstalled(plan)+" observerDistance="+HumanDistance(home.Position,Position)+" camera="+view.transform.localPosition+" focus="+doorFocus+" colliderHit="+doorHit+" distance="+hitDistance+" reach="+InventoryReach(doorFocus));
             Check(LaterDoorTarget(float.MaxValue,out var aimedDoor)&&aimedDoor.Id==home.Id,"Player aim identifies the actual fitted plank door and its collider");
             Check(TryLaterDoorInteract(float.MaxValue)&&plan.GateOpen,"The normal player interaction opens the same finite supplied door");
             campUpdateAt=0;UpdateCamp();Physics.SyncTransforms();var toward=HouseAt(home,door-outward*1.5+new V(0,1,0));var from=HouseAt(home,door+outward*1.5+new V(0,1,0));

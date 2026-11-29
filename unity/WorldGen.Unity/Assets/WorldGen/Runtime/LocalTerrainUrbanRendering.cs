@@ -16,7 +16,7 @@ public sealed partial class LocalTerrainExplorer
         public ForagerBandSample People;public HumanCampSite Site;public V Anchor;public double Distance;
         // Owned only by this bounded query; prepared once before its first
         // packet, then shared unchanged by all 128-piece continuations.
-        public V SurveyCentre;public LocalTerrain.LocalTerrainPatch Patch;public ScatterInstance[] Solids;
+        public V SurveyCentre;public LocalTerrain.LocalTerrainPatch Patch;public UrbanTreeSurvey Trees;
     }
     sealed class UrbanCandidate
     {public UrbanSource Source;public int Slot;public V Offset;public double Distance;public CampBlueprint Plan;}
@@ -210,7 +210,7 @@ public sealed partial class LocalTerrainExplorer
             // margin fits the existing 1200m settlement survey contract. Never
             // clamp away an outlying selected house or road's tree candidates.
             if(reach>1200)throw new InvalidOperationException("Selected city geometry exceeds the bounded natural survey: "+reach.ToString("0.0")+"m.");
-            var centre=UrbanPoint(source.Anchor,source.SurveyCentre,radius);source.Patch=model.Patch(centre,reach/scale);source.Solids=natural.SettlementSolids(centre,reach,token);
+            var centre=UrbanPoint(source.Anchor,source.SurveyCentre,radius);source.Patch=model.Patch(centre,reach/scale);source.Trees=new UrbanTreeSurvey(natural.SettlementSolids(centre,reach,token),centre,radius);
         }
         return BuildUrbanLots(state,selected,roadSelection,0,model,radius,token);
     }
@@ -237,7 +237,7 @@ public sealed partial class LocalTerrainExplorer
             if(!packet.Models.ContainsKey(key))packet.Models.Add(key,plan);
             packet.Lots.Add(new UrbanLot{Band=source.People.Id,Slot=c.Slot,Model=key,Position=position,Elevation=middle.ElevationM,FloorDelta=floor,Width=plan.WidthM,Depth=plan.DepthM,Heading=heading,Footprint=plan.Footprint,
                 Id="npc-"+source.People.Id.ToString("x")+"-"+source.Site.Id.ToString("x")+"-house-slot-"+c.Slot});
-            foreach(ulong id in UrbanClearingTrees(source.Solids,position,heading,radius,plan.Footprint))packet.Clearings.Add(id);
+            foreach(ulong id in UrbanClearingTrees(source.Trees.Around(position,heading,plan.Footprint),position,heading,radius,plan.Footprint))packet.Clearings.Add(id);
             if(work.ElapsedMilliseconds>=4){Thread.Sleep(2);work.Restart();}
         }
         for(int i=start;i<Math.Min(packet.Next,roads.Length);i++)
@@ -252,7 +252,8 @@ public sealed partial class LocalTerrainExplorer
             double alongGrade=road.Kind==CityStreetKind.PedestrianPath?CityStreetLayout.PedestrianGrade:.3,crossGrade=road.Kind==CityStreetKind.PedestrianPath?CityStreetLayout.PedestrianGrade:.25;
             if(!valid||heights.Max()-heights.Min()>length*alongGrade+road.Width*crossGrade)continue;
             packet.Roads.Add(new UrbanRoadPiece{Band=road.Source.People.Id,Id=road.Id,Points=positions,Elevations=heights,DrawPoints=new Vector3[4]});
-            foreach(ulong id in UrbanClearingTrees(road.Source.Solids,UrbanPoint(road.Source.Anchor,(road.A+road.B)*.5,radius),Math.Atan2(delta.X,delta.Z)*180/Math.PI,radius,BuildingFootprint.Rectangle(road.Width,length)))packet.Clearings.Add(id);
+            var clearingAt=UrbanPoint(road.Source.Anchor,(road.A+road.B)*.5,radius);double clearingHeading=Math.Atan2(delta.X,delta.Z)*180/Math.PI;var clearingFootprint=BuildingFootprint.Rectangle(road.Width,length);
+            foreach(ulong id in UrbanClearingTrees(road.Source.Trees.Around(clearingAt,clearingHeading,clearingFootprint),clearingAt,clearingHeading,radius,clearingFootprint))packet.Clearings.Add(id);
             if(work.ElapsedMilliseconds>=4){Thread.Sleep(2);work.Restart();}
         }
         packet.ClearingIds=packet.Clearings.ToArray();
