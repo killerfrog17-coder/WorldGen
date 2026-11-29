@@ -15,7 +15,7 @@
     "workshop": "v8 EXIT0,46 assertions. Actual finite bronze and iron axes via contextual controls; normal world-library cold-read equals decoded camp/inventory and direct element ledger checks. Curated evidence/metalworking.",
     "city": "town-v13 EXIT0: actual6381-person community,48 detailed homes/96 actors plus instanced neighbourhoods; canonical footings, native street/skyline/interior/window, normal doorway/collision, owned moving NPC and full-session/world-library cold-read all pass. No global per-person history.",
     "focused_core": "Urban44 including12km chart inverse regression; prior housing41/crafting24/development37/politics17/food26/forager53/NPC belongings22 unchanged.",
-    "performance": "Focused same-town before/after NPC construction correction: normal14.97?13.23ms avg, p99frame50.31?23.88ms, max61.30?31.99ms; p99NPC42.59?6.67ms. Actual96actors,~594k roots,1080p,6km,focus0badframes,one presented camera. Shared-PC isolation notconfirmed; fauna/LLMoff.100FPS floor NOT met. Rendering-only~105FPS. Shadow trial~1% gain rejected and reverted; final runtime paths match accepted b727 source.",
+    "performance": "Focused same-town before/after NPC construction correction: normal mean 14.97 to 13.23 ms, whole-frame p99 50.31 to 23.88 ms, maximum 61.30 to 31.99 ms; NPC p99 42.59 to 6.67 ms. Actual 96 actors, about 594k roots, 1080p, 6km, zero unfocused frames, one presented camera. Shared-PC isolation not confirmed; fauna/LLM off. 100 FPS floor NOT met. Rendering-only about 105 FPS. Shadow trial about 1% gain rejected and reverted; final runtime paths match accepted b727 source.",
     "entry": "Current89-tech regional fixture:132 identity/equipment/selection/save assertions pass across12seed cases. Fresh direct city-resident entry would spawn at oldmetadata point; explicitly restricted prototype entry to bands/villages<=600 with matching menu/error. Cities/populations unchanged; Creative visits supported."
   },
   "next": [
@@ -34,6 +34,40 @@
     "Prototype direct resident entry excludes major cities; no hidden teleport or23s entry block.",
     "Unvisited town candidate can depend on requiredcapacity; visited centres/addresses persist. Larger-city growth and complete continuous redevelopment remain."
   ],
+  "next_city_entry_design": {
+    "status": "Research and implementation proposal only. Not part of the selected runtime; latency and streaming behavior unproven.",
+    "diagnosis": [
+      "CityStreetLayout.PrepareRegional ranks up to 81 regional candidates, refines eight, then tries up to three complete terrain-connected layouts. Admission requires enough slots for the full population before returning any layout.",
+      "LocalTerrainUrbanRendering.PrepareNativeCityStreets invokes that survey with people.HouseholdSlotCount. The accepted 6381-person case used 99757 canonical probes and about 23 seconds of Mono worker time; its chosen centre was about 12.15km from the original metadata position.",
+      "PlayerWorldEntry.RandomResident has no city-layout preparation callback. Without a prepared layout, a fresh city activity uses the old metadata location. Current prototype explicitly excludes communities above 600 rather than waiting, spawning incorrectly or teleporting later."
+    ],
+    "proposed_order": [
+      "Choose and retain a sparse major-city anchor at founding using broad settlement suitability. Keep small villages and households deterministic and query-generated. Do not add a global per-building or per-person history ledger.",
+      "Reuse the current terrain sampler, parcel footprints, shared house models and saved modifications. Separate the city's stable arterial/block addresses from detailed footing, clearing and render preparation. Streets must remain connected across neighbourhood boundaries.",
+      "Prepare the entry neighbourhood and its actual household first. Generate distant shells and subsequent neighbourhoods from the same addresses; camera position, worker completion order and population growth must not reseed existing streets or buildings.",
+      "Validate detailed terrain and solids only for the relevant neighbourhood. Growth can extend established streets into additional supported terrain; it must not move an existing city to satisfy a new whole-population slot count.",
+      "Represent policy changes, major construction and disasters as sparse dated events. Derive each building's construction, use and decay on demand from its address and event intervals, preserving actual player changes."
+    ],
+    "first_slice_acceptance": [
+      "One natural history-generated town: fresh resident entry is on the correct household street without whole-town canonical surveying, delayed teleport or hard entry wait. Measure against the owner's sub-second playable-entry target; do not claim it before measurement.",
+      "Near and far versions of one neighbourhood agree on source IDs, footprints, headings, doors and road junctions. Standing still does not produce a different street plan as background work finishes.",
+      "Re-entering, saving/loading, approaching from another direction and querying a later date preserve established addresses and centres. One actual growth case extends rather than relocates the town.",
+      "Inspect one representative street and skyline early. Profile travel before adding richer architecture; retain the current honest 96-resident performance baseline."
+    ],
+    "cost_contract": "Constant-time keyed address/date queries are a goal for bounded local rules, not a claim that an entire city or its terrain can be produced in constant time. Total work necessarily depends on requested streets and visible geometry. Avoid committing to a new cache/framework before the first measured neighbourhood.",
+    "research": [
+      {
+        "title": "Parish and Mueller, Procedural Modeling of Cities (2001)",
+        "url": "https://people.eecs.berkeley.edu/~sequin/CS285/PAPERS/Parish_Muller01.pdf",
+        "relevance": "Primary research separates roads, parcels and buildings, using environmental inputs with global goals and local constraints. It does not establish sub-second entry or constant-time historical queries."
+      },
+      {
+        "title": "Kelly and McCabe, Citygen: An Interactive System for Procedural City Generation (2007)",
+        "url": "https://www.citygen.net/files/citygen_gdtw07.pdf",
+        "relevance": "Terrain-adaptive primary roads and secondary networks within enclosed regions provide a useful reference for staged city layout. Incremental historical streaming above is our proposed adaptation, not a result demonstrated by this paper."
+      }
+    ]
+  },
   "owner_paths": "AGENTS.md, deleted WorldGen_OneShot_Prompt.md, ai-settings layout, start_codex.bat, deer scripts untouched/unstaged.",
   "blocked_cleanup": "Historical blocked targets and three obsolete weather review receipts remain; do not retry."
 }
