@@ -1,7 +1,7 @@
 {
-  "phase": "Weather delivered; medieval candidate integration. Native clothing-v6 running on 400eea86. Regional city/saved-anchor and workshop save/photo fixes ready for next B build.",
+  "phase": "Weather, clothing and finite bronze/iron acceptance complete. Town native integration remains in progress; chart-invariant footing fix building in B.",
   "baseline": "A SELECTED/PROTECTED FULL4c3ad554+ScriptsOnly927dc3be; normal root shortcut unchanged.",
-  "candidate": "B FULL3090887b+ScriptsOnly400eea86; NOT selected.",
+  "candidate": "B FULLc205b51e; ScriptsOnly4f61cc60 building. A weather remains SELECTED/PROTECTED; no medieval shortcut handoff yet.",
   "acceptance": [
     "Actual history-generated >600-person town on canonical terrain, stable near/far houses, bounded actors, usable door/interior and saved state.",
     "Independent fitted garments and carried gear on two native bodies; inspect standing and walking.",
@@ -11,17 +11,16 @@
   "results": {
     "weather": "Complete; curated verification and photos in weather-seasons-20261129/evidence.",
     "armour": "Native armour-v2 EXIT0 PASS15; focused item-use PASS94. Actual worn player/NPC health, bleeding and wear.",
-    "clothes": "v5 functional EXIT0, hood/boots/pack improved; cloak chest clipping rejected. v6 simplifies to open-front back mantle; native review running.",
-    "workshop": "v7 actual bronze axe and hot-worked iron axe pass; final full cold-save textual comparison failed. Decoded-reference comparison and structured receipts pending build; no save pass claimed.",
-    "city": "CPU actual source region1044 admits2479 canonical-safe connected slots for1277 households; stable cold reconstruction, 99757 probes,5.72s first graph. Native publication pending.",
-    "focused_core": "Urban43, housing41, crafting24, development37, politics17, food26, forager53, NPC belongings22; no repeated broad suite."
+    "clothes": "v6 EXIT0,226 assertions; two native bodies inspected. Open-front rear mantle, layered tunic, trousers, boots, hood, pack and mail/helmet/shield accepted as prototype foundation; curated evidence/clothing.",
+    "workshop": "v8 EXIT0,46 assertions. Actual finite bronze and iron axes via contextual controls; normal world-library cold-read equals decoded camp/inventory and direct element ledger checks. Curated evidence/metalworking.",
+    "city": "v9 native street and skyline visible, actual footings and same-house readmission pass; door fixture aimed outside while physical observer remained at house centre, now fixed. v10 medium6000m exposed raw chart-Y vs radial footing mismatch; no residents and no FPS result. Exact inverse added to existing LocalTerrainFrame; regression and urban checks PASS44. Next native required.",
+    "focused_core": "Urban44 including12km chart inverse regression; prior housing41/crafting24/development37/politics17/food26/forager53/NPC belongings22 unchanged."
   },
   "next": [
-    "Inspect clothing-v6 two-body photos; freeze accepted garment changes.",
-    "Build B once for regional town placement/saved anchors and workshop cold-save/photo fixes.",
-    "Run town-v7 and working-v8; fix actual failures, inspect native art before acceptance.",
-    "Only after playable medieval slice, highest-value remaining medieval content and requested historical trend audit.",
-    "Curate truthful final evidence, generate/inspect/open one PDF, update root shortcut to tested delivery."
+    "Run native town-v11 including actual doorway, interior, real scheduled clothed walker, full-session/world-library save and qualified frame times.",
+    "Do not repeat unchanged clothes/metals/armour chains. Inspect actual town images before acceptance.",
+    "After usable medieval checkpoint, continue authorized priorities; broad historical trend audit remains not started.",
+    "Generate and inspect one concise final PDF; only select B/update root shortcut after actual acceptance."
   ],
   "limits": [
     "Not a complete medieval economy: many simulation techs lack physical machines, advanced urban occupations, upper storeys, fortifications and rich civic architecture remain.",

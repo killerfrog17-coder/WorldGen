@@ -116,6 +116,10 @@ public sealed partial class LocalTerrainExplorer
             paused=true;livingBenchmarkFreeze=true;while(livingWork!=null)yield return null;
             CaptureLivingHumans();StoreLivingCamp(group);var packet=PlayerRules.Copy();StorePlayer(packet);packet.Validate();var copy=packet.Copy();var json=WorldJson.Read<PlaySession>(WorldJson.Write(packet));
             string expectedCamp=WorldJson.Write(packet.Camp),expectedHumans=WorldJson.Write(packet.Humans),expectedItems=WorldJson.Write(packet.Inventory);copy.Validate();json.Validate();
+            File.WriteAllText(Path.Combine(output,"town-session-before.json"),WorldJson.Write(packet));
+            File.WriteAllText(Path.Combine(output,"town-session-copy.json"),WorldJson.Write(copy));
+            File.WriteAllText(Path.Combine(output,"town-session-decoded.json"),WorldJson.Write(json));
+            File.WriteAllText(Path.Combine(output,"town-save-comparison.txt"),"copyCamp="+(WorldJson.Write(copy.Camp)==expectedCamp)+" decodedCamp="+(WorldJson.Write(json.Camp)==expectedCamp)+" decodedHumans="+(WorldJson.Write(json.Humans)==expectedHumans)+" decodedInventory="+(WorldJson.Write(json.Inventory)==expectedItems));
             Check(WorldJson.Write(copy.Camp)==expectedCamp&&WorldJson.Write(json.Camp)==expectedCamp&&WorldJson.Write(json.Humans)==expectedHumans&&WorldJson.Write(json.Inventory)==expectedItems,"Current full-session Copy/Store/JSON retains exact objects, finite materials, local people and possession ownership");
             var save=Task.Run(()=>new WorldLibrary(Path.GetFullPath(Path.Combine(output,"save-library"))).SaveNew("Natural later town",sourceWorld,play:packet));while(!save.IsCompleted)yield return null;var entry=save.GetAwaiter().GetResult();
             var read=Task.Run(()=>WorldLibrary.ReadPlaySession(entry.SnapshotPath));while(!read.IsCompleted)yield return null;var cold=read.GetAwaiter().GetResult();cold.Validate();
