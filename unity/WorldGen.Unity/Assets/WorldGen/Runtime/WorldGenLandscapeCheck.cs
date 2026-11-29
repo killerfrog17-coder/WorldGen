@@ -94,7 +94,7 @@ public sealed partial class LocalTerrainExplorer
         var read=Task.Run(()=>WorldFile.ReadFile(path));while(!read.IsCompleted)yield return null;var world=read.GetAwaiter().GetResult();string history=world.Prehistory?.Hash;
         string workerPath=Path.GetFullPath(Path.Combine(Application.dataPath,"../TerrainWorker/WorldGen.Cli.exe"));
         var worker=new TerrainMeshProcess(workerPath,world,.1,arguments.Contains("--worldgen-terrain-regenerate")?null:Path.GetFullPath(path));
-        var timer=System.Diagnostics.Stopwatch.StartNew();var setup=Task.Run(()=>{worker.Prepare(default);return LocalTerrainDerivationCache.Create(world,horizontalScale:.1);});
+        var timer=System.Diagnostics.Stopwatch.StartNew();var setup=Task.Run(()=>LocalTerrainDerivationCache.Create(world,horizontalScale:.1,deferRiverFitting:true,resolveRiverComponent:component=>worker.RiverComponent(component,default)));
         while(!setup.IsCompleted)yield return null;var model=setup.GetAwaiter().GetResult();double preparation=timer.Elapsed.TotalMilliseconds;
         File.WriteAllText(Path.Combine(output,"worker-ready.txt"),worker.Diagnostics);
         var choose=Task.Run(()=>

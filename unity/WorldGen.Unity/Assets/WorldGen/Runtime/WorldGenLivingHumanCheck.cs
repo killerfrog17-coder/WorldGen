@@ -62,7 +62,7 @@ public sealed partial class LocalTerrainExplorer
         play.PrimeMeridianLongitude=Math.Atan2(chosen.Position.Y,chosen.Position.X)*180/Math.PI;
         string workerPath=Path.GetFullPath(Path.Combine(Application.dataPath,"../TerrainWorker/WorldGen.Cli.exe"));
         var producer=new TerrainMeshProcess(workerPath,world,scale,Path.GetFullPath(path));
-        var setup=Task.Run(()=>{producer.Prepare(default);return LocalTerrainDerivationCache.Create(world,horizontalScale:scale);});
+        var setup=Task.Run(()=>LocalTerrainDerivationCache.Create(world,horizontalScale:scale,deferRiverFitting:true,resolveRiverComponent:component=>producer.RiverComponent(component,default)));
         bool performance=Environment.GetCommandLineArgs().Contains("--worldgen-npc-perf");
         TerrainVideoOptions.Current.ViewDistanceM=performance?6000:1800;TerrainVideoOptions.Revision++;
         if(performance){TerrainVideoOptions.ApplyAllPlantQuality(2);TerrainVideoOptions.Current.Quality=2;TerrainVideoOptions.SurfaceQuality=2;TerrainVideoOptions.SurfaceTextures=true;}
