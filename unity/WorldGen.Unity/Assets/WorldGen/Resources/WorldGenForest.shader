@@ -2,6 +2,7 @@ Shader "WorldGen/ForestPackets"
 {
     Properties { [HideInInspector] _VegetationSceneEnabled("Shared camera scene",Float)=0
 
+        [HideInInspector] _TreeLeafHabit("Seasonal leaf habit",Float)=0 [HideInInspector] _TreeSeasonSeed("Inherited autumn pigment",Float)=0
         _TreeColourViews("Actual-tree stand colours",2DArray)=""{} _TreeNormalViews("Stand normals and depth",2DArray)=""{}
         [HideInInspector] _ForestMacro("Regional canopy patches",Float)=0
         [HideInInspector] _ForestPacketFeather("World-space patch overlap",Float)=.35
@@ -23,6 +24,7 @@ Shader "WorldGen/ForestPackets"
             #include "WorldGenLodFade.hlsl"
             #include "WorldGenFoliageShadows.hlsl"
             #include "WorldGenTreeViews.hlsl"
+            #include "WorldGenSeasonalFoliage.hlsl"
             struct Root {float3 position;float width;float height;float yaw;float slopeX;float slopeZ;float3 tint;uint field;int cellX;int cellY;uint face;float padding;};
             struct Ground {float4 a,b,c,d,e,f,g,h;};
             StructuredBuffer<Root> _Roots;StructuredBuffer<uint> _Visible;
@@ -200,6 +202,9 @@ Shader "WorldGen/ForestPackets"
                 #else
                 WorldGenTreeSurface(i.local,i.direction,_ImpostorBounds.w,i.viewLod,early,color,normal);
                 #endif
+                half foliage=WorldGenBakedLeafMask(color.rgb);
+                WorldGenSeasonalLeafClip(i.local,foliage);
+                color.rgb=WorldGenSeasonalTreeColour(color.rgb,foliage);
             }
             half4 frag(O i):SV_Target
             {
@@ -212,6 +217,7 @@ Shader "WorldGen/ForestPackets"
                 half3 albedo=color.rgb*SRGBToLinear(root.tint)*i.treeTint;
                 float3 normal=Rotate(objectNormal/float3(i.renderScale.x,i.renderScale.y,i.renderScale.x),i.yaw);
                 normal=normalize(normal);
+                albedo=WorldGenWeatheredFoliageColour(albedo,i.world,normal);
                 half canopy;Light sun=WorldGenFoliageLight(i.world,canopy);half diffuse=saturate((dot(normal,sun.direction)+.2)/1.2),transmission=.14*pow(saturate(dot(-normal,sun.direction)),2);
                 half3 colour=albedo*(VegetationAmbient(_AmbientTint).rgb*(1.4*WorldGenCanopyAmbient(canopy))+sun.color*(diffuse+transmission)*sun.shadowAttenuation)+SecondaryCelestialLight(normal,albedo);
                 return half4(ApplyPlanetAir(colour,i.world,_WorldSpaceCameraPos,VegetationFogLinear(SRGBToLinear(_FogColor.rgb)),VegetationFogDistance(_FogDistance)),1);

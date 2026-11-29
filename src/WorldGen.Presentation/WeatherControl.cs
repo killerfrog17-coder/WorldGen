@@ -6,7 +6,7 @@ namespace WorldGen.Presentation
     /// <summary>Session-only visual weather testing. Never edits climate, recorded water or history.</summary>
     public sealed class WeatherControl
     {
-        public static readonly string[] Modes={"auto","blizzard","clear","cloudy","downpour","fog","overcast","rain","snow","storm"};
+        public static readonly string[] Modes={"auto","blizzard","clear","cloudy","downpour","fog","overcast","rain","sandstorm","snow","storm"};
         public string Mode {get;private set;}="auto";
         public int Revision {get;private set;}
         public bool Set(string mode)
@@ -18,6 +18,7 @@ namespace WorldGen.Presentation
         public static WeatherFrame ApplyMode(string mode,WeatherFrame f,double groundM=0)
         {
             if(mode=="auto")return f;
+            if(mode=="sandstorm")return new WeatherFrame(Math.Max(12,f.TemperatureC),.12,0,0,.12,.05,groundM+1800,1000,f.CirrusBaseM,19,7,30,0,0,.9,26,.85);
             bool snow=mode=="snow"||mode=="blizzard",storm=mode=="storm"||mode=="blizzard";
             double water=mode=="rain"?4:mode=="storm"?25:mode=="downpour"?50:snow?storm?4:1.2:0;
             double cover=mode=="clear"||mode=="fog"?0:mode=="cloudy"?.6:1;

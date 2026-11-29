@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-29",
+  "scope": "Procedural stars, auroras and rainbows. Existing sun/moon orbits remain unchanged.",
+  "sources": [
+    {"url": "https://www.spaceweather.gov/phenomena/aurora", "basis": "Two auroral ovals follow magnetic poles. Activity expands them toward lower latitudes. Displays occupy the upper atmosphere and form folded curtains rather than ordinary clouds."},
+    {"url": "https://ncc.nesdis.noaa.gov/VIIRS/SWX/Aurora.php", "basis": "Oxygen produces dominant green and red emission; nitrogen contributes blue/purple. Typical emission heights are roughly 100–400 km."},
+    {"url": "https://cloudatlas.wmo.int/en/primary-rainbow.html", "basis": "Rainbow visibility requires illuminated droplets; a partial rain screen should give only part of an arc."},
+    {"url": "https://www.nesdis.noaa.gov/about/k-12-education/optical-phenomena/what-causes-rainbow", "basis": "The primary bow is observer-relative, opposite the sun, with red near 42 degrees and blue nearer 40 degrees; the secondary reverses its colours."},
+    {"url": "https://science.nasa.gov/universe/stars/types/", "basis": "Stellar populations include different temperatures and visible colours; red giants appear orange rather than saturated red."},
+    {"url": "https://www.nasa.gov/universe/galaxies/milky-way/", "basis": "Dust obscures the visible galaxy. Bright coloured infrared/long-exposure images are not a suitable naked-eye sky target."}
+  ],
+  "implementation": {
+    "stars": "Retain saved seed, existing positions and brightness distribution. White-balanced three-band Planck approximation varies star colour, with subdued saturation. Galaxy dust and faint emission reuse existing noise samples; no new atlas or texture allocation.",
+    "aurora": "A seeded modestly tilted dipole and continuous random-access activity field define two magnetic ovals. Night, latitude, activity and an equinox weighting gate visibility. Low quality draws one analytically intersected folded curtain; medium/high draw two. No volumetric raymarch or global simulation.",
+    "rainbow": "A soft 40–42 degree antisolar band is gated by rain, solar altitude and direct-sun access. High quality adds a faint reversed secondary bow. Weather integration can provide rain-ahead/direct-sun samples rather than local-rain approximation.",
+    "scale": "Auroral observer geography uses actual normalized planet position. Shader altitudes use the unscaled source radius, intentionally keeping Earth-like apparent atmospheric scale on compressed planets. This is a visual approximation, not a physical magnetosphere simulation.",
+    "cost": "Stars/galactic noise skip daytime pixels. Aurora uses at most two quadratic intersections, without texture reads or marching. Rainbow uses cosine-space bands without per-pixel acos. Additional sky detail follows existing Clouds quality; quality zero omits aurora. Existing cloud compositor occludes these sky effects."
+  },
+  "limits": [
+    "Three-band star colours are an artistic approximation rather than spectral colourimetry.",
+    "Magnetic storms are a deterministic visual field, not a simulated solar-wind model.",
+    "Rainbows need the weather compositor's rain-ahead integration for partially visible arcs; local rain is the fallback.",
+    "New sky materials receive valid initial sky colours immediately. The earlier runtime-loaded fixture's black sky is not claimed fully repaired without native review."
+  ]
+}

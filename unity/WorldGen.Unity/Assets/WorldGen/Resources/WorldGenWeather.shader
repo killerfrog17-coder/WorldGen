@@ -20,7 +20,7 @@ Shader "WorldGen/Weather"
         float4x4 _WeatherInvVP;
         float3 _WeatherCamera,_WeatherCenter,_WeatherEast,_WeatherNorth,_WeatherUp,_WeatherAnchor,_WeatherSun;
         float4 _WeatherLayers,_WeatherCover,_WeatherWind,_WeatherSunScreen,_WeatherEffects,_WeatherFieldRect,_WeatherShell,_WeatherWet,_WeatherFog;
-        int _WeatherUseField,_WeatherCloudsEnabled;
+        int _WeatherUseField,_WeatherCloudsEnabled,_WeatherCloudQuality;float _WeatherDust;
         float4 _PreviousWeatherRect;float _WeatherFieldBlend;
         float3 _WeatherSunColor,_WeatherAmbient;float _WeatherRadius;int _WeatherDebugDepth;
         float DepthDistance(float2 uv)
@@ -81,6 +81,7 @@ Shader "WorldGen/Weather"
         }
         float CloudDensity(float3 p,float height,float4 weather,float4 layers,bool fine)
         {
+            if(weather.x<=.001||height<layers.x-layers.y*.09||height>layers.x+layers.y*1.09)return 0;
             float3 q=NoisePosition(p);
             // Large connected masses, nested billows, then edge erosion. Detail
             // changes the surface, not the spacing/number of whole cloud bodies.
@@ -95,6 +96,12 @@ Shader "WorldGen/Weather"
             // A rain-bearing interior belongs to this same volume. It keeps a
             // storm connected without painting a uniform flat gray underside.
             body=max(body,wet*(.48+.24*macro.r));
+            float profile=smoothstep(0,.12,h)*(1-smoothstep(.58,1,h));
+            float coarse=body*profile;
+            // Erosion can only remove density. Empty coarse samples therefore
+            // never need the two high-frequency volume reads (including shadow
+            // and lighting probes). Keep the threshold below march admission.
+            if(coarse<=.004)return 0;
             float erosion=.105;
             if(fine)
             {
@@ -103,26 +110,27 @@ Shader "WorldGen/Weather"
                 float small=SAMPLE_TEXTURE3D_LOD(_WeatherNoise,sampler_WeatherNoise,q/288+float3(.3,.7,.1),mip).g;
                 erosion=(1-saturate(detail.g*.65+detail.r*.15+small*.20))*.24;
             }
-            float profile=smoothstep(0,.12,h)*(1-smoothstep(.58,1,h));
-            return max(0,body*profile-erosion*(1-wet*.4))*saturate(weather.x*3.2);
+            return max(0,coarse-erosion*(1-wet*.4))*saturate(weather.x*3.2);
         }
         float Density(float3 p,float height,out float4 weather,out float4 layers)
         {WeatherAt(p,weather,layers);return CloudDensity(p,height,weather,layers,true);}
         float3 CloudLight(float3 p,float height,float density,float4 weather,float4 layers,float3 ray)
         {
-            // Surface slope from the actual eroded3D density, not a painted screen
-            // texture. Lighting is reused along the ray (at most2/4 evaluations).
+            // Broad billow normals use the same volume without fine edge reads.
+            // Fine erosion changes silhouette; it need not triple its texture
+            // cost inside every lighting probe. Lighting is reused along the ray.
             float3 radial=normalize(p-_WeatherCenter);
-            float epsilon=_WeatherCover.z<=48?90:45;
+            float epsilon=_WeatherCloudQuality<=1?110:65;
+            float broad=CloudDensity(p,height,weather,layers,false);
             float3 gradient=float3(
-                CloudDensity(p+float3(epsilon,0,0),height+radial.x*epsilon,weather,layers,true)-density,
-                CloudDensity(p+float3(0,epsilon,0),height+radial.y*epsilon,weather,layers,true)-density,
-                CloudDensity(p+float3(0,0,epsilon),height+radial.z*epsilon,weather,layers,true)-density);
+                CloudDensity(p+float3(epsilon,0,0),height+radial.x*epsilon,weather,layers,false)-broad,
+                CloudDensity(p+float3(0,epsilon,0),height+radial.y*epsilon,weather,layers,false)-broad,
+                CloudDensity(p+float3(0,0,epsilon),height+radial.z*epsilon,weather,layers,false)-broad);
             float3 normal=-gradient*rsqrt(max(.000001,dot(gradient,gradient)));
             float sunUp=dot(_WeatherSun,radial);
             float nearD=CloudDensity(p+_WeatherSun*140,height+sunUp*140,weather,layers,false);
             float optical=nearD*660;
-            if(_WeatherCover.z>48)
+            if(_WeatherCloudQuality>=2)
                 optical=nearD*140+CloudDensity(p+_WeatherSun*520,height+sunUp*520,weather,layers,false)*520;
             optical*=.007;
             float direct=exp(-optical),multiple=exp(-optical*.24)*.28;
@@ -131,8 +139,11 @@ Shader "WorldGen/Weather"
             float dark=saturate(weather.x*weather.x*.15+(1-exp(-weather.z/3))*.55+weather.w*.15);
             float skyFacing=saturate(dot(normal,normalize(radial+_WeatherSun*.5))*.5+.5);
             float sideFacing=saturate(dot(normal,normalize(_WeatherSun-radial*sunUp+radial*.15))*.5+.5);
-            float3 ambient=_WeatherAmbient*lerp(1,.78,dark)*(.32+.35*skyFacing+.65*sideFacing);
-            float relief=.25+.75*sideFacing;
+            float heightFraction=saturate((height-layers.x)/max(1,layers.y));
+            // Dense interiors retain a cool sky fill and visibly darker bases;
+            // sunlit sides remain bright without luminous transparent fog.
+            float3 ambient=_WeatherAmbient*lerp(1,.72,dark)*(.42+.34*skyFacing+.24*heightFraction);
+            float relief=.40+.60*sideFacing;
             float3 sunlight=_WeatherSunColor*_WeatherCover.w*(direct*phase+multiple)*relief*lerp(1,.72,dark)*lerp(.35,1,powder);
             return ambient+sunlight;
         }
@@ -148,8 +159,8 @@ Shader "WorldGen/Weather"
             {
                 float span=interval.y-interval.x;float jitter=.375+.25*frac(sin(dot(floor(uv*_ScreenParams.xy),float2(12.9898,78.233)))*43758.5453);
                 float3 cachedLight=_WeatherAmbient;float lastLight=-1000000;int lightCount=0;
-                int lightBudget=steps<=48?2:4;
-                for(int k=0;k<96;k++)
+                int lightBudget=_WeatherCloudQuality<=1?2:_WeatherCloudQuality==2?3:4;
+                for(int k=0;k<72;k++)
                 {
                     if(k>=steps||transmission<.025)break;
                     // Concentrate samples near the observer; a uniform120km march
@@ -161,7 +172,7 @@ Shader "WorldGen/Weather"
                     if(lightCount==0||(lightCount<lightBudget&&t-lastLight>350&&transmission>.2))
                     {cachedLight=CloudLight(p,h,density,weather,layers,ray);lastLight=t;lightCount++;}
                     float3 light=_WeatherDebugDepth==3?_WeatherAmbient*.55+_WeatherSunColor*_WeatherCover.w*.4:cachedLight;
-                    float alpha=1-exp(-density*stepM*.0032);color+=transmission*alpha*light;transmission*=1-alpha;
+                    float alpha=1-exp(-density*stepM*.0038);color+=transmission*alpha*light;transmission*=1-alpha;
                 }
             }
             float highBase=_WeatherUseField>0?9500:_WeatherLayers.z;
@@ -197,24 +208,42 @@ Shader "WorldGen/Weather"
         half4 CompositeFrag(Varyings input):SV_Target
         {
             float2 uv=input.texcoord;float3 scene=SAMPLE_TEXTURE2D_X(_BlitTexture,sampler_LinearClamp,uv).rgb;
-            if(_WeatherDebugDepth==1)return half4(saturate(DepthDistance(uv)/20000).xxx,1);
-            float divisor=_WeatherCover.z<=48?4:_WeatherCover.z<=64?3:2;
+            float sceneDistance=DepthDistance(uv);
+            if(_WeatherDebugDepth==1)return half4(saturate(sceneDistance/20000).xxx,1);
+            float divisor=_WeatherCloudQuality<=1?4:_WeatherCloudQuality==2?3:2;
             float2 pixel=divisor/_ScreenParams.xy;
-            float neighborWeight=_WeatherCover.z<=48?.13:.07;
+            float neighborWeight=_WeatherCloudQuality<=1?.13:.07;
             float4 cloud=SAMPLE_TEXTURE2D(_WeatherCloudTexture,sampler_WeatherCloudTexture,uv)*(1-4*neighborWeight);
             cloud+=(SAMPLE_TEXTURE2D(_WeatherCloudTexture,sampler_WeatherCloudTexture,uv+float2(pixel.x,0))+SAMPLE_TEXTURE2D(_WeatherCloudTexture,sampler_WeatherCloudTexture,uv-float2(pixel.x,0))+SAMPLE_TEXTURE2D(_WeatherCloudTexture,sampler_WeatherCloudTexture,uv+float2(0,pixel.y))+SAMPLE_TEXTURE2D(_WeatherCloudTexture,sampler_WeatherCloudTexture,uv-float2(0,pixel.y)))*neighborWeight;
             if(_WeatherDebugDepth==2)return half4(cloud.aaa,1);
-            if(DepthDistance(uv)<300)cloud=0;scene=scene*(1-cloud.a)+cloud.rgb;
+            if(sceneDistance<300)cloud=0;scene=scene*(1-cloud.a)+cloud.rgb;
             // Full-resolution near rain and shallow ground fog avoid low-resolution foreground halos.
             if(_WeatherFog.z>0)
             {
-                float3 ray=Ray(uv),o=_WeatherCamera-_WeatherCenter;float distance=min(120000,DepthDistance(uv));
+                float3 ray=Ray(uv),o=_WeatherCamera-_WeatherCenter;float distance=min(120000,sceneDistance);
                 float h0=max(0,length(o)-_WeatherRadius-_WeatherFog.y),h1=max(0,length(o+ray*distance)-_WeatherRadius-_WeatherFog.y);
                 float dh=h1-h0,integral=abs(dh)<.01?exp(-h0/80):80*(exp(-h0/80)-exp(-h1/80))/dh;
                 float nearRain=(.0014*pow(max(0,_WeatherWet.z),.85)+.0045*pow(max(0,_WeatherWet.w),.8))*min(distance,300)*(1-smoothstep(_WeatherLayers.x,_WeatherLayers.x+200,length(o)-_WeatherRadius))*smoothstep(.1,.5,_WeatherCover.x);
                 float optical=(_WeatherFog.x*.018*max(0,integral)*distance+nearRain)*_WeatherFog.z;
                 float dark=saturate((1-exp(-_WeatherWet.x/3))*.8+_WeatherWet.y*.2);
                 float3 mist=_WeatherAmbient*.55+_WeatherSunColor*_WeatherCover.w*.28*lerp(1,.45,dark);scene=lerp(mist,scene,exp(-min(30,optical)));
+            }
+            if(_WeatherDust>.001&&_WeatherFog.z>0)
+            {
+                // The caller admits blowing dust only on suitable dry exposed
+                // ground in enough wind. This is a shallow wind-advected aerosol
+                // layer, not a brown filter painted over every desert sky.
+                float3 ray=Ray(uv),o=_WeatherCamera-_WeatherCenter;float distance=min(120000,sceneDistance);
+                float scaleHeight=lerp(35,220,_WeatherDust);
+                float h0=max(0,length(o)-_WeatherRadius-_WeatherFog.y),h1=max(0,length(o+ray*distance)-_WeatherRadius-_WeatherFog.y);
+                float dh=h1-h0,integral=abs(dh)<.01?exp(-h0/scaleHeight):scaleHeight*(exp(-h0/scaleHeight)-exp(-h1/scaleHeight))/dh;
+                float3 p=_WeatherCamera+ray*min(distance*.4,3000),q=NoisePosition(p);
+                float broad=SAMPLE_TEXTURE3D_LOD(_WeatherNoise,sampler_WeatherNoise,q/3600,1).r;
+                float sheets=SAMPLE_TEXTURE3D_LOD(_WeatherNoise,sampler_WeatherNoise,q/750,1).r;
+                float modulation=.68+.23*broad+.24*sheets;
+                float optical=(_WeatherDust*_WeatherDust*.012+_WeatherDust*.0002)*max(0,integral)*distance*modulation*_WeatherFog.z;
+                float3 dustLight=(_WeatherAmbient*.72+_WeatherSunColor*_WeatherCover.w*.40)*float3(1.08,.83,.57);
+                scene=lerp(dustLight,scene,exp(-min(30,optical)));
             }
             float2 sun=_WeatherSunScreen.xy,delta=(uv-sun)*float2(_ScreenParams.x/_ScreenParams.y,1);
             float sourceOpen=OpenSky(sun)*(1-SAMPLE_TEXTURE2D(_WeatherCloudTexture,sampler_WeatherCloudTexture,saturate(sun)).a)*_WeatherSunScreen.z*_WeatherSunScreen.w;

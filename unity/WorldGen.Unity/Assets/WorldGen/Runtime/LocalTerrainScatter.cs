@@ -318,8 +318,8 @@ public sealed partial class LocalTerrainExplorer
     double SurfaceGround(double x,double z)
     {
         double resident=VisibleGround(x,z,double.NaN);
-        if(!double.IsNaN(resident))return ExcavatedGround(x,z,resident);
-        surfaceGroundFallbacks++;return ExcavatedGround(x,z,Ground(x,z));
+        if(!double.IsNaN(resident))return ExcavatedGround(x,z,resident+SnowSupportOffset(x,z,resident));
+        surfaceGroundFallbacks++;double bare=Ground(x,z);return ExcavatedGround(x,z,bare+SnowSupportOffset(x,z,bare));
     }
     int surfaceGroundFallbacks;
     readonly Dictionary<Vector2Int,KeyValuePair<TerrainTileKey,Tile>> visibleGroundOwners=new Dictionary<Vector2Int,KeyValuePair<TerrainTileKey,Tile>>();
@@ -515,6 +515,7 @@ public sealed partial class LocalTerrainExplorer
             {
                 var morphology=new TreeMorphology(variant);material.SetFloat("_TreeSurface",1);
                 if(treeLeaves==null)treeLeaves=LocalTreeLeaves.Create();material.SetTexture("_TreeLeaves",treeLeaves);
+                SetTreeSeasonalTraits(material,variant);
                 material.SetFloat("_TreeLeafShape",(int)morphology.LeafShape);material.SetFloat("_TreeBarkPattern",LocalTreeTextures.BarkLayer(morphology));
                 material.SetFloat("_Wind",lod<2?(float)morphology.Flexibility:0);
                 material.SetVector("_PlantTraits",new Vector4((float)morphology.Flexibility,.5f,.7f,1));

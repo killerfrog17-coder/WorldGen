@@ -58,21 +58,36 @@ namespace WorldGen.Core
     public readonly struct WeatherSurfaceEstimate
     {
         public readonly double SnowWaterMm,RecentLiquidMm,SoilWetness,RunoffPotentialMm;
-        public WeatherSurfaceEstimate(double snow,double liquid,double wetness,double runoff){SnowWaterMm=snow;RecentLiquidMm=liquid;SoilWetness=wetness;RunoffPotentialMm=runoff;}
+        public readonly double SnowDepthM,SnowDensityKgM3,SnowCover,SurfaceWetness,FrozenFraction,IceFraction,PuddlePotential,MeltMmPerDay;
+        /// <summary>Regional surface potential; local drainage, slope and substrate still determine puddles.
+        /// SWE in mm is kg/m2, so depth in metres is SWE / density in kg/m3.</summary>
+        public WeatherSurfaceEstimate(double snow,double liquid,double wetness,double runoff,double density=200,double surfaceWetness=0,double frozen=0,double ice=0,double puddles=0,double melt=0)
+        {
+            SnowWaterMm=Math.Max(0,snow);RecentLiquidMm=Math.Max(0,liquid);SoilWetness=D.Clamp(wetness);RunoffPotentialMm=Math.Max(0,runoff);
+            SnowDensityKgM3=D.Clamp(density,80,450);SnowDepthM=SnowWaterMm/SnowDensityKgM3;SnowCover=1-Math.Exp(-SnowDepthM/.025);
+            SurfaceWetness=D.Clamp(surfaceWetness);FrozenFraction=D.Clamp(frozen);IceFraction=D.Clamp(ice);PuddlePotential=D.Clamp(puddles);MeltMmPerDay=Math.Max(0,melt);
+        }
     }
     /// <summary>Random-access weather-preview-3. No actor/cell ticks, stateful RNG or visitation history.
     /// 32-day conservative binary cascades, 3-hour packets convolved with a cubic B-spline.
     /// Rate and interval water use the same packets. Surface retention is an explicit bounded estimate.</summary>
     public sealed class ProceduralWeather
     {
-        public const string Version="weather-preview-4";
+        public const string Version="weather-preview-5";
         public const double PacketDays=.125,BlockDays=32,MaximumWindowDays=366;
-        readonly int seed;readonly V position;readonly WeatherClimate climate;
-        public ProceduralWeather(int seed,V position,WeatherClimate climate)
-        {if(climate==null||double.IsNaN(position.Length)||Math.Abs(position.Length-1)>.00001)throw new ArgumentException("Weather needs a unit position and climate.");this.seed=seed;this.position=position;this.climate=climate;}
+        public const double EarthRadiusM=6371000;
+        // Nine intervals, independent of the date or time since the last visit.
+        static readonly double[] SurfaceAges={0,.25,1,3,7,21,60,120,240,365};
+        readonly int seed;readonly V position;readonly WeatherClimate climate;readonly double spatialScale;
+        public ProceduralWeather(int seed,V position,WeatherClimate climate,double physicalRadiusM=EarthRadiusM)
+        {
+            if(climate==null||double.IsNaN(position.Length)||Math.Abs(position.Length-1)>.00001)throw new ArgumentException("Weather needs a unit position and climate.");
+            if(double.IsNaN(physicalRadiusM)||double.IsInfinity(physicalRadiusM)||physicalRadiusM<=0)throw new ArgumentOutOfRangeException(nameof(physicalRadiusM));
+            this.seed=seed;this.position=position;this.climate=climate;spatialScale=physicalRadiusM/EarthRadiusM;
+        }
         static int Key(long value,int stream)=>unchecked((int)Rng.Mix((uint)value^Rng.Mix((uint)(value>>32))^(uint)stream*0x9e3779b9u));
         double Field(long id,int level,int stream)
-        {return D.Clamp(.5+SphereNoise.Sample(position,seed^Key(id,stream),stream==4?5:stream==7?6+level*2:6+level*9)*.8);}
+        {return D.Clamp(.5+SphereNoise.Sample(position,seed^Key(id,stream),(stream==4?5:stream==7?6+level*2:6+level*9)*spatialScale)*.8);}
         double Synoptic(double days,int stream)
         {long k=(long)Math.Floor(days/6);double f=days/6-k;f=f*f*(3-2*f);return Field(k,2,stream)*(1-f)+Field(k+1,2,stream)*f;}
         double Temperature(double days)=>climate.At(climate.TemperatureC,days)+(Synoptic(days,18)-.5)*10;
@@ -181,17 +196,36 @@ namespace WorldGen.Core
         }
         public WeatherSurfaceEstimate SurfaceAt(double days)
         {
-            // Five fixed age bands, not a replay from the world's origin. All
-            // incoming water comes from Between, never unrelated "snow noise".
-            double[] ages={0,1,7,30,90,365};double snow=0,liquid=0;
-            for(int i=1;i<ages.Length;i++)
+            // Bounded seasonal snowpack estimate, not a glacier or a daily replay.
+            // Chronological mass balance allows a warm spring to remove winter snow.
+            // Near the present the intervals narrow to preserve wet tracks after rain.
+            double snow=0,ageMass=0,liquid=0,film=0,recent=0;
+            double currentTemperature=Temperature(days);
+            for(int i=SurfaceAges.Length-1;i>0;i--)
             {
-                double age=(ages[i]+ages[i-1])*.5;var input=Between(days-ages[i],days-ages[i-1]);
-                double heat=0;for(int k=0;k<8;k++)heat+=Math.Max(0,Temperature(days-age*(k+.5)/8));heat/=8;
-                snow+=input.SnowWaterMm*Math.Exp(-age*(.002+heat*.12));liquid+=input.RainMm*Math.Exp(-age*(.12+Math.Max(0,Temperature(days))*.015));
+                double young=SurfaceAges[i-1],old=SurfaceAges[i],age=(old+young)*.5,span=old-young;
+                var input=Between(days-old,days-young);double heat=0;
+                for(int k=0;k<4;k++)heat+=Math.Max(0,Temperature(days-old+span*(k+.5)/4));
+                // Temperature-index melt: 3 mm SWE / positive degree C / day.
+                double available=snow+input.SnowWaterMm,melt=Math.Min(available,heat*.25*span*3);
+                ageMass+=input.SnowWaterMm*age;snow=available-melt;
+                ageMass*=available>0?snow/available:0;
+                double water=input.RainMm+melt,evaporation=.10+Math.Max(0,currentTemperature)*.012;
+                liquid+=water*Math.Exp(-age*evaporation);
+                // Analytically average retention over this interval, rather than
+                // giving its entire rainfall a single artificial disappearance time.
+                double filmRate=1.5+Math.Max(0,currentTemperature)*.08;
+                film+=water*(Math.Exp(-young*filmRate)-Math.Exp(-old*filmRate))/(span*filmRate);
+                if(old<=1)recent+=water;
             }
-            double wetness=1-Math.Exp(-liquid/65),recent=Between(days-1,days).RainMm;
-            return new WeatherSurfaceEstimate(snow,liquid,wetness,Math.Max(0,recent-12*(1-wetness)));
+            double meanAge=snow>0?ageMass/snow:0;
+            double density=100+200*(1-Math.Exp(-meanAge/24))+D.Clamp(currentTemperature/3)*70;
+            double wetness=1-Math.Exp(-liquid/65),surface=1-Math.Exp(-film/2.5);
+            double frozen=D.Clamp((1-currentTemperature)/4),ice=surface*frozen;
+            double runoff=Math.Max(0,recent-12*(1-wetness));
+            double puddles=(1-Math.Exp(-runoff/7))*wetness*(1-frozen);
+            return new WeatherSurfaceEstimate(snow,liquid,wetness,runoff,density,surface,frozen,ice,puddles,snow>0?Math.Max(0,currentTemperature)*3:0);
         }
+        public SeasonalVegetation SeasonalAt(double days)=>SeasonalVegetation.At(climate,position.Z,days);
     }
 }

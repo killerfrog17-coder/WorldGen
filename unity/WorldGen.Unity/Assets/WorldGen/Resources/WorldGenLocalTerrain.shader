@@ -71,6 +71,7 @@ Shader "WorldGen/LocalTerrain"
             #include "WorldGenGrassLight.hlsl"
             #include "WorldGenTerrainDiagnostics.hlsl"
             #include "WorldGenCaveCut.hlsl"
+            #include "WorldGenSurfaceWeather.hlsl"
             TEXTURE2D_ARRAY(_GroundAlbedo);SAMPLER(sampler_GroundAlbedo);
             TEXTURE2D_ARRAY(_GroundNormals);TEXTURE2D_ARRAY(_GroundMasks);
             TEXTURE2D_ARRAY(_CliffAlbedo);TEXTURE2D_ARRAY(_CliffNormals);
@@ -106,7 +107,9 @@ Shader "WorldGen/LocalTerrain"
                 // Shared boundary heights stay fixed throughout the interior
                 // morph, including topology union vertices at refined banks.
                 if(a.edgeIndex>0&&a.edgeIndex<=_ResidentEdgeCount)a.positionOS.y=_ResidentEdgeHeights.Load(int3((int)a.edgeIndex-1,0,0));
-                o.position=TransformObjectToWorld(a.positionOS.xyz);o.positionCS=TransformWorldToHClip(o.position);
+                o.position=TransformObjectToWorld(a.positionOS.xyz);
+                if(_Water<.5&&a.color.a>=0)o.position.y+=WorldGenGroundSnowOffset(o.position,TransformObjectToWorldNormal(a.normalOS));
+                o.positionCS=TransformWorldToHClip(o.position);
                 o.normal=TransformObjectToWorldNormal(a.normalOS,false);o.color=a.color;o.weights=a.weights;o.groundB=a.groundB;o.rocks=a.rocks;o.rocksB=a.rocksB;o.coverageUV=a.positionOS.xz/max(.001,_CoverageTileSize);return o;
             }
             float GroundContribution(O i,float4 weights,float4 groundB,int layer)

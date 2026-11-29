@@ -26,7 +26,7 @@ public sealed partial class LocalTerrainExplorer
     public bool TestAnimateWeather {get;set;}
     public LocalWeatherScreen WeatherScreen=>weatherScreen;
     public int WeatherParticleCount=>(rainParticles?.particleCount??0)+(snowParticles?.particleCount??0);
-    public WeatherSurfaceEstimate WeatherSurface=>weatherProvider==null?default:weatherProvider.SurfaceAt(weatherDays);
+    public WeatherSurfaceEstimate WeatherSurface=>RetainedWeatherSurface;
     public WeatherWater WeatherRecent(double days)=>weatherProvider==null?default:weatherProvider.Between(weatherDays-days,weatherDays);
     public WeatherFrame TestNaturalWeather(double days)=>weatherProvider.At(days,includeFog:false);
     public void TestWeatherMove(double eastM){motion.X+=eastM;UpdateCamera();nextDaylightAt=0;SetDaylight(LocalSolarHour,skyYear);}
@@ -39,11 +39,13 @@ public sealed partial class LocalTerrainExplorer
         if(weatherScreen!=null){weatherScreen.Ready=false;weatherScreen.Flash=0;}flashEnd=0;
         foreach(var voice in thunderVoices)if(voice!=null){voice.Due=-1;voice.Source.Stop();}
         ResetRecordedWeather();
+        ResetSurfaceWeather();
         ResetFaunaFrame();
     }
     void InitializeWeather()
     {
         if(sourceWorld==null||LegacySkyDiagnostic)return;
+        Shader.SetGlobalVector("_WorldGenSeason",new Vector4(1,0,0,0));
         weatherScreen=view.gameObject.AddComponent<LocalWeatherScreen>();
         var shader=Resources.Load<Shader>("WorldGenWeatherParticle");if(shader==null||!shader.isSupported)throw new InvalidOperationException("Weather particle shader unavailable.");
         rainMaterial=new Material(shader);snowMaterial=new Material(shader);snowMaterial.SetFloat("_Snow",1);
@@ -77,7 +79,7 @@ public sealed partial class LocalTerrainExplorer
         if(weatherScreen==null)return;weatherDays=days;
         var at=Position;
         worldWeather=worldWeather??new WorldWeather(sourceWorld,terrain);UpdateWeatherField(days);
-        if(weatherProvider==null||(at-weatherPosition).Length*frame.RadiusM>.05)
+        if(weatherProvider==null||(at-weatherPosition).Length*frame.RadiusM>100)
         {
             // A teleport/test move can precede this component's Update. Refresh
             // its bounded walking patch before any dependent ground sample.
@@ -98,7 +100,7 @@ public sealed partial class LocalTerrainExplorer
         }
         weatherScreen.Weather=CurrentWeather;weatherScreen.Days=days;weatherScreen.GroundM=profileElevation;
         var drift=worldWeather.WindDisplacement(days);
-        weatherScreen.WindDisplacement=new Vector2((float)(drift.X*HorizontalScale%65536),(float)(drift.Y*HorizontalScale%65536));
+        weatherScreen.WindDisplacement=new Vector2((float)(drift.X%65536),(float)(drift.Y%65536));
     }
     void ConfigureWeatherScreen(PlayableSkyFrame sky,Vector3 sun,Color color)
     {
@@ -116,6 +118,7 @@ public sealed partial class LocalTerrainExplorer
     {
         if(weatherScreen==null||!weatherScreen.Ready)return;var options=WeatherVideoOptions.Current;float now=Time.unscaledTime;
         UpdateWindPresentation();
+        UpdateSnowShelters();UpdateSurfaceWeather();UpdateSeasonalFoliage();
         bool audioPaused=paused&&!TestAnimateWeather;
         if(!audioPaused)weatherAudioClock+=Time.unscaledDeltaTime;
         if(audioPaused!=weatherAudioPaused)
@@ -192,6 +195,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void DisposeWeather()
     {
+        DisposeSurfaceWeather();DisposeSeasonalFoliage();
         DisposeWeatherField();
         if(weatherCheckTarget!=null){view.targetTexture=null;weatherCheckTarget.Release();Destroy(weatherCheckTarget);}
         if(weatherCheckPixel!=null)Destroy(weatherCheckPixel);

@@ -16,6 +16,7 @@ Shader "WorldGen/LocalScatter"
         _HerbWind("Root-anchored herb bending",Float)=0
         [HideInInspector] _SimpleFoliage("Diffuse small-plant lighting",Float)=0
         _TreeSurface("Generated tree material and motion",Float)=0
+        [HideInInspector] _TreeLeafHabit("Seasonal leaf habit",Float)=0 [HideInInspector] _TreeSeasonSeed("Inherited autumn pigment",Float)=0
         _TreeLeafShape("Generated leaf family",Float)=0
         _TreeLeaves("Generated leaf clusters",2DArray)=""{}
         _TreeBarkPattern("Generated bark pattern",Float)=0
@@ -50,6 +51,7 @@ Shader "WorldGen/LocalScatter"
             #include "WorldGenLodFade.hlsl"
             #include "WorldGenWind.hlsl"
             #include "WorldGenTree.hlsl"
+            #include "WorldGenSeasonalFoliage.hlsl"
             TEXTURE2D(_BaseMap);SAMPLER(sampler_BaseMap);TEXTURE2D(_NormalMap);TEXTURE2D(_MaskMap);
             TEXTURE2D_ARRAY(_RockAlbedo);SAMPLER(sampler_RockAlbedo);TEXTURE2D_ARRAY(_RockNormals);
             float _RockLayer,_RockLayers,_CliffSurface;
@@ -61,14 +63,14 @@ Shader "WorldGen/LocalScatter"
                 UNITY_DEFINE_INSTANCED_PROP(float4,_LodTransition)
             UNITY_INSTANCING_BUFFER_END(Props)
             struct A{float4 positionOS:POSITION;float3 normalOS:NORMAL;float4 tangentOS:TANGENT;float2 uv:TEXCOORD0;float2 bend:TEXCOORD1;float4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID};
-            struct O{float4 positionCS:SV_POSITION;float3 position:TEXCOORD0;float3 normal:TEXCOORD1;float4 tangent:TEXCOORD2;float2 uv:TEXCOORD3;float2 plant:TEXCOORD4;float4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID};
+            struct O{float4 positionCS:SV_POSITION;float3 position:TEXCOORD0;float3 normal:TEXCOORD1;float4 tangent:TEXCOORD2;float2 uv:TEXCOORD3;float2 plant:TEXCOORD4;float4 color:COLOR;float3 local:TEXCOORD5;UNITY_VERTEX_INPUT_INSTANCE_ID};
             O vert(A a)
             {
                 O o;UNITY_SETUP_INSTANCE_ID(a);UNITY_TRANSFER_INSTANCE_ID(a,o);
                 float3 p=TransformObjectToWorld(a.positionOS.xyz),root=TransformObjectToWorld(float3(0,0,0));
                 p=_TreeSurface>.5?WorldGenTreeWind(p,root,a.bend,_Wind,_PlantTraits):WorldGenScatterWind(p,root,_HerbWind>.5?a.bend.x:a.uv.y,_Wind,_HerbWind,_PlantTraits);
                 o.position=p;o.positionCS=TransformWorldToHClip(p);o.normal=TransformObjectToWorldNormal(a.normalOS);
-                o.tangent=float4(TransformObjectToWorldDir(a.tangentOS.xyz),a.tangentOS.w);o.uv=TRANSFORM_TEX(a.uv,_BaseMap);o.plant=a.bend;o.color=a.color;return o;
+                o.tangent=float4(TransformObjectToWorldDir(a.tangentOS.xyz),a.tangentOS.w);o.uv=TRANSFORM_TEX(a.uv,_BaseMap);o.plant=a.bend;o.color=a.color;o.local=a.positionOS.xyz;return o;
             }
             half4 frag(O i,FRONT_FACE_TYPE face:FRONT_FACE_SEMANTIC):SV_Target
             {
@@ -77,6 +79,7 @@ Shader "WorldGen/LocalScatter"
                 if(_TreeSurface>.5)
                 {
                     tex.rgb*=WorldGenTreeLeafClip(i.uv,i.plant.y,_TreeLeafShape);
+                    WorldGenSeasonalLeafClip(i.local,step(.5,i.plant.y));
                     if(i.plant.y<.5)
                     {
                         float grain=sin(i.uv.x*(60+_TreeBarkPattern*13)+sin(i.uv.y*41)*(.6+_TreeBarkPattern*.35));
@@ -98,6 +101,8 @@ Shader "WorldGen/LocalScatter"
                 {
                     half canopy;Light sun=WorldGenFoliageLight(i.position,canopy);
                     half3 albedo=tex.rgb*tint;
+                    if(_HerbWind>.5)albedo=WorldGenSeasonalGrassColour(albedo);
+                    albedo=WorldGenWeatheredFoliageColour(albedo,i.position,n);
                     half diffuse=saturate((dot(n,sun.direction)+.20)/1.20);
                     half transmission=.12*pow(saturate(dot(-n,sun.direction)),2);
                     half3 color=albedo*(VegetationAmbient(_AmbientTint).rgb*(1.4*WorldGenCanopyAmbient(canopy))+sun.color*(diffuse+transmission)*sun.shadowAttenuation);
@@ -146,7 +151,12 @@ Shader "WorldGen/LocalScatter"
                 input.shadowCoord=TransformWorldToShadowCoord(i.position);input.bakedGI=VegetationAmbient(_AmbientTint).rgb;input.shadowMask=half4(1,1,1,1);
                 input.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(i.positionCS);
                 SurfaceData s=(SurfaceData)0;s.albedo=tex.rgb*tint;s.alpha=1;s.occlusion=mask.r;s.metallic=_Metallic*mask.a;
-                s.smoothness=1-saturate(mask.g*_Roughness);s.normalTS=half3(0,0,1);
+                if(_TreeSurface>.5)s.albedo=WorldGenSeasonalTreeColour(s.albedo,step(.5,i.plant.y));
+                if(_HerbWind>.5)s.albedo=WorldGenSeasonalGrassColour(s.albedo);
+                // LocalScatter is also used by indoor items: only exposed outdoor surfaces weather.
+                if(_SkyExposure>.99&&(_RockLayers>.5||_HerbWind>.5||_TreeSurface>.5))s.albedo=WorldGenWeatheredFoliageColour(s.albedo,i.position,n);
+                s.smoothness=1-saturate(mask.g*_Roughness);
+                if(_SkyExposure>.99&&(_RockLayers>.5||_HerbWind>.5||_TreeSurface>.5))s.smoothness=lerp(s.smoothness,.62,_WorldGenSurfaceWeather.x*(1-WorldGenSnowMask(i.position,n)));s.normalTS=half3(0,0,1);
                 half3 color=WorldGenCanopyPbr(UniversalFragmentPBR(input,s).rgb,s.albedo,input.bakedGI,s.occlusion,WorldGenCanopyShadow(1,i.position));
                 if(_TreeSurface>.5&&i.plant.y>.5&&i.plant.y<2.5)
                 {Light sun=GetMainLight(input.shadowCoord);sun.shadowAttenuation=WorldGenCanopyShadow(sun.shadowAttenuation,i.position);color+=s.albedo*sun.color*(pow(saturate(dot(-n,sun.direction)),2)*.12)*sun.shadowAttenuation;}

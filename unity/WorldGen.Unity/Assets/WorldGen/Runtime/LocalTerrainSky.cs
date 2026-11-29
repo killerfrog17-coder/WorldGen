@@ -30,6 +30,14 @@ public sealed partial class LocalTerrainExplorer
             if(light!=localSun&&light.enabled&&light.type==LightType.Directional){suspendedSkyLights.Add(light);light.enabled=false;}
         var shader=Resources.Load<Shader>("WorldGenSky");if(shader==null||!shader.isSupported)throw new InvalidOperationException("Playable sky shader unavailable.");
         skyConfig=playState?.Settings.Sky??CelestialSettings.Preset("No moons");skyMaterial=new Material(shader);RefreshStarAtlas(true);
+        // A newly created material has zero sky uniforms until the clock's first
+        // environment update. Keep its first render valid during asynchronous entry.
+        var initialPosition=frame==null?startingPoint:Position;
+        double initialHour=frame==null?(playState?.SolarHour??skyHour):LocalSolarHour;
+        var initial=PlayableSky.Sample(Math.Asin(initialPosition.Z)*180/Math.PI,initialHour,skyYear,skyConfig);
+        skyMaterial.SetVector("_Zenith",new Color((float)initial.Zenith.X,(float)initial.Zenith.Y,(float)initial.Zenith.Z));
+        skyMaterial.SetVector("_Horizon",new Color((float)initial.Horizon.X,(float)initial.Horizon.Y,(float)initial.Horizon.Z));
+        skyMaterial.SetVector("_LocalUp",Vector3.up);skyMaterial.SetFloat("_AirDensity",1);skyMaterial.SetFloat("_Daylight",(float)initial.Daylight);
         double atlasMs=initialization?.Elapsed.TotalMilliseconds??0;
         view.gameObject.AddComponent<Skybox>().material=skyMaterial;view.clearFlags=CameraClearFlags.Skybox;InitializeWeather();
         if(initialization!=null)Debug.Log("ENTRY sky initialization stars="+atlasMs.ToString("F1")+" weather="+(initialization.Elapsed.TotalMilliseconds-atlasMs).ToString("F1")+"ms");
@@ -50,7 +58,7 @@ public sealed partial class LocalTerrainExplorer
         {
             var rng=new Rng(seed,"stellar-light-1",i);var direction=StellarField.Direction(seed,i,environment);double u=Math.Atan2(direction.X,direction.Z)/(2*Math.PI)+.5,v=Math.Asin(direction.Y)/Math.PI+.5;
             double brightness=.015+.985*Math.Pow(rng.Unit(),8),size=.3+brightness*.35,tint=rng.Unit();
-            var color=Color.Lerp(new Color(.66f,.78f,1),new Color(1,.77f,.56f),(float)tint);color=Color.Lerp(color,Color.white,.45f);
+            var spectral=PlayableSky.StarColour(tint);var color=new Color((float)spectral.X,(float)spectral.Y,(float)spectral.Z);
             double x=u*width,y=v*height,stretch=1/Math.Max(.17,Math.Sin(v*Math.PI));
             int rx=(int)Math.Ceiling(size*stretch*2),ry=(int)Math.Ceiling(size*2);
             for(int dy=-ry;dy<=ry;dy++)for(int dx=-rx;dx<=rx;dx++)
@@ -106,6 +114,18 @@ public sealed partial class LocalTerrainExplorer
         skyMaterial.SetVector("_NightAirGlow",ColorOf(sampled.NightAirGlow));skyMaterial.SetFloat("_AirDensity",(float)Math.Exp(-Math.Max(0,altitude)/8000));skyMaterial.SetFloat("_AerosolHaze",(float)skyConfig.Haze);
         skyMaterial.SetVector("_StarRight",Vector(sampled.StarRight));skyMaterial.SetVector("_StarUp",Vector(sampled.StarUp));skyMaterial.SetVector("_StarForward",Vector(sampled.StarForward));
         skyMaterial.SetFloat("_StarVisibility",(float)sampled.StarVisibility);skyMaterial.SetFloat("_Daylight",(float)sampled.Daylight);skyMaterial.SetFloat("_Twilight",(float)sampled.Twilight);skyMaterial.SetFloat("_GalacticGlow",(float)sampled.GalacticGlow);skyMaterial.SetFloat("_StellarGlow",(float)sampled.StellarGlow);
+        var aurora=PlayableSky.Aurora(sourceWorld?.Recipe.Seed??0,at,seasonalYear*365,sampled.StarVisibility);
+        V magnetic=aurora.MagneticPole;
+        skyMaterial.SetVector("_AuroraPole",new Vector4((float)V.Dot(magnetic,frame.East),(float)V.Dot(magnetic,frame.Origin),(float)V.Dot(magnetic,frame.North),0));
+        var observerUp=Vector(new V(0,1,0));
+        skyMaterial.SetVector("_AuroraObserver",new Vector4(observerUp.x,observerUp.y,observerUp.z,(float)((sourceWorld?.Recipe.RadiusKm??6371)*1000d)));
+        skyMaterial.SetVector("_AuroraState",new Vector4((float)aurora.Strength,(float)aurora.OvalLatitudeRadians,(float)aurora.OvalWidthRadians,(float)aurora.Phase));
+        skyMaterial.SetFloat("_SkyEffectsTime",(float)aurora.Phase);skyMaterial.SetFloat("_SkyEffectsQuality",WeatherVideoOptions.Current.Clouds);
+        // Local rain is only a first approximation to rain ahead of the observer.
+        // The weather compositor can replace this with its sampled rain/sun access.
+        double sunAccess=1-Math.Pow(D.Clamp(CurrentWeather.CloudCover),4);
+        float rainbow=(float)PlayableSky.RainbowVisibility(sampled.SunAltitudeDegrees,CurrentWeather.RainMmPerHour,sunAccess);
+        skyMaterial.SetVector("_RainbowState",new Vector4(rainbow,rainbow*.16f,WeatherVideoOptions.Current.Clouds,0));
         Color RenderColour(V value){var c=ColorOf(value);return QualitySettings.activeColorSpace==ColorSpace.Linear?c.linear:c;}
         fogSkyZenith=RenderColour(sampled.Zenith);fogSkyHorizon=RenderColour(sampled.Horizon);fogSkyHorizon.w=1;
         fogSkyGlow=ColorOf(sampled.NightAirGlow);fogSkyGlow.w=(float)Math.Exp(-Math.Max(0,altitude)/8000);

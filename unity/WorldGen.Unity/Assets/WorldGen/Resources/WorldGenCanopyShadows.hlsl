@@ -4,6 +4,8 @@ TEXTURE2D(_WorldGenCanopyPrevious);TEXTURE2D(_WorldGenCanopyCurrent);
 SAMPLER(sampler_WorldGenCanopyCurrent);
 float4 _WorldGenCanopyRect0,_WorldGenCanopyRect1,_WorldGenCanopySettings;
 float _WorldGenCanopyAmbientDay;
+// x = nearby climate/taxa weighted leaf retention, y = seasonal control active.
+float4 _WorldGenCanopySeason;
 // Reuse the shelter already evaluated for direct light. Dense overlapping crowns
 // attenuate more sky fill than sparse cover; no additional field reads or passes.
 half WorldGenCanopyAmbient(half shade)
@@ -41,7 +43,8 @@ float WorldGenCanopyVisibility(float3 position)
         }
         cover=lerp(old,cover,_WorldGenCanopySettings.y);
     }
-    return 1-saturate(cover)*.78;
+    float retention=lerp(1,.12+.88*_WorldGenCanopySeason.x,_WorldGenCanopySeason.y);
+    return 1-saturate(cover)*.78*retention;
 }
 half WorldGenCanopyShadow(half detailed,float3 position)
 {

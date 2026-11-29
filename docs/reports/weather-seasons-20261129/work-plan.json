@@ -1,0 +1,26 @@
+{
+  "authorizedOrder": [
+    "Weather, seasons and sky: finish native visual and focused gameplay checks before moving on",
+    "Bronze and Iron through pre-firearm medieval technology, settlements/cities and fitted clothing/equipment",
+    "Multi-world historical trend audit: era durations, technology geography, state/empire formation and lifespans"
+  ],
+  "weatherAcceptance": [
+    "Physical storm dimensions remain plausible on scaled planets",
+    "Temperate summer/autumn/winter visibly differ; evergreen forms remain evergreen",
+    "Past rain and snow produce retained surface conditions without a per-day replay",
+    "Metre-scale snow has matching walking support and visible saved player/animal tracks",
+    "Clouds read as opaque three-dimensional masses at bounded quality costs",
+    "Dust storms, seeded night sky, latitude/activity-gated aurora and observer-relative rainbows",
+    "Inspect actual camera screenshots; profile representative movement before making an FPS claim"
+  ],
+  "currentStatus": "Source integration passes fast compilation. Focused native visual review is next; no completed-weather or performance claim yet.",
+  "selectedBuild": "slot-b remains selected/protected; candidate weather full build will use inactive slot-a",
+  "reviewInput": "artifacts/settlement-map-20261128/world/initial58.world (disposable fixture, not a required runtime input)",
+  "constraints": [
+    "No per-person/band global history simulation",
+    "No old-save compatibility work",
+    "Owner applications/preferences/worlds remain untouched",
+    "Normal shortcut must follow tested delivery",
+    "Current AGENTS checkpoint rewrite and historical cleanup were previously rejected; blocked files remain untouched"
+  ]
+}

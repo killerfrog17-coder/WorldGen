@@ -78,11 +78,12 @@ public sealed partial class LocalTerrainExplorer
         var keyboard=ActiveKeyboard;var gait=keyboard!=null&&keyboard.cKey.isPressed?TravelGait.Walk:keyboard!=null&&keyboard.shiftKey.isPressed?TravelGait.Sprint:TravelGait.Jog;
         double travelled=Math.Sqrt(dx*dx+dy*dy+dz*dz);if(active){supportedFrames++;supportedMetres+=travelled;largestStep=Math.Max(largestStep,travelled);}
         if(!stepCadence.Advance(travelled,active,gait))return;cadenceContacts++;
+        RecordPlayerSurfaceTrack(dx,dz);
         if(!FootstepsReady||FootstepVolume<=0)return;
         var sample=walkingPatch.Sample(Position);if(sample.Underwater){wetContacts++;return;}var surface=GroundContact();
         stepChoice=Rng.Mix(stepChoice+0x9e3779b9u);double roll=stepChoice/4294967296d,total=0;int material=0;
         for(int i=0;i<8;i++){total+=surface.Weight(i);if(roll<total){material=i;break;}}
-        int bank=material==1?1:material==2||material==6?2:material==4?3:material==5?5:material==7?6:sample.Ground.Drainage<.2?4:0;PlayFootstep(bank,gait);
+        int bank=WeatherSurface.SnowDepthM>.01?6:material==1?1:material==2||material==6?2:material==4?3:material==5?5:material==7?6:sample.Ground.Drainage<.2?4:0;PlayFootstep(bank,gait);
     }
     void PlayFootstep(int bank,TravelGait gait)
     {

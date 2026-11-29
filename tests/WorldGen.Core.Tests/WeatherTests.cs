@@ -60,7 +60,7 @@ static class WeatherTests
         int revision=controls.Revision;check(!PlayCommands.Execute(play,0,"/weather nonsense",weather:controls).Success&&revision==controls.Revision,"Invalid weather command leaves controls unchanged");
         controls.Set("rain");check(controls.Apply(natural,6000).CloudBaseM>6000,"Test rain remains overhead even on high mountains");
         check(PlayCommands.Execute(play,0,"/weather auto",weather:controls).Success&&controls.Apply(natural).RainMmPerHour==natural.RainMmPerHour&&WorldJson.Write(play)==saved,"Auto restores exact natural weather without modifying the saved calendar");
-        check(PlayCommands.Complete("/weather s").SequenceEqual(new[]{"/weather snow","/weather storm"}),"Weather autocomplete lists the implemented modes");
+        check(PlayCommands.Complete("/weather s").SequenceEqual(new[]{"/weather sandstorm","/weather snow","/weather storm"}),"Weather autocomplete lists the implemented modes");
         var calmAudio=new WeatherAudioMix(0,0,0,false);var breezeAudio=new WeatherAudioMix(4,6,0,false);var galeAudio=new WeatherAudioMix(35,40,0,false);
         check(calmAudio.WindStrength==0,"Still air plays no recorded wind");
         check(breezeAudio.WindStrength>0&&breezeAudio.WindBand==0,"Light breeze selects a gentle gust, not simultaneous wind layers");
@@ -100,8 +100,15 @@ static class WeatherTests
         {
             double half=.017;var total=weather.Between(date-half,date+half);var left=weather.Between(date-half,date)+weather.Between(date,date+half);
             check(Math.Abs(total.TotalMm-left.TotalMm)<1e-6,"Short windows remain additive across negative dates and root boundaries");
-            var wind=weather.WindDisplacement(date+1d/86400)-weather.WindDisplacement(date);var now=weather.At(date);
-            check(Math.Abs(wind.X-now.WindEastMps)<.01&&Math.Abs(wind.Y-now.WindNorthMps)<.01,"Cloud displacement differentiates to the same wind even at ancient dates");
+            // Bulk cloud flow deliberately differs from pressure/mixing-driven
+            // surface wind. Walking into another climate must not reset its phase.
+            var displacement=weather.WindDisplacement(date);
+            var coldDrift=snow.WindDisplacement(date);var desertDrift=dry.WindDisplacement(date);
+            check(displacement.X==coldDrift.X&&displacement.Y==coldDrift.Y&&displacement.X==desertDrift.X&&displacement.Y==desertDrift.Y,"Changing wet/cold/desert visitor climate cannot move the cloud field at the same date");
+            var wind=weather.WindDisplacement(date+1d/86400)-displacement;
+            var nextWind=weather.WindDisplacement(date+2d/86400)-weather.WindDisplacement(date+1d/86400);
+            check(double.IsFinite(wind.X)&&double.IsFinite(wind.Y)&&wind.X>=-1.02&&wind.X<=7.02&&wind.Y>=-3.02&&wind.Y<=5.02,"One-second bulk flow remains finite and within its physical velocity envelope at boundaries and ancient dates");
+            check(Math.Abs(nextWind.X-wind.X)<.02&&Math.Abs(nextWind.Y-wind.Y)<.02,"Successive one-second bulk displacements remain continuous across date boundaries and ancient floating-point coordinates");
         }
         bool rejected=false;try{weather.Between(0,367);}catch(ArgumentOutOfRangeException){rejected=true;}check(rejected,"Unbounded retrospective queries are explicitly rejected rather than replayed");
         var sw=Stopwatch.StartNew();double sink=0;for(int i=0;i<10000;i++)sink+=weather.At(i*.11).RainMmPerHour;sw.Stop();Console.WriteLine("Weather current mean "+(sw.Elapsed.TotalMilliseconds/10000).ToString("F4")+" ms; checksum "+sink.ToString("F3"));

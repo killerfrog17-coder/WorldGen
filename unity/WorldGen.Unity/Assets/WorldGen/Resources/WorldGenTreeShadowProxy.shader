@@ -1,6 +1,7 @@
 Shader "WorldGen/TreeShadowProxy"
 {
     Properties {
+        [HideInInspector] _TreeLeafHabit("Seasonal leaf habit",Float)=0 [HideInInspector] _TreeSeasonSeed("Inherited autumn pigment",Float)=0
         _ShadowCard("Baked silhouette",Float)=0 _ShadowCoverage("LOD coverage interval",Vector)=(0,1,0,0)
         _TreeColourViews("Tree silhouettes",2DArray)=""{}
         _ImpostorBounds("Object centre/radius",Vector)=(0,.5,0,1)
@@ -21,13 +22,14 @@ Shader "WorldGen/TreeShadowProxy"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             #include "WorldGenLodFade.hlsl"
             #include "WorldGenTreeViews.hlsl"
+            #include "WorldGenSeasonalFoliage.hlsl"
             float3 _LightDirection;
             float _ShadowCard;float4 _ImpostorBounds;
             UNITY_INSTANCING_BUFFER_START(ShadowProps)
                 UNITY_DEFINE_INSTANCED_PROP(float4,_ShadowCoverage)
             UNITY_INSTANCING_BUFFER_END(ShadowProps)
-            struct A{float4 positionOS:POSITION;float3 normalOS:NORMAL;float2 uv:TEXCOORD0;UNITY_VERTEX_INPUT_INSTANCE_ID};
-            struct O{float4 positionCS:SV_POSITION;float2 uvA:TEXCOORD0;float2 uvB:TEXCOORD1;float2 uvC:TEXCOORD2;nointerpolation uint3 indices:TEXCOORD3;nointerpolation float3 weights:TEXCOORD4;nointerpolation float2 coverage:TEXCOORD5;};
+            struct A{float4 positionOS:POSITION;float3 normalOS:NORMAL;float2 uv:TEXCOORD0;float2 mask:TEXCOORD1;UNITY_VERTEX_INPUT_INSTANCE_ID};
+            struct O{float4 positionCS:SV_POSITION;float2 uvA:TEXCOORD0;float2 uvB:TEXCOORD1;float2 uvC:TEXCOORD2;nointerpolation uint3 indices:TEXCOORD3;nointerpolation float3 weights:TEXCOORD4;nointerpolation float2 coverage:TEXCOORD5;float3 local:TEXCOORD6;float foliage:TEXCOORD7;};
             O vert(A a)
             {
                 UNITY_SETUP_INSTANCE_ID(a);O o=(O)0;
@@ -47,10 +49,11 @@ Shader "WorldGen/TreeShadowProxy"
                 #else
                 clip.z=max(clip.z,UNITY_NEAR_CLIP_VALUE*clip.w);
                 #endif
-                o.positionCS=clip;o.coverage=UNITY_ACCESS_INSTANCED_PROP(ShadowProps,_ShadowCoverage).xy;return o;
+                o.local=p;o.foliage=a.mask.y;o.positionCS=clip;o.coverage=UNITY_ACCESS_INSTANCED_PROP(ShadowProps,_ShadowCoverage).xy;return o;
             }
             half4 frag(O i):SV_Target
             {
+                WorldGenSeasonalLeafClip(i.local,i.foliage);
                 float d=WorldGenDither(i.positionCS.xy);clip(d-i.coverage.x);clip(i.coverage.y-d);
                 if(_ShadowCard>.5)
                 {

@@ -377,7 +377,8 @@ public sealed partial class LocalTerrainExplorer
     {
         if(!ResolveLivingDryPoint(point,group.Grounded?group.Anchor:group.Situation.Camp.Position,out point))return false;
         TerrainHandoff.Coordinates(frame,point,out double x,out double z);
-        double residentFloor=ExcavatedGround(x,z,VisibleGround(x,z,double.NaN));if(double.IsNaN(residentFloor))return false;
+        double residentFloor=VisibleGround(x,z,double.NaN);if(double.IsNaN(residentFloor))return false;
+        residentFloor=ExcavatedGround(x,z,residentFloor+SnowSupportOffset(x,z,residentFloor));
         if(memory?.Phenotype!=null){person.Phenotype=memory.Phenotype.Copy();person.Grooming=memory.Grooming?.Copy()??person.Grooming;}
         uint hash=HumanHash(person.Id);int variant=PlayerWorldEntry.Variant(person);
         int id=unchecked((int)(hash&0x3fffffffu))+100000;
@@ -392,7 +393,10 @@ public sealed partial class LocalTerrainExplorer
             BleedingRules.Advance(actor.Bleeding,elapsed,.15);actor.Health=Math.Min(actor.Health,BleedingRules.HealthLimit(actor.Bleeding,100));
             if(actor.Health<=0){memory.Dead=true;memory.Health=0;DestroyHuman(actor);return false;}
         }
-        actor.Motor=new TerrainMotion();actor.ResidentFloor=(px,pz)=>ExcavatedGround(px,pz,VisibleGround(px,pz,actor.Motor.Y-TerrainMotion.EyeHeightM));actor.Motor.Place(x,z,residentFloor);actor.Planet=point;
+        actor.Motor=new TerrainMotion();actor.ResidentFloor=(px,pz)=>{
+            double bare=VisibleGround(px,pz,double.NaN);
+            return double.IsNaN(bare)?actor.Motor.Y-TerrainMotion.EyeHeightM:ExcavatedGround(px,pz,bare+SnowSupportOffset(px,pz,bare));
+        };actor.Motor.Place(x,z,residentFloor);actor.Planet=point;
         actor.Yaw=actor.TargetYaw=(float)(hash%360);actor.Root.transform.localPosition=new Vector3((float)(x-originX),(float)(actor.Motor.Y-TerrainMotion.EyeHeightM),(float)(z-originZ));
         actor.Root.transform.localRotation=Quaternion.Euler(0,actor.Yaw,0);
         if(ageModel!=null)
@@ -462,7 +466,8 @@ public sealed partial class LocalTerrainExplorer
             ExertionRules.Advance(actor.Exertion,ExertionProfile.Human(),dt,Math.Pow(Math.Min(1,actor.TargetSpeed/6),1.35)*(1+actor.CarriedKg/30),CurrentWeather.TemperatureC);
             actor.TargetSpeed=Math.Min(actor.TargetSpeed,6*(float)actor.Exertion.PowerScale);
             actor.Yaw=Mathf.MoveTowardsAngle(actor.Yaw,actor.TargetYaw,dt*95);actor.Speed=Mathf.MoveTowards(actor.Speed,actor.TargetSpeed,dt*1.6f);
-            if(actor.SimulationAge>=actor.ObstacleAt)
+            bool refreshSupport=actor.SimulationAge>=actor.ObstacleAt;
+            if(refreshSupport)
             {
                 bool moving=actor.Speed>.05f||actor.TargetSpeed>.05f;
                 actor.ObstacleAt=actor.SimulationAge+(moving?.4:1.2);double a=actor.Yaw*Math.PI/180,px=actor.Motor.X+Math.Sin(a)*1.4,pz=actor.Motor.Z+Math.Cos(a)*1.4;
@@ -474,6 +479,8 @@ public sealed partial class LocalTerrainExplorer
                 CacheLivingSolids(actor);SteerLivingScatter(actor,tx,tz);
                 var next=walkingPatch.Sample(frame.Position(px,pz));double floor=ExcavatedGround(actor.Motor.X,actor.Motor.Z,VisibleGround(actor.Motor.X,actor.Motor.Z,actor.Motor.Y-TerrainMotion.EyeHeightM));
                 double nextFloor=ExcavatedGround(px,pz,VisibleGround(px,pz,double.NaN));
+                floor+=SnowSupportOffset(actor.Motor.X,actor.Motor.Z,floor);
+                if(!double.IsNaN(nextFloor))nextFloor+=SnowSupportOffset(px,pz,nextFloor);
                 if(double.IsNaN(nextFloor)||next.Underwater&&!NpcWeirWadeAllowed(actor,frame.Position(px,pz))||Math.Abs(nextFloor-floor)>.65){actor.Speed=0;actor.AvoidYaw=actor.Yaw+65;actor.AvoidUntil=actor.SimulationAge+1.2;}
                 var origin=transform.TransformPoint(new Vector3((float)(actor.Motor.X-originX),(float)floor+(actor.NpcCrawling?.3f:.8f),(float)(actor.Motor.Z-originZ)));
                 if(Physics.SphereCast(origin,actor.NpcCrawling?.12f:.23f,transform.TransformDirection(new Vector3((float)Math.Sin(a),0,(float)Math.Cos(a))),out var hit,1.3f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))
@@ -484,7 +491,7 @@ public sealed partial class LocalTerrainExplorer
             cost=LivingCost(1,cost);
             double beforeX=actor.Motor.X,beforeY=actor.Motor.Y,beforeZ=actor.Motor.Z;
             bool walk=actor.Speed<1.7f,run=actor.Speed>4.2f;
-            if(actor.Speed>.005f||!actor.Motor.Grounded)actor.Motor.Move(dt,actor.Speed/(walk?TerrainMotion.WalkSpeedMps:run?TerrainMotion.RunSpeedMps:TerrainMotion.JogSpeedMps),0,0,actor.Yaw,0,run,false,
+            if(actor.Speed>.005f||!actor.Motor.Grounded||refreshSupport)actor.Motor.Move(dt,actor.Speed/(walk?TerrainMotion.WalkSpeedMps:run?TerrainMotion.RunSpeedMps:TerrainMotion.JogSpeedMps),0,0,actor.Yaw,0,run,false,
                 actor.ResidentFloor,walk);
             ResolveLivingSolidContact(actor,beforeX,beforeY,beforeZ);
             ResolveLivingScatterContact(actor);

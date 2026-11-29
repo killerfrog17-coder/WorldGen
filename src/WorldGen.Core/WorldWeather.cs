@@ -8,10 +8,10 @@ namespace WorldGen.Core
     /// No world-sized update. Rain rates AND analytical water windows share these exact weights.</summary>
     public sealed class WorldWeather
     {
-        readonly World world;readonly CellLocator locator;readonly object gate=new object();readonly ProceduralWeather flow;
+        readonly World world;readonly CellLocator locator;readonly object gate=new object();readonly ProceduralWeather flow;readonly double physicalRadiusM;
         readonly Dictionary<int,WeatherClimate> profiles=new Dictionary<int,WeatherClimate>();
         readonly Queue<int> eviction=new Queue<int>();const int CacheLimit=50000;
-        public WorldWeather(World world,LocalTerrain terrain){this.world=world;locator=terrain.WeatherLocator;flow=new ProceduralWeather(world.Recipe.Seed,new V(1,0,0),new WeatherClimate(new double[4],new double[4],new double[4]));}
+        public WorldWeather(World world,LocalTerrain terrain){this.world=world;locator=terrain.WeatherLocator;physicalRadiusM=terrain.RadiusM*terrain.HorizontalScale;flow=new ProceduralWeather(world.Recipe.Seed,new V(1,0,0),new WeatherClimate(new double[4],new double[4],new double[4]),physicalRadiusM);}
         public V WindDisplacement(double days)=>flow.WindDisplacement(days);
         public static V Position(int longitude,int latitude)
         {double a=latitude*D.Pi/180,b=longitude*D.Pi/180;return new V(Math.Cos(a)*Math.Cos(b),Math.Cos(a)*Math.Sin(b),Math.Sin(a));}
@@ -43,12 +43,13 @@ namespace WorldGen.Core
             return ForagerClimate.Apply(climate,d,environment,delta);
         }
         public WeatherFrame Node(int longitude,int latitude,double days)
-        {var p=Position(longitude,latitude);return new ProceduralWeather(world.Recipe.Seed,p,Climate(longitude,latitude)).At(days,includeFog:false);}
+        {var p=Position(longitude,latitude);return new ProceduralWeather(world.Recipe.Seed,p,Climate(longitude,latitude),physicalRadiusM).At(days,includeFog:false);}
         public Sample AtPosition(V position,double? groundM=null)=>new Sample(this,position,groundM);
         public sealed class Sample
         {
             readonly ProceduralWeather[] nodes=new ProceduralWeather[4];readonly double[] weights=new double[4];readonly double ground;double regionalGround;
             readonly WorldWeather owner;readonly V position;readonly double? actualGround;double historicalYear;
+            public V Position=>position;
             internal Sample(WorldWeather owner,V position,double? actualGround)
             {this.owner=owner;this.position=position;this.actualGround=actualGround;Build();ground=actualGround??regionalGround;}
             void Build()
@@ -60,7 +61,7 @@ namespace WorldGen.Core
                 {
                     int dx=i%2,dy=i/2;weights[i]=(dx==0?1-u:u)*(dy==0?1-v:v);var climate=owner.Climate(x+dx,y+dy);regionalGround+=climate.ElevationM*weights[i];
                     if(actualGround.HasValue){var t=(double[])climate.TemperatureC.Clone();for(int s=0;s<4;s++)t[s]-=(Math.Max(0,actualGround.Value)-climate.ElevationM)*.006;climate=new WeatherClimate(t,climate.MonthlyPrecipitationMm,climate.Humidity,climate.ElevationM,climate.EastWind,climate.NorthWind);}
-                    nodes[i]=new ProceduralWeather(owner.world.Recipe.Seed,Position(x+dx,y+dy),climate);
+                    nodes[i]=new ProceduralWeather(owner.world.Recipe.Seed,WorldWeather.Position(x+dx,y+dy),climate,owner.physicalRadiusM);
                 }
             }
             void EnsureClimate()
@@ -78,7 +79,17 @@ namespace WorldGen.Core
             }
             public WeatherWater Between(double start,double end){EnsureClimate();WeatherWater value=default;for(int i=0;i<4;i++)value+=nodes[i].Between(start,end)*weights[i];return value;}
             public WeatherSurfaceEstimate SurfaceAt(double days)
-            {EnsureClimate();double snow=0,liquid=0,wet=0,runoff=0;for(int i=0;i<4;i++){var f=nodes[i].SurfaceAt(days);snow+=f.SnowWaterMm*weights[i];liquid+=f.RecentLiquidMm*weights[i];wet+=f.SoilWetness*weights[i];runoff+=f.RunoffPotentialMm*weights[i];}return new WeatherSurfaceEstimate(snow,liquid,wet,runoff);}
+            {
+                EnsureClimate();double snow=0,depth=0,liquid=0,wet=0,runoff=0,surface=0,frozen=0,ice=0,puddles=0,melt=0;
+                for(int i=0;i<4;i++){var f=nodes[i].SurfaceAt(days);double w=weights[i];snow+=f.SnowWaterMm*w;depth+=f.SnowDepthM*w;liquid+=f.RecentLiquidMm*w;wet+=f.SoilWetness*w;runoff+=f.RunoffPotentialMm*w;surface+=f.SurfaceWetness*w;frozen+=f.FrozenFraction*w;ice+=f.IceFraction*w;puddles+=f.PuddlePotential*w;melt+=f.MeltMmPerDay*w;}
+                return new WeatherSurfaceEstimate(snow,liquid,wet,runoff,depth>0?snow/depth:100,surface,frozen,ice,puddles,melt);
+            }
+            public SeasonalVegetation SeasonalAt(double days)
+            {
+                EnsureClimate();double leaves=0,autumn=0,fall=0,litter=0,dormant=0,growing=0,dry=0;
+                for(int i=0;i<4;i++){var s=nodes[i].SeasonalAt(days);double w=weights[i];leaves+=s.LeafAmount*w;autumn+=s.Autumn*w;fall+=s.LeafFall*w;litter+=s.Litter*w;dormant+=s.GrassDormancy*w;growing+=s.Growing*w;dry+=s.Dryness*w;}
+                return new SeasonalVegetation(leaves,autumn,fall,litter,dormant,growing,dry);
+            }
         }
     }
 }

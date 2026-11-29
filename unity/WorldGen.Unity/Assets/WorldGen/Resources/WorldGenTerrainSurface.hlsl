@@ -353,7 +353,10 @@ half4 ShadeTerrainSurface(O i,float distance,float3 farColor,float3 fogColor)
         #ifndef UNITY_COLORSPACE_GAMMA
         tint=.815;
         #endif
-        vegetation+=SurfaceLeafLight(farColor*(tint*mat),normalize(i.normal),sun,transmission,canopyShade)*mix.x;
+        float3 grassColour=farColor;
+        float dormant=saturate(max(_WorldGenSeason.w,_WorldGenSeasonDryness*.7));
+        grassColour=lerp(grassColour,float3(.66,.49,.25)*dot(grassColour,float3(.2126,.7152,.0722))*1.7,dormant*.88);
+        vegetation+=SurfaceLeafLight(grassColour*(tint*mat),normalize(i.normal),sun,transmission,canopyShade)*mix.x;
     }
     [branch] if(mix.y+mix.z>.001)
     {
@@ -403,6 +406,40 @@ half4 ShadeTerrainSurface(O i,float distance,float3 farColor,float3 fogColor)
         color=lerp(color,SurfaceLeafLight(leaves,n,sun,transmission,canopyShade),saturate(mid.a)*smoothstep(180,1000,distance));
     }
     if(!TerrainTest(TD_UNLIT))color+=SecondaryCelestialLight(n,albedo)+CampDiffuseLight(i.position,n,albedo);
+    [branch] if(_WorldGenSnowDatum.z>.5)
+    {
+        float up=saturate(normalize(i.normal).y);
+        float wet=_WorldGenSurfaceWeather.x;
+        color*=1-wet*.21;
+        // Broad continuous soil/drainage masks; no circular decals, tile seeds,
+        // screen-space reflection or extra geometry for thin standing water.
+        float puddle=0;
+        [branch] if(_WorldGenSurfaceWeather.w>.01&&up>.973&&distance<700)
+        {
+            float fineSoil=saturate(i.weights.x*.45+i.weights.w*2+i.groundB.y*.8);
+            float basin=.50+.24*sin(world.x*.19+sin(world.z*.11))+.20*sin(world.z*.23-world.x*.09);
+            puddle=smoothstep(basin-.09,basin+.09,_WorldGenSurfaceWeather.w*.80)*fineSoil*smoothstep(.973,.998,up)*(1-smoothstep(350,700,distance));
+        }
+        float fresnel=pow(1-saturate(dot(n,input.viewDirectionWS)),5);
+        float spec=pow(saturate(dot(reflect(-sun.direction,n),input.viewDirectionWS)),128);
+        float3 reflection=TerrainAmbient().rgb*1.9+sun.color*spec*1.5;
+        color=lerp(color,color*.65+reflection*(.08+.65*fresnel),puddle);
+        float frozen=_WorldGenSurfaceWeather.z*puddle;
+        color=lerp(color,color*.80+TerrainAmbient().rgb*.45,frozen*.6);
+        float snow=WorldGenSnowMask(i.position,normalize(i.normal));
+        [branch] if(snow>.001)
+        {
+            float3 snowColour=float3(.79,.85,.91);
+            if(textures&&detail>.001)
+            {
+                float3 snowScan=SurfaceArray(TEXTURE2D_ARRAY_ARGS(_GroundAlbedo,sampler_GroundAlbedo),p,dx,dy,SurfaceAxes(TerrainUp().xyz,1,0),7).rgb;
+                snowColour*=lerp(1,clamp(snowScan*2,.65,1.25),detail*.45);
+            }
+            float3 snowLight=SurfaceLeafLight(snowColour,n,sun,0,canopyShade);
+            if(!TerrainTest(TD_UNLIT))snowLight+=SecondaryCelestialLight(n,snowColour)+CampDiffuseLight(i.position,n,snowColour);
+            color=lerp(color,snowLight,snow);
+        }
+    }
     return half4(TerrainTestAir(color,i.position,_WorldSpaceCameraPos,fogColor,TerrainFogDistance()),1);
 }
 #endif

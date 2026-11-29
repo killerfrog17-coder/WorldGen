@@ -27,6 +27,7 @@ Shader "WorldGen/GroundClumps"
             #include "WorldGenLodFade.hlsl"
             #include "WorldGenCanopyShadows.hlsl"
             #include "WorldGenWind.hlsl"
+            #include "WorldGenSeasonalFoliage.hlsl"
             TEXTURE2D(_ClumpAtlas);SAMPLER(sampler_ClumpAtlas);
             struct Root {float4 positionForm,colorHeight,shape,normal,grasses,herbs;};
             StructuredBuffer<Root> _CoverRoots;StructuredBuffer<uint> _VisibleRoots;
@@ -97,6 +98,8 @@ Shader "WorldGen/GroundClumps"
                 #ifndef UNITY_COLORSPACE_GAMMA
                 palette=SRGBToLinear(palette);
                 #endif
+                palette=lerp(palette,WorldGenSeasonalGrassColour(palette),herb?.45:1);
+                palette=WorldGenWeatheredFoliageColour(palette,anchor+up*height*.5,up);
                 o.color=palette*ClumpLight(anchor+up*height*.5,normalize(up*.8+float3(eye.x,0,eye.z)*.2))*(.90+.20*jitter.x);
                 o.position=p;o.positionCS=TransformWorldToHClip(p);o.fade=float2(low,low+weight)*visibility;return o;
             }

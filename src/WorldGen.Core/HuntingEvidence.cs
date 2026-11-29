@@ -4,7 +4,7 @@ using System.Runtime.Serialization;
 
 namespace WorldGen.Core
 {
-    public enum TrackFootShape { None,Paw,SplitHoof,SolidHoof,Bird,HoppingFoot,RoundPad }
+    public enum TrackFootShape { None,Paw,SplitHoof,SolidHoof,Bird,HoppingFoot,RoundPad,HumanFoot }
     public enum TrackSubstrate { Mud,Soil,Sand,Snow,Organic,Gravel,Rock,SaltCrust }
 
     [Serializable] public sealed class TrackSign

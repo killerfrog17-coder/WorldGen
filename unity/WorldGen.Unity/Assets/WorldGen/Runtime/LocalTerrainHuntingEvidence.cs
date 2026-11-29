@@ -27,6 +27,17 @@ public sealed partial class LocalTerrainExplorer
     double huntingOriginX,huntingOriginZ;int huntingGroundRevision,huntingBuildCursor=-1;
     string huntingInspection="";double huntingInspectAt;
     const int HuntingVisibleCapacity=1024;
+    void RecordPlayerSurfaceTrack(double dx,double dz)
+    {
+        if(!WeatherVideoOptions.Current.SurfaceWeather||Wildlife==null||activeCaveId!=0||walkingPatch==null||dx*dx+dz*dz<.00001)return;
+        var at=Position;var substrate=HuntingSubstrate(at,motion.X,motion.Z,out double strength);
+        if(substrate!=TrackSubstrate.Snow&&substrate!=TrackSubstrate.Mud)return;
+        ulong source=unchecked((ulong)(PlayerRules.Identity?.Person.Id??long.MaxValue));if(source==0)source=ulong.MaxValue;
+        var direction=(frame.East*dx+frame.North*dz);direction=(direction-at*V.Dot(direction,at)).Unit;
+        var sign=new TrackSign{Id=HuntingEvidence.NextTrackId(Wildlife,source),SourceId=source,Species="human",Position=at,Direction=direction,
+            SizeM=.26,Strength=strength,FootShape=TrackFootShape.HumanFoot,Substrate=substrate,CreatedDays=PlayerRules.SolarDays,WeatherDays=weatherDays};
+        HuntingEvidence.AddTrack(Wildlife,sign);huntingTracksDirty=true;
+    }
     struct ClueWeather{public double At,From,WindMpsDays;public WeatherWater Water;}
     readonly Dictionary<ulong,ClueWeather> huntingWeather=new Dictionary<ulong,ClueWeather>();
 
@@ -172,14 +183,16 @@ public sealed partial class LocalTerrainExplorer
         var center=new Vector3((float)(x-originX),0,(float)(z-originZ))+right*lateral;
         if(rightFoot&&sign.FootShape!=TrackFootShape.HoppingFoot)center+=forward*(float)sign.SizeM*.65f;
         double floor=sign.CaveSystemId==0?VisibleGround(center.x+originX,center.z+originZ,Ground(center.x+originX,center.z+originZ)):SavedCaveFloor(sign.CaveSystemId,sign.CaveFloorElevationM,center.x+originX,center.z+originZ);
+        if(sign.CaveSystemId==0)floor+=SnowSupportOffset(center.x+originX,center.z+originZ,floor);
         center.y=(float)floor+.016f;int start=huntingVertices.Count;
-        float width=length*(sign.FootShape==TrackFootShape.HoppingFoot?.35f:sign.FootShape==TrackFootShape.RoundPad?1:.66f);
+        float width=length*(sign.FootShape==TrackFootShape.HumanFoot?.42f:sign.FootShape==TrackFootShape.HoppingFoot?.35f:sign.FootShape==TrackFootShape.RoundPad?1:.66f);
         Color color=sign.Substrate==TrackSubstrate.Snow?new Color(.24f,.31f,.35f,alpha):sign.Substrate==TrackSubstrate.Sand?new Color(.23f,.18f,.10f,alpha):new Color(.12f,.095f,.06f,alpha);
         for(int k=0;k<4;k++)
         {
             var point=center+right*((k%2==0?-1:1)*width)+forward*((k<2?-1:1)*length);
             // Fit all four corners to steep banks rather than floating one edge.
             double y=sign.CaveSystemId==0?VisibleGround(point.x+originX,point.z+originZ,floor):SavedCaveFloor(sign.CaveSystemId,sign.CaveFloorElevationM,point.x+originX,point.z+originZ);
+            if(sign.CaveSystemId==0)y+=SnowSupportOffset(point.x+originX,point.z+originZ,y);
             point.y=(float)y+.016f;huntingVertices.Add(point);huntingUvs.Add(new Vector2(rightFoot?1-k%2:k%2,k/2));
             huntingDetails.Add(new Vector2((int)sign.FootShape,CaveSky(sign.CaveSystemId,sign.Position)));huntingColours.Add(color);
         }
@@ -207,7 +220,11 @@ public sealed partial class LocalTerrainExplorer
             var sign=huntingVisibleTracks[huntingBuildCursor++];
             if(sign.SourceId==0){TerrainHandoff.Coordinates(frame,sign.Position,out double x,out double z);sign.Substrate=HuntingSubstrate(sign.Position,x,z,out double strength);sign.Strength=strength;}
             float alpha=(float)TrackVisibility(sign);
-            if(alpha>.015f){float spread=(float)sign.SizeM*.9f;AddHuntingPrint(sign,alpha,-spread,false);AddHuntingPrint(sign,alpha,spread,true);}
+            if(alpha>.015f)
+            {
+                if(sign.FootShape==TrackFootShape.HumanFoot)AddHuntingPrint(sign,alpha,(sign.Id&1)==0?-.09f:.09f,(sign.Id&1)!=0);
+                else{float spread=(float)sign.SizeM*.9f;AddHuntingPrint(sign,alpha,-spread,false);AddHuntingPrint(sign,alpha,spread,true);}
+            }
             if((System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000d/System.Diagnostics.Stopwatch.Frequency>.65)break;
         }
         if(huntingBuildCursor==huntingVisibleTracks.Count)

@@ -1,6 +1,7 @@
 using WorldGen.Core;
 using WorldGen.Serialization;
 using WorldGen.Presentation;
+if(args.Contains("--weather-season-surface")){WeatherSeasonSurfaceTests.Run();return;}
 if(args.Contains("--terrain-surface-consistency")){TerrainSurfaceConsistencyTests.Run(args[1],args[2]);return;}
 if(args.Contains("--copper-only")){int n=0;CopperWorkingTests.Run((ok,why)=>{if(!ok)throw new Exception(why);n++;});Console.WriteLine("PASS "+n+" finite copper, charcoal and casting checks");return;}
 if(args.Contains("--neolithic-housing-only")){NeolithicConstructionTests.Run();int n=0;LivestockPenTests.Run((ok,why)=>{if(!ok)throw new Exception(why);n++;});Console.WriteLine("PASS "+n+" material-backed pen checks");return;}
@@ -266,6 +267,7 @@ if(args.Contains("--weather-only")){int n=0;WeatherTests.Run((ok,message)=>{n++;
 if(args.Contains("--atmosphere-native")){int n=0;AtmosphereTests.Native(args[Array.IndexOf(args,"--atmosphere-native")+1],(ok,message)=>{n++;if(!ok)throw new Exception(message);});Console.WriteLine("PASS "+n+" exact native/CLR celestial assertions");return;}
 if(args.Contains("--atmosphere-world-only")){int n=0;AtmosphereTests.World((ok,message)=>{n++;if(!ok)throw new Exception(message);});Console.WriteLine("PASS "+n+" actual-world celestial assertions");return;}
 if(args.Contains("--atmosphere-only")){int n=0;AtmosphereTests.Run((ok,message)=>{n++;if(!ok)throw new Exception(message);});Console.WriteLine("PASS "+n+" atmosphere assertions");return;}
+if(args.Contains("--sky-effects-only")){int n=0;SkyEffectsTests.Run((ok,message)=>{n++;if(!ok)throw new Exception(message);});Console.WriteLine("PASS "+n+" sky effects/astronomy assertions");return;}
 if(args.Contains("--meridian-only")){int n=0;WorldMeridianTests.Run((ok,message)=>{n++;if(!ok)throw new Exception(message);});Console.WriteLine("PASS "+n+" meridian/local-time assertions");return;}
 if(args.Contains("--sky-chat-only")){int n=0;SkyChatTests.Run((ok,message)=>{n++;if(!ok)throw new Exception(message);});Console.WriteLine("PASS "+n+" sky/calendar/command assertions");return;}
 if(args.Contains("--exploration-music-only")){int n=0;ExplorationMusicTests.Run((ok,message)=>{n++;if(!ok)throw new Exception(message);});Console.WriteLine("PASS "+n+" exploration music assertions");return;}

@@ -13,11 +13,12 @@ Shader "WorldGen/GroundCover"
         #include "WorldGenLodFade.hlsl"
         #include "WorldGenGrassLight.hlsl"
         #include "WorldGenWind.hlsl"
+        #include "WorldGenSeasonalFoliage.hlsl"
         struct Root{float4 positionForm;float4 colorHeight;float4 shape;float4 normal;float4 grasses;float4 herbs;};
         StructuredBuffer<Root> _CoverRoots;
         StructuredBuffer<uint> _VisibleRoots;
         float4 _CoverOrigin,_CoverTileOrigin,_FogColor,_AmbientTint,_BladeCounts;float _FogDistance,_Daylight,_GrassRange,_GrassWind,_GrassNear,_SplitShortGrass,_GrassNearDensity;int _CoverLod;uint _CoverSeed;
-        struct O{float4 positionCS:SV_POSITION;float3 position:TEXCOORD0;float3 normal:TEXCOORD1;float3 color:COLOR;float2 fade:TEXCOORD2;float2 leaf:TEXCOORD3;};
+        struct O{float4 positionCS:SV_POSITION;float3 position:TEXCOORD0;float3 normal:TEXCOORD1;float3 color:COLOR;float2 fade:TEXCOORD2;float2 leaf:TEXCOORD3;float dormancy:TEXCOORD4;};
         float BladeRandom(float blade,float salt,float seed){return frac(sin(blade*127.1+salt*311.7+seed*74.7)*43758.5453);}
         uint LeafMix(uint x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);}
         float LeafRand(uint x){return (LeafMix(x)&0xffffffu)/16777216.;}
@@ -137,7 +138,7 @@ Shader "WorldGen/GroundCover"
             // Converge to the terrain's statistical canopy albedo as leaves
             // become subpixel. Height, local palette and wind remain intact.
             float tone=lerp((.78+.44*c)*lerp(.48,1.2,t),.82,smoothstep(30,160,d));
-            o.color=r.colorHeight.rgb*tone;o.leaf=float2(side,t);return o;
+            o.color=r.colorHeight.rgb*tone;o.leaf=float2(side,t);o.dormancy=form<4?1:form==4?.45:0;return o;
         }
         void Fade(O i){float threshold=WorldGenDither(i.positionCS.xy);clip(threshold-i.fade.x);clip(i.fade.y-threshold);}
         half4 frag(O i):SV_Target
@@ -148,6 +149,7 @@ Shader "WorldGen/GroundCover"
             albedo=SRGBToLinear(albedo);
             #endif
             albedo*=.86+.14*(1-abs(i.leaf.x));
+            albedo=WorldGenWeatheredFoliageColour(lerp(albedo,WorldGenSeasonalGrassColour(albedo),i.dormancy),i.position,i.normal);
             float3 color=WorldGenGrassLight(albedo,i.normal,i.position,VegetationAmbient(_AmbientTint).rgb,VegetationDaylight(_Daylight));
             color+=SecondaryCelestialLight(i.normal,albedo)+CampDiffuseLight(i.position,normalize(i.normal),albedo);
             return half4(ApplyPlanetAir(color,i.position,_WorldSpaceCameraPos,VegetationFog(_FogColor).rgb,VegetationFogDistance(_FogDistance)),1);

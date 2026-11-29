@@ -46,6 +46,13 @@ Shader "WorldGen/HuntingTrace"
                 {mark=Oval(p,float2(0,-.06),float2(.3,.83));mark=max(mark,Oval(p,float2(.18,.64),float2(.14,.25)));}
                 else if(shape==6)
                 {mark=Oval(p,float2(0,-.04),float2(.76,.74));for(int toe=0;toe<3;toe++)mark=max(mark,Oval(p,float2((toe-1)*.39,.57),float2(.24,.28)));}
+                else if(shape==7)
+                {
+                    mark=Oval(p,float2(.06,-.57),float2(.38,.31));
+                    mark=max(mark,Oval(p,float2(-.08,-.05),float2(.31,.48)));
+                    mark=max(mark,Oval(p,float2(0,.32),float2(.53,.30)));
+                    for(int toe=0;toe<5;toe++)mark=max(mark,Oval(p,float2(-.39+toe*.19,.68-abs(toe-1)*.045),float2(.11,.14)));
+                }
                 float breakup=.88+.12*sin(p.x*29+p.y*17)*sin(p.y*31-p.x*9);
                 float alpha=mark*i.color.a*breakup;clip(alpha-.008);
                 Light sun=GetMainLight();half3 albedo=i.color.rgb;

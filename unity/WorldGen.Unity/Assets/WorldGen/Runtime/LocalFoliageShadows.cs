@@ -112,7 +112,10 @@ public sealed partial class LocalTerrainExplorer
             if(!treeShadowActive.TryGetValue(key,out var batch)||batch.Count==batch.Matrices.Length)
             {
                 if(treeShadowPool.Count>0){int last=treeShadowPool.Count-1;batch=treeShadowPool[last];treeShadowPool.RemoveAt(last);}else batch=new TreeShadowBatch();
-                batch.Mesh=mesh;batch.Material=material;batch.Count=0;treeShadowBatches.Add(batch);treeShadowActive[key]=batch;
+                batch.Mesh=mesh;batch.Material=material;batch.Count=0;
+                batch.Properties.SetFloat("_TreeLeafHabit",TreeSeasonalHabit(code));
+                batch.Properties.SetFloat("_TreeSeasonSeed",((code>>8)&16383)/16384f);
+                treeShadowBatches.Add(batch);treeShadowActive[key]=batch;
             }
             batch.Matrices[batch.Count]=matrix;batch.Coverage[batch.Count]=new Vector4(start,end,0,0);
             if(batch.Count++==0)batch.Bounds=bounds;else batch.Bounds.Encapsulate(bounds);
@@ -264,6 +267,7 @@ static partial class LocalScatterMeshes
                 else{builder.Triangle(first+top,first,first+4);builder.Triangle(first+top,first+4,first+1);builder.Triangle(first+top,first+1,first+5);builder.Triangle(first+top,first+5,first);}
             }
         }
+        int crownVertices=builder.V.Count;
         var morphology=new TreeMorphology(code);float trunk=(float)morphology.TrunkRadius;
         builder.Tube(Vector3.zero,Vector3.up*Mathf.Max(.2f,(float)morphology.CrownBase),trunk,trunk*.45f,4,Color.white);
         if(cells.Count==0)
@@ -272,6 +276,9 @@ static partial class LocalScatterMeshes
             // actual envelope instead of dropping their entire shadow.
             builder.Crown(envelope.center,envelope.extents*.85f,5,3,Color.white,code);
         }
-        UnityEngine.Object.Destroy(source);var result=builder.Finish(false);result.name="Tree shadow proxy / "+code;return result;
+        UnityEngine.Object.Destroy(source);var result=builder.Finish(false);
+        var seasonalMask=new List<Vector2>(result.vertexCount);
+        for(int i=0;i<result.vertexCount;i++)seasonalMask.Add(new Vector2(0,i<crownVertices?1:0));
+        result.SetUVs(1,seasonalMask);result.name="Tree shadow proxy / "+code;return result;
     }
 }

@@ -1,0 +1,35 @@
+{
+  "scope": "Bounded procedural weather, seasonal surface water/snow and vegetation controls; 2026-11-29",
+  "sources": [
+    {"title":"NOAA National Weather Service: Synoptic Scale", "url":"https://forecast.weather.gov/glossary.php?word=synoptic+scale", "usedFor":"Broad pressure systems are physical features on roughly 1000-2500km scales, rather than shrinking proportionally with a game's planet."},
+    {"title":"NOAA National Weather Service: Mesoscale", "url":"https://forecast.weather.gov/glossary.php?word=mesoscale", "usedFor":"Weather has several physical scales; mesoscale systems span tens to hundreds of kilometres. Preserve existing noise hierarchy while giving it physical metre scales."},
+    {"title":"USDA NRCS National Engineering Handbook Chapter11: Snowmelt", "url":"https://directives.nrcs.usda.gov/sites/default/files2/1720460946/Chapter%2011%20-%20Snowmelt.pdf", "usedFor":"Temperature-index melt relates meltwater to positive degree-days. The game's 3mmSWE per degreeC day is an explicit simplified coefficient, not a site-calibrated hydrology model."},
+    {"title":"NOAA NOHRSC: Help", "url":"https://www.nohrsc.noaa.gov/help/", "usedFor":"Snow density relates measured snow depth and snow water equivalent; depth must not be equated directly with SWE."},
+    {"title":"NOAA NOHRSC: Ground-Based Snow Measurements", "url":"https://www.nohrsc.noaa.gov/technology/pdf/Snow_Measurements.pdf", "usedFor":"A fixed10:1 depth-to-water ratio is not generally accurate; game density changes from fresh toward settled/wet snow."},
+    {"title":"USDA Forest Service: Why Leaves Change Color", "url":"https://www.govinfo.gov/content/pkg/GOVPUB-A13-PURL-LPS95750/pdf/GOVPUB-A13-PURL-LPS95750.pdf", "usedFor":"Night length controls seasonal timing, modified by temperature and moisture. Temperate deciduous colour is not a universal tropical-tree response."}
+  ],
+  "focusedValidation": {
+    "command": "dotnet run --project tests/WorldGen.Core.Tests -- --weather-season-surface",
+    "result": "PASS140; 2026-11-29; focused CPU check only, not a visual/FPS claim",
+    "equal12_7kmWeatherDifferenceSum": {"Earth":140.493,"scale0_1":177.339,"oldShrunkenWeather":1094.724},
+    "surfaceQueryMeanMs":0.725,
+    "temperateWinterMaxSweMm":58.2,
+    "temperateSummerMaxSweMm":0,
+    "notes":"Single node query timing; interpolated localSample uses4nodes. Sparse periodic caching recommended in renderer. Existing unrelated Presentation nullable warning remains."
+  },
+  "historicalWindContractCorrection": {
+    "originalFailure":"WeatherTests asserted cloud-displacement derivative equals local surface wind. Both HEAD0abf6829 and the weather-overhaul code fail identically at all8 tested dates; no runtime wind arithmetic changed.",
+    "comparison":"Actual gitHEAD ProceduralWeather.cs compiled in an isolated LegacyWeather namespace against current Core types; exact equality of old/new drift and surface wind at every date. Reproducible scratch project artifacts/weather-seasons-20261129/wind-contract.",
+    "day0Evidence":{"bulkDisplacementMps":[0.663432275,4.246443038],"surfaceWindMps":[-0.7726803139324854,0.1541272158601612]},
+    "correctedContract":"At each boundary/ancient date assert exact cloud-displacement invariance across wet/desert/cold visitor climates, finite one-second flow within the analytic physical envelope, and continuity across consecutive one-second steps. Surface pressure-driven wind remains separate as documented.",
+    "validation":"dotnet run --project tests/WorldGen.Core.Tests -- --weather-only: PASS605, current mean0.0992ms, surface mean0.6868ms; CPU checks only."
+  },
+  "implementationAssumptions": [
+    "World geometry and climate geography remain unchanged. Weather noise frequencies multiply by physical radius/Earth radius, preserving physical storm sizes on scaled planets; cloud wind displacement is already physical metres.",
+    "SurfaceAt integrates9 fixed chronological age intervals from the preceding365days, with4 positive-temperature quadrature samples per interval. Work does not increase with world age or time since last visit.",
+    "Seasonal snowpack starts empty365days earlier. Degree-day melt subtracts from snowfall mass; density is100kg/m3 for fresh snow, trends toward300kg/m3 with age, and can reach370kg/m3 when wet. Depth in metres equals SWE in mm divided by density in kg/m3. No arbitrary shallow depth cap.",
+    "Perennial snow, glaciers, drifting, avalanches, canopy interception and a full surface energy balance are not simulated by this bounded seasonal estimate.",
+    "Wetness uses short-lived surface retention and longer soil retention. PuddlePotential is a regional wetness/runoff potential only; the renderer must additionally restrict it by local slope, drainage and substrate. FrozenFraction/IceFraction are local thermal approximations, not a lake ice-thickness simulation.",
+    "Seasonal leaf controls combine hemisphere photoperiod with the existing local four-season thermal climate. Apply leaf amount, autumn colour and leaf fall to cold-deciduous species only. Evergreens retain foliage. A separate warm-season dryness signal supports dry grass and drought-deciduous species. No plant-species phenology calibration is claimed."
+  ]
+}

@@ -16,8 +16,58 @@ namespace WorldGen.Presentation
         public V Zenith,Horizon,Ambient,StarRight,StarUp,StarForward,NightAirGlow;
         public double SunAltitudeDegrees,Daylight,StarVisibility,Twilight,NightIlluminanceLux,StellarGlow,GalacticGlow,ObserverAltitudeM;
     }
+    public readonly struct AuroraSkyFrame
+    {
+        public readonly V MagneticPole;
+        public readonly double Strength,Activity,OvalLatitudeRadians,OvalWidthRadians,Phase;
+        public AuroraSkyFrame(V pole,double strength,double activity,double latitude,double width,double phase)
+        {MagneticPole=pole;Strength=strength;Activity=activity;OvalLatitudeRadians=latitude;OvalWidthRadians=width;Phase=phase;}
+    }
     public static class PlayableSky
     {
+        // Presentation only: a persistent tilted dipole, not a new world-history
+        // simulation. Geography uses the real observer; shader altitudes retain
+        // the source planet's radius so compressed worlds do not shrink the sky.
+        public static V MagneticPole(int seed)
+        {
+            var rng=new Rng(seed,"sky-magnetic-pole");double tilt=(8+10*rng.Unit())*Math.PI/180,angle=2*Math.PI*rng.Unit();
+            return new V(Math.Sin(tilt)*Math.Cos(angle),Math.Sin(tilt)*Math.Sin(angle),Math.Cos(tilt)).Unit;
+        }
+        static double ActivityNoise(int seed,double time)
+        {
+            long index=(long)Math.Floor(time);double t=time-index;t=t*t*(3-2*t);
+            double At(long n)=>Rng.Mix(unchecked((uint)seed)^Rng.Mix(unchecked((uint)n))^Rng.Mix(unchecked((uint)(n>>32)))^0x30bf41a7u)/4294967295d;
+            return At(index)*(1-t)+At(index+1)*t;
+        }
+        public static AuroraSkyFrame Aurora(int seed,V observer,double days,double nightVisibility)
+        {
+            V pole=MagneticPole(seed);double pulse=ActivityNoise(seed,days/1.35),slow=ActivityNoise(seed^0x57ac31,days/9);
+            // More active near the equinoxes; strong low-latitude displays are
+            // uncommon. Continuous random-access fields need no event queue.
+            double equinox=.5+.5*Math.Cos(4*Math.PI*(CelestialMechanics.Fraction(days/365)-.218));
+            double activity=D.Clamp((.12+.30*slow+.58*Smooth(.68,.97,pulse))*(.8+.2*equinox));
+            double center=(69-11*activity)*Math.PI/180,width=(1.3+2.6*activity)*Math.PI/180;
+            double latitude=Math.Asin(D.Clamp(Math.Abs(V.Dot(observer.Unit,pole)),0,1));
+            double strength=D.Clamp(nightVisibility)*Smooth(center-24*Math.PI/180,center-9*Math.PI/180,latitude)*Smooth(.25,.55,pulse)*(.15+.85*activity);
+            return new AuroraSkyFrame(pole,strength,activity,center,width,CelestialMechanics.Fraction(days/16)*2*Math.PI);
+        }
+        public static double RainbowVisibility(double sunAltitudeDegrees,double rainMmPerHour,double sunAccess)
+        {
+            // The primary bow is centred opposite the sun, not in an arbitrary
+            // sky direction. Above 42 degrees its entire circle is below ground.
+            return Smooth(-.5,2,sunAltitudeDegrees)*(1-Smooth(39,43,sunAltitudeDegrees))*Smooth(.03,.9,rainMmPerHour)*D.Clamp(sunAccess);
+        }
+        public static V StarColour(double sample)
+        {
+            // A restrained temperature palette: most visible stars look nearly
+            // white; a minority are distinctly warm or blue. Three Planck-band
+            // samples are white-balanced to 6500K (an artistic RGB approximation,
+            // not a claim of spectral colourimetry).
+            double t=D.Clamp(sample),temperature=t<.16?2700+1500*t/.16:t<.9?4200+4400*(t-.16)/.74:8600+11400*(t-.9)/.1;
+            double Band(double nm){double x=1.438776877e7/nm;return (Math.Exp(x/6500)-1)/(Math.Exp(x/temperature)-1);}
+            double r=Band(610),g=Band(540),b=Band(460),peak=Math.Max(r,Math.Max(g,b));
+            return new V(.32+.68*r/peak,.32+.68*g/peak,.32+.68*b/peak);
+        }
         public static V SunDirection(double latitude,double hour,double year)
         {
             V sun=CelestialMechanics.SunEquatorial(year*365);return Local(sun,latitude,SiderealAngle(sun,hour)).Unit;
