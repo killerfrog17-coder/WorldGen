@@ -47,6 +47,24 @@ static class RiverJunctionPreparationTests
             int next=spans[^1].To;if(next<0)continue;var following=local.RiverReach(next);
             if(following.Length>0)Check(Equal(spans[^1].LevelB,following[0].LevelA),"Adjacent independently prepared reaches share exact endpoint stages for "+source);
         }
+        var probeTerrain=new LocalTerrain(world,horizontalScale:.1,deferRiverFitting:true,resolveRiverComponent:component=>reference.CompleteRiverComponent(component));
+        var geometryFields=typeof(LocalTerrainSample).GetFields(BindingFlags.Public|BindingFlags.Instance);int bankProbes=0;
+        foreach(int source in sources)
+        {
+            var spans=expected[source];bool same=true;
+            foreach(int station in new[]{0,spans.Length/2,spans.Length-1}.Distinct())
+            {
+                var span=spans[station];V center=(span.A+span.B).Unit,side=V.Cross(center,(span.B-span.A).Unit).Unit;
+                double width=Math.Max(4,Math.Max(span.WidthA,span.WidthB));
+                foreach(double offset in new[]{-25d,-8,-5.01,-4.99,-1.2,0,1.2,4.99,5.01,8,25})
+                {
+                    V at=(center+side*(width*offset/(probeTerrain.RadiusM*.1))).Unit;
+                    var patch=probeTerrain.Patch(at,10);var before=patch.Geometry(at);patch.RiverSpans();var after=patch.Geometry(at);
+                    same&=geometryFields.All(f=>Equal(f.GetValue(before)!,f.GetValue(after)!));bankProbes++;
+                }
+            }
+            Check(same,"Cold point queries and fully prepared paired spans agree across wet banks, support edges and dry ground for "+source);
+        }
         int steps=0;double largestStepMs=0;var limit=System.Diagnostics.Stopwatch.StartNew();
         while(!local.RiverControlsComplete)
         {
@@ -63,7 +81,7 @@ static class RiverJunctionPreparationTests
         Check(follower.RiverControlsComplete&&SameDatums(datums,follower.ExportRiverDatums()),"Reverse component payload application reproduces every eager datum bit");
         Check(StateHash.Compute(world)==hash,"Eager, deferred, background and follower preparation leave world and history unchanged");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
-        File.WriteAllText(output,JsonSerializer.Serialize(new{Version=LocalTerrain.Version,Components=reference.RiverComponentCount,Sources=sources,ReachDigests=expected.ToDictionary(p=>p.Key,p=>Digest(p.Value)),Checks=checks,BackgroundSteps=steps,LargestStepMs=largestStepMs,Scope="Exact eager/deferred/resolver datum and public span comparison; step budget yields between node fits, not a hard per-fit duration or native FPS claim"},new JsonSerializerOptions{WriteIndented=true}));
+        File.WriteAllText(output,JsonSerializer.Serialize(new{Version=LocalTerrain.Version,Components=reference.RiverComponentCount,Sources=sources,ReachDigests=expected.ToDictionary(p=>p.Key,p=>Digest(p.Value)),BankProbes=bankProbes,Checks=checks,BackgroundSteps=steps,LargestStepMs=largestStepMs,Scope="Exact eager/deferred/resolver datum and public span comparison; step budget yields between node fits, not a hard per-fit duration or native FPS claim"},new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine("PASS "+checks.Count+" hybrid river controls across "+sources.Length+" representative catchments");
     }
     static bool Equal(object a,object b)
