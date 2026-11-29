@@ -9,6 +9,32 @@ using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
+    public void CheckNpcCampCompletionCache(List<string> report)
+    {
+        void Check(bool value,string text){if(!value)throw new InvalidOperationException("NPC CAMP COMPLETION "+text);report.Add("PASS "+text);Debug.Log("NPC CAMP COMPLETION PASS "+text);}
+        var house=Camp.Objects.FirstOrDefault(c=>c.Blueprint!=null&&livingGroups.TryGetValue(c.NpcGroup,out var g)&&g.CampLoaded&&!g.TraceOnly&&c.NpcSite==g.Situation.Camp.Id&&CampBlueprints.Complete(c.Blueprint));
+        Check(house!=null,"An actual loaded complete household shelter supplies the completion-cache regression");
+        var group=livingGroups[house.NpcGroup];var plan=house.Blueprint;var saved=plan.Copy();bool priorNeeds=NeedsNpcCampWork(group);
+        var part=NpcCampParts(house).FirstOrDefault(c=>c.Kg==0&&c.Seconds>0&&CampBlueprints.State(plan,c)?.Materials.Count==1&&CampBlueprints.Suitable(plan,c,CampBlueprints.State(plan,c).Materials[0])&&CampBlueprints.State(plan,c).Materials[0].HeightM<=c.LengthM+.1);
+        Check(part!=null,"The complete house has one finite fitted component that can be removed and restored without new material");
+        bool oldPaused=paused,oldFreeze=livingBenchmarkFreeze;
+        try
+        {
+            paused=true;livingBenchmarkFreeze=true;Check(NpcCampComplete(house),"The actual complete shelter warms its runtime completion result");
+            var stock=new PlayerInventory();var recovered=NpcCampWork.Remove(house,part.Key);stock.Items.AddRange(recovered);
+            string[] identities=recovered.Select(p=>p.Id).OrderBy(s=>s).ToArray();double mass=recovered.Sum(p=>p.MassKg);
+            Check(recovered.Length==1&&!NpcCampComplete(house)&&NeedsNpcCampWork(group),"Normal finite removal invalidates completion and makes real camp work necessary");
+            Check(CampBlueprints.Supply(plan,part.Key,stock,recovered[0].Id,false,out var offcut,out var reason)&&offcut==null&&stock.Items.Count==0,"The same recovered stock is supplied through ordinary component admission: "+reason);
+            Check(!NpcCampComplete(house),"Supplying the material alone does not falsely mark unfinished work complete");
+            CampBlueprints.WorkContribution(plan,part,part.Seconds);
+            var installed=CampBlueprints.State(plan,part).Materials;
+            Check(NpcCampComplete(house)&&NeedsNpcCampWork(group)==priorNeeds&&identities.SequenceEqual(installed.Select(p=>p.Id).OrderBy(s=>s))&&Math.Abs(mass-installed.Sum(p=>p.MassKg))<1e-8,"Normal work completion restores the house and its original finite identities and mass");
+        }
+        finally
+        {
+            plan.Parts=saved.Parts;plan.Revision=saved.Revision;npcCampGeometry.Remove(house.Id);paused=oldPaused;livingBenchmarkFreeze=oldFreeze;
+        }
+    }
     public IEnumerator CheckNpcCampWork(string output,List<string> report)
     {
         void Check(bool value,string text){if(!value){File.WriteAllLines(Path.Combine(output,"failed-checks.txt"),report.Concat(new[]{"FAIL "+text}));Application.Quit(1);throw new InvalidOperationException(text);}report.Add("PASS "+text);Debug.Log("NPC CAMP PASS "+text);}

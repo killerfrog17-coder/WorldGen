@@ -57,7 +57,7 @@ public sealed partial class LocalTerrainExplorer
         foreach(var obj in Camp.Objects)
         {
             if(obj.NpcGroup!=group.Situation.Band.Id||obj.NpcSite!=group.Situation.Camp.Id)continue;
-            if(obj.Blueprint!=null){foreach(var part in NpcCampParts(obj))if(!CampBlueprints.Done(obj.Blueprint,part))return true;}
+            if(obj.Blueprint!=null){if(!NpcCampComplete(obj))return true;}
             else if(obj.Kind==CampKind.Bedding&&obj.Materials.Sum(p=>p.MassKg)+.00001<NpcBeddingGoal(group,obj.NpcHousehold))return true;
         }
         return false;

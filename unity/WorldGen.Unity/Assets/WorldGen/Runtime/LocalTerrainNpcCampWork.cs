@@ -7,10 +7,10 @@ using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
-    sealed class NpcCampTask {public string Object="",Part="";public double Work,ChooseAt;public bool Packing;}
+    sealed class NpcCampTask {public string Object="",Part="";public double Work,ChooseAt;public bool Packing,NoWork;}
     int npcCampPacked,npcCampSupplied,npcCampWorked;
     readonly Queue<CampObject> npcInitialSupplyQueue=new Queue<CampObject>();
-    sealed class NpcCampDefinition {public CampBlueprint Plan;public double Width,Depth,Height;public double[] Floor;public CampComponent[] Parts;}
+    sealed class NpcCampDefinition {public CampBlueprint Plan;public double Width,Depth,Height;public double[] Floor;public CampComponent[] Parts;public int CompleteRevision=-1;public bool Complete;}
     readonly Dictionary<string,NpcCampDefinition> npcCampGeometry=new Dictionary<string,NpcCampDefinition>();
     CampComponent[] NpcCampParts(CampObject shelter)
     {
@@ -18,6 +18,19 @@ public sealed partial class LocalTerrainExplorer
         if(!npcCampGeometry.TryGetValue(shelter.Id,out var cached)||cached.Plan!=p||cached.Width!=p.WidthM||cached.Depth!=p.DepthM||cached.Height!=p.ScreenHeightM||cached.Floor!=p.FloorHeights)
             npcCampGeometry[shelter.Id]=cached=new NpcCampDefinition{Plan=p,Width=p.WidthM,Depth=p.DepthM,Height=p.ScreenHeightM,Floor=p.FloorHeights,Parts=CampBlueprints.Components(p).ToArray()};
         return cached.Parts;
+    }
+    bool NpcCampComplete(CampObject shelter)
+    {
+        var definitions=NpcCampParts(shelter);var cached=npcCampGeometry[shelter.Id];var plan=shelter.Blueprint;
+        // Actual supply, finished work, removal and weather damage advance the
+        // blueprint revision. Unchanged complete houses need no repeated walk
+        // through every part's material and work contributions.
+        if(cached.CompleteRevision!=plan.Revision)
+        {
+            cached.Complete=true;foreach(var part in definitions)if(!CampBlueprints.Done(plan,part)){cached.Complete=false;break;}
+            cached.CompleteRevision=plan.Revision;
+        }
+        return cached.Complete;
     }
     NpcCampTravel NpcTravel(LivingGroup group)
     {var record=NpcGroupRecord(group.Situation.Band.Id);return record.Travel??(record.Travel=new NpcCampTravel());}
@@ -61,6 +74,7 @@ public sealed partial class LocalTerrainExplorer
         foreach(var house in Camp.Objects)
         {
             if(house.NpcGroup!=actor.GroupId||house.NpcSite!=group.Situation.Camp.Id||house.Blueprint==null)continue;
+            if(!packing&&NpcCampComplete(house))continue;
             int household=house.NpcHousehold==actor.Resident.Household?0:1;double distance=HumanDistance(house.Position,actor.Planet);
             if(shelter!=null&&(household>bestHousehold||household==bestHousehold&&distance.CompareTo(bestDistance)>=0))continue;
             var plan=house.Blueprint;var definitions=NpcCampParts(house);int stage=int.MaxValue;
@@ -108,7 +122,7 @@ public sealed partial class LocalTerrainExplorer
         // Reaching the end of a broad setup window does not finish its physical
         // shelters. Awake, available adults at camp keep working on them.
         bool localRepair=group.NeedsCampWork&&actor.Resident.AgeYears>=14&&(routine.Activity==HumanActivity.Rest||routine.Activity==HumanActivity.Socialise||routine.Activity==HumanActivity.Teach)&&HumanDistance(actor.Planet,group.Anchor)<80;
-        bool building=group.CampLoaded&&(localRepair||group.CampWorkers.Contains(actor.ResidentId)||routine.Activity==HumanActivity.BuildCamp||routine.Activity==HumanActivity.RepairShelter||routine.Activity==HumanActivity.Craft);
+        bool building=group.CampLoaded&&(localRepair||group.CampWorkers.Contains(actor.ResidentId)||routine.Activity==HumanActivity.BuildCamp||routine.Activity==HumanActivity.RepairShelter||routine.Activity==HumanActivity.Craft&&group.NeedsCampWork);
         if(!packing&&!building){actor.CampTask=null;return false;}
         // Captured construction predicates belong to real construction work,
         // rather than allocating for every unrelated NPC on every frame.
@@ -117,6 +131,8 @@ public sealed partial class LocalTerrainExplorer
     bool AdvanceNpcCampTask(HumanActor actor,LivingGroup group,ref HumanActivitySample routine,float dt,ref V target,bool packing,bool building)
     {
         bool beginning=actor.CampTask==null;var task=actor.CampTask??(actor.CampTask=new NpcCampTask());
+        if(!packing&&task.NoWork&&actor.SimulationAge<task.ChooseAt)return false;
+        task.NoWork=false;
         if(packing&&(beginning||!task.Packing)){NpcBelongings.Equip(actor.Belongings,Array.Empty<Possession>(),actor.Planet);PublishNpcGroundGoods(actor);}
         if(building&&!packing)
         {
@@ -139,7 +155,9 @@ public sealed partial class LocalTerrainExplorer
         {
             if(packing){if(RecoverNpcCampCargo(actor,dt,ref target))return true;actor.TaskDetail="finished packing this household's shelter; waiting for the others";actor.TaskWaiting=false;target=group.Anchor;return true;}
             if(PrepareNpcCampBedding(actor,group,dt,ref target))return true;
-            actor.CampTask=null;return false;
+            // Keep the unsuccessful search's existing one-second retry time.
+            // Dropping this record made the next frame choose every house again.
+            task.NoWork=true;return false;
         }
         return WorkNpcCampPart(actor,group,ref routine,dt,ref target,packing,task,shelter,part);
     }
