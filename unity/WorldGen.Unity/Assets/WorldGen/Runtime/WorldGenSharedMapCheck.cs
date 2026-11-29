@@ -50,7 +50,11 @@ public sealed partial class WorldGenRuntime
         screen="Simulation";humanPlaying=false;simulationPaused=false;atlasOpen=false;saveDialog=false;peoplesOpen=chronicleOpen=detailsOpen=false;
         bool entryCheck=Environment.GetCommandLineArgs().Contains("--worldgen-entry-time-check");
         SetProjection(Projection.Map);gridSpacing=0;layer=preferredLayer=entryCheck?Layer.Climate:Layer.Satellite;satelliteOpacity=1;humanOverlayOpacity=0;showRivers=true;mapZoom=.8f;ApplyCachedDisplay();
-        if(!entryCheck)yield return Shot("01-simulation-map");
+        // Batch mode does not automatically render the map the player already
+        // sees before choosing Enter World. Render that ordinary view first;
+        // otherwise its first-ever URP setup is incorrectly charged to entry.
+        yield return Shot("01-simulation-map");
+        if(entryCheck)Check(terrainExplorer==null,"Entry begins from the rendered simulation map without a preloaded playable scene");
         play.Mode=GameMode.Spectator;if(!entryCheck)play.Settings.HorizontalScale=.1;
         if(Environment.GetCommandLineArgs().Contains("--worldgen-cached-map-check"))
         {
