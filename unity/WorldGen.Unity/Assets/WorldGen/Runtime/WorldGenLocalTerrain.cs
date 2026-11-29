@@ -55,7 +55,9 @@ public sealed partial class WorldGenRuntime
             Resources.LoadAsync<WorldGenHumanMotionBank>("HumanKimodo/Library"),
             Resources.LoadAsync<WorldGenHumanDetailLibrary>("HumanDetail/Library"),
             Resources.LoadAsync<Texture2D>("GroundGrassV2"),Resources.LoadAsync<Texture2D>("GroundMossV1"),Resources.LoadAsync<Texture2D>("GroundLichenV1"),
-            Resources.LoadAsync<TextAsset>("WorldGenFaunaCatalogue"),Resources.LoadAsync<TextAsset>("FaunaPhysicsSkeletons"),Resources.LoadAsync<Shader>("WorldGenFauna")};
+            Resources.LoadAsync<TextAsset>("WorldGenFaunaCatalogue"),Resources.LoadAsync<TextAsset>("FaunaPhysicsSkeletons"),Resources.LoadAsync<Shader>("WorldGenFauna"),
+            Resources.LoadAsync<Shader>("WorldGenSky"),Resources.LoadAsync<Shader>("WorldGenWeather"),Resources.LoadAsync<Shader>("WorldGenWeatherParticle"),
+            Resources.LoadAsync<Shader>("WorldGenLocalTerrain"),Resources.LoadAsync<Shader>("WorldGenWaterSurface"),Resources.LoadAsync<Shader>("WorldGenUnderwater")};
     }
     V terrainPickedPosition; int terrainPickedCell = -1, terrainReturnFrame = -1; World terrainPickedWorld;
     bool CanExploreTerrain => worldReady && !Busy && world != null && humanStep == null;
@@ -130,7 +132,8 @@ public sealed partial class WorldGenRuntime
         var terrain=localTerrainTask.Result;int cell=terrain.NearestCell(point);var profile=terrain.Profile(cell);
         if(profile.Forest.Coverage<=0)return;
         var requested=new HashSet<int>();
-        foreach(var species in terrain.FloraRegion(cell).Trees)
+        foreach(int community in new[]{cell}.Concat(world.Surface.Cells[cell].Neighbors))
+        foreach(var species in terrain.FloraRegion(community).Trees)
         {
             if(TreeFlora.Suitability(species,world.Ecology.Habitat[cell],profile.Ground,profile.Biome)<=0)continue;
             int code=LocalTreePrototype.PrototypeCode(species.MorphologyCode);
