@@ -19,10 +19,11 @@ public sealed partial class WorldGenRuntime
     {
         if(worldEntryWork!=null||humanStep!=null)return;
         var source=world;var history=humans;var session=play.Copy();int seed=Guid.NewGuid().GetHashCode();if(int.TryParse(Argument("--worldgen-entry-seed",""),out int requestedEntrySeed))seed=requestedEntrySeed;
-        PrepareLocalTerrain();var preparing=localTerrainTask;worldEntryError="";bool diagnostic=Environment.GetCommandLineArgs().Contains("--worldgen-entry-check"),forestFixture=Environment.GetCommandLineArgs().Contains("--worldgen-entry-forest");
+        PrepareLocalTerrain();var preparing=localTerrainTask;worldEntryError="";bool diagnostic=Environment.GetCommandLineArgs().Contains("--worldgen-entry-check")||Environment.GetCommandLineArgs().Contains("--worldgen-entry-time-check")&&WorldGenPerformance.TraceEnabled,forestFixture=Environment.GetCommandLineArgs().Contains("--worldgen-entry-forest");
         if(diagnostic)Debug.Log("ENTRY preparing scale="+session.Settings.HorizontalScale+" / terrain="+preparing.Status);
         worldEntryWork=Task.Run(async()=>
         {
+            var timing=System.Diagnostics.Stopwatch.StartNew();
             var terrain=await preparing;if(diagnostic)Debug.Log("ENTRY sampler ready");var rng=new System.Random(seed);var landRng=new Rng(seed,"world-entry-land",0);ResidentEntry entry=resident?PlayerWorldEntry.RandomResident(source,session,seed,history):null;
             V point=entry?.Position??ExplorerNavigation.RandomPoint(ref landRng);bool dry=false;
             if(entry!=null&&(Environment.GetCommandLineArgs().Contains("--worldgen-npc-daily-check")||Environment.GetCommandLineArgs().Contains("--worldgen-npc-camp-check")||Environment.GetCommandLineArgs().Contains("--worldgen-npc-routine-check")||Environment.GetCommandLineArgs().Contains("--worldgen-npc-navigation-check")))point=entry.Position=entry.Group.Position;
@@ -44,6 +45,7 @@ public sealed partial class WorldGenRuntime
                 dry=true;break;
             }
             if(!dry)throw new InvalidOperationException("No safe dry entry point was found. Please try again.");
+            if(diagnostic)Debug.Log("ENTRY dry point in "+timing.Elapsed.TotalMilliseconds.ToString("F1")+"ms");
             // Keep world edits and existing dropped goods. Leave the old life's
             // carried objects at its last location instead of deleting them.
             if(session.HasPlayer)
@@ -79,7 +81,7 @@ public sealed partial class WorldGenRuntime
                 foreach(var natural in stock.CollectedNatural)if(!session.Inventory.CollectedNatural.Contains(natural))session.Inventory.CollectedNatural.Add(natural);
                 memory.Inventory=new PlayerInventory{PlayerName=entry.Identity.Person.Name};
             }
-            session.Validate();if(diagnostic)Debug.Log("ENTRY prepared "+session.Mode+" / resident="+(session.Identity?.Person.Id??0));return session;
+            session.Validate();if(diagnostic)Debug.Log("ENTRY prepared "+session.Mode+" / resident="+(session.Identity?.Person.Id??0)+" in "+timing.Elapsed.TotalMilliseconds.ToString("F1")+"ms");return session;
         });
     }
     void PollWorldEntry()

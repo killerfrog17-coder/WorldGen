@@ -53,7 +53,7 @@ public sealed partial class LocalTerrainExplorer
         var profiles=JsonUtility.FromJson<FaunaPrototypeCatalogue>(catalogue.text);
         if(profiles.version!=1||profiles.animals.Length!=177)throw new InvalidDataException("Visible fauna catalogue mismatch");
         animalProfiles=profiles.animals;foreach(var profile in animalProfiles)profile.PrepareLocomotion();
-        InitializeWildlifeHealth();animalPlanner=new FaunaPrototypePlanner(sourceWorld,terrain,animalProfiles,HorizontalScale);
+        animalPlanner=new FaunaPrototypePlanner(sourceWorld,terrain,animalProfiles,HorizontalScale);InitializeWildlifeHealth();
         GrowAnimalPalette();animalSceneOwner=this;MergeSavedWildlifeCandidates(animalWanted);
     }
     bool GrowAnimalPalette()

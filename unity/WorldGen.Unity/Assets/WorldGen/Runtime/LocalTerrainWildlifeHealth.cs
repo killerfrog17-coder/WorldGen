@@ -18,7 +18,7 @@ public sealed partial class LocalTerrainExplorer
         if(wildlifeMasses==null)
         {
             wildlifeMasses=new Dictionary<string,double>();
-            if(sourceWorld?.Ecology!=null)foreach(var pair in FaunaPrototypePlanner.BindProfiles(sourceWorld.Ecology.Taxa,animalProfiles))
+            if(sourceWorld?.Ecology!=null)foreach(var pair in animalPlanner?.MappedProfiles??FaunaPrototypePlanner.BindProfiles(sourceWorld.Ecology.Taxa,animalProfiles))
                 if(!wildlifeMasses.ContainsKey(pair.Value.slug))wildlifeMasses[pair.Value.slug]=Math.Max(.00001,sourceWorld.Ecology.Taxa[pair.Key].MassKg);
         }
     }

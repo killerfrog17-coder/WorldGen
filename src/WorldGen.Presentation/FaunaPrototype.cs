@@ -62,6 +62,7 @@ namespace WorldGen.Presentation
         long biotaEpoch=long.MinValue;
         readonly FaunaPrototypeProfile? firefly;
         public int MappedTaxa=>models.Count;
+        public IReadOnlyDictionary<int,FaunaPrototypeProfile> MappedProfiles=>models;
         static string Key(string value)=>new string(value.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
         public static ulong Identity(ScatterKey key,int taxon,int group,int member)
         {

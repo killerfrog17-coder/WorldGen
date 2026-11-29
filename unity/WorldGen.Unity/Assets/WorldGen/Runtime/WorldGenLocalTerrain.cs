@@ -54,7 +54,8 @@ public sealed partial class WorldGenRuntime
             Resources.LoadAsync<WorldGenHumanLibrary>("HumanAppearance/Library"),
             Resources.LoadAsync<WorldGenHumanMotionBank>("HumanKimodo/Library"),
             Resources.LoadAsync<WorldGenHumanDetailLibrary>("HumanDetail/Library"),
-            Resources.LoadAsync<Texture2D>("GroundGrassV2"),Resources.LoadAsync<Texture2D>("GroundMossV1"),Resources.LoadAsync<Texture2D>("GroundLichenV1")};
+            Resources.LoadAsync<Texture2D>("GroundGrassV2"),Resources.LoadAsync<Texture2D>("GroundMossV1"),Resources.LoadAsync<Texture2D>("GroundLichenV1"),
+            Resources.LoadAsync<TextAsset>("WorldGenFaunaCatalogue"),Resources.LoadAsync<TextAsset>("FaunaPhysicsSkeletons"),Resources.LoadAsync<Shader>("WorldGenFauna")};
     }
     V terrainPickedPosition; int terrainPickedCell = -1, terrainReturnFrame = -1; World terrainPickedWorld;
     bool CanExploreTerrain => worldReady && !Busy && world != null && humanStep == null;
