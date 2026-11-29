@@ -158,6 +158,11 @@ public sealed partial class LocalTerrainExplorer
             var center=pair.Value.Center;double dot=V.Dot(center,frame.Origin);if(dot<=.01)continue;
             double x=V.Dot(center,frame.East)*frame.RadiusM/dot,z=V.Dot(center,frame.North)*frame.RadiusM/dot,extent=pair.Value.Radius/(dot*dot)+1;
             if(x+extent<left||x-extent>right||z+extent<bottom||z-extent>top)continue;
+            // The circular bound's square corners contain no source geometry.
+            // Requiring those false overlaps can put a far packet behind many
+            // unrelated detail jobs and keep an otherwise complete tile hidden.
+            double gapX=Math.Max(0,Math.Max(left-x,x-right)),gapZ=Math.Max(0,Math.Max(bottom-z,z-top));
+            if(gapX*gapX+gapZ*gapZ>extent*extent)continue;
             overlaps=true;
             if(!scatterChunks.TryGetValue(pair.Key,out var chunk)||!chunk.TreesIncluded)return false;
         }
