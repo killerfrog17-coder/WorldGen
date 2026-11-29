@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -11,6 +12,7 @@ public sealed partial class WorldGenRuntime
     bool worldEntryOpen;string worldEntryError="";
     Task<PlaySession> worldEntryWork;
     V worldEntryArtPoint;int worldEntryArtPending;
+    LocalScatter worldEntryScatterSource;Dictionary<ScatterKey,Task<ScatterPatch>> worldEntryScatterWork;
     void ChooseWorldEntry()
     {
         if(!CanRequestTerrain)return;
@@ -23,6 +25,7 @@ public sealed partial class WorldGenRuntime
         PrepareLocalTerrain();var preparing=localTerrainTask;worldEntryError="";bool diagnostic=Environment.GetCommandLineArgs().Contains("--worldgen-entry-check")||Environment.GetCommandLineArgs().Contains("--worldgen-entry-time-check")&&WorldGenPerformance.TraceEnabled,forestFixture=Environment.GetCommandLineArgs().Contains("--worldgen-entry-forest");
         if(diagnostic)Debug.Log("ENTRY preparing scale="+session.Settings.HorizontalScale+" / terrain="+preparing.Status);
         System.Threading.Interlocked.Exchange(ref worldEntryArtPending,0);
+        worldEntryScatterSource=null;worldEntryScatterWork=null;
         worldEntryWork=Task.Run(async()=>
         {
             var timing=System.Diagnostics.Stopwatch.StartNew();
@@ -95,11 +98,21 @@ public sealed partial class WorldGenRuntime
     }
     void PollWorldEntry()
     {
-        if(System.Threading.Interlocked.Exchange(ref worldEntryArtPending,0)!=0)PrepareEntryTreeArt(worldEntryArtPoint);
+        if(System.Threading.Interlocked.Exchange(ref worldEntryArtPending,0)!=0)
+        {
+            PrepareEntryTreeArt(worldEntryArtPoint);
+            if(TerrainVideoOptions.GeneratedTrees&&SystemInfo.processorCount>=4&&localTerrainTask.IsCompletedSuccessfully)
+            {
+                var source=worldEntryScatterSource=new LocalScatter(localTerrainTask.Result,play.Settings.HorizontalScale);
+                var producer=terrainMeshProcess;var token=localTerrainCancellation.Token;
+                worldEntryScatterWork=source.Around(worldEntryArtPoint,128).Where(k=>!k.Detail).OrderBy(k=>(source.Position(k)-worldEntryArtPoint).Length).ThenBy(k=>k).Take(2)
+                    .ToDictionary(k=>k,k=>Task.Run(()=>producer==null?source.Build(k,token,true):producer.Scatter(k,token,true),token));
+            }
+        }
         if(worldEntryWork?.IsCompleted==true)
         {
             var work=worldEntryWork;worldEntryWork=null;
-            if(work.IsFaulted){worldEntryError=work.Exception.GetBaseException().Message;Debug.LogWarning("World entry: "+worldEntryError);}
+            if(work.IsFaulted){worldEntryScatterSource=null;worldEntryScatterWork=null;worldEntryError=work.Exception.GetBaseException().Message;Debug.LogWarning("World entry: "+worldEntryError);}
             else{play=work.Result;worldEntryOpen=false;RequestTerrain();return;}
         }
     }
