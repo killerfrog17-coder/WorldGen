@@ -29,7 +29,8 @@ namespace WorldGen.Presentation
             // shoots. Keep this visual surface separate from physical plants.
             double grass=sample.Cover.Grasses.X+sample.Cover.Grasses.Y+sample.Cover.Grasses.Z;
             double share=grass/Math.Max(.001,sample.Cover.Coverage);
-            double turf=sample.Underwater?0:.92*share*D.Clamp(grass/.28)*D.Clamp(sample.Ground.DepthM/.25)
+            double rootedGrass=cover.Grasses.X+cover.Grasses.Y+cover.Grasses.Z;
+            double turf=sample.Underwater||rootedGrass<=0?0:.92*share*D.Clamp(grass/.28)*D.Clamp(sample.Ground.DepthM/.25)
                 *(1-sample.Ground.Salinity)*(1-snow)*GroundFlora.GrassSlopeAdmission(up)*(1-.9*canopy)
                 *(1-D.Clamp(sample.Province.ExposedRock))*(1-D.Clamp(sample.RiverSand+sample.RiverGravel));
             double surfaceCoverage=Math.Max(coverage,D.Clamp(turf)),visible=D.Clamp(surfaceCoverage/.45);
