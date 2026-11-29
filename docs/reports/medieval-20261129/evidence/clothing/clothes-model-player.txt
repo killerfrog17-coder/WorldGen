@@ -1,0 +1,1 @@
+role=player; variant=A; prefab=Human-A; mesh=body; vertices=14712; rootScale=(1.000000, 1.000000, 1.000000); eyeHeight=1.423839; inherited=False

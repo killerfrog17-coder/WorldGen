@@ -1,0 +1,20 @@
+{
+  "case": "clothes-v6",
+  "source": "FULL3090887b + ScriptsOnly400eea86",
+  "exit": 0,
+  "functionalAssertions": 226,
+  "nativeImagesInspected": [
+    "clothes-wool-cloak-front.png",
+    "clothes-comparison-cloak-front.png",
+    "clothes-wool-cloak-back.png",
+    "clothes-comparison-cuff-detail.png",
+    "clothes-pack-hood-detail.png",
+    "clothes-00-equipped-full.png"
+  ],
+  "result": "Accepted as fitted medieval clothing foundation. Simple open-front rear mantle removes prior chest clipping on both actual native bodies. Independent tunic, trousers, boots, hood, layered mantle, fitted pack, mail, helmet and shield.",
+  "limits": [
+    "Procedural prototype patterns and rigid backpack; no cloth physics.",
+    "Not a full culture-specific wardrobe or final Skyrim-quality garment art.",
+    "Two body variants and sampled walking poses, not every possible model and pose."
+  ]
+}

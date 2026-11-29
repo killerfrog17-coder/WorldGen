@@ -1,0 +1,1 @@
+role=comparison; variant=B; prefab=Human-B; mesh=body; vertices=14717; rootScale=(1.000000, 1.000000, 1.000000); eyeHeight=1.580656; inherited=False

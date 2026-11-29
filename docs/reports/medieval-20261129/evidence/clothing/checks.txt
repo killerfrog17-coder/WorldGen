@@ -1,0 +1,228 @@
+PASS Wear actual garment: FurCoat
+PASS Wear actual garment: HideLeggings
+PASS Wear actual garment: HideFootwear
+PASS Wear actual garment: HideHood
+PASS Pack remains independent of clothing
+PASS Actual native inventory actor exists
+FIXTURE role=player; variant=A; prefab=Human-A; mesh=body; vertices=14712; rootScale=(1.000000, 1.000000, 1.000000); eyeHeight=1.423839; inherited=False
+PASS The actual deer source coat is resident even when wildlife actors are disabled
+PASS Clear actual head and torso attachments for the armor review
+PASS Equip actual helmet, mail and shield possessions
+PASS Native camera image contains rendered content: clothes-00-equipped-full
+PASS The native body supplies actual shoulder coverage landmarks: l
+PASS Actual native shoulder sample is present: l
+PASS Actual posed skin landmark remains inside fitted MailShirt (l, vertex 7393)
+PASS Actual posed skin landmark remains inside fitted MailShirt (l, vertex 7720)
+PASS Actual posed skin landmark remains inside fitted MailShirt (l, vertex 7753)
+PASS Actual posed skin landmark remains inside fitted MailShirt (l, vertex 7240)
+PASS The native body supplies actual shoulder coverage landmarks: r
+PASS Actual native shoulder sample is present: r
+PASS Actual posed skin landmark remains inside fitted MailShirt (r, vertex 4543)
+PASS Actual posed skin landmark remains inside fitted MailShirt (r, vertex 3645)
+PASS Actual posed skin landmark remains inside fitted MailShirt (r, vertex 3502)
+PASS Actual posed skin landmark remains inside fitted MailShirt (r, vertex 3692)
+PASS Coverage uses both native shoulders in the current rendered pose
+PASS The native body supplies actual foot coverage landmarks: l
+PASS Actual native foot sample is present: l
+PASS Actual posed skin landmark remains inside fitted HideFootwear (l, vertex 10565)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (l, vertex 10761)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (l, vertex 11121)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (l, vertex 10711)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (l, vertex 6679)
+PASS The native body supplies actual foot coverage landmarks: r
+PASS Actual native foot sample is present: r
+PASS Actual posed skin landmark remains inside fitted HideFootwear (r, vertex 8241)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (r, vertex 8135)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (r, vertex 8097)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (r, vertex 8562)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (r, vertex 6132)
+PASS Coverage uses both native feet in the current rendered pose
+PASS The native body supplies actual knee/calf coverage landmarks: l
+PASS Actual native knee/calf sample is present: l
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6785)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6602)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6762)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6628)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 10168)
+PASS Actual native knee/calf sample is present: l
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6764)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6648)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 10112)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6899)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6649)
+PASS The native body supplies actual knee/calf coverage landmarks: r
+PASS Actual native knee/calf sample is present: r
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 4131)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 6044)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 5961)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 6236)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 4123)
+PASS Actual native knee/calf sample is present: r
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 4170)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 6097)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 4167)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 6193)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 6175)
+PASS Coverage uses both native knees and calves in the current rendered pose
+PASS The actual native scalp hairstyle is covered by the worn helmet
+PASS Helmet preserves the original beard and eyebrow visibility
+PASS The actual shield rear grip meets the native left palm
+PASS Native helmet is head-sized and shield has real boss/grip depth
+PASS Native camera image contains rendered content: clothes-01-helmet-front-close
+PASS Native camera image contains rendered content: clothes-02-helmet-shield-side-close
+PASS Native camera image contains rendered content: clothes-03-equipped-walking
+PASS The native body supplies actual shoulder coverage landmarks: l
+PASS Actual native shoulder sample is present: l
+PASS Actual posed skin landmark remains inside fitted MailShirt (l, vertex 7393)
+PASS Actual posed skin landmark remains inside fitted MailShirt (l, vertex 7720)
+PASS Actual posed skin landmark remains inside fitted MailShirt (l, vertex 7753)
+PASS Actual posed skin landmark remains inside fitted MailShirt (l, vertex 7240)
+PASS The native body supplies actual shoulder coverage landmarks: r
+PASS Actual native shoulder sample is present: r
+PASS Actual posed skin landmark remains inside fitted MailShirt (r, vertex 4543)
+PASS Actual posed skin landmark remains inside fitted MailShirt (r, vertex 3645)
+PASS Actual posed skin landmark remains inside fitted MailShirt (r, vertex 3502)
+PASS Actual posed skin landmark remains inside fitted MailShirt (r, vertex 3692)
+PASS Coverage uses both native shoulders in the current rendered pose
+PASS The native body supplies actual foot coverage landmarks: l
+PASS Actual native foot sample is present: l
+PASS Actual posed skin landmark remains inside fitted HideFootwear (l, vertex 10565)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (l, vertex 10761)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (l, vertex 11121)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (l, vertex 10711)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (l, vertex 6679)
+PASS The native body supplies actual foot coverage landmarks: r
+PASS Actual native foot sample is present: r
+PASS Actual posed skin landmark remains inside fitted HideFootwear (r, vertex 8241)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (r, vertex 8135)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (r, vertex 8097)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (r, vertex 8562)
+PASS Actual posed skin landmark remains inside fitted HideFootwear (r, vertex 6132)
+PASS Coverage uses both native feet in the current rendered pose
+PASS The native body supplies actual knee/calf coverage landmarks: l
+PASS Actual native knee/calf sample is present: l
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6785)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6602)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6762)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6628)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 10168)
+PASS Actual native knee/calf sample is present: l
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6764)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6648)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 10112)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6899)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (l, vertex 6649)
+PASS The native body supplies actual knee/calf coverage landmarks: r
+PASS Actual native knee/calf sample is present: r
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 4131)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 6044)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 5961)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 6236)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 4123)
+PASS Actual native knee/calf sample is present: r
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 4170)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 6097)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 4167)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 6193)
+PASS Actual posed skin landmark remains inside fitted HideLeggings (r, vertex 6175)
+PASS Coverage uses both native knees and calves in the current rendered pose
+PASS Walking pose preserves native shield grip attachment
+PASS Remove reviewed armor without losing the actual items
+PASS Restore winter clothing for fitted garment lifecycle checks
+PASS Native camera image contains rendered content: clothes-front
+PASS Native camera image contains rendered content: clothes-back
+PASS Garment uses the actor's skin weights: FurCoat
+PASS Skin bind poses are retained: FurCoat
+PASS Folded object is hidden while worn: FurCoat
+PASS Garment uses the actor's skin weights: HideLeggings
+PASS Skin bind poses are retained: HideLeggings
+PASS Folded object is hidden while worn: HideLeggings
+PASS Garment uses the actor's skin weights: HideFootwear
+PASS Skin bind poses are retained: HideFootwear
+PASS Folded object is hidden while worn: HideFootwear
+PASS Garment uses the actor's skin weights: HideHood
+PASS Skin bind poses are retained: HideHood
+PASS Folded object is hidden while worn: HideHood
+PASS Cached appearance invalidates when actual pigment changes
+PASS Repeated cached appearance retains actual fur and player visibility (fur=1, wearer=1)
+PASS Removing pigment refreshes the same native garment skin
+PASS Take coat off without losing it
+PASS Removing clothing restores the folded ground item
+PASS Re-equip the same coat
+PASS Hood covers hair without scalp clipping
+PASS Remove hood
+PASS Removing hood restores the wearer's original hair
+PASS Put hood back on
+FIXTURE role=comparison; variant=B; prefab=Human-B; mesh=body; vertices=14717; rootScale=(1.000000, 1.000000, 1.000000); eyeHeight=1.580656; inherited=False
+PASS Another person's outfit is not clipped by first-person player visibility
+PASS Native walking pose retains finite, metre-scale garment geometry
+PASS Native camera image contains rendered content: clothes-npc-walking
+PASS Native camera image contains rendered content: clothes-comparison-cloak-front
+PASS Native camera image contains rendered content: clothes-comparison-cloak-back
+PASS Native camera image contains rendered content: clothes-comparison-cuff-detail
+PASS Native inventory supplies full cold outfit protection
+PASS Native camera image contains rendered content: clothes-outfit
+PASS Native camera image contains rendered content: clothes-pack-hood-detail
+PASS Native camera image contains rendered content: clothes-hood-face-detail
+PASS Remove previous fitted outfit: FurCoat
+PASS Remove previous fitted outfit: HideLeggings
+PASS Remove previous fitted outfit: HideFootwear
+PASS Equip actual textile outfit: WovenTunic
+PASS Equip actual textile outfit: WovenTrousers
+PASS Equip actual textile outfit: LeatherBoots
+PASS Native camera image contains rendered content: clothes-leather-boots-detail
+PASS Native camera image contains rendered content: clothes-linen-front
+PASS Native camera image contains rendered content: clothes-linen-back
+PASS Native camera image contains rendered content: clothes-linen-side
+PASS Native camera image contains rendered content: clothes-linen-walking
+PASS The native body supplies actual knee/calf coverage landmarks: l
+PASS Actual native knee/calf sample is present: l
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (l, vertex 6785)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (l, vertex 6602)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (l, vertex 6762)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (l, vertex 6628)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (l, vertex 10168)
+PASS Actual native knee/calf sample is present: l
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (l, vertex 6764)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (l, vertex 6648)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (l, vertex 10112)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (l, vertex 6899)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (l, vertex 6649)
+PASS The native body supplies actual knee/calf coverage landmarks: r
+PASS Actual native knee/calf sample is present: r
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (r, vertex 4131)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (r, vertex 6044)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (r, vertex 5961)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (r, vertex 6236)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (r, vertex 4123)
+PASS Actual native knee/calf sample is present: r
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (r, vertex 4170)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (r, vertex 6097)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (r, vertex 4167)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (r, vertex 6193)
+PASS Actual posed skin landmark remains inside fitted WovenTrousers (r, vertex 6175)
+PASS Coverage uses both native knees and calves in the current rendered pose
+PASS Actual fitted boot cuff is present beneath trousers: l
+PASS The rendered boot cuff stays inside the moving trouser layer: l vertex 1038
+PASS The rendered boot cuff stays inside the moving trouser layer: l vertex 1089
+PASS The rendered boot cuff stays inside the moving trouser layer: l vertex 1046
+PASS The rendered boot cuff stays inside the moving trouser layer: l vertex 964
+PASS Actual fitted boot cuff is present beneath trousers: r
+PASS The rendered boot cuff stays inside the moving trouser layer: r vertex 2259
+PASS The rendered boot cuff stays inside the moving trouser layer: r vertex 2178
+PASS The rendered boot cuff stays inside the moving trouser layer: r vertex 2201
+PASS The rendered boot cuff stays inside the moving trouser layer: r vertex 2119
+PASS Equip the actual wool cloak over the linen tunic
+PASS Linen tunic and outer cloak retain separate real equipment attachments
+PASS The native portrait retains a rendered clothing layer: WovenTunic
+PASS The native portrait retains a rendered clothing layer: WoolCloak
+PASS Native camera image contains rendered content: clothes-wool-cloak-front
+PASS Native camera image contains rendered content: clothes-wool-cloak-back
+PASS Remove both actual layered garments before mail
+PASS Equip actual mail shirt
+PASS Native camera image contains rendered content: clothes-mail-front
+PASS Native camera image contains rendered content: clothes-mail-walking
+PASS Fitted pattern uses requested real material: WovenTrousers
+PASS Fitted pattern uses requested real material: LeatherBoots
+PASS Fitted pattern uses requested real material: MailShirt
+PASS no runtime errors or exceptions
