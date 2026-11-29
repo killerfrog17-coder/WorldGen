@@ -128,7 +128,17 @@ public sealed partial class LocalTerrainExplorer
         Check(groupRuntime.CampLoaded,"Natural camp passes local ground validation and is loaded");
         if(context=="medieval")
         {
-            yield return owner.CheckLaterVillageFlow(groupRuntime,output,checks);
+            bool timingOnly=performance&&Environment.GetCommandLineArgs().Contains("--worldgen-npc-perf-only");
+            if(timingOnly)
+            {
+                // Reuse the actual natural town without repeating the already
+                // accepted save/photograph sequence before a timing sample.
+                double until=Time.realtimeSinceStartupAsDouble+300;
+                while((owner.livingPeople.Count!=96||!owner.UrbanBandRendering(groupRuntime.Situation.Band.Id).Complete||owner.npcInitialSupplyQueue.Count>0||owner.PendingPortableCoats)&&Time.realtimeSinceStartupAsDouble<until)yield return null;
+                Check(owner.livingPeople.Count==96&&owner.UrbanBandRendering(groupRuntime.Situation.Band.Id).Complete&&owner.npcInitialSupplyQueue.Count==0&&!owner.PendingPortableCoats,"Timing-only actual town has96 residents, completed city projection, supplied objects and loaded clothing materials");
+                File.WriteAllText(Path.Combine(output,"timing-scope.txt"),"Performance only. Natural96-person physical page of the same actual town; no functional/save recheck and no invented residents. Shared-PC conditions; focus and render counts recorded per mode.");
+            }
+            else yield return owner.CheckLaterVillageFlow(groupRuntime,output,checks);
             if(performance)yield return MeasureLivingHumans(owner,output);
             File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);owner.Close();Destroy(owner.gameObject);yield return null;Debug.Log("MEDIEVAL TOWN PASS "+checks.Count);Application.Quit(0);yield break;
         }
