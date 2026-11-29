@@ -555,14 +555,15 @@ public sealed partial class LocalTerrainExplorer
         var steps=ProjectForestSteps(field,false);
         try{while(steps.MoveNext()){} }finally{(steps as IDisposable)?.Dispose();}
     }
-    ForestBatch ForestBatchFor(int code,bool macro,bool cluster=false)
+    ForestBatch ForestBatchFor(int code,bool macro,bool cluster=false,TreeLeafHabit leafHabit=TreeLeafHabit.Evergreen)
     {
         // Prepared bank codes have an empty low byte. Keep the renderer's
         // cluster key separate from the canonical species/prototype code.
-        int batchCode=code|(macro?int.MinValue:0)|(cluster?64:0);
+        int batchCode=code|((int)leafHabit+1)|(macro?int.MinValue:0)|(cluster?64:0);
         if(!forestBatches.TryGetValue(batchCode,out var batch))
         {
             batch=new ForestBatch{Model=ForestArt(code,macro,cluster),Macro=macro,Pigment=new TreeMorphology(code).Leaf};
+            batch.Properties.SetFloat("_TreeLeafHabit",(int)leafHabit);
             forestBatches.Add(batchCode,batch);
         }
         return batch;
@@ -622,7 +623,7 @@ public sealed partial class LocalTerrainExplorer
             }
             {
                 // Exactly one fixed planting block, not a statistical grove.
-                var target=ForestBatchFor(code,true,true);
+                var target=ForestBatchFor(code,true,true,tree.LeafHabit);
                 double dot=Math.Max(.1,V.Dot(tree.Position,frame.Origin));
                 double x=V.Dot(tree.Position,frame.East)*frame.RadiusM/dot,z=V.Dot(tree.Position,frame.North)*frame.RadiusM/dot,extent=0;
                 for(int j=0;j<2;j++)for(int i=0;i<2;i++)

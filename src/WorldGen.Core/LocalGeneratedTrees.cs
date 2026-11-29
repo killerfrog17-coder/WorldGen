@@ -191,7 +191,7 @@ namespace WorldGen.Core
                     {
                         var s=species[i];
                         block.Trees[i]=new ScatterInstance{Id=new ScatterKey(face,left/TreeCandidateSide,bottom/TreeCandidateSide).Id(0,(bottom%TreeCandidateSide)*TreeCandidateSide+left%TreeCandidateSide),
-                            Kind=ScatterKind.GeneratedTree,Variant=s.MorphologyCode,Position=center,Normal=center,GroundM=elevation,HeightM=s.HeightM*growth,WidthM=s.WidthM*growth,Color=new V(1,1,1)};
+                            Kind=ScatterKind.GeneratedTree,Variant=s.MorphologyCode,LeafHabit=s.LeafHabit,Position=center,Normal=center,GroundM=elevation,HeightM=s.HeightM*growth,WidthM=s.WidthM*growth,Color=new V(1,1,1)};
                     }
                     // Catchment flow is nonzero across whole uplands. It is
                     // not a water footprint and must not trigger 64 full terrain

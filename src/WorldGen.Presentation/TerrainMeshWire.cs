@@ -8,7 +8,7 @@ namespace WorldGen.Presentation
     /// Core/Presentation assemblies; coverage requests explicitly use their coarse hierarchy.</summary>
     public static class TerrainMeshWire
     {
-        public const int Version=14;
+        public const int Version=15;
         [ThreadStatic] static byte[]? scratch;
         static byte[] Scratch=>scratch??(scratch=new byte[65536]);
         static void ArrayOut(BinaryWriter writer,Array data)
@@ -81,12 +81,12 @@ namespace WorldGen.Presentation
         public static void WriteScatter(BinaryWriter w,ScatterPatch patch)
         {
             Vector(w,patch.Center);w.Write(patch.Instances.Length);
-            foreach(var p in patch.Instances){w.Write(p.Id);w.Write((int)p.Kind);w.Write(p.Variant);Vector(w,p.Position);Vector(w,p.Normal);Vector(w,p.Color);w.Write(p.GroundM);w.Write(p.HeightM);w.Write(p.WidthM);w.Write(p.YawDegrees);}w.Flush();
+            foreach(var p in patch.Instances){w.Write(p.Id);w.Write((int)p.Kind);w.Write(p.Variant);Vector(w,p.Position);Vector(w,p.Normal);Vector(w,p.Color);w.Write(p.GroundM);w.Write(p.HeightM);w.Write(p.WidthM);w.Write(p.YawDegrees);w.Write((byte)p.LeafHabit);}w.Flush();
         }
         public static ScatterPatch ReadScatter(BinaryReader r,ScatterKey key)
         {
             V center=Vector(r);int count=r.ReadInt32();if(count<0||count>60000)throw new InvalidDataException("Invalid scatter count.");
-            var instances=new ScatterInstance[count];for(int i=0;i<count;i++)instances[i]=new ScatterInstance{Id=r.ReadUInt64(),Kind=(ScatterKind)r.ReadInt32(),Variant=r.ReadInt32(),Position=Vector(r),Normal=Vector(r),Color=Vector(r),GroundM=r.ReadDouble(),HeightM=r.ReadDouble(),WidthM=r.ReadDouble(),YawDegrees=r.ReadDouble()};
+            var instances=new ScatterInstance[count];for(int i=0;i<count;i++)instances[i]=new ScatterInstance{Id=r.ReadUInt64(),Kind=(ScatterKind)r.ReadInt32(),Variant=r.ReadInt32(),Position=Vector(r),Normal=Vector(r),Color=Vector(r),GroundM=r.ReadDouble(),HeightM=r.ReadDouble(),WidthM=r.ReadDouble(),YawDegrees=r.ReadDouble(),LeafHabit=(TreeLeafHabit)r.ReadByte()};
             return new ScatterPatch{Key=key,Center=center,Instances=instances};
         }
         public static void WriteForestKey(BinaryWriter w,ForestPageKey k)

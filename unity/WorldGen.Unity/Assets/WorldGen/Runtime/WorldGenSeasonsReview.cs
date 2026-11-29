@@ -33,6 +33,7 @@ public sealed partial class WorldGenRuntime
         int cell=Enumerable.Range(0,world.ElevationM.Length)
             .Where(i=>world.ElevationM[i]>30&&world.ElevationM[i]<1100&&world.Ecology.Habitat[i].Biome==Biome.TemperateForest)
             .OrderBy(i=>Math.Abs(Math.Asin(Math.Abs(world.Surface.Cells[i].Position.Z))*180/Math.PI-45)+world.Ecology.Habitat[i].ReliefM*.008)
+            .Where(i=>GroundFlora.For(world).Region(world.Ecology.Region[i]).Trees.Any(t=>t.LeafHabit==TreeLeafHabit.ColdDeciduous))
             .DefaultIfEmpty(-1).First();
         var nominated=Argument("--worldgen-seasons-site","").Split(',');
         if(nominated.Length==3)cell=int.Parse(nominated[0],CultureInfo.InvariantCulture);
@@ -43,6 +44,7 @@ public sealed partial class WorldGenRuntime
             var local=new LocalTerrainFrame(site,world.Recipe.RadiusKm*1000,0,.1);
             site=local.Position(double.Parse(nominated[1],CultureInfo.InvariantCulture),double.Parse(nominated[2],CultureInfo.InvariantCulture));
         }
+        bool completed=false;
         try
         {
             ExploreTerrain(site);
@@ -105,7 +107,7 @@ public sealed partial class WorldGenRuntime
                 e.TestView(shot.Name.StartsWith("05")||shot.Name.StartsWith("06")?60:cameraHeight,yaw,shotTilt);
                 e.ResetSeasonReviewParticles();
                 yield return new WaitForSecondsRealtime(2);
-                if(foliageClouds&&shot.Name=="02-autumn")
+                if((foliageClouds||nominated.Length!=3)&&shot.Name=="02-autumn")
                 {
                     deadline=Time.realtimeSinceStartupAsDouble+6;
                     while(e.SeasonalLeafParticleCount==0&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
@@ -138,12 +140,14 @@ public sealed partial class WorldGenRuntime
             report.Add("PASS unchanged source "+hash+"; actual-camera seasonal, shelter and sky captures. Visual inspection still required.");
             File.WriteAllLines(Path.Combine(output,"seasons-review.txt"),report);
             e.TestWeatherOverride=null;e.TestSurfaceWeatherOverride=null;e.TestSeasonalOverride=null;e.Close();
+            completed=true;
         }
         finally
         {
             Application.logMessageReceived-=listener;
             weather.Clouds=oldClouds;weather.Particles=oldParticles;weather.SkyEffects=oldSkyEffects;weather.SurfaceWeather=oldSurface;weather.Adaptation=oldAdaptation;
             play.CalendarOffsetSeconds=oldCalendar;play.SolarDays=oldSolar;
+            if(!completed)Application.Quit(1);
         }
         Application.Quit(0);
     }

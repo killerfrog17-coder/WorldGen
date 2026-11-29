@@ -75,11 +75,11 @@ Shader "WorldGen/LocalScatter"
             half4 frag(O i,FRONT_FACE_TYPE face:FRONT_FACE_SEMANTIC):SV_Target
             {
                 if(_CliffSurface>.5)WorldGenCutCaveMouth(i.position);
-                UNITY_SETUP_INSTANCE_ID(i);WorldGenScatterFade(i.positionCS.xy,UNITY_ACCESS_INSTANCED_PROP(Props,_LodTransition));float4 tex=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv)*_BaseColor;
+                UNITY_SETUP_INSTANCE_ID(i);float habit=WorldGenPackedTreeHabit(UNITY_ACCESS_INSTANCED_PROP(Props,_Tint).a);WorldGenScatterFade(i.positionCS.xy,UNITY_ACCESS_INSTANCED_PROP(Props,_LodTransition));float4 tex=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv)*_BaseColor;
                 if(_TreeSurface>.5)
                 {
                     tex.rgb*=WorldGenTreeLeafClip(i.uv,i.plant.y,_TreeLeafShape);
-                    WorldGenSeasonalLeafClip(i.local,step(.5,i.plant.y));
+                    WorldGenSeasonalLeafClip(i.local,step(.5,i.plant.y),habit);
                     if(i.plant.y<.5)
                     {
                         float grain=sin(i.uv.x*(60+_TreeBarkPattern*13)+sin(i.uv.y*41)*(.6+_TreeBarkPattern*.35));
@@ -151,7 +151,7 @@ Shader "WorldGen/LocalScatter"
                 input.shadowCoord=TransformWorldToShadowCoord(i.position);input.bakedGI=VegetationAmbient(_AmbientTint).rgb;input.shadowMask=half4(1,1,1,1);
                 input.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(i.positionCS);
                 SurfaceData s=(SurfaceData)0;s.albedo=tex.rgb*tint;s.alpha=1;s.occlusion=mask.r;s.metallic=_Metallic*mask.a;
-                if(_TreeSurface>.5)s.albedo=WorldGenSeasonalTreeColour(s.albedo,step(.5,i.plant.y));
+                if(_TreeSurface>.5)s.albedo=WorldGenSeasonalTreeColour(s.albedo,step(.5,i.plant.y),habit);
                 if(_HerbWind>.5)s.albedo=WorldGenSeasonalGrassColour(s.albedo);
                 // LocalScatter is also used by indoor items: only exposed outdoor surfaces weather.
                 if(_SkyExposure>.99&&(_RockLayers>.5||_HerbWind>.5||_TreeSurface>.5))s.albedo=WorldGenWeatheredFoliageColour(s.albedo,i.position,n);

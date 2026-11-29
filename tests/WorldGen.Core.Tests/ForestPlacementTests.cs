@@ -6,6 +6,19 @@ static class ForestPlacementTests
     public static void Run()
     {
         int checks=0;void Check(bool ok,string why){checks++;if(!ok)throw new Exception(why);}
+        // Explicit nonzero traits catch an omitted/defaulted worker field even
+        // when a particular generated fixture happens to contain only evergreens.
+        var traitPage=new ForestPage{Key=new ForestPageKey(0,0,0,0),Roots=new[]{
+            new ForestRepresentative{Tree=new ScatterInstance{Id=71,Kind=ScatterKind.GeneratedTree,LeafHabit=TreeLeafHabit.ColdDeciduous,Position=new V(1,0,0),HeightM=12,WidthM=5}},
+            new ForestRepresentative{Tree=new ScatterInstance{Id=72,Kind=ScatterKind.GeneratedTree,LeafHabit=TreeLeafHabit.DroughtDeciduous,Position=new V(1,0,0),HeightM=8,WidthM=7}}}};
+        using(var traitStream=new MemoryStream())
+        {
+            using(var writer=new BinaryWriter(traitStream,System.Text.Encoding.UTF8,true))TerrainMeshWire.WriteForest(writer,traitPage);
+            traitStream.Position=0;using var reader=new BinaryReader(traitStream);
+            var decoded=TerrainMeshWire.ReadForest(reader,traitPage.Key);
+            Check(decoded.Roots.SequenceEqual(traitPage.Roots)&&decoded.Roots[0].Tree.LeafHabit==TreeLeafHabit.ColdDeciduous&&decoded.Roots[1].Tree.LeafHabit==TreeLeafHabit.DroughtDeciduous,
+                "Cold- and drought-deciduous source traits survive the shared scatter/forest worker codec");
+        }
         var recipe=Recipe.Preset("Preview");recipe.Detail=5000;var surface=SphericalMesh.Build(recipe,default);int count=surface.Cells.Length;
         World Fixture(Biome biome)=>new World{Recipe=recipe.Clone(),Surface=surface,ElevationM=Enumerable.Repeat(250,count).ToArray(),Hydrology=new HydrologyResult{OceanConnected=new bool[count]},
             Ecology=new EcologyResult{Region=new int[count],Regions=new[]{new Ecoregion{Id=0,RepresentativeCell=0,Biome=biome}},Habitat=Enumerable.Range(0,count).Select(_=>new HabitatCell{Biome=biome,Soil=SoilKind.Loam,SoilFertilityPermille=800,AridityMilli=biome==Biome.Savanna?650:1300,WarmTenthsC=300,ColdTenthsC=180,ProductivityGCM2Year=900,GrowingDays=330}).ToArray()}};
@@ -68,7 +81,7 @@ static class ForestPlacementTests
                         if(!admitted)continue;
                         LocalScatter.PlantingDimensions(h,block.Tree.Variant,out float height,out float width,out float yaw,out float tint);
                         Check(tree.Position.Equals(scatter.ForestPosition(key.Face,gx+ox,gy+oy))&&tree.Variant==block.Tree.Variant&&
-                            tree.HeightM==block.Tree.HeightM*height&&tree.WidthM==block.Tree.WidthM*width&&tree.Color.Equals(new V(tint,tint,tint))&&tree.YawDegrees==yaw*180/Math.PI,
+                            tree.LeafHabit==block.Tree.LeafHabit&&tree.HeightM==block.Tree.HeightM*height&&tree.WidthM==block.Tree.WidthM*width&&tree.Color.Equals(new V(tint,tint,tint))&&tree.YawDegrees==yaw*180/Math.PI,
                             "GPU expansion preserves each CPU tree position, species, dimensions, tint and orientation");
                         Check(distant.TryAdd(tree.Id,tree),"No duplicate tree across block/page borders");
                     }
@@ -78,7 +91,7 @@ static class ForestPlacementTests
                 var fresh=new LocalScatter(terrain,.1);
                 Check(page.Roots.SequenceEqual(fresh.BuildForest(page.Key).Roots),"Independent planting output is deterministic");
             }
-            bool SameCandidate(ScatterInstance a,ScatterInstance b)=>a.Id==b.Id&&a.Kind==b.Kind&&a.Variant==b.Variant&&a.Position.Equals(b.Position)&&
+            bool SameCandidate(ScatterInstance a,ScatterInstance b)=>a.Id==b.Id&&a.Kind==b.Kind&&a.Variant==b.Variant&&a.LeafHabit==b.LeafHabit&&a.Position.Equals(b.Position)&&
                 a.HeightM==b.HeightM&&a.WidthM==b.WidthM&&a.YawDegrees==b.YawDegrees&&a.Color.Equals(b.Color);
             Check(near.Count==distant.Count,"Interactive and rendered forest populations are identical");
             foreach(var tree in near)Check(distant.TryGetValue(tree.Key,out var far)&&SameCandidate(tree.Value,far),"Physical grounding cannot replace a tree");

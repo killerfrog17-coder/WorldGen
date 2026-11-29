@@ -814,6 +814,7 @@ public sealed partial class LocalTerrainExplorer
         // current anatomical LOD models preserve all remaining pigment bits.
         if(p.Kind==ScatterKind.GeneratedTree&&TerrainVideoOptions.TreeRebuild&&(p.Variant&~7)!=(variant&~7))
         {var actual=TreePigment(p.Variant);var shared=TreePigment(variant);batch.Colors[batch.Count]=new Vector4((float)(p.Color.X*actual.X/Math.Max(.01,shared.X)),(float)(p.Color.Y*actual.Y/Math.Max(.01,shared.Y)),(float)(p.Color.Z*actual.Z/Math.Max(.01,shared.Z)),1);}
+        if(p.Kind==ScatterKind.GeneratedTree)batch.Colors[batch.Count].w=(int)p.LeafHabit+1;
         batch.SourceIds[batch.Count]=p.Id;batch.Fades[batch.Count]=new Vector4(low,high,0,0);batch.Count++;
     }
     readonly HashSet<ulong> scatterNaturalRemovals=new HashSet<ulong>();

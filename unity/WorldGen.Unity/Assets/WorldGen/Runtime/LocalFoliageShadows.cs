@@ -103,7 +103,7 @@ public sealed partial class LocalTerrainExplorer
         foreach(var b in treeShadowBatches){b.Count=0;treeShadowPool.Add(b);}treeShadowBatches.Clear();treeShadowActive.Clear();TreeShadowObjects=TreeShadowCards=TreeShadowCoarse=0;
         if(!UseTreeShadowProxies||vegetationShadowRadius<=0)return;
         if(!usingCoarseTreeShadows)PrepareTreeShadowFrustum();
-        void Add(int code,int lod,Mesh mesh,Material material,Matrix4x4 matrix,Bounds bounds,float start,float end)
+        void Add(int code,int lod,Mesh mesh,Material material,Matrix4x4 matrix,Bounds bounds,float start,float end,TreeLeafHabit leafHabit)
         {
             if(end<=start)return;
             // Keep spatially separate casters out of one enormous group bound;
@@ -117,7 +117,7 @@ public sealed partial class LocalTerrainExplorer
                 batch.Properties.SetFloat("_TreeSeasonSeed",((code>>8)&16383)/16384f);
                 treeShadowBatches.Add(batch);treeShadowActive[key]=batch;
             }
-            batch.Matrices[batch.Count]=matrix;batch.Coverage[batch.Count]=new Vector4(start,end,0,0);
+            batch.Matrices[batch.Count]=matrix;batch.Coverage[batch.Count]=new Vector4(start,end,(int)leafHabit+1,0);
             if(batch.Count++==0)batch.Bounds=bounds;else batch.Bounds.Encapsulate(bounds);
         }
         bool built=false;
@@ -152,7 +152,7 @@ public sealed partial class LocalTerrainExplorer
                             if(built){scatterDirty=true;continue;}if(treeShadowTrunkMeshes.Count>=96)continue;
                             trunk=LocalScatterMeshes.BuildTreeShadowTrunk(code);treeShadowTrunkMeshes.Add(code,trunk);built=true;
                         }
-                        Add(code,1,trunk,treeShadowMaterial,chunk.Matrices[index],bounds,0,coverage);TreeShadowCoarse++;TreeShadowObjects++;continue;
+                        Add(code,1,trunk,treeShadowMaterial,chunk.Matrices[index],bounds,0,coverage,plant.LeafHabit);TreeShadowCoarse++;TreeShadowObjects++;continue;
                     }
                     if(!treeShadowMeshes.TryGetValue(code,out var mesh))
                     {
@@ -161,7 +161,7 @@ public sealed partial class LocalTerrainExplorer
                     }
                     // Finer shaped fallback while the cached field warms up,
                     // or when the owner disables soft canopy shade.
-                    Add(code,0,mesh,treeShadowMaterial,chunk.Matrices[index],bounds,0,coverage);
+                    Add(code,0,mesh,treeShadowMaterial,chunk.Matrices[index],bounds,0,coverage,plant.LeafHabit);
                     TreeShadowObjects++;
                 }
             }

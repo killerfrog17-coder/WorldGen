@@ -78,6 +78,7 @@ Shader "WorldGen/TreeSurface2"
         }
         void Surface(O i,out half3 albedo,out half3 normal,out half foliage)
         {
+            float habit=WorldGenPackedTreeHabit(UNITY_ACCESS_INSTANCED_PROP(Props,_Tint).a);
             if(_Impostor>.5)
             {
                 bool early=false;
@@ -92,12 +93,12 @@ Shader "WorldGen/TreeSurface2"
                 WorldGenTreeSurface(i.local-_ImpostorBounds.xyz,i.direction,_ImpostorBounds.w,i.viewLod,early,color,objectNormal);
                 #endif
                 clip(color.a-_TreeViewCutoff);albedo=color.rgb;normal=TransformObjectToWorldNormal(objectNormal);foliage=WorldGenBakedLeafMask(albedo);
-                WorldGenSeasonalLeafClip(i.local-_ImpostorBounds.xyz,foliage);
+                WorldGenSeasonalLeafClip(i.local-_ImpostorBounds.xyz,foliage,habit);
             }
             else
             {
                 foliage=step(.5,i.mask.y);albedo=SRGBToLinear(i.color.rgb);normal=normalize(i.normal);
-                WorldGenSeasonalLeafClip(i.local,foliage);
+                WorldGenSeasonalLeafClip(i.local,foliage,habit);
                 if(i.mask.y>.5&&i.mask.y<2.5)
                 {
                     float layer=i.mask.y>1.5?_TreeLeafShape*4+round((i.mask.y-2)*10):20;
@@ -113,7 +114,7 @@ Shader "WorldGen/TreeSurface2"
                     half3 t=normalize(i.tangent.xyz);normal=normalize(normal+(t*detail.x+cross(normal,t)*i.tangent.w*detail.y)*.40);
                 }
             }
-            albedo=WorldGenSeasonalTreeColour(albedo,foliage);
+            albedo=WorldGenSeasonalTreeColour(albedo,foliage,habit);
             albedo*=SRGBToLinear(UNITY_ACCESS_INSTANCED_PROP(Props,_Tint).rgb);
             albedo=WorldGenWeatheredFoliageColour(albedo,i.position,normal);
         }

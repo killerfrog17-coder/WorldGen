@@ -1,12 +1,13 @@
 #ifndef WORLDGEN_SEASONAL_FOLIAGE_INCLUDED
 #define WORLDGEN_SEASONAL_FOLIAGE_INCLUDED
 #include "WorldGenSurfaceWeather.hlsl"
-// Stable prototype capability. The climate phase stays geographic; conifers,
-// palms, ferns, succulents and mangroves never become cold-deciduous trees.
+// Actual catalogue habit: per-instance for nearby trees, per-batch for forest
+// packets. Shared prototype anatomy never decides whether leaves are shed.
 float _TreeLeafHabit,_TreeSeasonSeed;
-float WorldGenSeasonalLeafAmount()
+float WorldGenPackedTreeHabit(float packed){return packed>.5?clamp(round(packed)-1,0,2):0;}
+float WorldGenSeasonalLeafAmount(float habit)
 {
-    return _TreeLeafHabit<.5?1:_TreeLeafHabit<1.5?_WorldGenSeason.x:1-.88*saturate(_WorldGenSeasonDryness);
+    return habit<.5?1:habit<1.5?_WorldGenSeason.x:1-.88*saturate(_WorldGenSeasonDryness);
 }
 float WorldGenSeasonalLeafNoise(float3 local)
 {
@@ -24,23 +25,25 @@ half WorldGenBakedLeafMask(half3 colour)
     half strongest=max(.008,max(colour.r,max(colour.g,colour.b)));
     return step(.02,(colour.g-max(colour.r,colour.b))/strongest);
 }
-half3 WorldGenAutumnLeafColour(half3 colour)
+half3 WorldGenAutumnLeafColour(half3 colour,float habit)
 {
-    half autumn=_TreeLeafHabit<.5?0:_TreeLeafHabit<1.5?_WorldGenSeason.y:_WorldGenSeasonDryness*.60;
+    half autumn=habit<.5?0:habit<1.5?_WorldGenSeason.y:_WorldGenSeasonDryness*.60;
     half variation=frac(sin(_TreeSeasonSeed*17.13)*313.17);
     half3 pigment=lerp(half3(.55,.105,.018),half3(.59,.35,.035),variation);
     half light=dot(colour,half3(.2126,.7152,.0722));
     return lerp(colour,pigment*(light*2.1),saturate(autumn));
 }
-void WorldGenSeasonalLeafClip(float3 local,half foliage)
+void WorldGenSeasonalLeafClip(float3 local,half foliage,float habit)
 {
-    half loss=(1-WorldGenSeasonalLeafAmount())*foliage;
+    half loss=(1-WorldGenSeasonalLeafAmount(habit))*foliage;
     if(loss>.001)clip(WorldGenSeasonalLeafNoise(local)-loss);
 }
-half3 WorldGenSeasonalTreeColour(half3 colour,half foliage)
+half3 WorldGenSeasonalTreeColour(half3 colour,half foliage,float habit)
 {
-    return lerp(colour,WorldGenAutumnLeafColour(colour),foliage);
+    return lerp(colour,WorldGenAutumnLeafColour(colour,habit),foliage);
 }
+void WorldGenSeasonalLeafClip(float3 local,half foliage){WorldGenSeasonalLeafClip(local,foliage,_TreeLeafHabit);}
+half3 WorldGenSeasonalTreeColour(half3 colour,half foliage){return WorldGenSeasonalTreeColour(colour,foliage,_TreeLeafHabit);}
 half3 WorldGenSeasonalGrassColour(half3 colour)
 {
     half dormant=saturate(max(_WorldGenSeason.w,_WorldGenSeasonDryness*.7));

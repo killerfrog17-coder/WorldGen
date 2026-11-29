@@ -29,7 +29,7 @@ Shader "WorldGen/TreeShadowProxy"
                 UNITY_DEFINE_INSTANCED_PROP(float4,_ShadowCoverage)
             UNITY_INSTANCING_BUFFER_END(ShadowProps)
             struct A{float4 positionOS:POSITION;float3 normalOS:NORMAL;float2 uv:TEXCOORD0;float2 mask:TEXCOORD1;UNITY_VERTEX_INPUT_INSTANCE_ID};
-            struct O{float4 positionCS:SV_POSITION;float2 uvA:TEXCOORD0;float2 uvB:TEXCOORD1;float2 uvC:TEXCOORD2;nointerpolation uint3 indices:TEXCOORD3;nointerpolation float3 weights:TEXCOORD4;nointerpolation float2 coverage:TEXCOORD5;float3 local:TEXCOORD6;float foliage:TEXCOORD7;};
+            struct O{float4 positionCS:SV_POSITION;float2 uvA:TEXCOORD0;float2 uvB:TEXCOORD1;float2 uvC:TEXCOORD2;nointerpolation uint3 indices:TEXCOORD3;nointerpolation float3 weights:TEXCOORD4;nointerpolation float3 coverage:TEXCOORD5;float3 local:TEXCOORD6;float foliage:TEXCOORD7;};
             O vert(A a)
             {
                 UNITY_SETUP_INSTANCE_ID(a);O o=(O)0;
@@ -49,11 +49,11 @@ Shader "WorldGen/TreeShadowProxy"
                 #else
                 clip.z=max(clip.z,UNITY_NEAR_CLIP_VALUE*clip.w);
                 #endif
-                o.local=p;o.foliage=a.mask.y;o.positionCS=clip;o.coverage=UNITY_ACCESS_INSTANCED_PROP(ShadowProps,_ShadowCoverage).xy;return o;
+                o.local=p;o.foliage=a.mask.y;o.positionCS=clip;o.coverage=UNITY_ACCESS_INSTANCED_PROP(ShadowProps,_ShadowCoverage).xyz;return o;
             }
             half4 frag(O i):SV_Target
             {
-                WorldGenSeasonalLeafClip(i.local,i.foliage);
+                WorldGenSeasonalLeafClip(i.local,i.foliage,WorldGenPackedTreeHabit(i.coverage.z));
                 float d=WorldGenDither(i.positionCS.xy);clip(d-i.coverage.x);clip(i.coverage.y-d);
                 if(_ShadowCard>.5)
                 {

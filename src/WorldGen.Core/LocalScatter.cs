@@ -19,6 +19,8 @@ namespace WorldGen.Core
     public struct ScatterInstance
     {
         public ulong Id;public ScatterKind Kind;public int Variant;
+        // Inherited species trait, carried unchanged through every render/interaction LOD.
+        public TreeLeafHabit LeafHabit;
         public V Position,Normal,Color;
         public double GroundM,HeightM,WidthM,YawDegrees;
     }

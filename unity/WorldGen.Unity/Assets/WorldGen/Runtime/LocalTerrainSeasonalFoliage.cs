@@ -21,16 +21,9 @@ public sealed partial class LocalTerrainExplorer
     public int SeasonalLeafDeciduousCandidates {get;private set;}
     public int SeasonalLeafForestEmitters {get;private set;}
 
-    // A render prototype can serve several regions. These inherited capability
-    // flags must never change when the observer crosses a climate boundary.
-    // Local climate supplies the cold/dry phase; true evergreen forms opt out.
-    static float TreeSeasonalHabit(int code)
-    {
-        if((TreeGrowthForm)((code>>28)&7)!=TreeGrowthForm.BroadCrown)return 0;
-        var strategy=(TreeCrownStrategy)((code>>22)&3);
-        if(strategy==TreeCrownStrategy.Mangrove)return 0;
-        return strategy==TreeCrownStrategy.General?1:2;
-    }
+    // Shared art is not a species. Unknown/standalone art defaults evergreen;
+    // admitted tree instances and forest batches carry their actual catalogue habit.
+    static float TreeSeasonalHabit(int code)=>0;
     static void SetTreeSeasonalTraits(Material material,int code)
     {
         material.SetFloat("_TreeLeafHabit",TreeSeasonalHabit(code));
@@ -158,9 +151,7 @@ public sealed partial class LocalTerrainExplorer
         if((root-view.transform.position).sqrMagnitude>32*32)return;
         for(int i=0;i<seasonalLeafSources;i++)if((seasonalLeafRoots[i]-root).sqrMagnitude<.04f)return;
         SeasonalLeafNearbyCandidates++;
-        TreeLeafHabit habit=TreeLeafHabit.Evergreen;int code=TreeFlora.RenderCode(plant.Variant);
-        var flora=terrain.FloraRegion(walkingPatch.CommunityCell(plant.Position));
-        foreach(var species in flora.Trees)if(TreeFlora.RenderCode(species.MorphologyCode)==code){habit=species.LeafHabit;SeasonalLeafKnownCandidates++;break;}
+        var habit=plant.LeafHabit;SeasonalLeafKnownCandidates++;
         if(habit==TreeLeafHabit.ColdDeciduous)SeasonalLeafColdCandidates++;
         if(habit!=TreeLeafHabit.Evergreen)SeasonalLeafDeciduousCandidates++;
         float fall=habit==TreeLeafHabit.ColdDeciduous?(float)SeasonalState.LeafFall:habit==TreeLeafHabit.DroughtDeciduous?(float)SeasonalState.Dryness*.35f:0;
