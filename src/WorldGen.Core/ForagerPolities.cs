@@ -43,16 +43,16 @@ namespace WorldGen.Core
             =>c==null?0:D.Clamp(.4*ForagerProduction.Use(c,ForagerDevelopment.WrittenAccounts)+.25*ForagerProduction.Use(c,ForagerDevelopment.MarketExchange)+.2*ForagerProduction.Use(c,32)+.15*ForagerProduction.Use(c,ForagerDevelopment.Joinery));
         public static bool Eligible(ForagerState f,int district,ForagerPoliticalSite site)
         {
-            var c=Resident(f,district);if(c==null||site.Band==0||site.Population<400||ForagerDemography.Present(f,c)<3000)return false;
+            var c=Resident(f,district);if(c==null||site.Band==0||site.Population<400||ForagerSpeciesTechnology.Population(f,c)<3000)return false;
             var projected=ForagerAdoption.Project(f,c);return f.Cultures[c.Culture].Residence==ForagerResidence.SettledVillage&&ForagerDevelopment.Classify(projected)>=ForagerDevelopmentStage.Neolithic&&Administration(projected)>=.25;
         }
         public static bool CanFound(ForagerState f,int district,ForagerPoliticalSite site)
         {
             if(!Eligible(f,district,site))return false;var c=ForagerAdoption.Project(f,Resident(f,district));
-            return site.Population>=750&&ForagerDemography.Present(f,c)>=6000&&c.FoodSecurity>.8&&Administration(c)>=.35&&
+            return site.Population>=750&&ForagerSpeciesTechnology.Population(f,c)>=6000&&c.FoodSecurity>.8&&Administration(c)>=.35&&
                 Math.Max(ForagerProduction.Use(c,23),ForagerProduction.Use(c,32))>=.35&&c.Connectivity>=.12;
         }
-        public static double Population(ForagerState f,ForagerPolity p)=>p.EndedYear>=0?0:p.Districts.Sum(d=>Resident(f,d) is ForagerCohort c?ForagerDemography.Present(f,c):0);
+        public static double Population(ForagerState f,ForagerPolity p)=>p.EndedYear>=0?0:p.Districts.Sum(d=>Resident(f,d) is ForagerCohort c?ForagerSpeciesTechnology.Population(f,c):0);
         public static double ReachKm(ForagerState f,ForagerPolity p)
         {var c=ForagerAdoption.Project(f,Resident(f,p.CapitalDistrict));return 180+950*p.Administration+250*ForagerProduction.Use(c,ForagerDevelopment.Wheels)+300*ForagerProduction.Use(c,ForagerDevelopment.SailingNavigation);}
         public static int Capacity(ForagerPolity p)=>Math.Min(MaximumDistricts,Math.Max(2,(int)(3+45*p.Administration*p.Administration)));
@@ -115,7 +115,7 @@ namespace WorldGen.Core
                 int limit=Math.Max(8,f.Districts.Length*2),id=f.Polities.Length;
                 if(id>=limit)id=f.Polities.Where(p=>p.EndedYear>=0).OrderBy(p=>p.EndedYear).ThenBy(p=>p.Serial).Select(p=>p.Id).DefaultIfEmpty(-1).First();
                 if(id<0)return null;var c=ForagerAdoption.Project(f,Resident(f,region));long serial=f.NextPolitySerial++;
-                var p=new ForagerPolity{Id=id,Serial=serial,PredecessorSerial=predecessor,Culture=c.Culture,CapitalDistrict=region,CapitalCohort=site.Cohort,CapitalBand=site.Band,CapitalName=site.Name,FoundedYear=year,LastReviewYear=year,RulerSince=year,NextSuccessionYear=year+18+(int)(37*Rng.Value(seed,"regional-first-reign",unchecked((int)serial))),Administration=Administration(c),Cohesion=.68,Legitimacy=.6,Treasury=ForagerDemography.Present(f,c)*.015,Districts=new[]{region},Name=CountryName(f,c,serial,seed)};
+                var p=new ForagerPolity{Id=id,Serial=serial,PredecessorSerial=predecessor,Culture=c.Culture,CapitalDistrict=region,CapitalCohort=site.Cohort,CapitalBand=site.Band,CapitalName=site.Name,FoundedYear=year,LastReviewYear=year,RulerSince=year,NextSuccessionYear=year+18+(int)(37*Rng.Value(seed,"regional-first-reign",unchecked((int)serial))),Administration=Administration(c),Cohesion=.68,Legitimacy=.6,Treasury=ForagerSpeciesTechnology.Population(f,c)*.015,Districts=new[]{region},Name=CountryName(f,c,serial,seed)};
                 p.Government=Rng.Value(seed,"regional-government",unchecked((int)serial^region))<f.Cultures[c.Culture].FoodSharing*.55?"Council":"Ruling house";p.Ruler=p.Government=="Council"?"Council of "+p.Name:onAccession==null?RulerName(f,p,seed):"";
                 if(id==f.Polities.Length)f.Polities=f.Polities.Concat(new[]{p}).ToArray();else f.Polities[id]=p;written.Add(id);changed?.Invoke(id);
                 onAccession?.Invoke(p,year);
@@ -157,7 +157,7 @@ namespace WorldGen.Core
             polity.Administration=PaleolithicRules.Approach(polity.Administration,Administration(capitalPeople),1/220d,elapsed);
             double overload=Math.Max(0,polity.Districts.Length/(double)Capacity(polity)-.75)+meanCost/Math.Max(1,reach);
             polity.Exhaustion*=Math.Exp(-elapsed/120d);double production=Math.Max(ForagerProduction.Use(capitalPeople,ForagerDevelopment.Cultivation),ForagerProduction.Use(capitalPeople,ForagerDevelopment.HerdManagement));
-            double collection=population>0?polity.Districts.Sum(d=>Resident(f,d) is ForagerCohort c?ForagerDemography.Present(f,c)*D.Clamp(f.RegionControl[d]):0)/population:0;
+            double collection=population>0?polity.Districts.Sum(d=>Resident(f,d) is ForagerCohort c?ForagerSpeciesTechnology.Population(f,c)*D.Clamp(f.RegionControl[d]):0)/population:0;
             double income=population*.006*D.Clamp(food-.45)*production*collection,expense=population*.001*(.6+overload+polity.Exhaustion);
             polity.Treasury=Math.Max(-population*.2,polity.Treasury+(income-expense)*elapsed);
             double debt=polity.Treasury<0?D.Clamp(-polity.Treasury/Math.Max(1,population*.08)):0;
@@ -224,7 +224,7 @@ namespace WorldGen.Core
                 .GroupBy(x=>x.pass.To).Select(g=>g.OrderBy(x=>x.cost).First()).OrderBy(x=>Rng.Value(seed,"regional-political-frontier",unchecked((int)polity.Serial^year*7919^x.pass.To))).Take(12).ToArray();
             foreach(var frontierRegion in frontier)
             {
-                int target=frontierRegion.pass.To;var receiver=Resident(f,target);if(receiver==null||ForagerDemography.Present(f,receiver)<200||receiver.FoodSecurity<.55)continue;int other=Owner(f,target);
+                int target=frontierRegion.pass.To;var receiver=Resident(f,target);if(receiver==null||ForagerSpeciesTechnology.Population(f,receiver)<200||receiver.FoodSecurity<.55)continue;int other=Owner(f,target);
                 double chance=(1-Math.Exp(-elapsed/180d))*polity.Cohesion*D.Clamp(1-frontierRegion.cost/reach*.7);
                 if(other<0)
                 {
@@ -261,9 +261,9 @@ namespace WorldGen.Core
         internal ForagerPoliticalSite ForagerPoliticalSiteAt(PrehistoryState state,int district)
         {
             var f=state.Foragers;var raw=ForagerPolities.Resident(f,district);if(raw==null||f.Cultures[raw.Culture].Residence!=ForagerResidence.SettledVillage)return default;
-            var c=ForagerAdoption.Project(f,raw);if(ForagerDevelopment.Classify(c)<ForagerDevelopmentStage.Neolithic)return default;int count=ForagerBandCount(state,c);if(count<=0)return default;
+            var c=ForagerAdoption.Project(f,raw);if(ForagerDevelopment.Classify(c)<ForagerDevelopmentStage.Neolithic)return default;int count=ForagerSapiensBandCount(state,c);if(count<=0)return default;
             double target=SettledCommunityTarget(World.Recipe.Seed,f.Districts[district],c,f.Cultures[c.Culture]);
-            int population=SettledCommunityPeople(World.Recipe.Seed,c.Id,ForagerDemography.Present(f,raw),count,0,target);
+            int population=SettledCommunityPeople(World.Recipe.Seed,c.Id,ForagerSpeciesTechnology.Population(f,raw),count,0,target);
             return new ForagerPoliticalSite(ForagerBandId(c.Id,0),c.Id,population,ForagerHomeName(f,c,0));
         }
     }

@@ -84,7 +84,9 @@ namespace WorldGen.Core
             // of each household's calories. Use the existing food ledger to
             // distinguish farmers from mobile herders and occasional sowing.
             // Climatic opportunity already limits that ledger's actual yield.
-            bool farmDiet=life.CultivationShare>=.35||life.CultivationShare>=.2&&life.CultivationShare+life.HerdingShare>=.6;
+            double share=c.ProgressiveShare;if(share<=0)return false;
+            double crops=life.CultivationShare/share,herds=life.HerdingShare/share;
+            bool farmDiet=crops>=.35||crops>=.2&&crops+herds>=.6;
             return farmDiet&&Use(c,Cultivation)>=.2&&Math.Max(Use(c,23),Use(c,32))>.3&&
                 c.FoodSecurity>.7&&life.WinterSecurity>.5&&e.Water>.25&&e.IceCover<.3;
         }

@@ -48,7 +48,7 @@ namespace WorldGen.Core
         {
             var state=world.Prehistory;if(!Prehistory.Foraging(state))throw new InvalidOperationException("There are no simulated human communities at this time.");
             history=history??new Prehistory(world);var f=state.Foragers;var rng=new Random(seed);
-            var cohorts=f.Cohorts.Select(c=>(cohort:c,count:history.ForagerBandCount(state,c))).Where(p=>p.count>0).ToArray();
+            var cohorts=f.Cohorts.Select(c=>(cohort:c,count:history.ForagerSapiensBandCount(state,c))).Where(p=>p.count>0).ToArray();
             double total=cohorts.Sum(p=>(double)p.count);
             var clock=new HumanLifeClock(Math.Max(0,SimulationTime.Seconds(state)+play.PendingHistorySeconds+play.CalendarOffsetSeconds),play.SolarDays,play.Settings.RealMinutesPerDay,play.Settings.CalendarDaysPerDay,play.Settings.HorizontalScale,play.PrimeMeridianLongitude);
             var planner=new HumanLocalLife(world,history);

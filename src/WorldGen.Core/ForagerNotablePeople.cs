@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 
@@ -11,13 +12,15 @@ namespace WorldGen.Core
     {
         sealed class ContributorView
         {
-            public readonly ForagerDiscovery Discovery;
-            public ContributorView(ForagerDiscovery[] rows){foreach(var d in rows)if(d.Technique==ForagerDevelopment.IronForging){Discovery=d;break;}}
+            public readonly ForagerDiscovery[] Discoveries;
+            public ContributorView(ForagerDiscovery[] rows){Discoveries=rows.Where(d=>ContributionMilestone(d.Technique)).GroupBy(d=>d.Technique).Select(g=>g.First()).ToArray();}
         }
         // Published discovery arrays are immutable. One sparse view per actual
         // array avoids walking the regional rediscovery journal for each NPC.
         static readonly ConditionalWeakTable<ForagerDiscovery[],ContributorView> Contributors=new ConditionalWeakTable<ForagerDiscovery[],ContributorView>();
-        static ForagerDiscovery IronDiscovery(ForagerState f)=>Contributors.GetValue(f.Discoveries,rows=>new ContributorView(rows)).Discovery;
+        public static bool ContributionMilestone(int method)=>method==ForagerDevelopment.IronForging||method==ForagerDevelopment.WrittenAccounts||method==ForagerDevelopment.WaterMills;
+        static ForagerDiscovery[] ContributionRows(ForagerState f)=>Contributors.GetValue(f.Discoveries,rows=>new ContributorView(rows)).Discoveries;
+        public static IEnumerable<ForagerDiscovery> SignificantContributions(ForagerState f)=>ContributionRows(f);
         public static double DeathYear(ForagerState f,long person,double natural)
         {
             var rows=f.NotableDeaths;if(rows==null)return natural;int low=0,high=rows.Length-1;
@@ -37,11 +40,19 @@ namespace WorldGen.Core
             var person=office.LocalPerson.Copy();person.AgeYears=years-person.BirthYear;person.HouseholdSlot=office.LocalHouseholdSlot;return person;
         }
         public static HistoricalNotablePerson IronContributor(ForagerState f)
-            =>IronDiscovery(f)?.Contributor;
-        public static HistoricalNotablePerson ContributorAtBand(ForagerState f,long band,double years)
+            =>SignificantContributions(f).FirstOrDefault(d=>d.Technique==ForagerDevelopment.IronForging)?.Contributor;
+        public static HistoricalNotablePerson ContributorForPerson(ForagerState f,long person)
+            =>SignificantContributions(f).FirstOrDefault(d=>d.Contributor?.LocalPersonId==person)?.Contributor;
+        public static IEnumerable<HistoricalNotablePerson> ContributorsAtBand(ForagerState f,long band,double years)
         {
-            var d=IronDiscovery(f);var p=d?.Contributor;return p?.LocalPerson!=null&&p.LocalBand==band&&years>=d.Seconds/(double)SimulationTime.Year&&p.LocalPerson.BirthYear<=years&&DeathYear(f,p.LocalPersonId,p.LocalPerson.DeathYear)>years?p:null;
+            foreach(var d in SignificantContributions(f)){var p=d.Contributor;if(p?.LocalPerson!=null&&p.LocalBand==band&&years>=d.Seconds/(double)SimulationTime.Year&&p.LocalPerson.BirthYear<=years&&DeathYear(f,p.LocalPersonId,p.LocalPerson.DeathYear)>years)yield return p;}
         }
+        public static HistoricalNotablePerson ContributorAtBand(ForagerState f,long band,double years,long person=0)
+        {
+            foreach(var d in ContributionRows(f)){var p=d.Contributor;if(p?.LocalPerson!=null&&(person==0||p.LocalPersonId==person)&&p.LocalBand==band&&years>=d.Seconds/(double)SimulationTime.Year&&p.LocalPerson.BirthYear<=years&&DeathYear(f,p.LocalPersonId,p.LocalPerson.DeathYear)>years)return p;}
+            return null;
+        }
+        public static long[] LivingContributorBands(ForagerState f,double years)=>SignificantContributions(f).Where(d=>d.Contributor!=null&&ContributorAtBand(f,d.Contributor.LocalBand,years,d.Contributor.LocalPersonId)!=null).Select(d=>d.Contributor.LocalBand).Distinct().ToArray();
         public static void Validate(ForagerPolity polity)
         {
             var p=polity.Officeholder;if(p==null)return;var person=p.LocalPerson;
@@ -53,7 +64,7 @@ namespace WorldGen.Core
         {
             var p=discovery.Contributor;if(p==null)return;var person=p.LocalPerson;double year=discovery.Seconds/(double)SimulationTime.Year;
             var method=ForagerTechnology.All[discovery.Technique];
-            if(discovery.Technique!=ForagerDevelopment.IronForging||person==null||person.Id!=p.LocalPersonId||person.Name!=p.Name||person.Phenotype==null||p.LocalBand<=0||p.LocalHouseholdSlot<1||person.HouseholdSlot!=p.LocalHouseholdSlot||person.BirthYear+18>year||person.DeathYear<=year||p.LocalFamily==null||!p.LocalFamily.Any(r=>r.Id==person.Id)||p.LocalAppearance.Length<8||p.LocalLineage<0||person.Skills.Length!=ForagerTechnology.Count||person.Knowledge[discovery.Technique]!=1||person.Skills[discovery.Technique]<.65||!method.Prerequisites.All(k=>person.Skills[k]>=.35)||!p.Deeds.Any(d=>d.Technology==discovery.Technique&&d.Kind=="helped-develop"))
+            if(!ContributionMilestone(discovery.Technique)||person==null||person.Id!=p.LocalPersonId||person.Name!=p.Name||person.Phenotype==null||person.Phenotype.Lineage!=p.LocalLineage||p.LocalBand<=0||p.LocalHouseholdSlot<1||person.HouseholdSlot!=p.LocalHouseholdSlot||person.BirthYear+18>year||person.DeathYear<=year||p.LocalFamily==null||!p.LocalFamily.Any(r=>r.Id==person.Id)||p.LocalAppearance.Length<8||p.LocalLineage<0||person.Skills.Length!=ForagerTechnology.Count||person.Knowledge[discovery.Technique]!=1||person.Skills[discovery.Technique]<.65||!method.Prerequisites.All(k=>person.Skills[k]>=.35)||method.AlternativePaths.Length>0&&!method.AlternativePaths.Any(path=>path.All(k=>person.Skills[k]>=.35))||!p.Deeds.Any(d=>d.Technology==discovery.Technique&&d.Kind=="helped-develop"))
                 throw new ArgumentException("Invalid actual regional discovery contributor identity or practiced foundation.");
             person.Phenotype.Validate();
         }
@@ -61,34 +72,44 @@ namespace WorldGen.Core
 
     public sealed partial class Prehistory
     {
-        public void CreditRegionalIronContributor(PrehistoryState state,ForagerDiscovery discovery)
+        public void CreditRegionalIronContributor(PrehistoryState state,ForagerDiscovery discovery)=>CreditRegionalContributor(state,discovery);
+        public void CreditRegionalContributor(PrehistoryState state,ForagerDiscovery discovery)
         {
-            if(discovery==null||discovery.Technique!=ForagerDevelopment.IronForging||discovery.Contributor!=null)return;
+            if(discovery==null||!ForagerNotablePeople.ContributionMilestone(discovery.Technique)||discovery.Contributor!=null)return;
             var f=state.Foragers;if(f.Discoveries.Any(d=>d.Technique==discovery.Technique&&d.Id<discovery.Id))return;
             var c=ForagerResident(f,discovery.Cohort);if(c==null)return;var projected=ForagerAdoption.Project(f,c);
             double years=discovery.Seconds/(double)SimulationTime.Year;var method=ForagerTechnology.All[discovery.Technique];
-            bool Qualified(ForagerPersonSample p)=>p.AgeYears>=18&&p.DeathYear>years&&method.Prerequisites.All(k=>p.Skills[k]>=.35)&&
+            bool Qualified(ForagerPersonSample p)=>p.AgeYears>=18&&p.DeathYear>years&&p.Phenotype!=null&&ForagerSpeciesTechnology.Sapiens(f,p.Phenotype.Lineage)&&method.Prerequisites.All(k=>p.Skills[k]>=.35)&&
                 (method.AlternativePaths.Length==0||method.AlternativePaths.Any(path=>path.All(k=>p.Skills[k]>=.35)));
             ForagerPersonSample chosen=null;ForagerBandSample source=null;double best=-1;
-            int count=ForagerBandCount(state,c),sampled=0;
+            int count=ForagerBandCount(state,c),sapiensCount=ForagerSapiensBandCount(state,c),sampled=0;
             // Metadata rejects unrelated/untrained communities cheaply. Only
             // eight actual family pages are inspected, once at this genuine
             // first-world milestone; no population-wide craftsperson census.
-            for(int ordinal=0;ordinal<Math.Min(count,64)&&sampled<8;ordinal++)
+            for(int ordinal=0;ordinal<Math.Min(sapiensCount,64)&&sampled<8;ordinal++)
             {
                 var metadata=ForagerBandLayout(state,projected,ordinal,count);int key=unchecked(c.Id*104729+ordinal*7919);FillForagerBandTechniques(projected,metadata,key);
-                if(!method.Prerequisites.All(k=>metadata.Techniques[k])||method.AlternativePaths.Length>0&&!method.AlternativePaths.Any(path=>path.All(k=>metadata.Techniques[k])))continue;
-                var band=ForagerBand(state,c.Id,ordinal,Enumerable.Range(1,Math.Min(8,Math.Max(0,metadata.HouseholdSlotCount-1))),years);sampled++;
+                if(!ForagerSpeciesTechnology.Sapiens(f,metadata.Lineage)||!method.Prerequisites.All(k=>metadata.Techniques[k])||method.AlternativePaths.Length>0&&!method.AlternativePaths.Any(path=>path.All(k=>metadata.Techniques[k])))continue;
+                var band=metadata;var personalSource=SpeciesBandTechnology(f,projected,band.Lineage);
+                band.Language=ForagerAffiliations.Pick(personalSource.Speech,Rng.Value(World.Recipe.Seed,"band-minority-language",key));
+                band.Belief=ForagerAffiliations.Pick(personalSource.Traditions,Rng.Value(World.Recipe.Seed,"band-minority-belief",key));
+                // Qualification reads the actual personal practice sampler,
+                // before the page-level fallback that ensures a band teacher.
+                band.Members=ForagerHouseholds(f,personalSource,band,years,key,Enumerable.Range(1,Math.Min(8,Math.Max(0,band.HouseholdSlotCount-1))));sampled++;
                 foreach(var candidate in band.Members.Where(Qualified))
                 {
-                    double rank=method.Prerequisites.Select(k=>candidate.Skills[k]).Min()+.001*Rng.Value(World.Recipe.Seed,"iron-contributor",unchecked((int)candidate.Id^(int)(candidate.Id>>32)));
+                    // Never force another named person into an already pinned
+                    // source household or overwrite a prior contributor's life.
+                    if(ForagerNotablePeople.SignificantContributions(f).Any(d=>d.Contributor?.LocalPersonId==candidate.Id)||ForagerNotablePeople.ContributorsAtBand(f,band.Id,years).Any(p=>p.LocalHouseholdSlot==candidate.HouseholdSlot))continue;
+                    double rank=method.Prerequisites.Select(k=>candidate.Skills[k]).Min()+.001*Rng.Value(World.Recipe.Seed,"contribution-"+discovery.Technique,unchecked((int)candidate.Id^(int)(candidate.Id>>32)));
                     if(rank>best){chosen=candidate;source=band;best=rank;}
                 }
             }
             if(chosen==null)return;
             var person=chosen.Copy();person.Knowledge[discovery.Technique]=1;person.Skills[discovery.Technique]=Math.Max(.65,person.Skills[discovery.Technique]);
-            person.Role="Craftsperson who helped develop iron forging";
-            discovery.Contributor=new HistoricalNotablePerson{Id=-1,Name=person.Name,Roles=HistoricalPersonRoles.Inventor,Interests=HistoricalPersonRoles.Inventor,
+            person.Role="Contributor who helped develop "+method.Name;
+            var role=discovery.Technique==ForagerDevelopment.WrittenAccounts?HistoricalPersonRoles.Administrator:HistoricalPersonRoles.Inventor;
+            discovery.Contributor=new HistoricalNotablePerson{Id=-1,Name=person.Name,State=-1,Roles=role,Interests=role,
                 RecordedYear=discovery.Year,LastDeedYear=discovery.Year,BirthYear=(int)Math.Floor(person.BirthYear),ExpectedDeathYear=(int)Math.Floor(person.DeathYear),BirthSeconds=(long)(person.BirthYear*SimulationTime.Year),DeathSeconds=(long)(person.DeathYear*SimulationTime.Year),
                 OriginCell=ForagerBandHome(f,c,(int)(uint)source.Id-1).cell,Cell=ForagerBandHome(f,c,(int)(uint)source.Id-1).cell,Culture=c.Culture,Faith=source.Belief,Ethnicity=c.Identity,Language=source.Language,Sex=person.Female?0:1,
                 LocalBand=source.Id,LocalPersonId=person.Id,LocalHouseholdSlot=person.HouseholdSlot,LocalCohort=c.Id,LocalLineage=source.Lineage,LocalAppearance=(double[])c.Appearance.Clone(),LocalPerson=person,
@@ -169,14 +190,16 @@ namespace WorldGen.Core
             int ordinal=unchecked((int)(uint)polity.CapitalBand)-1;
             var f=state.Foragers;var raw=ForagerResident(f,polity.CapitalCohort);
             if(raw==null){polity.Officeholder=null;return;}var c=raw;
+            if(ordinal<0||ordinal>=ForagerSapiensBandCount(state,c)){polity.Officeholder=null;if(polity.Government!="Council")polity.Ruler="Vacant";return;}
             int key=unchecked(c.Id*104729+ordinal*7919);
             // The regional event only needs an exact birth record and name.
             // Ordinary person queries later materialize body and skills, using
             // the same ID and captured ancestral mean. Observation changes no
             // lifespan, accession date or political outcome.
             var band=new ForagerBandSample{Id=polity.CapitalBand,Cohort=c.Id,District=c.District,Culture=c.Culture,PeopleIdentity=c.Identity,Lineage=c.Lineage,HouseholdSlotCount=1};
-            double draw=Rng.Value(World.Recipe.Seed,"regional-band-species",key),sum=0;
-            for(int k=0;k<f.Lineages.Length;k++){sum+=f.SpeciesShare(c,k);if(draw<sum){band.Lineage=k;break;}}
+            // The capital is in the actual allocated sapiens community prefix,
+            // not a random species drawn from the surrounding mixed region.
+            band.Lineage=Array.FindIndex(f.Lineages,lineage=>lineage.PlayerSpecies);
             band.Language=ForagerAffiliations.Pick(c.Speech,Rng.Value(World.Recipe.Seed,"band-minority-language",key));
             band.Belief=ForagerAffiliations.Pick(c.Traditions,Rng.Value(World.Recipe.Seed,"band-minority-belief",key));
             double years=actualYears??accessionYear;
@@ -218,6 +241,9 @@ namespace WorldGen.Core
             var next=source.CopyClockOnly();next.DomainToken=new object();var f=next.Foragers=source.Foragers.EventCopy();
             var death=person.Copy();death.DeathYear=Math.Min(death.DeathYear,died);bool replace=at<old.Length&&old[at].Id==person.Id;
             var rows=new ForagerPersonRecord[old.Length+(replace?0:1)];Array.Copy(old,0,rows,0,at);rows[at]=death;Array.Copy(old,at+(replace?1:0),rows,at+1,old.Length-at-(replace?1:0));f.NotableDeaths=rows;
+            var contributor=ForagerNotablePeople.ContributorForPerson(f,person.Id);
+            if(contributor!=null)
+                f.Events=f.Events.Concat(new[]{new ForagerEvent{Seconds=deathSeconds,Kind=ForagerEventKind.NotableDeath,Cohort=contributor.LocalCohort,District=f.Cohorts[contributor.LocalCohort].District,Text=contributor.Name+", who helped develop "+string.Join(" and ",contributor.Deeds.Select(d=>ForagerTechnology.All[d.Technology].Name))+", dies."}}).TakeLast(256).ToArray();
             if(polityId>=0&&polityId<f.Polities.Length&&f.Polities[polityId].Serial==serial&&f.Polities[polityId].EndedYear<0&&f.Polities[polityId].Officeholder?.LocalPersonId==person.Id)
             {
                 var p=f.Polities[polityId]=f.Polities[polityId].Copy();string name=p.Officeholder.Name;var lost=p.Officeholder.Copy();lost.LocalPerson.DeathYear=death.DeathYear;lost.DeathSeconds=deathSeconds;lost.DeathYear=(int)Math.Floor(died);p.Officeholder=lost;

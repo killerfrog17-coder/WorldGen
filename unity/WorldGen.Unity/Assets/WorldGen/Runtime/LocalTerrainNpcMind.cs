@@ -139,9 +139,9 @@ public sealed partial class LocalTerrainExplorer
             return "YOU (NPC): "+actor.Resident.Name+". SPEAKER: "+name+". Speaker target="+(item.Speaker==0?"player":"person:"+item.Speaker)+". Available targets: "+string.Join(", ",targets)+". VERIFIED CURRENT OBSERVATION: time of day is "+NpcLocalKnowledge.Daypart(LocalSolarHour,group.Situation.DaylightHours)+"; weather: "+NpcLocalKnowledge.Weather(CurrentWeather)+". The latest question is about "+focus.ToString().ToLowerInvariant()+". Answer that observation directly; do not discuss previous work, gifts or old questions.";
         }
         var s=new StringBuilder(NpcPersonContext.Describe("YOU (NPC)",actor.Resident,band,true,NpcVisibleHair(actor),NpcMemoryFor(actor.ResidentId).Social));s.Append(" Band: ").Append(band.Name);
-        var contributor=ForagerNotablePeople.ContributorAtBand(f,band.Id,LivingClock.Years);
+        var contributor=ForagerNotablePeople.ContributorAtBand(f,band.Id,LivingClock.Years,actor.ResidentId);
         if(contributor?.LocalPersonId==actor.ResidentId)
-        {s.Append(". Your own lived contribution: ").Append(string.Join(" ",contributor.Deeds.Select(d=>d.Text))).Append(" You helped a collective development; you did not invent every prerequisite or all metalworking by yourself.");}
+        {s.Append(". Your own lived contribution: ").Append(string.Join(" ",contributor.Deeds.Select(d=>d.Text))).Append(" You helped a collective development; you did not invent every prerequisite or this entire tradition by yourself.");}
         s.Append(". Culture: ").Append(f.Cultures[band.Culture].Name).Append(". Language: ").Append(f.Languages[band.Language].Name).Append(" (render speech in English translation).");
         s.Append(" Current activity: ").Append(NpcActivityText(actor.CurrentActivity)).Append(". Camp phase: ").Append(group.Situation.Phase).Append(". Health: ").Append(actor.Health.ToString("0")).Append("/100. Breath strain: ").Append(actor.Exertion.Breath.ToString("0.00"));
         if(actor.Routine!=null)s.Append(". Assigned routine before this conversation: ").Append(NpcActivityText(actor.Routine.Activity));

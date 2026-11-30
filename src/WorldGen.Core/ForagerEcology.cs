@@ -138,6 +138,21 @@ namespace WorldGen.Core
         // (winter bottleneck, pathogens, storage, toolkit fit) have separate tests.
         public static ForagerLivelihood Livelihood(ForagerDistrict d,ForagerEnvironment e,HomininLineage lineage,ForagerCohort c,ForagerCulture culture,ForagerResources resources,bool sharedProducts=false)
         {
+            double share=c.ProgressiveShare;
+            if(share>=1||c.AncestralToolkit==null)return LivelihoodBase(d,e,lineage,c,culture,resources,sharedProducts);
+            var advanced=ForagerSpeciesTechnology.PopulationView(c,share);
+            var archaic=ForagerSpeciesTechnology.PopulationView(c.AncestralToolkit,1-share);
+            var sap=LivelihoodBase(d,e,lineage,advanced,culture,resources,sharedProducts);
+            var basic=LivelihoodBase(d,e,lineage,archaic,culture,resources,sharedProducts);
+            double Harmonic(double a,double b)=>a<=0||b<=0?0:1/(share/a+(1-share)/b);
+            double capacity=Harmonic(sap.Capacity,basic.Capacity),annual=Harmonic(sap.AnnualReturn,basic.AnnualReturn),winter=share*sap.WinterSecurity+(1-share)*basic.WinterSecurity;
+            double security=c.Population>0?D.Clamp(capacity/c.Population,0,1.5):1;
+            double health=D.Clamp((.85-.3*e.Pathogens)*(.25+.75*D.Clamp(security))*(.5+.5*winter));
+            var diet=new double[5];for(int k=0;k<diet.Length;k++)diet[k]=share*sap.Diet[k]+(1-share)*basic.Diet[k];
+            return new ForagerLivelihood(capacity,winter,security,health,annual,diet,share*sap.CultivationShare,share*sap.HerdingShare);
+        }
+        static ForagerLivelihood LivelihoodBase(ForagerDistrict d,ForagerEnvironment e,HomininLineage lineage,ForagerCohort c,ForagerCulture culture,ForagerResources resources,bool sharedProducts)
+        {
             double Use(int k)=>k<c.Use.Length?D.Clamp(c.Use[k]):0;
             double preserve=Use(23),baskets=Use(28),containers=D.Clamp(Use(29)+.35*Use(39)),storage=Use(32);
             double weirs=Use(ForagerDevelopment.FishWeirs)*D.Clamp(d.River),tending=ForagerDevelopment.WildPlantSupport(d,e,c);

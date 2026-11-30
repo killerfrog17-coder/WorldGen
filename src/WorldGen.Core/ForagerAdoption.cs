@@ -24,6 +24,8 @@ namespace WorldGen.Core
     [Serializable] public sealed class ForagerAdoptionPlan
     {
         public AdoptionCurve[] Knowledge,Access,Use;
+        // Immutable starting toolkit, shared by subsequent regional plans.
+        [System.Runtime.Serialization.OptionalField] public double[] OriginalKnowledge,OriginalSkill,OriginalUse;
     }
     public static class ForagerAdoption
     {
@@ -34,7 +36,7 @@ namespace WorldGen.Core
         static int[] TopologicalOrder(){var done=new bool[ForagerTechnology.Count];var order=new System.Collections.Generic.List<int>();void Visit(int k){if(done[k])return;done[k]=true;var t=ForagerTechnology.All[k];foreach(int parent in t.Prerequisites)Visit(parent);foreach(var path in t.AlternativePaths)foreach(int parent in path)Visit(parent);order.Add(k);}for(int k=0;k<done.Length;k++)Visit(k);return order.ToArray();}
         public static ForagerAdoptionPlan Seed(ForagerCohort c)
         {
-            var p=new ForagerAdoptionPlan{Knowledge=new AdoptionCurve[ForagerTechnology.Count],Access=new AdoptionCurve[ForagerTechnology.Count],Use=new AdoptionCurve[ForagerTechnology.Count]};
+            var p=new ForagerAdoptionPlan{Knowledge=new AdoptionCurve[ForagerTechnology.Count],Access=new AdoptionCurve[ForagerTechnology.Count],Use=new AdoptionCurve[ForagerTechnology.Count],OriginalKnowledge=ForagerSpeciesTechnology.Original(c.Knowledge),OriginalSkill=ForagerSpeciesTechnology.Original(c.Skill),OriginalUse=ForagerSpeciesTechnology.Original(c.Use)};
             for(int k=0;k<ForagerTechnology.Count;k++)
             {
                 double known=D.Clamp(c.Knowledge[k]),access=Math.Min(known,ForagerTechnology.ProductCoverage(c.Skill[k]));
@@ -44,7 +46,8 @@ namespace WorldGen.Core
         }
         public static ForagerCohort Project(ForagerState f,ForagerCohort c)
         {
-            if(c==null||f.Adoption.Length<=c.District||f.Adoption[c.District]==null)return c;
+            if(c==null)return null;
+            if(f.Adoption.Length<=c.District||f.Adoption[c.District]==null)return ForagerSpeciesTechnology.Attach(f,c,c.TechnologyView(c.Knowledge,c.Skill,c.Use,c.TribalAccess));
             var plan=f.Adoption[c.District];var values=Cache.GetValue(plan,p=>{double k=p.Knowledge.Max(x=>x.End),a=p.Access.Max(x=>x.End),u=p.Use.Max(x=>x.End);return new Values{KnowledgeEnd=k,AccessEnd=a,UseEnd=u,TerminalYear=Math.Max(k,Math.Max(a,u))};});double year=Math.Min(values.TerminalYear,f.Seconds/(double)SimulationTime.Year);
             lock(values)
             {
@@ -72,7 +75,7 @@ namespace WorldGen.Core
                     if(changedAccess||uy!=values.UseYear){values.Use=new double[n];for(int k=0;k<n;k++)values.Use[k]=Math.Min(values.Access[k],plan.Use[k].At(uy));values.UseYear=uy;}
                     values.Year=year;
                 }
-                return c.TechnologyView(values.Known,values.Makers,values.Use,values.Access);
+                return ForagerSpeciesTechnology.Attach(f,c,c.TechnologyView(values.Known,values.Makers,values.Use,values.Access));
             }
         }
         public static double Access(ForagerCohort c,int k)=>c.TribalAccess==null?ForagerTechnology.ProductCoverage(c.Skill[k]):c.TribalAccess[k];
@@ -99,8 +102,10 @@ namespace WorldGen.Core
         public static ForagerAdoptionPlan Review(int seed,ForagerState f,ForagerCohort c,ForagerDistrict d,ForagerEnvironment e,ForagerCulture culture,int elapsed,double[] teachers,out List<int> inventions,ForagerMetalSupply imports=default)
         {
             double year=f.Seconds/(double)SimulationTime.Year;var current=Project(f,c);var old=f.Adoption[c.District]??Seed(c);
-            double learningCapacity=ForagerSociality.Capacity(f,c,false),symbolicPotential=ForagerSociality.Capacity(f,c,true);
-            var livelihood=ForagerEcology.Livelihood(d,e,f.Lineages[c.Lineage],current,culture,c.District<f.Resources.Length?f.Resources[c.District]:null,true);
+            double sapiens=ForagerSpeciesTechnology.Share(f,c);inventions=null;if(sapiens<=0)return old;
+            var sapiensLineage=f.Lineages.First(l=>l.PlayerSpecies);double learningCapacity=sapiensLineage.CulturalLearning,symbolicPotential=sapiensLineage.SymbolicPotential;
+            var learners=ForagerSpeciesTechnology.PopulationView(current,sapiens);
+            var livelihood=ForagerEcology.Livelihood(d,e,sapiensLineage,learners,culture,c.District<f.Resources.Length?f.Resources[c.District]:null,true);
             // Reliable managed food, stores and exchange can support sustained
             // specialist experiments. This changes opportunity, not a calendar
             // deadline or an entitlement to invent. Sparse forager origins keep
@@ -109,38 +114,38 @@ namespace WorldGen.Core
             double stores=Math.Max(ForagerProduction.Use(current,23),ForagerProduction.Use(current,32));
             double specialists=D.Clamp((c.FoodSecurity-.7)/.3)*D.Clamp(livelihood.CultivationShare+livelihood.HerdingShare)*(.3+.7*stores)*(.3+.7*D.Clamp(c.Connectivity));
             double cooperation=0;
-            if(specialists>0&&c.Population>=12)
+            if(specialists>0&&learners.Population>=12)
             {
                 // An explicit three-percent available craft-time prior, not
                 // every adult in a dispersed district acting as a colleague.
-                double supported=.03*specialists,adultShare=D.Clamp(c.Adults/c.Population);
+                double supported=.03*specialists,adultShare=D.Clamp(learners.Adults/learners.Population);
                 if(culture.Residence==ForagerResidence.SettledVillage)
                 {
-                    double target=Prehistory.SettledCommunityTarget(seed,d,current,culture);int count=Prehistory.SettledCommunityCount(c.Population,target);
-                    cooperation=Prehistory.SettledCooperationShare(seed,c.Id,c.Population,count,target,supported,adultShare);
+                    double target=Prehistory.SettledCommunityTarget(seed,d,learners,culture);int count=Prehistory.SettledCommunityCount(learners.Population,target);
+                    cooperation=Prehistory.SettledCooperationShare(seed,c.Id,learners.Population,count,target,supported,adultShare);
                 }
                 else
                 {
-                    double target=Prehistory.ResidentialCommunityTarget(seed,d,current,culture,e);
-                    int count=Math.Max(1,(int)Math.Round(c.Population/target));double available=c.Population/count*adultShare*supported;
+                    double target=Prehistory.ResidentialCommunityTarget(seed,d,learners,culture,e);
+                    int count=Math.Max(1,(int)Math.Round(learners.Population/target));double available=learners.Population/count*adultShare*supported;
                     cooperation=D.Clamp(1-Math.Exp(-available)*(1+available));
                 }
             }
-            ForagerAdoptionPlan next=null;ForagerAdoptionPlan Touch()=>next??(next=new ForagerAdoptionPlan{Knowledge=(AdoptionCurve[])old.Knowledge.Clone(),Access=(AdoptionCurve[])old.Access.Clone(),Use=(AdoptionCurve[])old.Use.Clone()});inventions=null;
+            ForagerAdoptionPlan next=null;ForagerAdoptionPlan Touch()=>next??(next=new ForagerAdoptionPlan{Knowledge=(AdoptionCurve[])old.Knowledge.Clone(),Access=(AdoptionCurve[])old.Access.Clone(),Use=(AdoptionCurve[])old.Use.Clone(),OriginalKnowledge=old.OriginalKnowledge,OriginalSkill=old.OriginalSkill,OriginalUse=old.OriginalUse});inventions=null;
             for(int k=0;k<ForagerTechnology.Count;k++)
             {
                 var t=ForagerTechnology.All[k];double known=current.Knowledge[k],access=Access(current,k),use=current.Use[k];
                 if(!ForagerProduction.Allowed(f,k))continue;
-                double materials=ForagerProduction.WithMetalImports(d,e,k,ForagerTechnology.Materials(d,e,k),imports),demand=ForagerTechnology.Demand(d,e,current,k,culture),foundation=ForagerTechnology.Prerequisites(current.Knowledge,k);
+                double materials=ForagerProduction.WithMetalImports(d,e,k,ForagerTechnology.Materials(d,e,k),imports),demand=ForagerTechnology.Demand(d,e,learners,k,culture),foundation=ForagerTechnology.Prerequisites(current.Knowledge,k);
                 bool invented=false;
                 double workingFoundation=ForagerTechnology.Prerequisites(current.Use,k);
-                if(known==0&&c.Adults>=2&&foundation>0&&workingFoundation>0&&(k<ForagerDevelopment.Cultivation||materials>.01))
+                if(known==0&&c.Adults*sapiens>=2&&foundation>0&&workingFoundation>0&&(k<ForagerDevelopment.Cultivation||materials>.01))
                 {
                     double specialistOpportunity=k>ForagerDevelopment.Cultivation?1+49*specialists*(CooperativeChain(k)?cooperation:1):1;
                     // Cultivation already counts practicing adults, tending /
                     // processing / storage prerequisites, inputs and demand.
                     // Do not multiply those opportunities again by familiarity.
-                    double hazard=1-Math.Exp(-elapsed*InventionRate(k,c.Adults,foundation,workingFoundation,materials,demand,symbolicPotential,specialistOpportunity));
+                    double hazard=1-Math.Exp(-elapsed*InventionRate(k,c.Adults*sapiens,foundation,workingFoundation,materials,demand,symbolicPotential,specialistOpportunity));
                     invented=Rng.ValueFromStreamHash(seed,InventionStreams[k],unchecked(c.Id*104729+(int)year))<hazard;
                 }
                 bool contact=teachers!=null&&teachers[k]>.001&&foundation>.01;
@@ -174,7 +179,11 @@ namespace WorldGen.Core
         }
         public static ForagerAdoptionPlan Merge(ForagerState f,ForagerCohort destination,ForagerCohort source,double oldPopulation,double migrants)
         {
-            var a=Project(f,destination);var b=Project(f,source);double total=Math.Max(1,oldPopulation+migrants);var existing=f.Adoption[destination.District];var p=new ForagerAdoptionPlan{Knowledge=new AdoptionCurve[ForagerTechnology.Count],Access=new AdoptionCurve[ForagerTechnology.Count],Use=new AdoptionCurve[ForagerTechnology.Count]};double year=f.Seconds/(double)SimulationTime.Year;
+            var a=Project(f,destination);var b=Project(f,source);var existing=f.Adoption[destination.District];
+            // The caller updates biological shares only after this merge.
+            double incoming=migrants*ForagerSpeciesTechnology.Share(f,source),prior=oldPopulation*ForagerSpeciesTechnology.Share(f,destination);
+            if(incoming<=0)return existing;oldPopulation=prior;migrants=incoming;double total=prior+incoming;
+            var p=new ForagerAdoptionPlan{Knowledge=new AdoptionCurve[ForagerTechnology.Count],Access=new AdoptionCurve[ForagerTechnology.Count],Use=new AdoptionCurve[ForagerTechnology.Count],OriginalKnowledge=existing.OriginalKnowledge,OriginalSkill=existing.OriginalSkill,OriginalUse=existing.OriginalUse};double year=f.Seconds/(double)SimulationTime.Year;
             if(Equal(existing,f.Adoption[source.District]))return existing;
             for(int k=0;k<ForagerTechnology.Count;k++)
             {

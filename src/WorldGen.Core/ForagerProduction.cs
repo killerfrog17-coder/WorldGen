@@ -139,7 +139,8 @@ namespace WorldGen.Core
             // water, disease and terrain still independently limit capacity.
             double cropReturn=12*practice*cropPotential*selected*(.55+.45*storage)*improvements;
             double herdReturn=1.6*herding*herdNet;
-            return new ForagerManagedProduction(cultivation,herding,cropReturn,herdReturn,D.Clamp(.45*cultivation+keeper*herding,0,.65));
+            double share=c.ProgressiveShare;
+            return new ForagerManagedProduction(share*cultivation,share*herding,share*cropReturn,share*herdReturn,share*D.Clamp(.45*cultivation+keeper*herding,0,.65));
         }
         public static double Materials(ForagerDistrict d,ForagerEnvironment e,int k)
         {

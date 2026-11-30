@@ -1,8 +1,11 @@
 using WorldGen.Core;
 using WorldGen.Serialization;
 using WorldGen.Presentation;
+if(args.Contains("--species-technology")){ForagerSpeciesTests.Run(args[1],args[2]);return;}
 if(args.Contains("--regional-inventor")){RegionalInventorTests.Run(args[1],args[2]);return;}
-if(args.Contains("--natural-iron-contributor")){RegionalInventorTests.NaturalCheckpoint(args[1],args[2],args.Length>3?int.Parse(args[3]):300000);return;}
+if(args.Contains("--regional-contributions")){RegionalInventorTests.Contributions(args[1],args[2]);return;}
+if(args.Contains("--natural-iron-contributor")){RegionalInventorTests.NaturalCheckpoint(args[1],args[2],args.Length>3?int.Parse(args[3]):300000,args.Length>4?int.Parse(args[4]):ForagerDevelopment.IronForging);return;}
+if(args.Contains("--natural-contributor")){RegionalInventorTests.NaturalCheckpoint(args[1],args[2],args.Length>4?int.Parse(args[4]):200000,int.Parse(args[3]));return;}
 if(args.Contains("--recover-iron-contributor")){RegionalInventorTests.RecoverNaturalCheckpoint(args[1],args[2]);return;}
 if(args.Contains("--describe-iron-contributor")){RegionalInventorTests.DescribeCheckpoint(args[1],args[2]);return;}
 if(args.Contains("--regional-ancestry")){RegionalAncestryTests.Run(args[1],args[2]);return;}

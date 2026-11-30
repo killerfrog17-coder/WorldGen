@@ -52,7 +52,7 @@ namespace WorldGen.Core
         readonly Dictionary<long,Plan> plans=new Dictionary<long,Plan>();
         PrehistoryState snapshot;object domain;int planYear=int.MinValue;
         double planScale,planDay,planCalendar;
-        ForagerBandSample[] spatialCandidates;V spatialCenter;double spatialRadius;long spatialObservedNotableBand;
+        ForagerBandSample[] spatialCandidates;V spatialCenter;double spatialRadius;long[] spatialObservedNotableBands=Array.Empty<long>();
         sealed class Plan {public ForagerBandSample Band,Residents;public int[] ResidentSlots;public HumanCampSite[] Sites;public double[] Weights;public bool Permanent;public double Phase,SecurityRisk;}
         public int CachedGroups=>plans.Count;
         public HumanLocalLife(World world,Prehistory history,Func<ForagerBandSample,HumanCampSite,V,CityStreetLayout> prepareCity=null){this.world=world;this.history=history;this.prepareCity=prepareCity;}
@@ -84,18 +84,19 @@ namespace WorldGen.Core
             {plans.Clear();spatialCandidates=null;domain=state.DomainToken;planYear=year;planScale=clock.HorizontalScale;planDay=clock.DayMinutes;planCalendar=clock.CalendarRate;}
             snapshot=state;
         }
-        public HumanGroupSituation[] Nearby(PrehistoryState state,HumanLifeClock clock,V observer,double radiusM=50000,System.Collections.Generic.IReadOnlyDictionary<long,double> localDelays=null,long observedNotableBand=0)
+        public HumanGroupSituation[] Nearby(PrehistoryState state,HumanLifeClock clock,V observer,double radiusM=50000,System.Collections.Generic.IReadOnlyDictionary<long,double> localDelays=null,long observedNotableBand=0,long[] observedNotableBands=null)
         {
             if(!Prehistory.Foraging(state)||radiusM<0)return Array.Empty<HumanGroupSituation>();Rebase(state,clock);
+            var observed=observedNotableBands??(observedNotableBand==0?Array.Empty<long>():new[]{observedNotableBand});
             // Cache a conservative wider footprint query. Exact current camp
             // positions are still projected below on every call; walking a few
             // metres must not rescan regional geometry or rebuild itineraries.
-            if(spatialCandidates==null||spatialRadius!=radiusM||spatialObservedNotableBand!=observedNotableBand||Angle(observer,spatialCenter)*world.Recipe.RadiusKm*1000*clock.HorizontalScale>5000)
+            if(spatialCandidates==null||spatialRadius!=radiusM||!spatialObservedNotableBands.SequenceEqual(observed)||Angle(observer,spatialCenter)*world.Recipe.RadiusKm*1000*clock.HorizontalScale>5000)
             {
                 double rawRadius=(radiusM+10000)/(1000*clock.HorizontalScale);
-                var contributor=ForagerNotablePeople.IronContributor(state.Foragers);long livingBand=contributor!=null&&ForagerNotablePeople.ContributorAtBand(state.Foragers,contributor.LocalBand,clock.Years)!=null?contributor.LocalBand:0;
-                spatialCandidates=history.ForagerBandFootprintsNear(state,observer,rawRadius,id=>id==livingBand||id==observedNotableBand||SpatialAdmission(world.Recipe.Seed,id,clock.HorizontalScale));
-                spatialCenter=observer;spatialRadius=radiusM;spatialObservedNotableBand=observedNotableBand;
+                var livingBands=ForagerNotablePeople.LivingContributorBands(state.Foragers,clock.Years);
+                spatialCandidates=history.ForagerBandFootprintsNear(state,observer,rawRadius,id=>livingBands.Contains(id)||observed.Contains(id)||SpatialAdmission(world.Recipe.Seed,id,clock.HorizontalScale));
+                spatialCenter=observer;spatialRadius=radiusM;spatialObservedNotableBands=(long[])observed.Clone();
             }
             var candidates=spatialCandidates;
             var found=new List<HumanGroupSituation>();var retained=new HashSet<long>();
@@ -117,7 +118,7 @@ namespace WorldGen.Core
         }
         public ForagerBandSample Residents(HumanGroupSituation group)
         {
-            int ordinal=unchecked((int)(uint)group.Band.Id)-1;
+            int ordinal=history.ForagerBandOrdinal(snapshot,group.Band.Id);
             if(plans.TryGetValue(group.Band.Id,out var plan))return plan.Residents??(plan.Residents=history.ForagerBand(snapshot,group.Band.Cohort,ordinal));
             return history.ForagerBand(snapshot,group.Band.Cohort,ordinal);
         }
@@ -140,18 +141,18 @@ namespace WorldGen.Core
             var slots=selected.OrderBy(slot=>slot).ToArray();
             plans.TryGetValue(group.Band.Id,out var plan);
             if(plan?.ResidentSlots!=null&&plan.ResidentSlots.SequenceEqual(slots))return plan.Residents;
-            int ordinal=unchecked((int)(uint)group.Band.Id)-1;
+            int ordinal=history.ForagerBandOrdinal(snapshot,group.Band.Id);
             var residents=history.ForagerBand(snapshot,group.Band.Cohort,ordinal,slots);
             if(plan!=null){plan.Residents=residents;plan.ResidentSlots=slots;}return residents;
         }
         public HumanGroupSituation Group(PrehistoryState state,HumanLifeClock clock,int cohort,int ordinal)
         {
-            Rebase(state,clock);long id=((long)(cohort+1)<<32)|(uint)(ordinal+1);
+            Rebase(state,clock);var source=state.Foragers.Cohorts.FirstOrDefault(c=>c.Id==cohort);if(source==null||ordinal<0||ordinal>=history.ForagerBandCount(state,source))return null;long id=history.ForagerBandIdentity(state,source,ordinal);
             if(!plans.TryGetValue(id,out var plan)){var full=history.ForagerBand(state,cohort,ordinal);if(full==null)return null;plans[id]=plan=MakePlan(state,full,clock);}return Situation(plan,clock);
         }
         Plan MakePlan(PrehistoryState state,ForagerBandSample band,HumanLifeClock clock)
         {
-            var f=state.Foragers;var d=f.Districts[band.District];var culture=f.Cultures[band.Culture];var belief=f.Beliefs[band.Belief];
+            var f=state.Foragers;var d=f.Districts[band.District];var culture=Prehistory.ForagerBandCulture(f,band);var belief=f.Beliefs[band.Belief];
             bool Has(int k)=>band.Techniques.Length>k&&band.Techniques[k];
             bool stableWater=d.River+d.Coast>.35&&d.Seasonality[3]+d.Seasonality[4]<1;
             bool permanent=culture.Residence==ForagerResidence.AquaticResidence&&stableWater&&(Has(23)||Has(32))&&band.FoodSecurity>.65;
@@ -244,7 +245,7 @@ namespace WorldGen.Core
         {
             if(residents.People>600&&group.Camp.StreetLayout==null)
                 return new HumanActivitySample{Person=person.Id,Group=group.Band.Id,Position=group.Position,Destination=group.Position,Activity=HumanActivity.Rest,Role="Arriving at the public square"};
-            var f=snapshot.Foragers;var culture=localCulture??f.Cultures[group.Band.Culture];var belief=f.Beliefs[group.Band.Belief];int seed=world.Recipe.Seed;
+            var f=snapshot.Foragers;var culture=localCulture??Prehistory.ForagerBandCulture(f,group.Band);var belief=f.Beliefs[group.Band.Belief];int seed=world.Recipe.Seed;
             double age=person.AgeYears,personality=Unit(person.Id,seed,"human-work-personality"),social=Unit(person.Id,seed,"human-social-personality"),day=HumanDailyLife.LocalDay(clock.SolarDays,group.LocalHour);
             bool city=residents.People>600;int localCourt=city?HumanCampLayout.HouseholdCourt(residents,person.Household,group.Camp):0;
             var localMembers=city?residents.Members.Where(p=>group.Camp.StreetLayout.CourtForSlot(p.HouseholdSlot>=0?p.HouseholdSlot:HumanCampLayout.HouseholdSlot(residents,p.Household))==localCourt).ToArray():residents.Members;
@@ -313,7 +314,7 @@ namespace WorldGen.Core
                 if(result.Activity==HumanActivity.Socialise)result.Role="CouncilBusiness";
                 return result;
             }
-            var contributor=ForagerNotablePeople.ContributorAtBand(f,residents.Id,clock.Years);
+            var contributor=ForagerNotablePeople.ContributorAtBand(f,residents.Id,clock.Years,person.Id);
             if(contributor?.LocalPersonId==person.Id)
             {
                 bool smith=city&&group.Camp.IronSmithy&&NpcBelongings.Smith(person,residents);

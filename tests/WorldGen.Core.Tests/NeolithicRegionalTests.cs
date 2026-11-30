@@ -54,7 +54,7 @@ static class NeolithicRegionalTests
         pastoralAlternative.Use[ForagerDevelopment.HerdManagement]=pastoralAlternative.Use[ForagerDevelopment.BreedingStock]=1;
         check(ForagerProduction.CultivationDemand(d,reliable,pastoralAlternative)<withoutHerds,"Actual supported herds reduce dependence on crops rather than treating all non-foraging people as farmers.");
         var culture=new ForagerCulture{FoodPreference=Enumerable.Repeat(.5,5).ToArray(),TechniquePreference=Enumerable.Repeat(.8,ForagerTechnology.Count).ToArray(),ExchangeOpenness=.8};
-        var lineage=new HomininLineage{CulturalLearning=1,SymbolicPotential=1};
+        var lineage=new HomininLineage{PlayerSpecies=true,CulturalLearning=1,SymbolicPotential=1};
         var wild=ForagerEcology.Livelihood(d,e,lineage,c,culture,null);
         check(wild.CultivationShare==0&&wild.HerdingShare==0&&ForagerProduction.Evaluate(d,e,c).LaborFraction==0,"Earlier forager food loops receive no invented managed food or labor cost.");
         var experiments=c.Copy();experiments.Use[ForagerDevelopment.Cultivation]=.08;
@@ -130,7 +130,7 @@ static class NeolithicRegionalTests
         {
             var people=Community();people.ResourcePressure=.9;for(int k=0;k<48;k++)people.Knowledge[k]=people.Skill[k]=people.Use[k]=1;
             var language=ForagerLanguages.Create(42,0,0,0);language.TechnicalRegister=1;
-            return new ForagerState{DevelopmentCap=cap,Cohorts=new[]{people},Districts=new[]{d},Lineages=new[]{lineage},Languages=new[]{language},Adoption=new[]{ForagerAdoption.Seed(people)}};
+            return new ForagerState{DevelopmentCap=cap,Cohorts=new[]{people},Districts=new[]{d},Lineages=new[]{lineage},SpeciesShares=new[]{1d},PopulationAt=new long[1],Languages=new[]{language},Adoption=new[]{ForagerAdoption.Seed(people)}};
         }
         var longFamiliar=State(ForagerDevelopmentStage.Neolithic);longFamiliar.Seconds=20000*SimulationTime.Year;
         longFamiliar.Cohorts[0].FirstKnownYear[ForagerDevelopment.WildPlantTending]=0;

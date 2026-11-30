@@ -9,7 +9,7 @@ static class ForagerPolityTests
         int checks=0;void Check(bool ok,string why){checks++;if(!ok)throw new Exception(why);}
         ForagerState Fixture()
         {
-            var f=new ForagerState{Districts=Enumerable.Range(0,5).Select(i=>new ForagerDistrict{Id=i,Cell=i,Cells=new[]{i},AreaKm2=1000}).ToArray(),PopulationAt=new long[5],RegionResidents=Enumerable.Range(0,5).ToArray(),CellDistrict=Enumerable.Range(0,5).ToArray(),
+            var f=new ForagerState{Lineages=new[]{new HomininLineage{PlayerSpecies=true}},SpeciesShares=Enumerable.Repeat(1d,5).ToArray(),Districts=Enumerable.Range(0,5).Select(i=>new ForagerDistrict{Id=i,Cell=i,Cells=new[]{i},AreaKm2=1000}).ToArray(),PopulationAt=new long[5],RegionResidents=Enumerable.Range(0,5).ToArray(),CellDistrict=Enumerable.Range(0,5).ToArray(),
                 Cultures=Enumerable.Range(0,5).Select(i=>new ForagerCulture{Id=i,Name="Community "+i,Residence=ForagerResidence.SettledVillage,GuestAccess=1,FoodSharing=.7,ExchangeOpenness=.8,PrestigeCompetition=.5}).ToArray()};
             f.Cohorts=Enumerable.Range(0,5).Select(i=>{var c=new ForagerCohort{Id=i,District=i,Culture=i,FoodSecurity=1,Connectivity=.8,Knowledge=Enumerable.Repeat(.9,ForagerTechnology.Count).ToArray(),Skill=Enumerable.Repeat(.3,ForagerTechnology.Count).ToArray(),Use=Enumerable.Repeat(.9,ForagerTechnology.Count).ToArray(),Speech=ForagerAffiliations.Single(0),Traditions=ForagerAffiliations.Single(0)};ForagerDemography.SetPopulation(c,20000);return c;}).ToArray();
             for(int i=0;i<4;i++){f.Districts[i].Passages=new[]{new ForagerPassage{To=i+1,FromCell=i,ToCell=i+1,DistanceM=i==3?10000000:100000}}.Concat(i==0?Array.Empty<ForagerPassage>():new[]{new ForagerPassage{To=i-1,FromCell=i,ToCell=i-1,DistanceM=100000}}).ToArray();}

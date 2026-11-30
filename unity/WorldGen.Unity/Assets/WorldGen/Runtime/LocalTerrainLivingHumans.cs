@@ -82,10 +82,10 @@ public sealed partial class LocalTerrainExplorer
         var localCommunities=LivingState.Groups.Where(g=>g.Community!=null).ToDictionary(g=>g.Group,g=>g.Community.Copy());
         foreach(var g in LivingState.Groups)if(g.Travel?.HoldCalendarDay>=0)g.Travel.DelayCalendarDays=Math.Max(g.Travel.DelayCalendarDays,clock.CalendarDay-g.Travel.HoldCalendarDay);
         var localDelays=LivingState.Groups.Where(g=>g.Travel?.DelayCalendarDays>0).ToDictionary(g=>g.Group,g=>g.Travel.DelayCalendarDays);
-        var contributor=ForagerNotablePeople.IronContributor(state.Foragers);long observedNotableBand=contributor!=null&&LivingState.Camps.Any(c=>c.Group==contributor.LocalBand)?contributor.LocalBand:0;
+        var observedNotableBands=ForagerNotablePeople.SignificantContributions(state.Foragers).Where(d=>d.Contributor!=null&&LivingState.Camps.Any(c=>c.Group==d.Contributor.LocalBand)).Select(d=>d.Contributor.LocalBand).Distinct().ToArray();
         livingWork=Task.Run(()=>
         {
-            var timer=System.Diagnostics.Stopwatch.StartNew();var packet=new LivingPacket{Groups=livingPlanner.Nearby(state,clock,observer,50000,localDelays,observedNotableBand),SolarDay=clock.SolarDays,Source=state};
+            var timer=System.Diagnostics.Stopwatch.StartNew();var packet=new LivingPacket{Groups=livingPlanner.Nearby(state,clock,observer,50000,localDelays,observedNotableBands:observedNotableBands),SolarDay=clock.SolarDays,Source=state};
             foreach(var group in packet.Groups)
             {
                 // Cold saves have no LivingGroup yet. Recover the encountered
@@ -239,8 +239,8 @@ public sealed partial class LocalTerrainExplorer
             // by household-array order. Retire one farther ordinary actor,
             // preserving their normal memory and the same physical actor cap.
             var f=sourceWorld.Prehistory.Foragers;double years=LivingClock.Years;
-            if(ForagerNotablePeople.AtBand(f,group.Situation.Band.Id,years)?.LocalPersonId!=activity.Person&&ForagerNotablePeople.ContributorAtBand(f,group.Situation.Band.Id,years)?.LocalPersonId!=activity.Person)return false;
-            displaced=livingPeople.Values.Where(a=>a.Health>0&&a.ResidentId!=activity.Person&&ForagerNotablePeople.AtBand(f,a.GroupId,years)?.LocalPersonId!=a.ResidentId&&ForagerNotablePeople.ContributorAtBand(f,a.GroupId,years)?.LocalPersonId!=a.ResidentId).OrderByDescending(a=>HumanDistance(a.Planet,Position)).FirstOrDefault();
+            if(ForagerNotablePeople.AtBand(f,group.Situation.Band.Id,years)?.LocalPersonId!=activity.Person&&ForagerNotablePeople.ContributorAtBand(f,group.Situation.Band.Id,years,activity.Person)==null)return false;
+            displaced=livingPeople.Values.Where(a=>a.Health>0&&a.ResidentId!=activity.Person&&ForagerNotablePeople.AtBand(f,a.GroupId,years)?.LocalPersonId!=a.ResidentId&&ForagerNotablePeople.ContributorAtBand(f,a.GroupId,years,a.ResidentId)==null).OrderByDescending(a=>HumanDistance(a.Planet,Position)).FirstOrDefault();
             if(displaced==null)return false;
         }
         if(!CreateLivingHuman(group,person,activity,point,memory))return false;
@@ -310,8 +310,8 @@ public sealed partial class LocalTerrainExplorer
                 group.Residents=residents;if(packet.Activities.TryGetValue(id,out var activities))
                 {
                     long office=ForagerNotablePeople.AtBand(sourceWorld.Prehistory.Foragers,id,LivingClock.Years)?.LocalPersonId??0;
-                    long credited=ForagerNotablePeople.ContributorAtBand(sourceWorld.Prehistory.Foragers,id,LivingClock.Years)?.LocalPersonId??0;
-                    group.Activities=situation.Band.People>600?activities.OrderBy(a=>a.Person==office?0:a.Person==credited?1:2).ThenBy(a=>HumanDistance(LivingPosition(group,a.Position),Position)).ToArray():activities;
+                    var credited=ForagerNotablePeople.ContributorsAtBand(sourceWorld.Prehistory.Foragers,id,LivingClock.Years).Select(p=>p.LocalPersonId).ToArray();
+                    group.Activities=situation.Band.People>600?activities.OrderBy(a=>a.Person==office?0:credited.Contains(a.Person)?1:2).ThenBy(a=>HumanDistance(LivingPosition(group,a.Position),Position)).ToArray():activities;
                 }
                 if(packet.UrbanProjections.TryGetValue(id,out var projection)){group.UrbanProjection=projection;group.UrbanPageReady=true;}
             }
@@ -899,17 +899,24 @@ public sealed partial class LocalTerrainExplorer
         memory.Health=actor.Health;memory.Dead=actor.Health<=0;memory.Position=actor.Planet;memory.SolarDays=PlayerRules.SolarDays;memory.Bleeding=actor.Bleeding?.Copy();
         memory.Inventory=actor.Belongings;
         memory.Phenotype??=actor.Resident?.Phenotype?.Copy();memory.Grooming??=actor.Resident?.Grooming?.Copy();
-        if(justDied&&sourceWorld?.Prehistory?.Foragers is ForagerState regional)
+        if(justDied)ReportNotableDeath(memory,actor.Resident,actor.GroupId);
+    }
+    void ReportNotableDeath(HumanPersonMemory memory,ForagerPersonSample person,long group)
+    {
+        if(person!=null&&sourceWorld?.Prehistory?.Foragers is ForagerState regional)
         {
-            var office=ForagerNotablePeople.AtBand(regional,actor.GroupId,LivingClock.Years);
-            if(office?.LocalPersonId==actor.ResidentId)
+            var office=ForagerNotablePeople.AtBand(regional,group,LivingClock.Years);
+            bool holdsOffice=office?.LocalPersonId==person.Id;
+            var contributor=ForagerNotablePeople.ContributorAtBand(regional,group,LivingClock.Years,person.Id);
+            if(holdsOffice||contributor!=null)
             {
-                var person=actor.Resident;
                 memory.OfficeholderDeath=new ForagerPersonRecord{Id=person.Id,Household=person.Household,Mother=person.Mother,Father=person.Father,Partner=person.Partner,Female=person.Female,BirthYear=person.BirthYear,DeathYear=person.DeathYear};
                 // Calendar display/season offsets do not advance regional
                 // history. Use its actual pending play clock for the event.
                 memory.OfficeholderDeathSeconds=(long)Math.Floor(SimulationTime.Seconds(sourceWorld.Prehistory)+PlayerRules.PendingHistorySeconds);
-                memory.OfficeholderPolity=office.State;memory.OfficeholderPolitySerial=regional.Polities[office.State].Serial;memory.OfficeholderDeathApplied=false;
+                // Reuse the same saved/acknowledged consequential-person path.
+                // A contributor without an office has no succession to invent.
+                memory.OfficeholderPolity=holdsOffice?office.State:-1;memory.OfficeholderPolitySerial=holdsOffice?regional.Polities[office.State].Serial:0;memory.OfficeholderDeathApplied=false;
                 OfficeholderDeathReported?.Invoke(memory);
             }
         }
@@ -920,8 +927,10 @@ public sealed partial class LocalTerrainExplorer
         {
             var identity=PlayerRules.Identity;var memory=LivingState.People.FirstOrDefault(p=>p.Person==identity.Person.Id);
             if(memory==null){memory=new HumanPersonMemory{Person=identity.Person.Id,Group=identity.Group};LivingState.People.Add(memory);}
+            bool justDied=Vitals.Dead&&!memory.Dead;
             memory.Position=Position;memory.Health=Vitals.Health;memory.Dead=Vitals.Dead;memory.SolarDays=PlayerRules.SolarDays;memory.Bleeding=Vitals.Bleeding?.Copy();
             memory.Phenotype??=identity.Person.Phenotype?.Copy();memory.Grooming??=identity.Person.Grooming?.Copy();
+            if(justDied)ReportNotableDeath(memory,identity.Person,identity.Group);
         }
         foreach(var actor in livingPeople.Values)CaptureLivingPerson(actor);foreach(var group in livingGroups.Values)StoreLivingCamp(group);foreach(var trace in livingTraces.Values)StoreLivingCamp(trace);}
     void DisposeLivingHumans(){DisposeUrbanBuildings();DisposeUrbanClearings();DisposeCampClearing();npcInitialSupplyQueue.Clear();npcMaterialAdmission.Clear();npcCampGeometry.Clear();wildlifeHumanNeighbours.Clear();npcAwareness.Clear();livingGroups.Clear();livingPeople.Clear();livingTraces.Clear();livingOrdered=Array.Empty<LivingGroup>();}

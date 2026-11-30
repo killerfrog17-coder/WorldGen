@@ -386,7 +386,7 @@ public sealed partial class LocalTerrainExplorer
         var after=sourceWorld.Prehistory;var successor=after.Foragers.Polities[polityId];
         Check(memory.OfficeholderDeathApplied&&successor.Serial==serial&&successor.Officeholder!=null&&successor.Officeholder.LocalPersonId!=id&&successor.Officeholder.LocalPerson.DeathYear>diedYear&&successor.Officeholder.LocalPerson.BirthYear+18<=diedYear,"The existing owned-session publication acknowledges the actual death and installs a different real living adult successor");
         Check(after.Foragers.NotableDeaths.Count(p=>p.Id==id)==1&&after.Foragers.NotableDeaths.Single(p=>p.Id==id).DeathYear==diedYear,"The published history contains exactly one sparse early-death exception at the saved timestamp");
-        var engine=new Prehistory(sourceWorld);var residents=engine.ForagerBand(after,group.Situation.Band.Cohort,(int)(uint)band-1,new[]{0},diedYear);
+        var engine=new Prehistory(sourceWorld);var residents=engine.ForagerBand(after,group.Situation.Band.Cohort,engine.ForagerBandOrdinal(after,band),new[]{0},diedYear);
         Check(residents.Members.All(p=>p.Id!=id)&&residents.Members.Any(p=>p.Id==successor.Officeholder.LocalPersonId),"Ordinary deterministic household reconstruction excludes the dead ruler and includes the exact successor");
         CaptureLivingHumans();StoreLivingCamp(group);var packet=PlayerRules.Copy();StorePlayer(packet);packet.Validate();
         Check(liveObjects.All(o=>!ReferenceEquals(packet.Humans.Camps.Single(c=>c.Site==group.Situation.Camp.Id).Objects.Single(m=>m.Id==o.Id),o)&&!ReferenceEquals(packet.Camp.Objects.Single(m=>m.Id==o.Id),o)),"The actual save capture still detaches local objects from the running camp");

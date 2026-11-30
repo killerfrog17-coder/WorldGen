@@ -44,8 +44,9 @@ public sealed partial class LocalTerrainExplorer
         double scale=double.Parse(Option("--worldgen-npc-scale","0.1"),System.Globalization.CultureInfo.InvariantCulture);
         var play=new PlaySession();play.Settings.HorizontalScale=scale;play.Settings.RealMinutesPerDay=60;play.Settings.CalendarDaysPerDay=365.2425/24;play.Mode=GameMode.Creative;
         play.SolarDays=((hour-9+24)%24)/24;play.PendingHistorySeconds=play.SolarDays*SimulationTime.Day*play.Settings.CalendarDaysPerDay;
-        var inventor=inventorCheck?ForagerNotablePeople.IronContributor(state.Foragers):null;
-        if(inventorCheck)Check(inventor!=null&&ForagerNotablePeople.ContributorAtBand(state.Foragers,inventor.LocalBand,(SimulationTime.Seconds(state)+play.PendingHistorySeconds)/SimulationTime.Year)!=null,"The supplied unmodified world contains the actual living contributor to its genuine first iron discovery");
+        int contributionTech=int.Parse(Option("--worldgen-npc-contribution-tech",ForagerDevelopment.IronForging.ToString()),System.Globalization.CultureInfo.InvariantCulture);
+        var inventor=inventorCheck?ForagerNotablePeople.SignificantContributions(state.Foragers).FirstOrDefault(d=>d.Technique==contributionTech)?.Contributor:null;
+        if(inventorCheck)Check(inventor!=null&&ForagerNotablePeople.ContributorAtBand(state.Foragers,inventor.LocalBand,(SimulationTime.Seconds(state)+play.PendingHistorySeconds)/SimulationTime.Year,inventor.LocalPersonId)!=null,"The supplied unmodified world contains the actual living contributor to the selected genuine first-world discovery");
         double Suitability(ForagerCohort c)
         {
             var d=state.Foragers.Districts[c.District];if(context=="medieval"){var projected=engine.ForagerProjectedCohort(state,c.Id);return projected.Use[ForagerDevelopment.MedievalConstruction]*4+projected.Use[ForagerDevelopment.IronForging]+projected.Use[ForagerDevelopment.TailoredClothing]-.1*Math.Abs(d.MeanC-16);}
@@ -148,7 +149,7 @@ public sealed partial class LocalTerrainExplorer
         Check(groupRuntime.CampLoaded,"Natural camp passes local ground validation and is loaded");
         if(inventorCheck)
         {
-            yield return owner.CheckNativeInventor(groupRuntime,output,checks);
+            yield return owner.CheckNativeInventor(groupRuntime,output,checks,contributionTech);
             File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);owner.Close();Destroy(owner.gameObject);yield return null;Debug.Log("NATIVE INVENTOR PASS "+checks.Count);Application.Quit(0);yield break;
         }
         if(context=="medieval")
@@ -231,11 +232,12 @@ public sealed partial class LocalTerrainExplorer
         Check(owner.Camp.Objects.Select(c=>c.Id).Distinct().Count()==owner.Camp.Objects.Count,"Unloading/revisiting a camp does not duplicate its objects");
         File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);Debug.Log("LIVING HUMANS PASS "+checks.Count);owner.view.targetTexture=null;target.Release();Destroy(target);Application.Quit(0);
     }
-    IEnumerator CheckNativeInventor(LivingGroup group,string output,List<string> report)
+    IEnumerator CheckNativeInventor(LivingGroup group,string output,List<string> report,int contributionTech=ForagerDevelopment.IronForging)
     {
         void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("NATIVE INVENTOR "+why);report.Add("PASS "+why);Debug.Log("NATIVE INVENTOR PASS "+why);}
-        var expected=ForagerNotablePeople.ContributorAtBand(sourceWorld.Prehistory.Foragers,group.Situation.Band.Id,LivingClock.Years);
-        Check(expected!=null,"The ordinary visited community owns the actual living first-iron contributor");
+        var recorded=ForagerNotablePeople.SignificantContributions(sourceWorld.Prehistory.Foragers).FirstOrDefault(d=>d.Technique==contributionTech)?.Contributor;
+        var expected=recorded==null?null:ForagerNotablePeople.ContributorAtBand(sourceWorld.Prehistory.Foragers,group.Situation.Band.Id,LivingClock.Years,recorded.LocalPersonId);
+        Check(expected!=null,"The ordinary visited community owns the actual living contributor to the selected genuine discovery");
         string hash=sourceWorld.Prehistory.Hash;bool priorPaused=paused,priorFreeze=livingBenchmarkFreeze;var oldWeather=TestWeatherOverride;var oldCamera=landscapeReviewCamera;var oldRotation=landscapeReviewRotation;
         var viewer=humanPlayer?.Root.GetComponentsInChildren<Renderer>(true)??Array.Empty<Renderer>();var enabledViewer=viewer.Select(r=>r.enabled).ToArray();
         try
@@ -251,11 +253,11 @@ public sealed partial class LocalTerrainExplorer
             }
             Check(actor?.Health>0&&actor.Root.activeInHierarchy&&actor.ResidentId==expected.LocalPersonId&&actor.GroupId==expected.LocalBand&&actor.Resident.Name==expected.Name&&actor.Resident.BirthYear==expected.LocalPerson.BirthYear&&actor.Resident.DeathYear==expected.LocalPerson.DeathYear,"The normal physical actor has the recorded real ID, name, band and exact natural lifespan");
             Check(actor.Resident.Mother==expected.LocalPerson.Mother&&actor.Resident.Father==expected.LocalPerson.Father&&actor.Resident.Partner==expected.LocalPerson.Partner&&WorldJson.Write(actor.Phenotype)==WorldJson.Write(expected.LocalPerson.Phenotype),"The encountered contributor retains their original biological kin and actual generated body");
-            Check(actor.Resident.Knowledge[ForagerDevelopment.IronForging]==1&&actor.Resident.Skills[ForagerDevelopment.IronForging]>=.65&&expected.Deeds.Any(d=>d.Kind=="helped-develop"&&d.Technology==ForagerDevelopment.IronForging),"The actual person knows their personally developed method and retains its collective-development deed");
+            Check(actor.Resident.Knowledge[contributionTech]==1&&actor.Resident.Skills[contributionTech]>=.65&&expected.Deeds.Any(d=>d.Kind=="helped-develop"&&d.Technology==contributionTech),"The actual person knows their personally developed method and retains its collective-development deed");
             Check(Camp.Objects.Where(o=>o.NpcGroup==actor.GroupId&&o.Kind==CampKind.Fire).All(fire=>HumanDistance(actor.Planet,fire.Position)>1.3),"The actual physical contributor stands safely outside the generated campfires");
             Check(group.Situation.Band.People<=600||livingPeople.Count<=96,"The contributor uses ordinary community admission and the existing city actor budget");
             var context=NpcContext(actor,new NpcEventQueue.Event{Person=actor.ResidentId,Priority=4,Words="What have you helped develop?",Trigger="A visitor asks about your own craft experience."},new[]{"player"});
-            Check(context.Contains(expected.Name)&&expected.Deeds.All(d=>context.Contains(d.Text))&&context.Contains("collective development"),"The ordinary dialogue context knows this actual person's contribution without claiming they invented all preceding metalwork");
+            Check(context.Contains(expected.Name)&&expected.Deeds.All(d=>context.Contains(d.Text))&&context.Contains("collective development"),"The ordinary dialogue context knows this actual person's contribution without claiming they invented every prerequisite or the whole tradition");
             File.WriteAllText(Path.Combine(output,"inventor-dialogue-context.txt"),context);
             livingBenchmarkFreeze=true;var feet=actor.Root.transform.localPosition;var focus=feet+Vector3.up;
             var admissionFeet=feet;CampObject containingHouse=null;
@@ -319,7 +321,7 @@ public sealed partial class LocalTerrainExplorer
             landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);
             motion.Place(camera.x+originX,camera.z+originZ,CampFloor(camera.x+originX,camera.z+originZ));motion.Flying=false;
             foreach(var renderer in viewer)if(renderer!=null)renderer.enabled=false;
-            paused=true;UpdateCamera();DrawUrbanBuildings();Capture(Path.Combine(output,"actual-iron-contributor.png"));
+            paused=true;UpdateCamera();DrawUrbanBuildings();Capture(Path.Combine(output,contributionTech==ForagerDevelopment.IronForging?"actual-iron-contributor.png":"actual-method-"+contributionTech+"-contributor.png"));
             CaptureLivingPerson(actor);
             Check(LivingState.People.Any(p=>p.Person==actor.ResidentId&&!p.Dead)&&sourceWorld.Prehistory.Hash==hash,"Ordinary local memory captures this person while the review leaves supplied global history unchanged");
             File.WriteAllText(Path.Combine(output,"inventor-person.json"),WorldJson.Write(actor.Resident));

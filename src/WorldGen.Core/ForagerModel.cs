@@ -4,7 +4,7 @@ namespace WorldGen.Core
 {
     public enum ForagerFood { Plant,SmallGame,LargeGame,Freshwater,Marine }
     public enum ForagerResidence { ResidentialMobility,SeasonalBaseCamps,CollectorCamps,AquaticResidence,SettledVillage }
-    public enum ForagerEventKind { Settlement,Departure,Refuge,Decline,Recovery,Extinction,Contact,Innovation,KnowledgeLoss,LanguageBranch,BeliefBranch,Outbreak,Conflict,Admixture,StateFounded,StateExpansion,StateSecession,StateCollapse,RulerSuccession,DynastyChange,CapitalMoved }
+    public enum ForagerEventKind { Settlement,Departure,Refuge,Decline,Recovery,Extinction,Contact,Innovation,KnowledgeLoss,LanguageBranch,BeliefBranch,Outbreak,Conflict,Admixture,StateFounded,StateExpansion,StateSecession,StateCollapse,RulerSuccession,DynastyChange,CapitalMoved,NotableDeath }
 
     // New-world rules live in a separate ledger. The rejected Paleolithic v1/v2
     // records remain unchanged for old-save replay, never silently reinterpreted.
@@ -143,6 +143,8 @@ namespace WorldGen.Core
         public double[] Diet=new double[5],Appearance=new double[HumanPhenotypes.Count],Admixture=Array.Empty<double>();
         public long ShockStart,ShockEnd;
         [NonSerialized] internal double[] TribalAccess;
+        [NonSerialized] internal double ProgressiveShare=1;
+        [NonSerialized] internal ForagerCohort AncestralToolkit;
         internal ForagerCohort TechnologyView(double[] known,double[] makers,double[] use,double[] access)
         {var c=(ForagerCohort)MemberwiseClone();c.Knowledge=known;c.Skill=makers;c.Use=use;c.TribalAccess=access;return c;}
         public double ShockSeverity,ShockRecovery;

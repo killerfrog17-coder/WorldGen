@@ -103,8 +103,8 @@ namespace WorldGen.Core
                 var adjacent=Neighbours(c);var teacher=new double[ForagerTechnology.Count];double copper=0,tin=0,iron=0;
                 foreach(var contact in adjacent)
                 {
-                    var producer=ForagerAdoption.Project(f,contact.people);var knowledge=producer.Knowledge;for(int k=0;k<teacher.Length;k++)teacher[k]+=knowledge[k]*contact.relation.Strength;
-                    var supply=ForagerProduction.ExportableMetals(f.Districts[producer.District],producer);double access=contact.relation.Strength*f.Cultures[c.Culture].ExchangeOpenness;
+                    var producer=ForagerAdoption.Project(f,contact.people);var knowledge=producer.Knowledge;for(int k=0;k<teacher.Length;k++)teacher[k]+=knowledge[k]*contact.relation.Strength*ForagerSpeciesTechnology.Share(f,contact.people);
+                    var supply=ForagerProduction.ExportableMetals(f.Districts[producer.District],producer);double access=contact.relation.Strength*f.Cultures[c.Culture].ExchangeOpenness*ForagerSpeciesTechnology.Share(f,contact.people);
                     copper+=supply.Copper*access;tin+=supply.Tin*access;iron+=supply.Iron*access;
                 }
                 var previous=f.Adoption[c.District];f.Adoption[c.District]=ForagerAdoption.Review(engine.World.Recipe.Seed,f,c,f.Districts[c.District],Environment(c.District),f.Cultures[c.Culture],elapsed,teacher,out var invented,new ForagerMetalSupply(copper,tin,iron));
@@ -117,7 +117,7 @@ namespace WorldGen.Core
                     if(invented?.Contains(k)==true)
                     {
                         var discovery=RecordForagerDiscovery(f,k,c,year,out bool firstWorld);
-                        if(firstWorld&&k==ForagerDevelopment.IronForging)engine.CreditRegionalIronContributor(state,discovery);
+                        if(firstWorld&&ForagerNotablePeople.ContributionMilestone(k))engine.CreditRegionalContributor(state,discovery);
                         engine.AddRegionalEvent(f,c,year,ForagerEventKind.Innovation,discovery?.Contributor is HistoricalNotablePerson contributor?contributor.Name+" helped develop "+ForagerTechnology.All[k].Name+" in this region.":ForagerTechnology.All[k].Name+" is being developed in this region.");
                     }
                 }

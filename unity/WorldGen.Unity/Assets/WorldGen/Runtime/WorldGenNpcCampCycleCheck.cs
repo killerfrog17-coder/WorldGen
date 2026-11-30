@@ -85,7 +85,7 @@ public sealed partial class LocalTerrainExplorer
         foreach(var actor in owner.livingPeople.Values.Where(p=>p.GroupId==band).ToArray())
         {owner.CaptureLivingPerson(actor);owner.DestroyHuman(actor);owner.humanNpcs.Remove(actor);owner.livingPeople.Remove(actor.ResidentId);}
         Date(initial.JourneyEndDay+delay+.001*baseline.CalendarRate);
-        var probe=new HumanLocalLife(owner.sourceWorld,new Prehistory(owner.sourceWorld));int ordinal=unchecked((int)(uint)band)-1;
+        var bandHistory=new Prehistory(owner.sourceWorld);var probe=new HumanLocalLife(owner.sourceWorld,bandHistory);int ordinal=bandHistory.ForagerBandOrdinal(owner.sourceWorld.Prehistory,band);
         var at=probe.Group(owner.sourceWorld.Prehistory,NpcCampWork.ItineraryClock(owner.LivingClock,delay),initial.Band.Cohort,ordinal);
         owner.Teleport(at.Position);
         yield return Await(()=>group.Situation.Camp.Id!=oldSite&&group.CampLoaded,"The same community reaches its next terrain-validated camp after a coarse journey skip");
