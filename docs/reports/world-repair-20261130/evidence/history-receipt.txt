@@ -1,0 +1,7 @@
+Civilizations: 6 legend entries; world year 300000
+States: 12 legend entries; world year 300000
+Technology: 56 legend entries; world year 300000
+Languages: 714 legend entries; world year 300000
+Religions: 714 legend entries; world year 300000
+Ethnicities: 308 legend entries; world year 300000
+HumanSpecies: 24 legend entries; world year 300000

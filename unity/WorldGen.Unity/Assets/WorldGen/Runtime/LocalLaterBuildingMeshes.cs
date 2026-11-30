@@ -4,13 +4,20 @@ using WorldGen.Core;
 
 static partial class LocalScatterMeshes
 {
+    // Reeds run down each roof pitch. Shared physical coordinates keep the
+    // same material continuous across triangulation and near/far shells.
+    static Vector2 LaterRoofUv(CampBlueprint plan,float x,float z)
+    {
+        float pitch=plan.FlatRoof?0:(float)((LaterDwellings.Peak(plan)-LaterDwellings.Eaves(plan))/(plan.WidthM*.5));
+        return new Vector2(z,plan.FlatRoof?x:Mathf.Abs(x)*Mathf.Sqrt(1+pitch*pitch));
+    }
     static int BuildLaterSurface(Builder b,CampBlueprint plan,CampComponent part,Vector3[] p)
     {
         var wood=new Color(.72f,.65f,.55f,0);var plaster=new Color(.9f,.86f,.74f,0);
-        void Quad(Vector3 a,Vector3 c,Vector3 d,Vector3 e,Color color)
+        void Quad(Vector3 a,Vector3 c,Vector3 d,Vector3 e,Color color,bool roof=false)
         {
             int n=b.V.Count;float w=Vector3.Distance(a,c),h=Vector3.Distance(a,e);
-            b.Add(a,color,Vector2.zero);b.Add(c,color,new Vector2(w,0));b.Add(d,color,new Vector2(w,h));b.Add(e,color,new Vector2(0,h));b.Triangle(n,n+1,n+2);b.Triangle(n,n+2,n+3);
+            b.Add(a,color,roof?LaterRoofUv(plan,a.x,a.z):Vector2.zero);b.Add(c,color,roof?LaterRoofUv(plan,c.x,c.z):new Vector2(w,0));b.Add(d,color,roof?LaterRoofUv(plan,d.x,d.z):new Vector2(w,h));b.Add(e,color,roof?LaterRoofUv(plan,e.x,e.z):new Vector2(0,h));b.Triangle(n,n+1,n+2);b.Triangle(n,n+2,n+3);
         }
         if(part.Kind==CampPartKind.Wall||part.Kind==CampPartKind.Door)
         {
@@ -27,7 +34,7 @@ static partial class LocalScatterMeshes
             var tint=part.Kind==CampPartKind.Cover?new Color(.7f,.62f,.4f,0):part.Kind==CampPartKind.RoofEarth?new Color(.7f,.58f,.4f,0):new Color(.44f,.35f,.22f,0);
             for(int i=0;i+3<p.Length;i+=4)
             {
-                Quad(p[i],p[i+1],p[i+2],p[i+3],tint);
+                Quad(p[i],p[i+1],p[i+2],p[i+3],tint,part.Kind==CampPartKind.Cover);
             }
             if(part.Kind==CampPartKind.Cover&&!plan.FlatRoof)
             {

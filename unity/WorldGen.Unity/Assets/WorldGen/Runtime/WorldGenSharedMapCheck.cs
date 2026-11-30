@@ -137,14 +137,17 @@ public sealed partial class WorldGenRuntime
             Check(missing==0,"The zoomed viewport retains complete geographic parent coverage");
             var target=RenderTexture.GetTemporary(1440,900,24);var barrier=new Texture2D(1,1,TextureFormat.RGB24,false);var times=new List<double>();
             var priorTarget=cameraView.targetTexture;int priorCap=Application.targetFrameRate;Application.targetFrameRate=-1;
+            var frameIntervals=new List<double>();double previousFrame=Time.realtimeSinceStartupAsDouble;
             for(int frame=0;frame<90;frame++)
             {
                 centerLongitude+=.025f;yield return null;var watch=System.Diagnostics.Stopwatch.StartNew();var active=RenderTexture.active;
                 cameraView.targetTexture=target;cameraView.Render();RenderTexture.active=target;barrier.ReadPixels(new Rect(0,0,1,1),0,0,false);RenderTexture.active=active;
                 cameraView.targetTexture=priorTarget;times.Add(watch.Elapsed.TotalMilliseconds);
+                double frameEnd=Time.realtimeSinceStartupAsDouble;if(frame>2)frameIntervals.Add((frameEnd-previousFrame)*1000);previousFrame=frameEnd;
             }
             Application.targetFrameRate=priorCap;Destroy(barrier);RenderTexture.ReleaseTemporary(target);times.Sort();
             receipts.Add("Hidden actual-map render plus GPU readback during pan: median="+times[times.Count/2].ToString("F2")+"ms p95="+times[(int)(times.Count*.95)].ToString("F2")+"ms max="+times.Last().ToString("F2")+"ms. Excludes IMGUI labels; not whole-game FPS.");
+            frameIntervals.Sort();receipts.Add("Complete pan-frame intervals including normal updates/UI and the explicit capture/readback above: median="+frameIntervals[frameIntervals.Count/2].ToString("F2")+"ms p95="+frameIntervals[(int)(frameIntervals.Count*.95)].ToString("F2")+"ms max="+frameIntervals.Last().ToString("F2")+"ms; markers="+(cachedSettlementMarkers.Length==5?cachedSettlementMarkers[(int)settlementMarkerMode].Length:0)+". Hidden shared-PC instrumented check, not foreground gameplay FPS.");
             yield return Shot("05-after-pan");layer=preferredLayer=Layer.Terrain;Refresh();yield return null;yield return Shot("06-terrain-relief");
             Check(errors.Count==0,"Navigation has no runtime or shader errors");File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts);Application.logMessageReceived-=record;Application.Quit(0);yield break;
         }

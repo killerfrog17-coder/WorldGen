@@ -1,0 +1,7 @@
+person=8673065656917052717 name=Wize actual=True physicalCount=96 sourceResident=True plannedRole=CouncilBusiness actualRole=CouncilBusiness civicDistance=7.99977511622254
+planned=7.9994276,0m from civic anchor destination=7.9994276,0m from civic anchor activity=Socialise
+actualActivity=Socialise task=Socialise waiting=False position=7.9994276,0m from civic anchor
+navigation=7.9994276,0 speed=0 targetSpeed=0 heading=-90 targetHeading=-90 age=28.0769421346486
+tender=False tenderRemaining=-122.64777940051 campWorker=False needsCampWork=True campTask= part= materialPurpose= delivering=False
+danger= gear= fetchingGear=False dailyMissing=0 avoidRemaining=-28.0769421346486 wall=
+house=npc-2300000001-837b9ce6688990c0-house-slot-0 housePosition=-24.6959073,-7.154633m from civic anchor doorOpen=False dryGoalCached=True safeGoal=7.9994276,0m from civic anchor

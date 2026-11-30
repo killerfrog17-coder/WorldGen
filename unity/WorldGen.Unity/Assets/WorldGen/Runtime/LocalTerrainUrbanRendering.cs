@@ -436,7 +436,9 @@ static partial class LocalScatterMeshes
         Vector3 P(V p)=>new Vector3((float)(p.X/plan.WidthM),(float)(p.Y-floor),(float)(p.Z/plan.DepthM));
         void Quad(V a,V c,V d,V e,Color color,int surface)
         {
-            int at=b.V.Count;b.Add(P(a),color,Vector2.zero);b.Add(P(c),color,new Vector2((float)(c-a).Length,0));b.Add(P(d),color,new Vector2((float)(c-a).Length,(float)(e-a).Length));b.Add(P(e),color,new Vector2(0,(float)(e-a).Length));
+            int at=b.V.Count;
+            Vector2 U(V p,Vector2 fallback)=>surface==9?LaterRoofUv(plan,(float)p.X,(float)p.Z):fallback;
+            b.Add(P(a),color,U(a,Vector2.zero));b.Add(P(c),color,U(c,new Vector2((float)(c-a).Length,0)));b.Add(P(d),color,U(d,new Vector2((float)(c-a).Length,(float)(e-a).Length)));b.Add(P(e),color,U(e,new Vector2(0,(float)(e-a).Length)));
             b.Triangle(at,at+1,at+2);b.Triangle(at,at+2,at+3);for(int i=0;i<4;i++)tags.Add(new Vector2(surface,0));
         }
         var tint=plan.Wall==CampWall.Stone?new Color(.8f,.81f,.77f,0):plan.Wall==CampWall.MudBrick?new Color(.9f,.7f,.49f,0):new Color(.9f,.86f,.74f,0);int wall=plan.Wall==CampWall.Stone?19:18;

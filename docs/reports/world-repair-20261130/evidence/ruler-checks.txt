@@ -1,0 +1,26 @@
+PASS The medieval review uses current-version regional history directly, without a history-generation fallback
+PASS An admitted untouched settled town with over 600 people and later architecture exists
+PASS Ordinary /camps visit starts the authoritative city destination resolver
+PASS Actual local terrain and centre tiles are ready
+PASS Natural residents stream from world history, without a spawn command
+PASS Production city visit resolves and completes before residents are required
+PASS Natural camp passes local ground validation and is loaded
+PASS JSON comparison accepts equivalent double spelling but rejects changed 64-bit IDs, masses and missing fields
+PASS The unmodified current regional world supplies a real occupied later town with over 600 people
+FIXTURE Untouched world-generated town, households, architecture and goods; clear dry weather/local11 only for readable camera receipts. No practice, history, residents, possessions or buildings are injected; no LLM calls or FPS claim.
+PASS At least six complete material-backed household homes have actual active native visuals
+PASS The real far-house renderer has completed canonical and resident-terrain admission beyond the 48-household detail page
+PASS Actual completed homes have finite nine-point ground surveys and real polygon footprints
+PASS Active camp memory retains the same actual local objects rather than cloning every house after an NPC action
+NOT MEASURED Per-thread allocation counter unavailable; no byte or FPS claim
+PASS The visited natural town is the capital of a living, actually bound current officeholder
+PASS The ordinary physical actor has the government's exact immutable person ID, name, sex and lifespan
+PASS The actual ruler reaches daytime public business near the real civic centre within the ordinary 96-actor budget
+PASS Ordinary visible terrain and rendered/material fog extend beyond the actual camera-to-ruler distance and photo margin
+PASS Ordinary physical damage creates one saved, unacknowledged exact ruler death through the production callback
+PASS The witnessed physical death precedes the ruler's analytical natural death
+PASS The existing owned-session publication acknowledges the actual death and installs a different real living adult successor
+PASS The published history contains exactly one sparse early-death exception at the saved timestamp
+PASS Ordinary deterministic household reconstruction excludes the dead ruler and includes the exact successor
+PASS The actual save capture still detaches local objects from the running camp
+PASS Normal current world/session cold save retains the acknowledged exact death and the same living successor without resurrection
