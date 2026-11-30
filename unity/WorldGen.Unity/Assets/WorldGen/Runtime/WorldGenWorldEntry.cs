@@ -38,8 +38,8 @@ public sealed partial class WorldGenRuntime
                     double a=attempt*2.399963229728653,r=Math.Min(300,Math.Sqrt(attempt)*3);
                     point=local.Position(Math.Cos(a)*r,Math.Sin(a)*r);
                 }
-                if(source.Hydrology.OceanConnected[terrain.NearestCell(point)])continue;
-                if(entry==null&&forestFixture&&source.Ecology.Habitat[terrain.NearestCell(point)].Biome!=Biome.TemperateForest)continue;
+                int cell=terrain.NearestCell(point);if(source.Hydrology.OceanConnected[cell])continue;
+                if(entry==null&&forestFixture&&(source.Ecology.Habitat[cell].Biome!=Biome.TemperateForest||terrain.Profile(cell).Forest.Coverage<.65))continue;
                 // Only the first plausible land candidate publishes an art hint.
                 // Its small existing async loads can overlap exact river/slope
                 // checks, without loading a playable scene or blocking entry.

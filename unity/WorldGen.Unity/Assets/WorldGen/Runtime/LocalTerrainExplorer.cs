@@ -595,10 +595,21 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
         var patch=terrain.Patch(frame.Origin,6000);var result=new List<string>();var culture=System.Globalization.CultureInfo.InvariantCulture;
         foreach(double offset in new[]{-2000.0,0,1234.0,4000.0})result.Add(string.Join(",",new[]{frame.Origin.X,frame.Origin.Y,frame.Origin.Z,offset,333.0,patch.Sample(offset,333).ElevationM}.Select(v=>v.ToString("R",culture)).ToArray()));return result.ToArray();
     }
+    public string LastCaptureTiming { get; private set; }="";
     public void Capture(string path)
     {
+        var captureWatch=System.Diagnostics.Stopwatch.StartNew();
         var target=new RenderTexture(1280,800,24);var previous=RenderTexture.active;var priorTarget=view.targetTexture;var texture=new Texture2D(1280,800,TextureFormat.RGB24,false);view.targetTexture=target;
-        try{DrawScatter();DrawGroundCover();view.Render();RenderTexture.active=target;texture.ReadPixels(new Rect(0,0,1280,800),0,0);texture.Apply();var pixels=texture.GetPixels32();LastCapturePixels=pixels;var first=pixels[0];if(!pixels.Any(p=>p.r!=first.r||p.g!=first.g||p.b!=first.b))throw new InvalidOperationException("Terrain capture is blank.");if(path!=null)File.WriteAllBytes(path,texture.EncodeToPNG());}
+        try
+        {
+            double setup=captureWatch.Elapsed.TotalMilliseconds;
+            DrawScatter();DrawGroundCover();double drawn=captureWatch.Elapsed.TotalMilliseconds;
+            view.Render();double rendered=captureWatch.Elapsed.TotalMilliseconds;
+            RenderTexture.active=target;texture.ReadPixels(new Rect(0,0,1280,800),0,0);texture.Apply();var pixels=texture.GetPixels32();LastCapturePixels=pixels;
+            var first=pixels[0];if(!pixels.Any(p=>p.r!=first.r||p.g!=first.g||p.b!=first.b))throw new InvalidOperationException("Terrain capture is blank.");
+            LastCaptureTiming="setup="+setup.ToString("F1")+" draw="+(drawn-setup).ToString("F1")+" render="+(rendered-drawn).ToString("F1")+" readback="+(captureWatch.Elapsed.TotalMilliseconds-rendered).ToString("F1")+"ms";
+            if(path!=null)File.WriteAllBytes(path,texture.EncodeToPNG());
+        }
         finally{view.targetTexture=priorTarget;RenderTexture.active=previous;target.Release();Destroy(target);Destroy(texture);}
     }
     public void TestMove(double east,double north){motion.X=east;motion.Z=north;}

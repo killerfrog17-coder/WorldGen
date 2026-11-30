@@ -168,6 +168,27 @@ public sealed partial class LocalTerrainExplorer
                     V coarse=(reach.A+reach.B).Unit,coarseSide=V.Cross(coarse,reach.B-reach.A).Unit;
                     var wall=patch.Sample((coarse+coarseSide*(reach.HalfWidth*.45/(model.RadiusM*.1))).Unit);
                     if(rim.ElevationM-sample.ElevationM<100||wall.Province.CanyonExposure<.05)continue;
+                    if(arguments.Contains("--worldgen-cliff-review"))
+                    {
+                        // A wide canyon's river floor need not contain any
+                        // steep ground within the 64m contact-test radius.
+                        // Put this cliff-specific observer on an actual wall,
+                        // preserving the real slope/collision assertions.
+                        bool found=false;double step=4/(model.RadiusM*.1);
+                        foreach(double fraction in new[]{.35,.45,.55,.65,.75,.85,.95})
+                        {
+                            foreach(int sign in new[]{1,-1})
+                            {
+                                var at=(center+side*(sign*fraction*reach.HalfWidth/(model.RadiusM*.1))).Unit;
+                                var local=patch.Sample(at);if(local.Underwater||local.Province.CanyonExposure<.05)continue;
+                                double grade=(patch.Elevation((at+side*step).Unit)-patch.Elevation((at-side*step).Unit))/8;
+                                if(Math.Abs(grade)<1.4)continue;
+                                center=at;sample=local;found=true;break;
+                            }
+                            if(found)break;
+                        }
+                        if(!found)continue;
+                    }
                     return new LandscapeReviewSite{Position=center,CoastDirection=side,Sample=sample,Canyon=reach,RiverReach=reach.Source,RiverWidth=middle.WidthA*2,Landform=kind};
                 }
             }

@@ -107,7 +107,8 @@ public sealed partial class WorldGenRuntime
         {
             if(hiddenReview&&terrainExplorer!=null&&terrainExplorer.InitialViewReady)terrainExplorer.Capture(null);else yield return new WaitForEndOfFrame();
             double entrySeconds=Time.realtimeSinceStartupAsDouble-entryStarted;
-            string context=terrainExplorer?.InitialViewReady==true?"\npoint="+terrainExplorer.Position.X+","+terrainExplorer.Position.Y+","+terrainExplorer.Position.Z+"; temperature="+terrainExplorer.CurrentWeather.TemperatureC+"; snow="+terrainExplorer.WeatherSurface.SnowDepthM:"";
+            string context=terrainExplorer?.InitialViewReady==true?"\npoint="+terrainExplorer.Position.X+","+terrainExplorer.Position.Y+","+terrainExplorer.Position.Z+"; temperature="+terrainExplorer.CurrentWeather.TemperatureC+"; snow="+terrainExplorer.WeatherSurface.SnowDepthM+"; first capture "+terrainExplorer.LastCaptureTiming:"";
+            if(terrainExplorer?.InitialViewReady==true&&localTerrainTask?.IsCompletedSuccessfully==true)context+="; source canopy coverage="+localTerrainTask.Result.Profile(localTerrainTask.Result.NearestCell(terrainExplorer.Position)).Forest.Coverage;
             File.WriteAllText(Path.Combine(output,"entry-time.txt"),entrySeconds.ToString("F3")+" seconds from the actual Random land entry choice to the first playable rendered frame\n"+terrainExplorer?.EntryReadinessState+"\nentry error="+worldEntryError+"; cells="+world.Surface.Cells.Length+context);
             if(terrainExplorer!=null&&terrainExplorer.InitialViewReady)yield return Shot("00-first-playable");
             if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated"))File.Copy(terrainSnapshotPath,Path.Combine(output,"generated"+Path.GetExtension(terrainSnapshotPath)),true);
