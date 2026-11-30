@@ -101,6 +101,7 @@ public sealed partial class LocalTerrainExplorer
         if(HumanLocalLife.Angle(prepared.Anchor,anchor)*terrain.RadiusM*HorizontalScale>=.01)throw new UrbanCityRecommendationException(prepared.Anchor,prepared.Layout);
         return prepared.Layout;
     }
+    public void ReportCityVisitFailure(string message)=>PostExplorerChat(message,true);
     public void InstallPreparedCity(long band,long site,V metadata,V anchor,CityStreetLayout layout)
     {
         lock(cityStreetLayouts)cityStreetLayouts[site]=new StreetCache{Origin=metadata,Anchor=anchor,Layout=layout,Used=Stopwatch.GetTimestamp()};
@@ -406,7 +407,7 @@ public sealed partial class LocalTerrainExplorer
         foreach(var group in livingGroups.Values)foreach(string id in group.UrbanObjectIds)if(id.Contains("-house-slot-")&&!actual.Contains(id))urbanRemoved.Add(id);
     }
     void DisposeUrbanBuildings()
-    {foreach(var mesh in urbanModels.Values)if(mesh!=null)Destroy(mesh);if(urbanRoadMesh!=null)Destroy(urbanRoadMesh);urbanRoadMesh=null;urbanModels.Clear();urbanLots.Clear();urbanRoads.Clear();urbanDraws.Clear();urbanOrdered=Array.Empty<UrbanLot>();urbanRoadOrdered=Array.Empty<UrbanRoadPiece>();urbanCandidates=null;urbanRoadCandidates=null;lock(cityStreetLayouts)cityStreetLayouts.Clear();}
+    {foreach(var mesh in urbanModels.Values)if(mesh!=null)Destroy(mesh);if(urbanRoadMesh!=null)Destroy(urbanRoadMesh);urbanRoadMesh=null;urbanModels.Clear();urbanLots.Clear();urbanRoads.Clear();urbanDraws.Clear();urbanOrdered=Array.Empty<UrbanLot>();urbanRoadOrdered=Array.Empty<UrbanRoadPiece>();urbanCandidates=null;urbanRoadCandidates=null;lock(cityStreetLayouts){cityStreetLayouts.Clear();preparingCityStreets.Clear();}cityVisitWork=null;}
 }
 
 static partial class LocalScatterMeshes

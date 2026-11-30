@@ -63,7 +63,7 @@ public sealed partial class WorldGenRuntime
     {
         var work=PrepareCityLocation(marker.Site);while(!work.IsCompleted)yield return null;
         if(work.IsCanceled)yield break;
-        if(work.IsFaulted){error="City location: "+work.Exception.GetBaseException().Message;yield break;}
+        if(work.IsFaulted){error="City location: "+work.Exception.GetBaseException().Message;terrainExplorer?.ReportCityVisitFailure(error);yield break;}
         PublishCityLocation(work.Result);
     }
     IEnumerator VisitSharedMapCity(SettlementMarker marker)
@@ -72,7 +72,7 @@ public sealed partial class WorldGenRuntime
         var work=PrepareCityLocation(marker.Site);while(!work.IsCompleted)yield return null;
         resolvingCityVisit=false;
         if(work.IsCanceled)yield break;
-        if(work.IsFaulted){error="City visit: "+work.Exception.GetBaseException().Message;yield break;}
+        if(work.IsFaulted){error="City visit: "+work.Exception.GetBaseException().Message;terrainExplorer?.ReportCityVisitFailure(error);yield break;}
         if(!ReferenceEquals(work.Result.World,world)||terrainExplorer==null)yield break;
         PublishCityLocation(work.Result);terrainExplorer.TeleportFromSharedMap(work.Result.Position);
     }
