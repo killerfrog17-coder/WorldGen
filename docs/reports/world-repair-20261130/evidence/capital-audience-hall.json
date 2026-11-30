@@ -1,7 +1,7 @@
 {
   "feature": "Ruling-house capital audience hall",
   "scope": "One distinct later public-authority building; not a full palace, fortress, or new household/career simulation.",
-  "selection": "Actual active polity CapitalBand with Government Ruling house and locally practiced medieval building tradition. Council capitals and other settlements retain the assembly hall. Local wall/roof materials are retained.",
+  "selection": "Actual active polity CapitalBand with Government Ruling house, at least five years since founding, and locally practiced medieval building tradition. Council capitals and other settlements retain the assembly hall. Local wall/roof materials are retained.",
   "geometry": "T-shaped occupied polygon: a narrower audience hall and broad rear range inside the existing 10x16 physical-metre validated hall envelope. Two rear chambers share the existing screen passage; a low timber dais and high seat leave side aisles open. Same blueprint generates finite supplied/worked components, collision, near geometry and instanced distant outline.",
   "history": [
     {
@@ -15,6 +15,8 @@
       "basis": "Distinguishes a timber hall from the household's more private withdrawing rooms."
     }
   ],
-  "limitations": "Ruler's existing household remains their residence. This slice adds an audience/council building, not overnight palace routines, fortification, a second storey, or an entire palace complex. Newly active capitals project the form from current authority; no separate building-history ledger is added.",
-  "verification": "Release source compiled. Existing affected --later-housing-only case passed52 construction/geometry checks, including actual capital/government/era gates, unchanged support envelope, dais/side-aisle placement, supplied finite materials, exact current-save geometry and assembly/audience-form cache invalidation. Native visual acceptance remains pending with the coordinator."
+  "continuity": "Distant projection snapshots the current physical hall blueprint first, saved camp-memory hall second, and only then derives an unobserved hall. A new government or loss of capital status does not change an observed building's form when walking away. Mutable part lists are copied before worker projection.",
+  "limitations": "Ruler's existing household remains their residence. This slice adds an audience/council building, not overnight palace routines, fortification, a second storey, or an entire palace complex. Unobserved mature capitals project from current authority; no separate building-history ledger or exact post-regime commissioning date is added.",
+  "verification": "Release source compiled. Existing affected --later-housing-only case passed53 construction/geometry checks, including actual capital/government/era gates, unchanged support envelope, dais/side-aisle placement, supplied finite materials, exact current-save geometry, observed form retention across authority changes, and assembly/audience-form cache invalidation. Native visual acceptance remains pending with the coordinator.",
+  "native_selector": "--worldgen-npc-audience-hall-check with existing --worldgen-npc-check path and --worldgen-npc-village-visual-only. Selects an actual mature ruling-house capital and requires real T outline, supplied high seat/dais/chambers, clear actual side-aisle collider, matching physical/far plan and ordinary-readiness exterior/interior photos."
 }

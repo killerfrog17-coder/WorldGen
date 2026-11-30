@@ -69,12 +69,32 @@ namespace WorldGen.Core
             for(int i=0;i<outline.Length;i++)
             {
                 V a=outline[i],b=outline[(i+1)%outline.Length],delta=b-a;double length=delta.Length;var along=delta/length;
+                var middle=(a+b)*.5;
+                // The frame must have the same opening as its infill. Trim
+                // real members, including their square cross-section, rather
+                // than leaving an invisible stud/brace across an open door.
+                void WallMember(V start,V end,double width,string name,CampPartKind kind=CampPartKind.Beam)
+                {
+                    if(i!=door){Member(start,end,width,name,kind);return;}
+                    double margin=width*.7071067811865476+.005,low=0,high=1;
+                    bool Axis(double at,double change,double min,double max)
+                    {
+                        if(Math.Abs(change)<1e-10)return at>=min&&at<=max;
+                        double enter=(min-at)/change,leave=(max-at)/change;if(enter>leave)(enter,leave)=(leave,enter);
+                        low=Math.Max(low,enter);high=Math.Min(high,leave);return low<=high;
+                    }
+                    double x=V.Dot(start-middle,along),dx=V.Dot(end-start,along);
+                    if(!Axis(x,dx,-.55-margin,.55+margin)||!Axis(start.Y-floor,end.Y-start.Y,-margin,1.95+margin))
+                    {Member(start,end,width,name,kind);return;}
+                    if(low>0)Member(start,start+(end-start)*low,width,name,kind);
+                    if(high<1)Member(start+(end-start)*high,end,width,name,kind);
+                }
                 Member(At(a,Math.Min(floor-.15,PermanentDwellings.GroundAt(p,a.X,a.Z)-.12)),At(a,eaves),.18,"Mortised wall post",CampPartKind.Post);
-                Member(At(a,eaves),At(b,eaves),.17,"Wall plate");Member(At(a,floor+.16),At(b,floor+.16),.16,"Sill beam");
+                Member(At(a,eaves),At(b,eaves),.17,"Wall plate");WallMember(At(a,floor+.16),At(b,floor+.16),.16,"Sill beam");
                 int bays=Math.Max(1,(int)Math.Ceiling(length/(p.CivicHall?4.5:2.3)));
-                for(int j=1;j<bays;j++){var q=a+delta*(j/(double)bays);Member(At(q,floor+.1),At(q,eaves),.13,"Wall stud",CampPartKind.Post);}
+                for(int j=1;j<bays;j++){var q=a+delta*(j/(double)bays);WallMember(At(q,floor+.1),At(q,eaves),.13,"Wall stud",CampPartKind.Post);}
                 if(p.BuildingEra>=3&&p.Wall==CampWall.Daub)
-                    for(int j=0;j<bays;j++){var x=a+delta*(j/(double)bays);var y=a+delta*((j+1d)/bays);Member(At(x,floor+.24),At(y,eaves-.15),.095,"Braced timber frame");}
+                    for(int j=0;j<bays;j++){var x=a+delta*(j/(double)bays);var y=a+delta*((j+1d)/bays);WallMember(At(x,floor+.24),At(y,eaves-.15),.095,"Braced timber frame");}
                 void Bay(V a,V b,bool entrance)
                 {
                 double openingWidth=entrance?1.1:(b-a).Length>=3.3?(p.CivicHall?1.1:.75):0;
@@ -83,7 +103,7 @@ namespace WorldGen.Core
                     var c=(a+b)*.5;var left=c-along*(openingWidth*.5);var right=c+along*(openingWidth*.5);
                     double sill=entrance?floor:floor+(p.CivicHall?1.4:1.25),head=entrance?floor+1.95:floor+(p.CivicHall?3.1:2.05);
                     Panel(a,left,floor,eaves);Panel(right,b,floor,eaves);if(!entrance)Panel(left,right,floor,sill);
-                    Panel(left,right,head,eaves);Member(At(left,head),At(right,head),.13,entrance?"Door lintel":"Window lintel");
+                    Panel(left,right,head,eaves);Member(At(left,head+(entrance?.065:0)),At(right,head+(entrance?.065:0)),.13,entrance?"Door lintel":"Window lintel");
                     Member(At(left,sill),At(left,head),.09,"Opening jamb");Member(At(right,sill),At(right,head),.09,"Opening jamb");
                     if(!entrance)Member(At(left,sill),At(right,sill),.1,"Window sill");
                     else
@@ -102,7 +122,19 @@ namespace WorldGen.Core
                 else Bay(a,b,i==door);
                 if(!p.FlatRoof)Panel(a,b,eaves,floor+Peak(p),"Gable infill",true);
                 if(p.StoneFootings)
-                    result.Add(new CampComponent{Key="later-footing-"+i,Name="Stone foundation",Kind=CampPartKind.Wall,Stage=0,Points=new[]{At(a,Math.Min(floor-.25,PermanentDwellings.GroundAt(p,a.X,a.Z)-.1)),At(b,Math.Min(floor-.25,PermanentDwellings.GroundAt(p,b.X,b.Z)-.1)),At(b,floor+.12),At(a,floor+.12)},WidthM=.4,Kg=length*.4*1800,Seconds=length*1200});
+                {
+                    void Footing(V first,V last,string suffix,double top)
+                    {
+                        double span=(last-first).Length;if(span<.02)return;
+                        result.Add(new CampComponent{Key="later-footing-"+i+suffix,Name="Stone foundation",Kind=CampPartKind.Wall,Stage=0,Points=new[]{At(first,Math.Min(floor-.25,PermanentDwellings.GroundAt(p,first.X,first.Z)-.1)),At(last,Math.Min(floor-.25,PermanentDwellings.GroundAt(p,last.X,last.Z)-.1)),At(last,top),At(first,top)},WidthM=.4,Kg=span*.4*1800,Seconds=span*1200});
+                    }
+                    if(i==door)
+                    {
+                        var left=middle-along*.55;var right=middle+along*.55;
+                        Footing(a,left,"-left",floor+.12);Footing(left,right,"-threshold",floor);Footing(right,b,"-right",floor+.12);
+                    }
+                    else Footing(a,b,"",floor+.12);
+                }
             }
             var groundFaces=new List<V>();var roofFaces=new List<V>();
             for(int i=0;i<faces.Length;i+=3)

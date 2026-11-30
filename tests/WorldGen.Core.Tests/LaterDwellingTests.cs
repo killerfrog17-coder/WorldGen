@@ -3,6 +3,50 @@ using WorldGen.Serialization;
 
 static class LaterDwellingTests
 {
+    // Sweep a 48cm-wide, 1.92m-tall body from outside to inside the real
+    // entrance. Build the same member prisms/panel faces used by the shared
+    // render/collision builder, rather than checking only wall panel centres.
+    static string[] DoorwayObstructions(CampBlueprint plan)
+    {
+        var entry=PermanentDwellings.Entrance(plan);var outward=PermanentDwellings.EntranceOutward(plan);var along=new V(-outward.Z,0,outward.X);
+        V Box(V p)=>new V(V.Dot(p-entry,along),p.Y-entry.Y-.98,V.Dot(p-entry,outward)-.45);
+        bool Triangle(V a,V b,V c)
+        {
+            a=Box(a);b=Box(b);c=Box(c);var ab=b-a;var ac=c-a;var normal=V.Cross(ab,ac);if(normal.Length<1e-10)return false;
+            bool Separated(V axis)
+            {
+                double radius=.24*Math.Abs(axis.X)+.96*Math.Abs(axis.Y)+1.65*Math.Abs(axis.Z);
+                double x=V.Dot(a,axis),y=V.Dot(b,axis),z=V.Dot(c,axis);
+                return Math.Min(x,Math.Min(y,z))>radius+1e-8||Math.Max(x,Math.Max(y,z))< -radius-1e-8;
+            }
+            var axes=new[]{new V(1,0,0),new V(0,1,0),new V(0,0,1)};
+            if(axes.Any(Separated)||Separated(normal))return false;
+            foreach(var edge in new[]{ab,ac,c-b})foreach(var axis in axes)if(Separated(V.Cross(edge,axis)))return false;
+            return true;
+        }
+        var blocked=new HashSet<string>();
+        foreach(var part in CampBlueprints.Components(plan))
+        {
+            bool hit=false;void Quad(V a,V b,V c,V d){hit|=Triangle(a,b,c)||Triangle(a,c,d);}
+            var p=part.Points;
+            if(p.Length==2)
+            {
+                var direction=(p[1]-p[0]).Unit;var x=V.Cross(direction,Math.Abs(direction.Y)>.9?new V(0,0,1):new V(0,1,0)).Unit*(part.WidthM*.5);var z=V.Cross(x.Unit,direction)*(part.WidthM*.5);
+                var a=p[0];var c=p[1];
+                Quad(a-x-z,c-x-z,c+x-z,a+x-z);Quad(a+x-z,c+x-z,c+x+z,a+x+z);Quad(a+x+z,c+x+z,c-x+z,a-x+z);Quad(a-x+z,c-x+z,c-x-z,a-x-z);Quad(a-x-z,a+x-z,a+x+z,a-x+z);Quad(c-x+z,c+x+z,c+x-z,c-x-z);
+            }
+            else if((part.Kind==CampPartKind.Wall||part.Kind==CampPartKind.Door)&&p.Length==4)
+            {
+                bool door=part.Kind==CampPartKind.Door,stone=!door&&(part.Key.StartsWith("later-footing-",StringComparison.Ordinal)||plan.Wall==CampWall.Stone);
+                var across=V.Cross((p[1]-p[0]).Unit,new V(0,1,0)).Unit*(door?part.WidthM*.5:stone?.19:NeolithicConstruction.WallWidth(plan.Wall)*.5);
+                var a=p[0];var c=p[1];var d=p[2];var e=p[3];
+                Quad(a+across,c+across,d+across,e+across);Quad(c-across,a-across,e-across,d-across);Quad(a-across,a+across,e+across,e-across);Quad(c+across,c-across,d-across,d+across);Quad(e-across,e+across,d+across,d-across);
+            }
+            else for(int i=0;i+3<p.Length;i+=4)Quad(p[i],p[i+1],p[i+2],p[i+3]);
+            if(hit)blocked.Add(part.Key+" ("+part.Name+")");
+        }
+        return blocked.ToArray();
+    }
     public static void Run()
     {
         int checks=0;void Check(bool condition,string message){checks++;if(!condition)throw new Exception(message);}
@@ -40,6 +84,20 @@ static class LaterDwellingTests
             double before=CampBlueprints.Height(plan);plan.BuildingEra=0;
             Check(CampBlueprints.Height(plan)<before&&!CampBlueprints.Complete(plan),"Changing architectural era invalidates cached part geometry rather than reusing the previous roof.");
         }
+        // Different edge lengths exercise odd/even stud spacing; include the
+        // actual recessed smith-house outline and stone/daub construction.
+        foreach(var wall in new[]{CampWall.Daub,CampWall.Stone})foreach(double width in new[]{5.5,7d,8d})
+        {
+            var plan=plans[1].Copy();plan.WidthM=width;plan.DepthM=8;plan.Footprint=BuildingFootprint.Rectangle(width,8);plan.Wall=wall;plan.BuildingEra=3;plan.GateOpen=true;plan.Parts.Clear();
+            var blocked=DoorwayObstructions(plan);
+            Check(blocked.Length==0,"Open joined doorway has a swept body corridor through actual timber/stone triangles: "+string.Join(", ",blocked));
+            plan.GateOpen=false;blocked=DoorwayObstructions(plan);
+            Check(blocked.Length==1&&blocked[0].StartsWith("later-door "),"The actual closed leaf alone blocks the otherwise usable doorway.");
+            double perimeter=plan.Footprint.Vertices.Select((a,i)=>(plan.Footprint.Vertices[(i+1)%plan.Footprint.Vertices.Length]-a).Length).Sum();
+            Check(Math.Abs(CampBlueprints.Components(plan).Where(p=>p.Name=="Stone foundation").Sum(p=>p.Kg)-perimeter*.4*1800)<1e-6,"Door threshold redistributes the same finite foundation stock below the opening.");
+        }
+        var smithDoor=plans[1].Copy();smithDoor.BuildingEra=3;smithDoor.GateOpen=true;
+        Check(DoorwayObstructions(smithDoor).Length==0,"The actual generated L-plan smith household has a clear open-door body corridor.");
         var polity=new ForagerPolity{Id=0,CapitalBand=people.Id,Government="Ruling house"};
         var f=new ForagerState{RegionPolity=new[]{0},Polities=new[]{polity}};
         Check(HumanCampLayout.IsRulingHouseCapital(f,people),"The actual active ruling-house capital is eligible for its audience hall.");
@@ -55,11 +113,16 @@ static class LaterDwellingTests
         var audienceObject=new CampObject{Id="audience-hall",Kind=CampKind.Blueprint,Position=new V(1,0,0),Blueprint=audience};
         HumanCampLayout.FitShelter(audienceObject,new double[9]);CampBlueprints.Validate(audienceObject);
         var parts=CampBlueprints.Components(audience);
+        audience.GateOpen=true;Check(DoorwayObstructions(audience).Length==0,"The actual capital hall entrance clears the same humanoid sweep.");audience.GateOpen=false;
         Check(CampBlueprints.Complete(audience)&&parts.Any(p=>p.Name=="Private council chamber partition")&&parts.Count(p=>p.Name=="Audience dais timber")==7&&parts.Count(p=>p.Name=="High-seat back post")==2&&parts.Select(p=>p.Key).Distinct().Count()==parts.Count,"The separated rear chambers, low dais and high seat are finite supplied/worked ordinary construction parts.");
         Check(parts.Where(p=>p.Name=="Audience dais timber").All(p=>p.Points.All(q=>Math.Abs(q.X)<=2.25&&q.Z>=-4.85&&q.Z<=-3.4))&&audience.Footprint.Contains(3,-4)&&audience.Footprint.Contains(0,-5.6)&&PermanentDwellings.Entrance(audience).Z==8,"The dais leaves side aisles and the rear screen passage clear, with the ordinary entrance at the front.");
         var reloaded=WorldJson.Read<CampBlueprint>(WorldJson.Write(audience));
         Check(reloaded.RulingHouseHall&&WorldJson.Write(CampBlueprints.Components(reloaded))==WorldJson.Write(parts)&&WorldJson.Write(HumanCampLayout.CivicHallPlan(site,42).Footprint)==WorldJson.Write(reloaded.Footprint),"Copied/saved and freshly projected capital plans retain exactly the same near/far outline and complete component geometry.");
         Check(CampBlueprints.Name(audience)=="Ruling-house audience hall"&&CampBlueprints.Name(assembly)=="Public assembly hall","Inspection distinguishes the authority building from an ordinary house or shared assembly hall.");
+        var oldAssembly=HumanCampLayout.CivicHallPlan(new HumanCampSite{Id=site.Id,BuildingEra=3,Wall=CampWall.Daub,Cover=CampCover.Reed},42);
+        var retainedAssembly=HumanCampLayout.CivicHallPlan(site,42,oldAssembly);
+        site.RulingHouseCapital=false;var retainedAudience=HumanCampLayout.CivicHallPlan(site,42,reloaded);
+        Check(!retainedAssembly.RulingHouseHall&&retainedAssembly.Footprint.Vertices.Length==4&&retainedAudience.RulingHouseHall&&WorldJson.Write(retainedAudience)==WorldJson.Write(reloaded)&&!ReferenceEquals(retainedAudience,reloaded),"Observed/saved halls retain their exact physical plan in far projection after either direction of authority change, without sharing mutable construction state.");
         audience.RulingHouseHall=false;
         Check(!CampBlueprints.Complete(audience),"Changing hall form invalidates cached construction geometry rather than preserving the prior high roof.");
         Console.WriteLine("PASS "+checks+" joined dwelling geometry/material checks");

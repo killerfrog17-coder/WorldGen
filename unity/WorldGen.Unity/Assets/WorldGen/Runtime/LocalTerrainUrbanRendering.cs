@@ -13,7 +13,7 @@ public sealed partial class LocalTerrainExplorer
 {
     sealed class UrbanSource
     {
-        public ForagerBandSample People;public HumanCampSite Site;public V Anchor;public double Distance;
+        public ForagerBandSample People;public HumanCampSite Site;public V Anchor;public double Distance;public CampBlueprint ObservedHall;
         // Owned only by this bounded query; prepared once before its first
         // packet, then shared unchanged by all 128-piece continuations.
         public V SurveyCentre;public LocalTerrain.LocalTerrainPatch Patch;public UrbanTreeSurvey Trees;
@@ -168,7 +168,15 @@ public sealed partial class LocalTerrainExplorer
             urbanQueryAt=now+.5;int signature=17;
             var sources=livingGroups.Values.Where(g=>g.Grounded&&g.Situation.Camp.StreetLayout!=null&&g.Situation.PermanentBase&&g.Situation.Band.People>600&&g.Situation.Camp.BuildingEra>0&&LivingCampDistance(g)<viewDistance+g.Situation.Camp.SettlementRadiusM)
                 .OrderBy(LivingCampDistance).Take(8).Select(g=>new UrbanSource{People=g.Situation.Band,Site=g.Situation.Camp,Anchor=g.Anchor,Distance=LivingCampDistance(g)}).ToArray();
-            foreach(var s in sources)signature=unchecked(signature*31+s.People.Id.GetHashCode()*7+s.Site.Id.GetHashCode()+s.People.HouseholdSlotCount+s.Anchor.GetHashCode());
+            foreach(var s in sources)
+            {
+                // Capture on the owning thread: a physical hall wins even
+                // before camp memory has been updated, then its saved plan.
+                var actual=Camp.Objects.FirstOrDefault(o=>o.NpcGroup==s.People.Id&&o.NpcSite==s.Site.Id&&o.Blueprint?.CivicHall==true);
+                var saved=actual==null?LivingState.Camps.FirstOrDefault(c=>c.Group==s.People.Id&&c.Site==s.Site.Id)?.Objects.FirstOrDefault(o=>o.Blueprint?.CivicHall==true):null;
+                s.ObservedHall=(actual?.Blueprint??saved?.Blueprint)?.Copy();
+                signature=unchecked(signature*31+s.People.Id.GetHashCode()*7+s.Site.Id.GetHashCode()+s.People.HouseholdSlotCount+s.Anchor.GetHashCode()+(s.ObservedHall==null?0:s.ObservedHall.RulingHouseHall?12288:8192));
+            }
             bool changed=signature!=urbanSignature||!PrehistoryState.SameDomain(urbanState,sourceWorld.Prehistory)||HumanDistance(urbanObserver,Position)>96;
             if(changed)
             {
@@ -196,7 +204,7 @@ public sealed partial class LocalTerrainExplorer
             var serving=new Dictionary<int,List<int>>();
             if(source.Site.BuildingEra>0&&offset.Length<=range)
             {
-                candidates.Add(new UrbanCandidate{Source=source,Slot=-1,Offset=new V(),Distance=offset.Length,Plan=HumanCampLayout.CivicHallPlan(source.Site,seed)});
+                candidates.Add(new UrbanCandidate{Source=source,Slot=-1,Offset=new V(),Distance=offset.Length,Plan=HumanCampLayout.CivicHallPlan(source.Site,seed,source.ObservedHall)});
                 // The side court remains open to the real officeholder's
                 // normal work trip and to the rest of the community.
                 roads.Add(new UrbanRoadCandidate{Source=source,Id=int.MinValue,A=new V(8,0,-5),B=new V(8,0,5),Width=5,Distance=(new V(8,0,0)-offset).Length,Kind=CityStreetKind.PedestrianPath});

@@ -27,8 +27,8 @@ public sealed partial class LocalTerrainExplorer
         Application.targetFrameRate=60;QualitySettings.vSyncCount=0;
         var load=Task.Run(()=>WorldFile.ReadFile(path));while(!load.IsCompleted)yield return null;var world=load.GetAwaiter().GetResult();
         string Option(string key,string fallback){var arguments=Environment.GetCommandLineArgs();int index=Array.IndexOf(arguments,key);return index>=0&&index+1<arguments.Length?arguments[index+1]:fallback;}
-        bool inventorCheck=Environment.GetCommandLineArgs().Contains("--worldgen-npc-inventor-check");
-        string context=inventorCheck?"inventor":Option("--worldgen-npc-context","temperate"),residence=Option("--worldgen-npc-residence","any");double hour=double.Parse(Option("--worldgen-npc-hour","9"),System.Globalization.CultureInfo.InvariantCulture);
+        bool inventorCheck=Environment.GetCommandLineArgs().Contains("--worldgen-npc-inventor-check"),audienceCheck=Environment.GetCommandLineArgs().Contains("--worldgen-npc-audience-hall-check");
+        string context=inventorCheck?"inventor":audienceCheck?"medieval":Option("--worldgen-npc-context","temperate"),residence=Option("--worldgen-npc-residence","any");double hour=double.Parse(Option("--worldgen-npc-hour","9"),System.Globalization.CultureInfo.InvariantCulture);
         var engine=new Prehistory(world);var state=world.Prehistory;
         if(context=="medieval"||inventorCheck)Check(Prehistory.Foraging(state)&&state.Foragers.Version==ForagerState.RegionalVersion,"The native review uses current-version regional history directly, without a history-generation fallback");
         if(!Prehistory.Foraging(state)||state.Foragers.Version!=ForagerState.RegionalVersion)
@@ -53,6 +53,7 @@ public sealed partial class LocalTerrainExplorer
             var region=state.Foragers.Districts[cohort.District];
             if(inventorCheck&&cohort.Id!=inventor.LocalCohort)continue;
             if(rulerCheck&&!state.Foragers.Polities.Any(p=>p.EndedYear<0&&p.CapitalCohort==cohort.Id&&p.Officeholder!=null))continue;
+            if(audienceCheck&&!state.Foragers.Polities.Any(p=>p.EndedYear<0&&p.CapitalCohort==cohort.Id&&p.Government=="Ruling house"))continue;
             if(context=="medieval"&&state.Foragers.Cultures[cohort.Culture].Residence!=ForagerResidence.SettledVillage)continue;
             if(context=="neolithic"&&(state.Foragers.Cultures[cohort.Culture].Residence!=ForagerResidence.SettledVillage||engine.ForagerProjectedCohort(state,cohort.Id).Use[ForagerDevelopment.Cultivation]<.25||region.MeanC<8||region.MeanC>30))continue;
             if(context=="cold"&&region.MeanC>=8||context=="coast"&&region.Coast<.15||context=="wet"&&region.AnnualRainMm<1400)continue;
@@ -61,10 +62,12 @@ public sealed partial class LocalTerrainExplorer
                 long id=((long)(cohort.Id+1)<<32)|(uint)(ordinal+1);
                 if(inventorCheck&&id!=inventor.LocalBand)continue;
                 if(rulerCheck&&ForagerNotablePeople.AtBand(state.Foragers,id,(SimulationTime.Seconds(state)+play.PendingHistorySeconds)/SimulationTime.Year)==null)continue;
+                if(audienceCheck&&!state.Foragers.Polities.Any(p=>p.EndedYear<0&&p.CapitalBand==id&&p.Government=="Ruling house"))continue;
                 var group=planner.Group(state,new HumanLifeClock(SimulationTime.Seconds(state)+play.PendingHistorySeconds,play.SolarDays,60,play.Settings.CalendarDaysPerDay,scale),cohort.Id,ordinal);
                 if(group.Band.People<=600&&!HumanLocalLife.SpatialAdmission(world.Recipe.Seed,id,scale)&&!inventorCheck)continue;
                 if(context=="medieval"&&(group.Band.People<=600||group.Band.Residence!=ForagerResidence.SettledVillage||group.Camp.BuildingEra<=0))continue;
                 if(smithyCheck&&!group.Camp.IronSmithy)continue;
+                if(audienceCheck&&(!HumanCampLayout.IsRulingHouseCapital(state.Foragers,group.Band)||group.Camp.BuildingEra<3||!group.Camp.RulingHouseCapital))continue;
                 if(context=="neolithic"&&(group.Band.RoutineTechniques?.Length<=ForagerDevelopment.Cultivation||!group.Band.RoutineTechniques[ForagerDevelopment.Cultivation]))continue;
                 double prime=Math.Atan2(group.Position.Y,group.Position.X)*180/Math.PI;
                 group=planner.Group(state,new HumanLifeClock(SimulationTime.Seconds(state)+play.PendingHistorySeconds,play.SolarDays,60,play.Settings.CalendarDaysPerDay,scale,prime),cohort.Id,ordinal);
@@ -72,7 +75,7 @@ public sealed partial class LocalTerrainExplorer
             }
             if(chosen!=null)break;
         }
-        Check(chosen!=null,context=="medieval"?"An admitted untouched settled town with over 600 people and later architecture exists":"An admitted real simulated community exists");
+        Check(chosen!=null,audienceCheck?"An actual mature ruling-house capital with practiced medieval construction exists":context=="medieval"?"An admitted untouched settled town with over 600 people and later architecture exists":"An admitted real simulated community exists");
         play.PrimeMeridianLongitude=Math.Atan2(chosen.Position.Y,chosen.Position.X)*180/Math.PI;
         string workerPath=Path.GetFullPath(Path.Combine(Application.dataPath,"../TerrainWorker/WorldGen.Cli.exe"));
         var producer=new TerrainMeshProcess(workerPath,world,scale,Path.GetFullPath(path));
@@ -250,26 +253,54 @@ public sealed partial class LocalTerrainExplorer
             var context=NpcContext(actor,new NpcEventQueue.Event{Person=actor.ResidentId,Priority=4,Words="What have you helped develop?",Trigger="A visitor asks about your own craft experience."},new[]{"player"});
             Check(context.Contains(expected.Name)&&expected.Deeds.All(d=>context.Contains(d.Text))&&context.Contains("collective development"),"The ordinary dialogue context knows this actual person's contribution without claiming they invented all preceding metalwork");
             File.WriteAllText(Path.Combine(output,"inventor-dialogue-context.txt"),context);
-            livingBenchmarkFreeze=true;var focus=actor.Root.transform.localPosition+Vector3.up;
-            var camera=focus+new Vector3(2.5f,.6f,3);
-            // Household craft can be indoors. Choose an unobstructed nearby
-            // observer position rather than photograph through its real wall.
-            if(Physics.Linecast(transform.TransformPoint(focus),transform.TransformPoint(camera),1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))
-                for(int i=0;i<8;i++)
-                {float angle=i*Mathf.PI*.25f;var candidate=focus+new Vector3(Mathf.Cos(angle)*2.2f,.4f,Mathf.Sin(angle)*2.2f);if(!Physics.Linecast(transform.TransformPoint(focus),transform.TransformPoint(candidate),1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore)){camera=candidate;break;}}
+            livingBenchmarkFreeze=true;var feet=actor.Root.transform.localPosition;var focus=feet+Vector3.up;
+            CampObject containingHouse=Camp.Objects.Where(o=>o.Blueprint?.Footprint!=null&&PermanentDwellings.Design(o.Blueprint.Design)&&campVisuals.TryGetValue(o.Id,out var visual)&&visual.Root.activeInHierarchy)
+                .OrderByDescending(o=>o.NpcGroup==actor.GroupId&&o.NpcHousehold==actor.Resident.Household)
+                .FirstOrDefault(o=>{var local=Quaternion.Inverse(Quaternion.Euler(0,(float)o.Heading,0))*(feet-BlueprintOrigin(o));return o.Blueprint.Footprint.Contains(local.x,local.z);});
+            bool InSameRoomEnvelope(Vector3 point)
+            {
+                if(containingHouse==null)return true;
+                var p=containingHouse.Blueprint;var local=Quaternion.Inverse(Quaternion.Euler(0,(float)containingHouse.Heading,0))*(point-BlueprintOrigin(containingHouse));
+                return p.Footprint.Contains(local.x-.2,local.z)&&p.Footprint.Contains(local.x+.2,local.z)&&p.Footprint.Contains(local.x,local.z-.2)&&p.Footprint.Contains(local.x,local.z+.2)&&local.y>PermanentDwellings.Floor(p)+.2&&local.y<PermanentDwellings.Roof(p,new V(local.x,0,local.z))-.2;
+            }
+            Collider[] photoPanels=Array.Empty<Collider>();
+            var subjectPoints=new[]{transform.TransformPoint(feet+Vector3.up*.2f),transform.TransformPoint(focus),transform.TransformPoint(feet+Vector3.up*1.5f)};
+            bool ClearActualPanels(Vector3 point)
+            {
+                // Directly test the actual two-sided blueprint colliders.
+                // This does not depend on broad physics layer masks or stale
+                // transform synchronization at the moment of actor admission.
+                var from=transform.TransformPoint(point);
+                foreach(var collider in photoPanels)foreach(var to in subjectPoints)
+                    {var delta=to-from;if(collider.Raycast(new Ray(from,delta.normalized),out _,delta.magnitude-.05f))return false;}
+                return true;
+            }
+            bool ChooseObserver(out Vector3 result)
+            {
+                Physics.SyncTransforms();photoPanels=campVisuals.Values.Where(v=>v.Root!=null&&v.Root.activeInHierarchy).SelectMany(v=>v.Root.GetComponentsInChildren<Collider>()).Where(c=>c.enabled).ToArray();
+                foreach(float distance in new[]{1.8f,2.2f,1.4f,1f})for(int i=0;i<24;i++)
+                {float angle=i*Mathf.PI/12;var candidate=feet+new Vector3(Mathf.Cos(angle)*distance,1.4f,Mathf.Sin(angle)*distance);if(InSameRoomEnvelope(candidate)&&ClearActualPanels(candidate)){result=candidate;return true;}}
+                result=default;return false;
+            }
+            Check(ChooseObserver(out var camera),"An observer position in the same supported room has clear actual-panel sightlines to the unchanged contributor");
             landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);
             motion.Place(camera.x+originX,camera.z+originZ,CampFloor(camera.x+originX,camera.z+originZ));motion.Flying=false;UpdateCamera();
             double needed=Vector3.Distance(camera,focus)+64;until=Time.unscaledTimeAsDouble+180;
             bool ReadyForPhoto()=>InitialViewReady&&CenterReady&&(view.cullingMask&(1<<30))!=0&&(AllReady||terrainRevealRadius>=needed)&&StreamingFogDistance>=needed&&renderedStreamingFog>=needed&&landMaterial.GetFloat("_FogDistance")>=needed;
             while(!ReadyForPhoto()&&Time.unscaledTimeAsDouble<until)yield return null;
             Check(ReadyForPhoto(),"Ordinary terrain and rendered fog fully reveal the actual contributor photo");
+            // Nearby structures may have finished materializing during reveal.
+            // Recheck their actual panels rather than accepting a close wall.
+            Check(ChooseObserver(out camera),"After ordinary scene readiness the contributor remains visible through the actual household geometry");
+            landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);
+            motion.Place(camera.x+originX,camera.z+originZ,CampFloor(camera.x+originX,camera.z+originZ));motion.Flying=false;
             foreach(var renderer in viewer)if(renderer!=null)renderer.enabled=false;
             paused=true;UpdateCamera();DrawUrbanBuildings();Capture(Path.Combine(output,"actual-iron-contributor.png"));
             CaptureLivingPerson(actor);
             Check(LivingState.People.Any(p=>p.Person==actor.ResidentId&&!p.Dead)&&sourceWorld.Prehistory.Hash==hash,"Ordinary local memory captures this person while the review leaves supplied global history unchanged");
             File.WriteAllText(Path.Combine(output,"inventor-person.json"),WorldJson.Write(actor.Resident));
             File.WriteAllText(Path.Combine(output,"inventor-deed.json"),WorldJson.Write(expected));
-            File.WriteAllText(Path.Combine(output,"inventor-photo-readiness.txt"),"camera="+camera+" focus="+focus+" margin="+needed+" renderedFog="+renderedStreamingFog+" terrain="+terrainRevealRadius+" actualActivity="+actor.CurrentActivity+" task="+actor.TaskDetail+" people="+livingPeople.Count);
+            File.WriteAllText(Path.Combine(output,"inventor-photo-readiness.txt"),"camera="+camera+" focus="+focus+" margin="+needed+" renderedFog="+renderedStreamingFog+" terrain="+terrainRevealRadius+" containingHouse="+containingHouse?.Id+" sameRoomEnvelope="+InSameRoomEnvelope(camera)+" actualPanels="+photoPanels.Length+" actualActivity="+actor.CurrentActivity+" task="+actor.TaskDetail+" people="+livingPeople.Count);
         }
         finally
         {

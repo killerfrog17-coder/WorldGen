@@ -137,11 +137,24 @@ public sealed partial class LocalTerrainExplorer
                     string Hand(PossessionPlace place){var item=actual?.Belongings?.AtHand(place);return item==null?"empty":item.Kind+"/"+item.Id;}
                     string tools=actual?.Belongings==null?"none":string.Join(",",actual.Belongings.Items.Where(p=>p.Kind==PossessionKind.IronHammer||p.Kind==PossessionKind.IronTongs||p.Kind==PossessionKind.HandDrillSet).Select(p=>p.Kind+":"+p.Place+":"+p.Id));
                     string worldTools=planned==null?"none":string.Join(",",Inventory.Items.Where(p=>p.OwnerPerson==planned.Id&&(p.Kind==PossessionKind.IronHammer||p.Kind==PossessionKind.IronTongs||p.Kind==PossessionKind.HandDrillSet)).Select(p=>p.Kind+":"+HumanDistance(NpcWorldItemPosition(p),actual?.Planet??Position).ToString("F2")+":"+p.Id));
+                    string obstruction="none";
+                    if(actual!=null)
+                    {
+                        float height=(actual.AgeModel?.EyeHeight??actual.Definition.EyeHeight)*actual.Root.transform.localScale.y+.1f;
+                        if(actual.NpcCrawling)height=Math.Min(height,.76f*actual.AgeMotionRatio*actual.Root.transform.localScale.y);else if(actual.NpcCrouching)height=Math.Min(height,1.27f);
+                        float radius=Math.Max(.1f,Math.Min(.24f,height*.15f));
+                        var feet=new Vector3((float)(actual.Motor.X-originX),(float)(actual.Motor.Y-TerrainMotion.EyeHeightM),(float)(actual.Motor.Z-originZ));
+                        var toward=new Vector3((float)(actual.NavigationX-actual.Motor.X),0,(float)(actual.NavigationZ-actual.Motor.Z));
+                        if(toward.sqrMagnitude>.00001f&&Physics.CapsuleCast(transform.TransformPoint(feet+Vector3.up*(radius+.08f)),transform.TransformPoint(feet+Vector3.up*Math.Max(radius+.08f,height-radius)),radius,transform.TransformDirection(toward.normalized),out var hit,toward.magnitude+.015f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))
+                            obstruction=hit.collider.name+" parent="+hit.collider.transform.parent?.name+" distance="+hit.distance+" triangle="+hit.triangleIndex+" normal="+hit.normal+" bounds="+hit.collider.bounds;
+                        var routedHouse=LivingHouse(actual);
+                        obstruction+="; routedHouse="+routedHouse?.Id+" design="+routedHouse?.Blueprint?.Design+" gate="+routedHouse?.Blueprint?.GateOpen+" motorY="+actual.Motor.Y+" grounded="+actual.Motor.Grounded;
+                    }
                     return "forge="+(forge!=null)+" cover="+(cover!=null)+" eligibleWorker="+smithActor?.ResidentId+" temp="+forge?.Copper?.TemperatureC+" burning="+forge?.Copper?.Burning+" charcoal="+forge?.Copper?.CharcoalKg+" iron="+forge?.Copper?.Later?.IronKg+" forged="+forge?.Copper?.Later?.IronRecoveredKg+" forgeWork="+forge?.Copper?.Later?.ForgeSeconds+
                         "\nplanned="+planned?.Id+" name="+planned?.Name+" plannedRole="+plannedRoutine?.Role+" admitted="+(actual!=null)+" actorCount="+livingPeople.Count+" actualRole="+actual?.Routine?.Role+" activity="+actual?.CurrentActivity+" task="+actual?.TaskDetail+" health="+actual?.Health+
                         "\nwaiting="+actual?.TaskWaiting+" fetchingGear="+actual?.FetchingGear+" gearRole="+actual?.GearRole+" hands="+Hand(PossessionPlace.RightHand)+" | "+Hand(PossessionPlace.LeftHand)+" ownedTools="+tools+" worldTools="+worldTools+
                         "\nforgeDistance="+(actual==null||forge==null?double.NaN:HumanDistance(actual.Planet,forge.Position))+" routineDistance="+(actual?.Routine==null?double.NaN:HumanDistance(actual.Planet,LivingPosition(group,actual.Routine.Position)))+" navigation="+actual?.Motor.X+","+actual?.Motor.Z+" -> "+actual?.NavigationX+","+actual?.NavigationZ+" speed="+actual?.TargetSpeed+
-                        "\nmaterial="+actual?.MaterialTask?.Purpose+" materialWork="+actual?.MaterialTask?.Work+" threat="+actual?.Threat?.Response+" paused="+paused+" frozen="+livingBenchmarkFreeze+" campSeconds="+Camp.SimulatedSeconds;
+                        "\nmaterial="+actual?.MaterialTask?.Purpose+" materialWork="+actual?.MaterialTask?.Work+" threat="+actual?.Threat?.Response+" paused="+paused+" frozen="+livingBenchmarkFreeze+" campSeconds="+Camp.SimulatedSeconds+"\nobstruction="+obstruction;
                 }
                 while(!ShopReady()&&Time.unscaledTimeAsDouble<until)
                 {if(Time.unscaledTimeAsDouble>=status){status=Time.unscaledTimeAsDouble+4;File.WriteAllText(Path.Combine(output,"smithy-readiness.txt"),SmithProof());}yield return null;}
@@ -198,6 +211,23 @@ public sealed partial class LocalTerrainExplorer
             Check(HallReady(hall),"After an ordinary approach, the actual communal civic hall has a complete material-backed blueprint and an active native visual");
             CheckDrawnSurvey(hall,"Public hall");
             yield return Shot("03-public-hall-court",HouseAt(hall,new V(12,4.2,12)),HouseAt(hall,new V(0,3,0)));
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-npc-audience-hall-check"))
+            {
+                var hallPlan=hall.Blueprint;var hallParts=CampBlueprints.Components(hallPlan);
+                Check(HumanCampLayout.IsRulingHouseCapital(sourceWorld.Prehistory.Foragers,group.Situation.Band)&&group.Situation.Camp.BuildingEra>=3&&hallPlan.RulingHouseHall,"The actual capital's ruling house uses its practiced later audience-hall architecture");
+                Check(hallPlan.Footprint.Vertices.Length==8&&hallPlan.WidthM==10&&hallPlan.DepthM==16&&!hallPlan.Footprint.Contains(4.5,4)&&hallPlan.Footprint.Contains(4.5,-6),"The physical audience hall has the real T-shaped chamber range within its supported envelope");
+                Check(CampBlueprints.Complete(hallPlan)&&hallParts.Count(p=>p.Name=="Audience dais timber")==7&&hallParts.Count(p=>p.Name=="High-seat back post")==2&&hallParts.Any(p=>p.Name=="Private council chamber partition")&&hall.OwnedMaterials().All(p=>p.MassKg>0&&p.OwnerGroup==band),"The actual dais, high seat and private chambers retain supplied worked construction parts");
+                var shellPlan=HumanCampLayout.CivicHallPlan(group.Situation.Camp,sourceWorld.Recipe.Seed,hallPlan);
+                Check(SameTownJson(WorldJson.Write(hallPlan),WorldJson.Write(shellPlan)),"Distant projection prefers the exact physical hall rather than changing its form from current government");
+                // Stand in a real side aisle, leaving the low dais and the
+                // existing central screen doorway free in the actual geometry.
+                var hallVisual=campVisuals[hall.Id].Root;var hallCollider=hallVisual.GetComponent<MeshCollider>();
+                var aisleStart=HouseAt(hall,new V(2.55,PermanentDwellings.Floor(hallPlan)+1,5));var aisleEnd=HouseAt(hall,new V(2.55,PermanentDwellings.Floor(hallPlan)+1,-4.5));
+                Check(hallCollider!=null&&!hallCollider.Raycast(new Ray(transform.TransformPoint(aisleStart),transform.TransformDirection((aisleEnd-aisleStart).normalized)),out _,Vector3.Distance(aisleStart,aisleEnd)),"The actual rendered hall collider leaves the side aisle usable beside its low dais");
+                yield return Shot("04-capital-audience-interior",HouseAt(hall,new V(2.1,PermanentDwellings.Floor(hallPlan)+1.7,4.8)),HouseAt(hall,new V(0,PermanentDwellings.Floor(hallPlan)+1.15,-4.4)));
+                File.WriteAllText(Path.Combine(output,"audience-hall.json"),WorldJson.Write(hall));
+                report.Add("SCOPE One actual ruling-house capital audience hall, finite supplied geometry, clear side-aisle collision and exterior/interior photos; no palace complex, fortifications, actor injection or FPS claim.");
+            }
             double radius=Math.Max(40,group.Situation.Camp.SettlementRadiusM);var focus=At(group.Anchor,3);float distance=(float)Math.Min(240,radius*.9+30),rise=(float)Math.Min(75,radius*.3+15);
             yield return Shot("02-real-town-skyline",focus+new Vector3(distance,rise,distance*.8f),focus,radius,true);
             if(Environment.GetCommandLineArgs().Contains("--worldgen-npc-village-visual-only"))

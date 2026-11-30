@@ -89,8 +89,11 @@ namespace WorldGen.Core
             int owner=ForagerPolities.Owner(f,band.District);
             return owner>=0&&f.Polities[owner].CapitalBand==band.Id&&f.Polities[owner].Government=="Ruling house";
         }
-        public static CampBlueprint CivicHallPlan(HumanCampSite site,int seed)
+        public static CampBlueprint CivicHallPlan(HumanCampSite site,int seed,CampBlueprint observed=null)
         {
+            // An observed physical building outlives the current government.
+            // Its actual/saved plan is authoritative for the distant shell too.
+            if(observed?.CivicHall==true)return observed.Copy();
             var plan=CampBlueprints.Create(CampDesign.FreeformHouse,10,16,site.Cover,layoutSeed:unchecked(seed^(int)site.Id));
             plan.WidthM=10;plan.DepthM=16;plan.CivicHall=true;plan.BuildingEra=Math.Max(1,site.BuildingEra);
             plan.Wall=site.Wall;plan.FlatRoof=site.FlatRoof;plan.StoneFootings=true;
