@@ -258,9 +258,7 @@ public sealed partial class LocalTerrainExplorer
             Check(context.Contains(expected.Name)&&expected.Deeds.All(d=>context.Contains(d.Text))&&context.Contains("collective development"),"The ordinary dialogue context knows this actual person's contribution without claiming they invented all preceding metalwork");
             File.WriteAllText(Path.Combine(output,"inventor-dialogue-context.txt"),context);
             livingBenchmarkFreeze=true;var feet=actor.Root.transform.localPosition;var focus=feet+Vector3.up;
-            CampObject containingHouse=Camp.Objects.Where(o=>o.Blueprint!=null&&CampBlueprints.Has(o.Blueprint.Design,CampFunction.Shelter)&&campVisuals.TryGetValue(o.Id,out var visual)&&visual.Root.activeInHierarchy)
-                .OrderByDescending(o=>o.NpcGroup==actor.GroupId&&o.NpcHousehold==actor.Resident.Household)
-                .FirstOrDefault(o=>{var local=Quaternion.Inverse(Quaternion.Euler(0,(float)o.Heading,0))*(feet-BlueprintOrigin(o));return BlueprintOutline(o.Blueprint).Contains(local.x,local.z);});
+            var admissionFeet=feet;CampObject containingHouse=null;
             bool InSameRoomEnvelope(Vector3 point)
             {
                 if(containingHouse==null)return true;
@@ -271,7 +269,7 @@ public sealed partial class LocalTerrainExplorer
             }
             Collider[] photoPanels=Array.Empty<Collider>();
             Bounds[] otherBodies=Array.Empty<Bounds>();int npcOccludedCandidates=0;
-            var subjectPoints=new[]{transform.TransformPoint(feet+Vector3.up*.2f),transform.TransformPoint(focus),transform.TransformPoint(feet+Vector3.up*1.5f)};
+            Vector3[] subjectPoints=Array.Empty<Vector3>();
             bool ClearActualPanels(Vector3 point)
             {
                 // Directly test the actual two-sided blueprint colliders.
@@ -286,10 +284,18 @@ public sealed partial class LocalTerrainExplorer
             }
             bool ChooseObserver(out Vector3 result)
             {
+                // Readiness may admit/rebase the real hut and its actors. Do
+                // not aim at the admission-time local coordinates or reuse a
+                // missing-room result against newly materialized geometry.
+                feet=actor.Root.transform.localPosition;focus=feet+Vector3.up;
+                containingHouse=Camp.Objects.Where(o=>o.Blueprint!=null&&CampBlueprints.Has(o.Blueprint.Design,CampFunction.Shelter)&&campVisuals.TryGetValue(o.Id,out var visual)&&visual.Root.activeInHierarchy)
+                    .OrderByDescending(o=>o.NpcGroup==actor.GroupId&&o.NpcHousehold==actor.Resident.Household)
+                    .FirstOrDefault(o=>{var local=Quaternion.Inverse(Quaternion.Euler(0,(float)o.Heading,0))*(feet-BlueprintOrigin(o));return BlueprintOutline(o.Blueprint).Contains(local.x,local.z);});
+                subjectPoints=new[]{transform.TransformPoint(feet+Vector3.up*.2f),transform.TransformPoint(focus),transform.TransformPoint(feet+Vector3.up*1.5f)};
                 Physics.SyncTransforms();photoPanels=campVisuals.Values.Where(v=>v.Root!=null&&v.Root.activeInHierarchy).SelectMany(v=>v.Root.GetComponentsInChildren<Collider>()).Where(c=>c.enabled).ToArray();
                 var neighbours=livingPeople.Values.Where(a=>a.ResidentId!=actor.ResidentId&&a.Root!=null&&a.Root.activeInHierarchy&&Vector3.Distance(a.Root.transform.localPosition,feet)<8).OrderBy(a=>Vector3.Distance(a.Root.transform.localPosition,feet)).ToArray();
                 otherBodies=neighbours.SelectMany(a=>a.Root.GetComponentsInChildren<SkinnedMeshRenderer>()).Where(r=>r.enabled&&r.gameObject.activeInHierarchy).Select(r=>r.bounds).ToArray();
-                File.WriteAllLines(Path.Combine(output,"inventor-nearby-people.txt"),new[]{"target id="+actor.ResidentId+" name="+actor.Resident.Name+" group="+actor.GroupId+" sceneFeet="+feet.ToString("F3")+" yaw="+actor.Yaw+" containingHouse="+containingHouse?.Id+" design="+containingHouse?.Blueprint?.Design+"; actual root positions and renderer envelopes, not a claim of biological body overlap"}.Concat(neighbours.Select(a=>"id="+a.ResidentId+" name="+a.Resident.Name+" group="+a.GroupId+" sceneFeet="+a.Root.transform.localPosition.ToString("F3")+" distance="+Vector3.Distance(a.Root.transform.localPosition,feet).ToString("F3")+" horizontalDistance="+Vector2.Distance(new Vector2(a.Root.transform.localPosition.x,a.Root.transform.localPosition.z),new Vector2(feet.x,feet.z)).ToString("F3")+" activeBodyRenderers="+a.Root.GetComponentsInChildren<SkinnedMeshRenderer>().Count(r=>r.enabled&&r.gameObject.activeInHierarchy))));
+                File.WriteAllLines(Path.Combine(output,"inventor-nearby-people.txt"),new[]{"target id="+actor.ResidentId+" name="+actor.Resident.Name+" group="+actor.GroupId+" sceneFeet="+feet.ToString("F3")+" admissionFeet="+admissionFeet.ToString("F3")+" admissionLocalDelta="+Vector3.Distance(feet,admissionFeet).ToString("F3")+" yaw="+actor.Yaw+" containingHouse="+containingHouse?.Id+" design="+containingHouse?.Blueprint?.Design+"; actual root positions and renderer envelopes, not a claim of biological body overlap"}.Concat(neighbours.Select(a=>"id="+a.ResidentId+" name="+a.Resident.Name+" group="+a.GroupId+" sceneFeet="+a.Root.transform.localPosition.ToString("F3")+" distance="+Vector3.Distance(a.Root.transform.localPosition,feet).ToString("F3")+" horizontalDistance="+Vector2.Distance(new Vector2(a.Root.transform.localPosition.x,a.Root.transform.localPosition.z),new Vector2(feet.x,feet.z)).ToString("F3")+" activeBodyRenderers="+a.Root.GetComponentsInChildren<SkinnedMeshRenderer>().Count(r=>r.enabled&&r.gameObject.activeInHierarchy))));
                 foreach(float distance in new[]{1.8f,2.2f,1.4f,1f})for(int i=0;i<24;i++)
                 {
                     // Prefer the actual face, then alternate left/right angles.
