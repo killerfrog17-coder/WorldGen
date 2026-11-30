@@ -15,7 +15,7 @@ namespace WorldGen.Core
     /// </summary>
     public sealed partial class HyperAmplification
     {
-        public const string Version = "hyper-amplification-coherent-shores-108";
+        public const string Version = "hyper-amplification-coherent-shores-109";
         public const double FinestSpacingM = 8;
         const int WorkingSet = 32768;
         readonly object gate = new object();
@@ -703,7 +703,14 @@ namespace WorldGen.Core
             // edge. Terrestrial relief rules must not repeatedly grow isolated
             // islands inside every shallow sea triangle. Positive source land,
             // real inlets and explicit geological landforms remain authoritative.
-            if(a.Height<0&&b.Height<0&&node.SeaWeight>0&&node.Type!=Kind.Lake&&node.Type!=Kind.River)node.Height=Math.Min(-.001,node.Height);
+            if(a.Height<0&&b.Height<0&&node.SeaWeight>0&&node.Type!=Kind.Lake&&node.Type!=Kind.River)
+            {
+                // Do not flatten rejected terrestrial peaks onto a nearly-zero
+                // seabed: subsequent beach deposition would turn those plateaus
+                // into hundreds of false islets. Refine the inherited seabed.
+                double seabed=(a.Height+b.Height)*.5;
+                node.Height=seabed+(u-.5)*Math.Min(Math.Min(25,length*.02),Math.Min(-a.Height,-b.Height)*.25);
+            }
             PreserveLakeRim(node,leftFace,rightFace);
             if(!double.IsNaN(edge.BasinLevel))
             {
@@ -806,7 +813,8 @@ namespace WorldGen.Core
 
         /// <summary>Position on the actual recursively displaced major channel,
         /// for inspection/site selection. Does not trace or solve a catchment.</summary>
-        public V RiverPoint(int from,double fraction)
+        public V RiverPoint(int from,double fraction)=>RiverSpinePoint(from,fraction,0);
+        V RiverSpinePoint(int from,double fraction,double maximumEdgeM)
         {
             if(from<0||from>=nodeChannels.Length||nodeChannels[from]<0)throw new ArgumentOutOfRangeException(nameof(from));
             var edge=RootEdge(nodeChannels[from]);
@@ -815,6 +823,7 @@ namespace WorldGen.Core
             double t=ReferenceEquals(edge.A,edge.B)||edge.A.Key==sourceKey?D.Clamp(fraction):1-D.Clamp(fraction);
             for(int depth=0;depth<20&&edge.Depth<terminalDepth;depth++)
             {
+                if(maximumEdgeM>0&&(edge.A.Position-edge.B.Position).Length*radius*scale<=maximumEdgeM)break;
                 var parts=Split(edge);
                 if(t<=.5){edge=parts.First;t*=2;}else{edge=parts.Last;t=t*2-1;}
             }

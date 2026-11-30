@@ -35,7 +35,7 @@ static class GeographicMapTileTests
         Check(new[]{a,pan,zoom,seam}.All(plan=>plan.Contains(new GeographicMapKey(0,0,0))&&plan.Contains(new GeographicMapKey(0,1,0))),"Every viewport retains both root addresses for immediate continuous pan and zoom-out coverage");
         Check(new[]{1024,1440,1920,3840}.All(width=>{var plan=GeographicMapTiles.Plan(-30,30,-17,17,width);return plan.Count(k=>k.Level==plan[0].Level)<=32;}),"Visible fine coverage fits the publication budget from 1K through 4K views");
         var w=WorldFile.ReadPlanetaryFile(input);w.Prehistory=null;var terrain=LocalTerrainDerivationCache.Create(w,horizontalScale:.1);
-        int coast=Enumerable.Range(0,w.Surface.Cells.Length).First(i=>w.ElevationM[i]>0&&w.Surface.Cells[i].Neighbors.Any(j=>w.ElevationM[j]<0));
+        int coast=Enumerable.Range(0,w.Surface.Cells.Length).First(i=>w.ElevationM[i]>10&&w.ElevationM[i]<900&&Math.Abs(w.Surface.Cells[i].Position.Z)<.85&&w.Surface.Cells[i].Neighbors.Any(j=>w.ElevationM[j]<0));
         var p=w.Surface.Cells[coast].Position;TerrainMapViewport.Degrees(p,out double lat,out double lon);int level=requestedLevel,rows=1<<level;
         var key=new GeographicMapKey(level,(int)((lon+180)/360*(2*rows)),Math.Min(rows-1,(int)((90-lat)/180*rows)));
         var wanted=new[]{key,new GeographicMapKey(level,(key.X+1)%(2*rows),key.Y)};string directory=Path.Combine(output,"cache");

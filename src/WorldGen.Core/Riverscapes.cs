@@ -407,7 +407,10 @@ namespace WorldGen.Core
             int n=Math.Max(16,Math.Min(256,(int)Math.Ceiling(length/Math.Max(24,width*1.5))));
             // Planform is geomorphic. Subsequent stage fitting must not move
             // its banks after the shared junction footprint was measured.
-            var points=RiverPlanform.Build(t=>RiverPoint(source,t),n,length,width,Math.Max(0,(a.Water-b.Water)/Math.Max(1,length)),
+            // A channel plan has finite stations and a width-scaled corridor.
+            // Its spine does not need sub-centimetre terrain descendants merely
+            // to place those anchors. The same immutable plan serves every LOD.
+            var points=RiverPlanform.Build(t=>RiverSpinePoint(source,t,Math.Max(.25,width*.25)),n,length,width,Math.Max(0,(a.Water-b.Water)/Math.Max(1,length)),
                 a.Sediment,a.Hardness,radius*scale,a.Key,ThroughRiverNode(source)?RiverNodeTangent(source):(V?)null,ThroughRiverNode(target)?RiverNodeTangent(target):(V?)null,Math.Max(riverNodeWidths[source],riverNodeWidths[target]));
             points[0]=a.Position;points[n]=b.Position;riverPlans.Add(source,points);riverPlanOrder.Enqueue(source);
             while(riverPlanOrder.Count>128)riverPlans.Remove(riverPlanOrder.Dequeue());

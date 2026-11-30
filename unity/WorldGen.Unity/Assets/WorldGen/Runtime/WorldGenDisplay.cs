@@ -69,7 +69,8 @@ public sealed partial class WorldGenRuntime
         surfaceMaterial.SetFloat("_MapMode",VisibleProjection==Projection.Map?1:0);lineMaterial.SetFloat("_MapMode",VisibleProjection==Projection.Map?1:0);
         riverMaterial.SetFloat("_MapMode",VisibleProjection==Projection.Map?1:0);riverMaterial.SetFloat("_Linear",QualitySettings.activeColorSpace==ColorSpace.Linear?1:0);riverMaterial.SetFloat("_WorldRadiusM",(float)(world.Recipe.RadiusKm*1000));
         surfaceMaterial.SetFloat("_Unlit",VisibleProjection==Projection.Map || layer==Layer.Climate || layer==Layer.Heightmap || EcologyView.IsLayer(layer)?1:0);
-        surfaceMaterial.SetFloat("_Natural",0);surfaceMaterial.SetFloat("_BlendCells",0);surfaceMaterial.SetFloat("_PaletteHeight",texture.height);
+        bool naturalMap=VisibleProjection==Projection.Map&&(layer==Layer.Satellite||layer==Layer.Terrain||layer==Layer.Relief||layer==Layer.FinalElevation||layer==Layer.Bathymetry);
+        surfaceMaterial.SetFloat("_Natural",naturalMap?1:0);surfaceMaterial.SetFloat("_BlendCells",naturalMap?1:0);surfaceMaterial.SetFloat("_PaletteHeight",texture.height);
         smallFeatureMaterial.SetFloat("_MapMode",VisibleProjection==Projection.Map?1:0);naturalMaterial.SetFloat("_MapMode",VisibleProjection==Projection.Map?1:0);naturalMaterial.SetFloat("_Unlit",VisibleProjection==Projection.Map?1:0);
         foreach(Transform child in globe.transform)
         {

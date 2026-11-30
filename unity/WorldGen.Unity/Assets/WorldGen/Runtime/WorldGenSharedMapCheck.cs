@@ -41,7 +41,10 @@ public sealed partial class WorldGenRuntime
                 if(geographicWanted.Length>0&&geographicWanted.Where(k=>k.Level==geographicWanted[0].Level).All(geographicSlots.ContainsKey))break;
                 yield return null;
             }
-            Check(geographicVisible>0&&geographicTiles.Failed==0&&geographicWanted.Where(k=>k.Level==geographicWanted[0].Level).All(geographicSlots.ContainsKey),"All visible fine geographic tiles finish publishing to the real map renderer");
+            receipts.Add("Resident tile stages: "+string.Join(", ",geographicTiles.Ready().OrderBy(t=>t.Key.Level).Select(t=>t.Key+": "+t.Seconds.ToString("F3")+"s height="+t.HeightSeconds.ToString("F3")+" water="+t.WaterSeconds.ToString("F3")+" material="+t.MaterialSeconds.ToString("F3")+" rivers="+t.RiverSeconds.ToString("F3")+(t.FromDisk?" cached":""))));
+            bool complete=geographicVisible>0&&geographicTiles.Failed==0&&geographicWanted.Where(k=>k.Level==geographicWanted[0].Level).All(geographicSlots.ContainsKey);
+            if(!complete)yield return Shot("incomplete-detail");
+            Check(complete,"All visible fine geographic tiles finish publishing to the real map renderer");
             receipts.Add(SharedMapDiagnostics+"; fine coverage complete in "+(Time.realtimeSinceStartupAsDouble-started).ToString("F3")+"s");
             receipts.Add("Resident tile build times (level:seconds): "+string.Join(", ",geographicTiles.Ready().OrderBy(t=>t.Key.Level).Select(t=>t.Key.Level+":"+t.Seconds.ToString("F3")+(t.FromDisk?" cached":""))));
         }
@@ -59,6 +62,11 @@ public sealed partial class WorldGenRuntime
         play.Mode=GameMode.Spectator;if(!entryCheck)play.Settings.HorizontalScale=.1;
         if(Environment.GetCommandLineArgs().Contains("--worldgen-cached-map-check"))
         {
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-map-navigation"))
+            {
+                int cell=Enumerable.Range(0,world.Surface.Cells.Length).First(i=>world.ElevationM[i]>10&&world.ElevationM[i]<900&&Math.Abs(world.Surface.Cells[i].Position.Z)<.85&&world.Surface.Cells[i].Neighbors.Any(j=>world.ElevationM[j]<0));
+                var p=world.Surface.Cells[cell].Position;centerLongitude=(float)(Math.Atan2(p.Y,p.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(p.Z)*2/Math.PI);mapZoom=.12f;
+            }
             double cachedMapStarted=Time.realtimeSinceStartupAsDouble;
             yield return Detail();
             yield return Shot("cached-map-complete");double renderedSeconds=Time.realtimeSinceStartupAsDouble-cachedMapStarted;

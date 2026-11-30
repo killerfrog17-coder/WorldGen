@@ -36,20 +36,25 @@
   "native_reviews": {
     "map_v1": "artifacts/world-repair-20261130/map-v1-200k: actual native sourceb602, cold fine14.280s; zoom-out parent coverage FAILED. Images show coastal confetti. Not accepted.",
     "map_v2": "artifacts/world-repair-20261130/map-v2-200k: source73cd, cold fine11.366s; zoom-out coverage and runtime checks pass, but inspected satellite/relief still show noisy coast and LOD colour rectangles. Hidden render/readback pan median1.62ms/p9524.48ms; excludes IMGUI and has sharedCPU, not FPS.",
-    "city_v1": "artifacts/world-repair-20261130/city-visit-v1: ordinary /camps visit fails for Xuk butmo ? Gatzy at(-.855980662,-.027701275,.516265190), best0/248foundingprobes; prior Thilqo best10. No city screenshot, not accepted."
+    "city_v1": "artifacts/world-repair-20261130/city-visit-v1: ordinary /camps visit fails for Xuk butmo ? Gatzy at(-.855980662,-.027701275,.516265190), best0/248foundingprobes; prior Thilqo best10. No city screenshot, not accepted.",
+    "map_v3": "a291d53e: base40.43ms; cold all-fine FAILED45s with15built. No acceptance.",
+    "map_v3b": "a291d53e:15diskhits+4missingtiles, fine10.210s. Inspected coast still speckled and colour cells hard. Native pan median1.66/p9523.05ms excludes IMGUI, sharedCPU.",
+    "city_v2": "a291d53e: ordinary city arrival PASSED, real homes/residents and street/skyline captured. Inspected skyline is sparse forest subdivision; compact frontages/civic centre next, not accepted as full medieval city."
   },
   "current_unbuilt_changes": [
-    "Coastal submerged-subdivision sign invariant plus model LocalTerrain125/Hyper108; coastal profile no longer injects +/-37m noise and broad70m sand flattening. Need native samecoast inspection.",
-    "Stable continuous land-material palette across map LODs, stable broad elevation tint; palette asynchronous <1MiB for200k cells, no fine-world prewarm. HLSL changed so nextbuildFULL.",
-    "Both root map addresses retained; adaptive256-interval shoreline/64relief grids, mapcachev8. Canonical river admission only; map-scale curve decimation and root rivers retained.",
-    "Mapworker background globalriver fitting now yields while foregroundslots occupied. Native timing effect unmeasured.",
-    "Detailed cold tile stage timings: actual200k L4 standalone0.364/0.269s, heights~.232s each, finewater.111/.002, materials.013/.017, rivers.008/.018. Need native worker/contention comparison; no false sole-causeclaim."
+    "LocalTerrain126/Hyper109: submerged edges retain inherited seabed rather than clipping amplified peaks onto near-zero shelves; full-detail channel plans use width-scaled spine anchors, not terminal terrain descendants.",
+    "Map satellite/terrain fallback now interpolates existing corner palettes; shared land palette always blends the same three corner cells. No LOD-dependent material rectangles. HLSL requires FULL build.",
+    "Mapcachev9: indexed river candidates rejected outside tile before exact plans; streams below about0.14displaypixel omitted rather than preparing all streams. Shared canonical channel plan retained at visible scales.",
+    "Exact same200k nativecoast twoL4tiles: v3 river4.68/4.49seconds of6.02/5.06 total; v5 river.027/.106seconds of.828/.759 total, remaining height.584/.587. Core geometry/wire/cache check passes. Native pending.",
+    "Real ruler early death uses existing owned regional session publication; focused cold save/wire/idempotence9PASS. Optional native ruler encounter/death check ready; native pending.",
+    "History invention opportunity now conserved when same practicing adults are split across regions; temporal caller-boundary regression fixed at canonical summary time. Latest food-mixture/adoption repair in progress."
   ],
   "open_failures": [
-    "Cityagent repairing exact Gatzy ruggedterrain founding/street alignment without relaxed support rules; four of16 nearbydirections have supported squares, sparse spiral/potentialroads miss them.",
-    "Mapquality and practical instant loading remain unsatisfied; do not call improved firstnative images accepted.",
-    "Global history chronology, technology variation and throughput need further mechanisms/calibration; ResourcePressure currently neverassigned, historyagent owns nextfix.",
-    "Current ruler localdeath?regional succession bridge missing; notablesagent identified exact health/publication paths.",
-    "Full medieval civic architecture/palaces/fortifications/industry/economy still unfinished; do not repeat prior foundations as full medievaldelivery."
-  ]
+    "Map native quality, cold fine speed, cached coast<5s and actual UI frame time still need current-build evidence. Existing image coast confetti and hard material cells are not accepted.",
+    "Medieval neighbourhood needs denser occupied street frontages, distinct civic hall/court and appropriate local ruler. City agent owns bounded next slice.",
+    "Natural history currently turns too much occupied land to farming far too early. Agent fixing adoption/diet/carrying mixture and subsistence choice rather than hard calendar gates.",
+    "Polities still own whole ecoregion districts; read-only audit confirms cosmetic border rendering cannot fix it. Spatial political-control slice must also update conquest, local allegiance and aggregate shares.",
+    "Full medieval civic/defensive/industrial variety, meaningful exceptional people, realistic political expansion, throughput and local frame-time acceptance remain unfinished."
+  ],
+  "checkpoint_utc": "2026-11-30T11:47:00Z"
 }

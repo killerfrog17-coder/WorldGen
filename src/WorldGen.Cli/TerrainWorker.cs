@@ -125,7 +125,9 @@ static class TerrainWorker
                     try
                     {
                         if(command==7)
-                        {var tile=GeographicMapTiles.BuildTile(world,geographic,terrain,geographicCursors.Value!,cancellation.Token);cancellation.Token.ThrowIfCancellationRequested();responseStarted=true;w.Write(true);TerrainMapWire.WriteGeographicTile(w,tile);}
+                        {var tile=GeographicMapTiles.BuildTile(world,geographic,terrain,geographicCursors.Value!,cancellation.Token);
+                            if(!string.IsNullOrEmpty(profilePath))lock(profileGate)File.AppendAllText(profilePath,System.Text.Json.JsonSerializer.Serialize(new{Kind="geographic-map",Key=geographic.ToString(),tile.Seconds,tile.HeightSeconds,tile.WaterSeconds,tile.MaterialSeconds,tile.RiverSeconds})+Environment.NewLine);
+                            cancellation.Token.ThrowIfCancellationRequested();responseStarted=true;w.Write(true);TerrainMapWire.WriteGeographicTile(w,tile);}
                         else if(command==0||command==5)
                         {
                             var timing=string.IsNullOrEmpty(profilePath)?null:new TerrainBuildTiming();

@@ -13,9 +13,8 @@ Shader "WorldGen/VertexSurface"
             #pragma target 3.5
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             float _Unlit, _MapMode, _UsePalette, _Natural, _Linear, _SmallFeatures, _Simulation, _SatelliteOpacity, _OverlayOpacity, _BlendCells, _PaletteHeight; TEXTURE2D(_Palette); SAMPLER(sampler_Palette); TEXTURE2D(_HumanMask); SAMPLER(sampler_HumanMask);
-            TEXTURE2D(_MapLandPalette);SAMPLER(sampler_MapLandPalette);float _MapLandReady;
             struct Attributes {float4 positionOS:POSITION;float4 color:COLOR;float3 normalOS:NORMAL;float2 uv:TEXCOORD0;float3 mapPosition:TEXCOORD1;float2 naturalHeight:TEXCOORD2;float2 blendCells:TEXCOORD3;};
-            struct Varyings {float4 positionCS:SV_POSITION;float4 color:COLOR;float3 normalWS:TEXCOORD0;float mapX:TEXCOORD1;float2 uv:TEXCOORD2;float3 localSphere:TEXCOORD3;float height:TEXCOORD4;float4 human:TEXCOORD5;float3 civicTint:TEXCOORD6;float mapY:TEXCOORD7;float3 landColor:TEXCOORD8;};
+            struct Varyings {float4 positionCS:SV_POSITION;float4 color:COLOR;float3 normalWS:TEXCOORD0;float mapX:TEXCOORD1;float2 uv:TEXCOORD2;float3 localSphere:TEXCOORD3;float height:TEXCOORD4;float4 human:TEXCOORD5;float3 civicTint:TEXCOORD6;float mapY:TEXCOORD7;};
             #include "WorldGenMapGeography.hlsl"
             float hash3(float3 p){return frac(sin(dot(p,float3(127.1,311.7,74.7)))*43758.5453);}
             float noise3(float3 p){float3 b=floor(p),f=frac(p);f=f*f*(3-2*f);return lerp(lerp(lerp(hash3(b),hash3(b+float3(1,0,0)),f.x),lerp(hash3(b+float3(0,1,0)),hash3(b+float3(1,1,0)),f.x),f.y),lerp(lerp(hash3(b+float3(0,0,1)),hash3(b+float3(1,0,1)),f.x),lerp(hash3(b+float3(0,1,1)),hash3(b+float3(1,1,1)),f.x),f.y),f.z);}
@@ -33,7 +32,28 @@ Shader "WorldGen/VertexSurface"
                 if(color.a<.9)color.a=cell.a;else if(cell.a<.1)color.a=color.a>.94?60.0/255:50.0/255;
                 return color;
             }
-            Varyings vert(Attributes i){Varyings o;float3 p=_MapMode>.5?i.mapPosition:i.positionOS.xyz;o.uv=i.uv;o.mapX=TransformObjectToWorld(p).x;o.mapY=TransformObjectToWorld(p).y;o.positionCS=TransformObjectToHClip(p);o.color=_Natural>.5?float4(SAMPLE_TEXTURE2D_LOD(_Palette,sampler_Palette,i.uv,0).rgb,1):i.color;if(_BlendCells>.5)o.color.rgb=(o.color.rgb+SAMPLE_TEXTURE2D_LOD(_Palette,sampler_Palette,cellUV(i.blendCells.x),0).rgb+SAMPLE_TEXTURE2D_LOD(_Palette,sampler_Palette,cellUV(i.blendCells.y),0).rgb)/3;o.normalWS=TransformObjectToWorldNormal(length(i.normalOS)>.1?i.normalOS:normalize(i.positionOS.xyz));o.localSphere=normalize(i.positionOS.xyz);o.height=i.naturalHeight.x;float code=humanMask(i.uv).a;o.human=float4(code<.3?1:0,(code>.5||code>.1&&code<.3)?1:0,(code>.95||code>.2&&code<.3)?1:0,code>.88?.24:code>.8?.46:code>.73?.70:.78);o.civicTint=(code>.9&&code<.97||code>.18&&code<.245)?humanMask(i.uv).rgb:o.human.www;o.landColor=0;if(_MapMode>.5&&_MapLandReady>.5){o.landColor=SAMPLE_TEXTURE2D_LOD(_MapLandPalette,sampler_MapLandPalette,i.uv,0).rgb;if(_BlendCells>.5)o.landColor=(o.landColor+SAMPLE_TEXTURE2D_LOD(_MapLandPalette,sampler_MapLandPalette,cellUV(i.blendCells.x),0).rgb+SAMPLE_TEXTURE2D_LOD(_MapLandPalette,sampler_MapLandPalette,cellUV(i.blendCells.y),0).rgb)/3;}return o;}
+            // Continuous natural-map colour uses the existing per-cell dated
+            // palette. Corners share the same three contributors at every zoom;
+            // no separate material tiles or duplicate land-palette preparation.
+            float3 naturalColor(float2 uv)
+            {
+                if(_Regional>.5&&_RegionalBackground>.5)
+                {
+                    if(_DatedCells>.5)return SAMPLE_TEXTURE2D_LOD(_RegionalBack,sampler_RegionalBack,uv,0).rgb;
+                    float index=regionIndex(uv);if(index>=0)return SAMPLE_TEXTURE2D_LOD(_RegionalBack,sampler_RegionalBack,regionUV(index),0).rgb;
+                }
+                return SAMPLE_TEXTURE2D_LOD(_Palette,sampler_Palette,uv,0).rgb;
+            }
+            Varyings vert(Attributes i)
+            {
+                Varyings o;float3 p=_MapMode>.5?i.mapPosition:i.positionOS.xyz;
+                o.uv=i.uv;o.mapX=TransformObjectToWorld(p).x;o.mapY=TransformObjectToWorld(p).y;o.positionCS=TransformObjectToHClip(p);
+                o.color=_Natural>.5?float4(naturalColor(i.uv),1):i.color;
+                if(_BlendCells>.5)o.color.rgb=(o.color.rgb+naturalColor(cellUV(i.blendCells.x))+naturalColor(cellUV(i.blendCells.y)))/3;
+                o.normalWS=TransformObjectToWorldNormal(length(i.normalOS)>.1?i.normalOS:normalize(i.positionOS.xyz));o.localSphere=normalize(i.positionOS.xyz);o.height=i.naturalHeight.x;
+                float code=humanMask(i.uv).a;o.human=float4(code<.3?1:0,(code>.5||code>.1&&code<.3)?1:0,(code>.95||code>.2&&code<.3)?1:0,code>.88?.24:code>.8?.46:code>.73?.70:.78);
+                o.civicTint=(code>.9&&code<.97||code>.18&&code<.245)?humanMask(i.uv).rgb:o.human.www;return o;
+            }
             half4 frag(Varyings i):SV_Target
             {
                 if(_SmallFeatures>.5)clip(abs(i.height)/max(1e-9,length(fwidth(normalize(i.localSphere))))-.65);
@@ -46,7 +66,7 @@ Shader "WorldGen/VertexSurface"
                     float3 ocean=lerp(float3(.025,.08,.16),float3(.12,.48,.56),saturate((i.height+6500)/6500));if(_Linear>.5)ocean=pow(ocean,2.2);
                     float aa=max(1,fwidth(i.height));color=lerp(ocean,color,smoothstep(-aa,aa,i.height));
                 }
-                if(_Regional>.5&&_RegionalBackground>.5){float index=regionIndex(i.uv);if(_DatedCells>.5)color=SAMPLE_TEXTURE2D(_RegionalBack,sampler_RegionalBack,i.uv).rgb;else if(index>=0)color=SAMPLE_TEXTURE2D(_RegionalBack,sampler_RegionalBack,regionUV(index)).rgb;}
+                if(_Natural<.5&&_Regional>.5&&_RegionalBackground>.5){float index=regionIndex(i.uv);if(_DatedCells>.5)color=SAMPLE_TEXTURE2D(_RegionalBack,sampler_RegionalBack,i.uv).rgb;else if(index>=0)color=SAMPLE_TEXTURE2D(_RegionalBack,sampler_RegionalBack,regionUV(index)).rgb;}
                 float4 geo;float3 satellite;float reliefLight,coast;
                 bool detailed=mapDetail(float2(i.mapX,i.mapY),geo,satellite,reliefLight,coast);
                 // Macro tiles must never replace a sharper resident cell coast.
@@ -55,8 +75,8 @@ Shader "WorldGen/VertexSurface"
                 if(detailed)
                 {
                     float h=geo.r*16384;
-                    float3 elevation=SAMPLE_TEXTURE2D(_MapElevationLut,sampler_MapElevationLut,float2(saturate((max(0,_MapLandReady>.5?i.height:h)+11000)/22000),.5)).rgb;
-                    if(_MapDetailStyle>0.5&&_MapDetailStyle<1.5){if(_MapLandReady>.5)satellite=i.landColor;if(_Linear>.5)satellite=pow(satellite,2.2);color=satellite*reliefLight;}
+                    float3 elevation=SAMPLE_TEXTURE2D(_MapElevationLut,sampler_MapElevationLut,float2(saturate((max(0,_Natural>.5?i.height:h)+11000)/22000),.5)).rgb;
+                    if(_MapDetailStyle>0.5&&_MapDetailStyle<1.5){if(_Natural>.5)satellite=i.color.rgb;else if(_Linear>.5)satellite=pow(satellite,2.2);color=satellite*reliefLight;}
                     else if(_MapDetailStyle>1.5&&_MapDetailStyle<2.5)color=elevation*reliefLight;
                     else if(_MapDetailStyle>2.5&&_MapDetailStyle<3.5){float grey=saturate((h+5000)/11000);color=grey.xxx;}
                     else if(_MapDetailStyle>3.5&&_MapDetailStyle<4.5)color=(elevation*.45+float3(.5,.52,.46)*.55)*reliefLight;

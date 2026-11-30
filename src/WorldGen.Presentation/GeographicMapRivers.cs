@@ -30,13 +30,24 @@ namespace WorldGen.Presentation
                 return order != 0 ? order : a.From.CompareTo(b.From);
             });
             double spacing = Math.Max(1, sampleSpacingM);
-            double minimumWidth = Math.Max(1, spacing * .002);
+            // The height grid is four display pixels per sample. Below about
+            // a seventh of a display pixel a channel cannot contribute a useful
+            // shoreline; do not descend metre-scale stream spines worldwide.
+            double minimumWidth = Math.Max(.75, spacing * .035);
             var segments = new List<float>(MaximumSegments * 5);
             foreach (var channel in channels)
             {
                 token.ThrowIfCancellationRequested();
                 double width = 2 * RiverscapeKernel.HalfWidth(channel.WidthM * channel.WidthM / (4.8 * 4.8), terrain.HorizontalScale);
                 if (width < minimumWidth) continue;
+                Project(channel.A,out double au,out double av);Project(channel.B,out double bu,out double bv);
+                au+=Math.Round(centerU-au);bu+=Math.Round(au-bu);
+                // The broad spatial index returns a circumscribing circle.
+                // Reject reaches outside the tile before preparing their exact
+                // plan. A half-reach margin conservatively retains its bends.
+                double latitudeMargin=channel.LengthM/(terrain.RadiusM*Math.PI)*.5;
+                double longitudeMargin=latitudeMargin/(2*Math.Max(.05,Math.Cos((.5-(av+bv)*.5)*Math.PI)));
+                if(Math.Max(av,bv)+latitudeMargin<north||Math.Min(av,bv)-latitudeMargin>south||Math.Max(au,bu)+longitudeMargin<west||Math.Min(au,bu)-longitudeMargin>east)continue;
                 int steps = (int)Math.Max(4, Math.Min(96, Math.Ceiling(channel.LengthM / (spacing * 2))));
                 V[]? plan=null;double[]? widths=null;
                 if(terrain.Amplification!=null)

@@ -41,7 +41,7 @@ namespace WorldGen.Presentation
     // jobs; no work queue continuing across the planet after the map is closed.
     public sealed class GeographicMapTiles : IDisposable
     {
-        const int Version=8,Magic=0x57474d54,MemoryLimit=160;
+        const int Version=9,Magic=0x57474d54,MemoryLimit=160;
         public const long DiskBudgetBytes=32L*1024*1024;
         readonly World world;readonly Task<LocalTerrain> terrainTask;readonly string directory,root;
         readonly Func<GeographicMapKey,CancellationToken,GeographicMapTile>? tileBuilder;
@@ -195,18 +195,6 @@ namespace WorldGen.Presentation
             tile.Rivers=GeographicMapRivers.Build(world,terrain,key,spacing,token);
             tile.RiverSeconds=watch.Elapsed.TotalSeconds-tile.HeightSeconds-tile.WaterSeconds-tile.MaterialSeconds;
             tile.Seconds=watch.Elapsed.TotalSeconds;return tile;
-        }
-        public static byte[] LandPalette(LocalTerrain terrain,int cells,CancellationToken token)
-        {
-            var result=new byte[((cells+2047)/2048)*2048*4];
-            for(int i=0;i<cells;i++)
-            {
-                if((i&4095)==0)token.ThrowIfCancellationRequested();var p=terrain.Profile(i);
-                double cover=D.Clamp(p.Cover.Coverage/.45),forest=D.Clamp(p.Forest.Coverage*.8);
-                var color=p.Ground.SoilColor*(1-cover)+p.Cover.Color*(cover*.9);color=color*(1-forest)+p.Forest.Color*forest;
-                int at=i*4;result[at]=(byte)(255*D.Clamp(color.X));result[at+1]=(byte)(255*D.Clamp(color.Y));result[at+2]=(byte)(255*D.Clamp(color.Z));result[at+3]=255;
-            }
-            return result;
         }
         static double WaterDepth(LocalTerrainSample s)=>s.WaterKind==LocalWaterKind.None||s.WaterKind==LocalWaterKind.River
             ?-Math.Max(1,Math.Abs(s.ElevationM)):Math.Min(s.WaterMaskM,s.WaterSurfaceM-s.ElevationM);
