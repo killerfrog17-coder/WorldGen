@@ -414,7 +414,7 @@ public sealed partial class LocalTerrainExplorer
     {
         urbanOverrideAt=Time.unscaledTimeAsDouble+.2;urbanActualCount=Camp.Objects.Count;urbanVisualCount=campVisuals.Count;
         urbanDetailed.Clear();urbanRemoved.Clear();var actual=Camp.Objects.Select(o=>o.Id).ToHashSet();
-        foreach(var entry in campVisuals)if(entry.Key.Contains("-house-slot-")&&entry.Value.Root!=null&&entry.Value.Root.activeInHierarchy)urbanDetailed.Add(entry.Key);
+        foreach(var entry in campVisuals)if((entry.Key.Contains("-house-slot-")||entry.Key.EndsWith("-public-hall",StringComparison.Ordinal))&&entry.Value.Root!=null&&entry.Value.Root.activeInHierarchy)urbanDetailed.Add(entry.Key);
         foreach(var memory in LivingState.Camps)
         {
             var stored=memory.Objects.Select(o=>o.Id).ToHashSet();

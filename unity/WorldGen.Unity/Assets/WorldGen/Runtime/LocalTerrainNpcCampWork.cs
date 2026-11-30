@@ -119,6 +119,9 @@ public sealed partial class LocalTerrainExplorer
         if(arrival&&hasCargo)return DeliverNpcCampCargo(actor,group,ref target);
         if(group.Situation.Phase==HumanCampPhase.Travelling&&routine.Activity==HumanActivity.Travel&&HasNpcCampCargo(actor))
         {actor.TaskWaiting=false;actor.TaskDetail="carrying the family's actual shelter materials to the next camp";return true;}
+        // Public business is assigned work, even though its conversation pose
+        // uses Socialise. Routine repair must not silently conscript its actor.
+        if(!packing&&NpcCivicDuty(routine)){actor.CampTask=null;return false;}
         // Reaching the end of a broad setup window does not finish its physical
         // shelters. Awake, available adults at camp keep working on them.
         bool localRepair=group.NeedsCampWork&&actor.Resident.AgeYears>=14&&(routine.Activity==HumanActivity.Rest||routine.Activity==HumanActivity.Socialise||routine.Activity==HumanActivity.Teach)&&HumanDistance(actor.Planet,group.Anchor)<80;

@@ -10,6 +10,7 @@ public sealed partial class LocalTerrainExplorer
     sealed class CampVisual {public GameObject Root;public AudioSource Sound;public ParticleSystem Smoke;public Quaternion SurfaceRotation;public int GroundLevel=-1;public double Mass;public bool Burning,Glowing;public double Embed;public int FoodState;public MeshRenderer[] FlameRenderers;public MaterialPropertyBlock FlameProperties=new MaterialPropertyBlock();}
     static int CampFoodState(CampObject c){if(c.Kind==CampKind.CropPatch)return CropVisualState(c);if(c.Kind==CampKind.WildPlantPatch)return WildPatchVisualState(c);int hash=17;foreach(var p in c.CookingItems??Enumerable.Empty<Possession>())hash=unchecked(hash*31+p.Id.GetHashCode()+(int)p.Kind*3+(p.Cooked?1:0)+(p.Burnt?2:0));return hash;}
     readonly Dictionary<string,CampVisual> campVisuals=new Dictionary<string,CampVisual>();
+    readonly List<(CampObject Object,double Rank,int Order)> campVisualUpdateOrder=new List<(CampObject,double,int)>();
     Material campFlameMaterial,campEmberMaterial;
     readonly Vector4[] campLightPositions=new Vector4[4],campLightColours=new Vector4[4];bool campLightTestOff;int campLightCount;
     readonly CampObject[] nearestCampFires=new CampObject[4];
@@ -73,8 +74,21 @@ public sealed partial class LocalTerrainExplorer
         UpdateCopperWorkshops();UpdateDeadfalls();UpdateCampPlacement();UpdateBlueprintPlacement();UpdateBlueprintWork();UpdateCampSleep();if(!Ready||Time.unscaledTimeAsDouble<campUpdateAt)return;campUpdateAt=Time.unscaledTimeAsDouble+.2;
         RefreshFrameStructure();
         long npcVisualStart=System.Diagnostics.Stopwatch.GetTimestamp();int npcVisualsAdded=0;
-        foreach(var c in Camp.Objects)
+        // Keep the same bounded visual admission. Nearby doors/structures must
+        // not wait behind every earlier household bed and little work prop.
+        // Reuse value entries, leaving the saved Camp.Objects order untouched.
+        campVisualUpdateOrder.Clear();bool pendingVisuals=false;
+        for(int i=0;i<Camp.Objects.Count;i++)
         {
+            var c=Camp.Objects[i];double distance=(Position-c.Position).Length*frame.RadiusM,rank=double.PositiveInfinity;
+            if(c.NpcGroup!=0&&!campVisuals.ContainsKey(c.Id)&&distance<(c.Kind==CampKind.Blueprint?1100:250)&&V.Dot(c.Position,frame.Origin)>0)
+            {rank=distance+(c.Blueprint?.CivicHall==true?0:c.Blueprint!=null&&PermanentDwellings.Design(c.Blueprint.Design)?16:c.Kind==CampKind.Blueprint?64:120);pendingVisuals=true;}
+            campVisualUpdateOrder.Add((c,rank,i));
+        }
+        if(pendingVisuals)campVisualUpdateOrder.Sort((a,b)=>{int priority=a.Rank.CompareTo(b.Rank);return priority!=0?priority:a.Order.CompareTo(b.Order);});
+        foreach(var entry in campVisualUpdateOrder)
+        {
+            var c=entry.Object;
             bool near=(Position-c.Position).Length*frame.RadiusM<(c.NpcGroup!=0&&c.Kind==CampKind.Blueprint?1100:250)&&V.Dot(c.Position,frame.Origin)>0;
             // Persistent camps outside the local scene are not current-chart
             // geometry. Preserve their clock for elapsed catch-up on return.

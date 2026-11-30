@@ -610,7 +610,7 @@ public sealed partial class LocalTerrainExplorer
         if(actor.Routine.Activity==HumanActivity.Carried){UpdateCarriedHuman(actor,dt);return;}
         bool automaticPose=deferNpcPoses&&AutomaticNpcPose(actor);
         long cost=profileLiving?System.Diagnostics.Stopwatch.GetTimestamp():0;
-        bool tending=(group.Situation.Phase==HumanCampPhase.Occupied||group.Situation.Phase==HumanCampPhase.SettingUp)&&group.TenderDuty?.Person==actor.ResidentId&&Time.unscaledTimeAsDouble<group.TendUntil;
+        bool tending=(group.Situation.Phase==HumanCampPhase.Occupied||group.Situation.Phase==HumanCampPhase.SettingUp)&&group.TenderDuty?.Person==actor.ResidentId&&Time.unscaledTimeAsDouble<group.TendUntil&&!NpcCivicDuty(actor.Routine);
         var routine=tending?group.TenderDuty:actor.Routine;actor.CurrentActivity=routine.Activity;
         if(!stopped)UpdateNpcAwareness(actor);
         V target=tending?routine.Position:LivingPosition(group,routine.Position);

@@ -126,8 +126,29 @@ public sealed partial class LocalTerrainExplorer
             Check(homes.All(h=>h.Blueprint.FloorHeights?.Length==9&&h.Blueprint.FloorHeights.All(double.IsFinite)&&h.Blueprint.Footprint!=null&&h.OwnedMaterials().Any()&&h.OwnedMaterials().All(p=>p.MassKg>0&&p.OwnerGroup==band&&p.OwnerHousehold==h.NpcHousehold)),"Actual homes retain finite surveyed footings, polygon plans and household-owned construction materials");
             Check(livingPeople.Count>0&&livingPeople.Count<=96&&livingPeople.Values.All(a=>a.ResidentId>0&&a.Resident!=null&&a.Resident.Id==a.ResidentId&&a.Routine!=null),"Physical town residents retain actual named identities and schedules within the 96-actor budget");
             CheckDrawnSurvey(home,"Representative household");
-            var hall=Camp.Objects.FirstOrDefault(c=>c.NpcGroup==band&&c.NpcSite==site&&c.Blueprint?.CivicHall==true&&CampBlueprints.Complete(c.Blueprint)&&campVisuals.TryGetValue(c.Id,out var visual)&&visual.Root!=null&&visual.Root.activeInHierarchy);
-            Check(hall!=null,"The actual communal civic hall has a complete material-backed blueprint and an active native visual");
+            // Household readiness is not civic visual readiness. Approach the
+            // real public centre through the normal observer before requiring
+            // its near object, which may still be awaiting ground or the bounded
+            // NPC visual-creation budget while distant shells already render.
+            var hallCentre=At(group.Anchor);var hallCamera=hallCentre+new Vector3(12,4.2f,12);
+            paused=false;livingBenchmarkFreeze=false;motion.Place(hallCentre.x+originX+8,hallCentre.z+originZ,CampFloor(hallCentre.x+originX+8,hallCentre.z+originZ));motion.Flying=false;
+            landscapeReviewCamera=hallCamera;landscapeReviewRotation=Quaternion.LookRotation(hallCentre+Vector3.up*3-hallCamera,Vector3.up);UpdateCamera();
+            CampObject ActualHall()=>Camp.Objects.FirstOrDefault(c=>c.NpcGroup==band&&c.NpcSite==site&&c.Blueprint?.CivicHall==true);
+            bool HallReady(CampObject c)=>c!=null&&CampBlueprints.Complete(c.Blueprint)&&campVisuals.TryGetValue(c.Id,out var visual)&&visual.Root!=null&&visual.Root.activeInHierarchy;
+            string HallProof()
+            {
+                var source=group.UrbanProjection?.FirstOrDefault(c=>c.Blueprint?.CivicHall==true);var actual=ActualHall();bool suitable=true,groundReady=source!=null&&UrbanHouseGroundReady(source,out suitable);
+                bool visual=actual!=null&&campVisuals.TryGetValue(actual.Id,out var v)&&v.Root!=null,active=actual!=null&&campVisuals.TryGetValue(actual.Id,out var a)&&a.Root!=null&&a.Root.activeInHierarchy;
+                return "observerDistance="+HumanDistance(group.Anchor,Position)+" projected="+(source!=null)+" sourceComplete="+(source!=null&&CampBlueprints.Complete(source.Blueprint))+" actual="+(actual!=null)+" actualComplete="+(actual!=null&&CampBlueprints.Complete(actual.Blueprint))+" floorSamples="+(actual?.Blueprint.FloorHeights?.Length??0)+" visual="+visual+" active="+active+" groundReady="+groundReady+" suitable="+suitable+" pageDirty="+group.CampPageDirty+" objects="+Camp.Objects.Count+" visuals="+campVisuals.Count;
+            }
+            until=Time.unscaledTimeAsDouble+90;status=0;var hall=ActualHall();
+            while(!HallReady(hall)&&Time.unscaledTimeAsDouble<until)
+            {
+                if(Time.unscaledTimeAsDouble>=status){status=Time.unscaledTimeAsDouble+4;File.WriteAllText(Path.Combine(output,"hall-readiness.txt"),HallProof());}
+                yield return null;hall=ActualHall();
+            }
+            File.WriteAllText(Path.Combine(output,"hall-readiness.txt"),HallProof());
+            Check(HallReady(hall),"After an ordinary approach, the actual communal civic hall has a complete material-backed blueprint and an active native visual");
             CheckDrawnSurvey(hall,"Public hall");
             yield return Shot("03-public-hall-court",HouseAt(hall,new V(12,4.2,12)),HouseAt(hall,new V(0,3,0)));
             double radius=Math.Max(40,group.Situation.Camp.SettlementRadiusM);var focus=At(group.Anchor,3);float distance=(float)Math.Min(240,radius*.9+30),rise=(float)Math.Min(75,radius*.3+15);
@@ -215,16 +236,35 @@ public sealed partial class LocalTerrainExplorer
         var office=ForagerNotablePeople.AtBand(before.Foragers,band,LivingClock.Years);
         Check(office!=null,"The visited natural town is the capital of a living, actually bound current officeholder");
         int polityId=office.State;long serial=before.Foragers.Polities[polityId].Serial,id=office.LocalPersonId;
-        HumanActor actor=null;double until=Time.unscaledTimeAsDouble+90;
+        HumanActor actor=null;double until=Time.unscaledTimeAsDouble+90,admissionAt=0;
+        void AdmissionReceipt()
+        {
+            var planned=group.Activities.FirstOrDefault(a=>a.Person==id);var text=new StringBuilder();
+            text.AppendLine("person="+id+" name="+office.Name+" actual="+(actor!=null)+" physicalCount="+livingPeople.Count+" sourceResident="+group.Residents.Members.Any(p=>p.Id==id)+" plannedRole="+planned?.Role+" actualRole="+actor?.Routine?.Role+" civicDistance="+(actor==null?double.NaN:HumanDistance(actor.Planet,group.Anchor)));
+            TerrainHandoff.Coordinates(frame,group.Anchor,out double anchorX,out double anchorZ);
+            string Point(V p){TerrainHandoff.Coordinates(frame,p,out double x,out double z);return (x-anchorX)+","+(z-anchorZ)+"m from civic anchor";}
+            if(planned!=null)text.AppendLine("planned="+Point(LivingPosition(group,planned.Position))+" destination="+Point(LivingPosition(group,planned.Destination))+" activity="+planned.Activity);
+            if(actor!=null)
+            {
+                var house=LivingHouse(actor);
+                text.AppendLine("actualActivity="+actor.CurrentActivity+" task="+actor.TaskDetail+" waiting="+actor.TaskWaiting+" position="+Point(actor.Planet));
+                text.AppendLine("navigation="+(actor.NavigationX-anchorX)+","+(actor.NavigationZ-anchorZ)+" speed="+actor.Speed+" targetSpeed="+actor.TargetSpeed+" heading="+actor.Yaw+" targetHeading="+actor.TargetYaw+" age="+actor.SimulationAge);
+                text.AppendLine("tender="+(group.TenderDuty?.Person==id)+" tenderRemaining="+(group.TendUntil-Time.unscaledTimeAsDouble)+" campWorker="+group.CampWorkers.Contains(id)+" needsCampWork="+group.NeedsCampWork+" campTask="+actor.CampTask?.Object+" part="+actor.CampTask?.Part+" materialPurpose="+actor.MaterialTask?.Purpose+" delivering="+actor.MaterialTask?.Delivering);
+                text.AppendLine("danger="+actor.Threat?.Response+" gear="+actor.GearRole+" fetchingGear="+actor.FetchingGear+" dailyMissing="+actor.Daily?.Missing+" avoidRemaining="+(actor.AvoidUntil-actor.SimulationAge)+" wall="+actor.NpcWallCollider?.name);
+                text.AppendLine("house="+house?.Id+" housePosition="+(house==null?"none":Point(house.Position))+" doorOpen="+house?.Blueprint?.GateOpen+" dryGoalCached="+actor.HasSafeGoal+" safeGoal="+(actor.HasSafeGoal?Point(actor.GoalSafe):"none"));
+            }
+            File.WriteAllText(Path.Combine(output,"ruler-admission.txt"),text.ToString());
+        }
         while(Time.unscaledTimeAsDouble<until)
         {
             livingPeople.TryGetValue(id,out actor);
-            if(actor?.Health>0&&actor.Routine?.Role=="CouncilBusiness"&&HumanDistance(actor.Planet,group.Anchor)<30)break;
+            if(Time.unscaledTimeAsDouble>=admissionAt){admissionAt=Time.unscaledTimeAsDouble+5;AdmissionReceipt();}
+            if(actor?.Health>0&&actor.Routine?.Role=="CouncilBusiness"&&actor.CurrentActivity==HumanActivity.Socialise&&HumanDistance(actor.Planet,group.Anchor)<30)break;
             yield return null;
         }
-        File.WriteAllText(Path.Combine(output,"ruler-admission.txt"),"person="+id+" name="+office.Name+" actual="+(actor!=null)+" physicalCount="+livingPeople.Count+" sourceResident="+group.Residents.Members.Any(p=>p.Id==id)+" plannedRole="+group.Activities.FirstOrDefault(a=>a.Person==id)?.Role+" actualRole="+actor?.Routine?.Role+" civicDistance="+(actor==null?double.NaN:HumanDistance(actor.Planet,group.Anchor)));
+        AdmissionReceipt();
         Check(actor?.Health>0&&actor.Root.activeInHierarchy&&actor.ResidentId==id&&actor.Resident.Id==id&&actor.Resident.Name==office.Name&&actor.Resident.Female==office.LocalPerson.Female&&actor.Resident.BirthYear==office.LocalPerson.BirthYear&&actor.Resident.DeathYear==office.LocalPerson.DeathYear,"The ordinary physical actor has the government's exact immutable person ID, name, sex and lifespan");
-        Check(livingPeople.Count<=96&&actor.Routine.Role=="CouncilBusiness"&&HumanDistance(actor.Planet,group.Anchor)<30&&HumanDistance(actor.Planet,Position)<240,"The actual ruler reaches daytime public business near the real civic centre within the ordinary 96-actor budget");
+        Check(livingPeople.Count<=96&&actor.Routine.Role=="CouncilBusiness"&&actor.CurrentActivity==HumanActivity.Socialise&&HumanDistance(actor.Planet,group.Anchor)<30&&HumanDistance(actor.Planet,Position)<240,"The actual ruler reaches daytime public business near the real civic centre within the ordinary 96-actor budget");
         livingBenchmarkFreeze=true;paused=false;
         var focus=actor.Root.transform.localPosition+Vector3.up;
         var camera=focus+new Vector3(4,1.5f,6);
