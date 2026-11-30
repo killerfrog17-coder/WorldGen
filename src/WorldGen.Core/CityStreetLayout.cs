@@ -128,12 +128,15 @@ namespace WorldGen.Core
         {
             if(localGround==null)return true;
             lock(localSupportLock)if(supportedRoads.TryGetValue(road,out bool found))return found;
-            var r=Roads[road];var delta=r.B-r.A;var right=new V(delta.Z,0,-delta.X)*(r.WidthM*.5/r.LengthM);bool valid=true;double previous=0;
-            for(int i=0;i<=8;i++)
+            var r=Roads[road];var delta=r.B-r.A;var right=new V(delta.Z,0,-delta.X)*(r.WidthM*.5/r.LengthM);bool valid=true;double previous=0,previousLeft=0,previousRight=0;int steps=Math.Max(8,(int)Math.Ceiling(r.LengthM/8));double step=r.LengthM/steps;
+            for(int i=0;i<=steps;i++)
             {
-                var p=r.A+delta*(i/8d);var at=localGround(p.X,p.Z);var left=localGround(p.X-right.X,p.Z-right.Z);var edge=localGround(p.X+right.X,p.Z+right.Z);
-                if(!at.Available||!left.Available||!edge.Available||at.WaterDepthM>=-.2||left.WaterDepthM>=-.2||edge.WaterDepthM>=-.2||Math.Abs(edge.ElevationM-left.ElevationM)>r.WidthM*PedestrianGrade||i>0&&Math.Abs(at.ElevationM-previous)>r.LengthM/8*PedestrianGrade){valid=false;break;}
-                previous=at.ElevationM;
+                var p=r.A+delta*(i/(double)steps);var at=localGround(p.X,p.Z);var left=localGround(p.X-right.X,p.Z-right.Z);var edge=localGround(p.X+right.X,p.Z+right.Z);
+                // Match the actual eight-metre rendered road pieces. A house
+                // must not front a .55-grade hypothetical path while its
+                // ordinary road is rejected by the renderer at .3 grade.
+                if(!at.Available||!left.Available||!edge.Available||at.WaterDepthM>=-.2||left.WaterDepthM>=-.2||edge.WaterDepthM>=-.2||Math.Abs(edge.ElevationM-left.ElevationM)>r.WidthM*RoadGrade||i>0&&(Math.Abs(at.ElevationM-previous)>step*RoadGrade||Math.Abs(left.ElevationM-previousLeft)>step*RoadGrade||Math.Abs(edge.ElevationM-previousRight)>step*RoadGrade)){valid=false;break;}
+                previous=at.ElevationM;previousLeft=left.ElevationM;previousRight=edge.ElevationM;
             }
             lock(localSupportLock)supportedRoads[road]=valid;return valid;
         }

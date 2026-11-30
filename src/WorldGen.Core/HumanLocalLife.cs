@@ -299,6 +299,15 @@ namespace WorldGen.Core
                 var offset=center+new V(Math.Cos(bearingAt)*distance,0,Math.Sin(bearingAt)*distance);
                 result.Position=result.Destination=Offset(city?activityAnchor:group.Camp.Position,offset.Length/1000/clock.HorizontalScale,Math.Atan2(offset.Z,offset.X));return result;
             }
+            var office=city?ForagerNotablePeople.AtBand(f,residents.Id,clock.Years):null;
+            if(office?.LocalPersonId==person.Id&&age>=18)
+            {
+                double civicBegin=Math.Max(wake+1.15,8.5),civicEnd=Math.Min(dusk-.9,16.5);
+                var seat=Offset(workCenter,.003/clock.HorizontalScale,Unit(person.Id,seed,"civic-seat")*Math.PI*2);
+                WorkTrip(result,home,seat,hour,civicBegin,civicEnd,clock,HumanActivity.Socialise,"Civic");
+                if(result.Activity==HumanActivity.Socialise)result.Role="CouncilBusiness";
+                return result;
+            }
             var children=localMembers.Where(p=>p.AgeYears<7).ToArray();var adults=localMembers.Where(p=>p.AgeYears>=18&&p.AgeYears<65).OrderBy(p=>Unit(p.Id,seed,"care-duty",(int)day)).ToArray();
             int carers=children.Length==0?0:Math.Max(1,(int)Math.Ceiling(children.Length/(2.5+3*culture.ChildcareCooperation)));
             if(age<7)
@@ -362,7 +371,7 @@ namespace WorldGen.Core
         }
         void WorkTrip(HumanActivitySample result,V home,V work,double hour,double begin,double end,HumanLifeClock clock,HumanActivity activity,string label)
         {
-            result.DepartureSolarDay=clock.SolarDays+(begin-hour)/24;result.ExpectedReturnSolarDay=clock.SolarDays+(end-hour)/24;result.OutingPurpose=label=="Water"?"fetching water":"collecting fuel";
+            result.DepartureSolarDay=clock.SolarDays+(begin-hour)/24;result.ExpectedReturnSolarDay=clock.SolarDays+(end-hour)/24;result.OutingPurpose=label=="Water"?"fetching water":label=="Civic"?"attending council and public work":"collecting fuel";
             double distance=Angle(home,work)*world.Recipe.RadiusKm*1000*clock.HorizontalScale;
             double maxDistance=(end-begin)/24*clock.DayMinutes*60*.32*1.15;
             if(distance>maxDistance){work=Interpolate(home,work,maxDistance/distance);distance=maxDistance;}
