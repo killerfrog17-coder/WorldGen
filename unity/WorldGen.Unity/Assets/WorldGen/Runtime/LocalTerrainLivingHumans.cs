@@ -189,7 +189,6 @@ public sealed partial class LocalTerrainExplorer
     }
     bool TryCreateScheduledHuman(LivingGroup group,HumanActivitySample activity)
     {
-        if(group.Situation.Band.People>600&&livingPeople.Count>=96)return false;
         // Birth-only predicates must not allocate while scanning the schedules
         // of residents who already exist in the physical scene.
         var memory=LivingState.People.FirstOrDefault(p=>p.Person==activity.Person);if(memory?.Dead==true)return false;
@@ -203,7 +202,19 @@ public sealed partial class LocalTerrainExplorer
             point=frame.Position(ax+offset.X,az+offset.Z);
         }
         if(HumanDistance(point,Position)>(group.Situation.Band.People>600?240:650))return false;
-        return CreateLivingHuman(group,person,activity,point,memory);
+        HumanActor displaced=null;
+        if(group.Situation.Band.People>600&&livingPeople.Count>=96)
+        {
+            // An actual nearby officeholder must not be permanently excluded
+            // by household-array order. Retire one farther ordinary actor,
+            // preserving their normal memory and the same physical actor cap.
+            if(ForagerNotablePeople.AtBand(sourceWorld.Prehistory.Foragers,group.Situation.Band.Id,LivingClock.Years)?.LocalPersonId!=activity.Person)return false;
+            displaced=livingPeople.Values.Where(a=>a.Health>0&&a.ResidentId!=activity.Person).OrderByDescending(a=>HumanDistance(a.Planet,Position)).FirstOrDefault();
+            if(displaced==null)return false;
+        }
+        if(!CreateLivingHuman(group,person,activity,point,memory))return false;
+        if(displaced!=null){CaptureLivingPerson(displaced);DestroyHuman(displaced);humanNpcs.Remove(displaced);livingPeople.Remove(displaced.ResidentId);}
+        return true;
     }
     static double ElapsedHumanMs(long start)=>(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000d/System.Diagnostics.Stopwatch.Frequency;
     double HumanDistance(V a,V b)=>HumanLocalLife.Angle(a,b)*sourceWorld.Recipe.RadiusKm*1000*HorizontalScale;
@@ -265,7 +276,11 @@ public sealed partial class LocalTerrainExplorer
                     var before=group.Residents?.Members.Select(p=>p.Household).Distinct().OrderBy(h=>h).ToArray()??Array.Empty<long>();
                     if(!before.SequenceEqual(residents.Members.Select(p=>p.Household).Distinct().OrderBy(h=>h))){group.CampPageDirty=true;group.UrbanProjection=null;}
                 }
-                group.Residents=residents;if(packet.Activities.TryGetValue(id,out var activities))group.Activities=activities;
+                group.Residents=residents;if(packet.Activities.TryGetValue(id,out var activities))
+                {
+                    long office=ForagerNotablePeople.AtBand(sourceWorld.Prehistory.Foragers,id,LivingClock.Years)?.LocalPersonId??0;
+                    group.Activities=situation.Band.People>600?activities.OrderBy(a=>a.Person==office?0:1).ThenBy(a=>HumanDistance(LivingPosition(group,a.Position),Position)).ToArray():activities;
+                }
                 if(packet.UrbanProjections.TryGetValue(id,out var projection)){group.UrbanProjection=projection;group.UrbanPageReady=true;}
             }
             if(group.CampLoaded&&(situation.Phase==HumanCampPhase.SettingUp||situation.Phase==HumanCampPhase.Packing||previousPhase==HumanCampPhase.SettingUp&&situation.Phase==HumanCampPhase.Occupied))UpdateLivingCampConstruction(group);

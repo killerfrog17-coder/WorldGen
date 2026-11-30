@@ -102,6 +102,8 @@ public sealed partial class LocalTerrainExplorer
             var homes=Homes();Check(homes.Length>=6&&homes.Count(h=>campVisuals.TryGetValue(h.Id,out var v)&&v.Root!=null&&v.Root.activeInHierarchy)>=6,"At least six complete material-backed household homes have actual active native visuals");
             Check(UrbanBandRendering(band).Complete&&UrbanBandRendering(band).Prepared>48&&UrbanBandRendering(band).Admitted>48,"The real far-house renderer has completed canonical and resident-terrain admission beyond the 48-household detail page");
             Check(homes.All(h=>h.Blueprint.FloorHeights?.Length==9&&h.Blueprint.FloorHeights.All(double.IsFinite)&&h.Blueprint.Footprint!=null),"Actual completed homes have finite nine-point ground surveys and real polygon footprints");
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-npc-ruler-check"))
+            {yield return CheckNativeRulerDeath(group,output,report);yield break;}
             var home=homes.Where(h=>campVisuals.ContainsKey(h.Id)).OrderBy(h=>h.Blueprint.FloorHeights.Max()-h.Blueprint.FloorHeights.Min()).ThenBy(h=>HumanDistance(h.Position,group.Anchor)).First();
             var plan=home.Blueprint;var door=PermanentDwellings.Entrance(plan);var outward=PermanentDwellings.EntranceOutward(plan);var eyeDoor=door+new V(0,1.7,0);
             // Emit a representative ordinary street view before further checks
@@ -177,5 +179,75 @@ public sealed partial class LocalTerrainExplorer
             for(int i=0;i<hiddenViewer.Length;i++)if(hiddenViewer[i]!=null)hiddenViewer[i].enabled=viewerEnabled[i];
             paused=priorPaused;livingBenchmarkFreeze=priorFreeze;TestWeatherOverride=priorWeather;landscapeReviewCamera=priorCamera;landscapeReviewRotation=priorRotation;UpdateCamera();
         }
+    }
+
+    [Serializable] public sealed class NativeRulerReceipt
+    {
+        public long Band,Serial,Person,DeathSeconds,Successor;public int Polity,PhysicalCount;
+        public string Name,SuccessorName,BeforeHash,AfterHash;public double NaturalDeathYear;
+    }
+    IEnumerator CheckNativeRulerDeath(LivingGroup group,string output,List<string> report)
+    {
+        void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("NATIVE RULER "+why);report.Add("PASS "+why);Debug.Log("NATIVE RULER PASS "+why);}
+        long band=group.Situation.Band.Id;var before=sourceWorld.Prehistory;
+        var office=ForagerNotablePeople.AtBand(before.Foragers,band,LivingClock.Years);
+        Check(office!=null,"The visited natural town is the capital of a living, actually bound current officeholder");
+        int polityId=office.State;long serial=before.Foragers.Polities[polityId].Serial,id=office.LocalPersonId;
+        HumanActor actor=null;double until=Time.unscaledTimeAsDouble+90;
+        while(Time.unscaledTimeAsDouble<until)
+        {
+            livingPeople.TryGetValue(id,out actor);
+            if(actor?.Health>0&&actor.Routine?.Role=="CouncilBusiness"&&HumanDistance(actor.Planet,group.Anchor)<30)break;
+            yield return null;
+        }
+        File.WriteAllText(Path.Combine(output,"ruler-admission.txt"),"person="+id+" name="+office.Name+" actual="+(actor!=null)+" physicalCount="+livingPeople.Count+" sourceResident="+group.Residents.Members.Any(p=>p.Id==id)+" plannedRole="+group.Activities.FirstOrDefault(a=>a.Person==id)?.Role+" actualRole="+actor?.Routine?.Role+" civicDistance="+(actor==null?double.NaN:HumanDistance(actor.Planet,group.Anchor)));
+        Check(actor?.Health>0&&actor.Root.activeInHierarchy&&actor.ResidentId==id&&actor.Resident.Id==id&&actor.Resident.Name==office.Name&&actor.Resident.Female==office.LocalPerson.Female&&actor.Resident.BirthYear==office.LocalPerson.BirthYear&&actor.Resident.DeathYear==office.LocalPerson.DeathYear,"The ordinary physical actor has the government's exact immutable person ID, name, sex and lifespan");
+        Check(livingPeople.Count<=96&&actor.Routine.Role=="CouncilBusiness"&&HumanDistance(actor.Planet,group.Anchor)<30&&HumanDistance(actor.Planet,Position)<240,"The actual ruler reaches daytime public business near the real civic centre within the ordinary 96-actor budget");
+        livingBenchmarkFreeze=true;paused=true;
+        var focus=actor.Root.transform.localPosition+Vector3.up;
+        landscapeReviewCamera=focus+new Vector3(4,1.5f,6);landscapeReviewRotation=Quaternion.LookRotation(focus-landscapeReviewCamera.Value,Vector3.up);UpdateCamera();
+        Capture(Path.Combine(output,"ruler-before-death.png"));
+        double naturalDeath=office.LocalPerson.DeathYear;
+        DamageHuman(actor,10000,null,Vector3.forward,0,PlayerPropertyKey);
+        var memory=LivingState.People.FirstOrDefault(p=>p.Person==id);
+        Check(actor.Health==0&&memory?.Dead==true&&memory.OfficeholderDeath?.Id==id&&!memory.OfficeholderDeathApplied&&memory.OfficeholderPolitySerial==serial,"Ordinary physical damage creates one saved, unacknowledged exact ruler death through the production callback");
+        long died=memory.OfficeholderDeathSeconds;double diedYear=died/(double)SimulationTime.Year;
+        Check(diedYear<naturalDeath,"The witnessed physical death precedes the ruler's analytical natural death");
+        var runtime=FindAnyObjectByType<WorldGenRuntime>();until=Time.unscaledTimeAsDouble+90;
+        while(!memory.OfficeholderDeathApplied&&Time.unscaledTimeAsDouble<until){runtime.PollNotablePublicationReview();yield return null;}
+        var after=sourceWorld.Prehistory;var successor=after.Foragers.Polities[polityId];
+        Check(memory.OfficeholderDeathApplied&&successor.Serial==serial&&successor.Officeholder!=null&&successor.Officeholder.LocalPersonId!=id&&successor.Officeholder.LocalPerson.DeathYear>diedYear&&successor.Officeholder.LocalPerson.BirthYear+18<=diedYear,"The existing owned-session publication acknowledges the actual death and installs a different real living adult successor");
+        Check(after.Foragers.NotableDeaths.Count(p=>p.Id==id)==1&&after.Foragers.NotableDeaths.Single(p=>p.Id==id).DeathYear==diedYear,"The published history contains exactly one sparse early-death exception at the saved timestamp");
+        var engine=new Prehistory(sourceWorld);var residents=engine.ForagerBand(after,group.Situation.Band.Cohort,(int)(uint)band-1,new[]{0},diedYear);
+        Check(residents.Members.All(p=>p.Id!=id)&&residents.Members.Any(p=>p.Id==successor.Officeholder.LocalPersonId),"Ordinary deterministic household reconstruction excludes the dead ruler and includes the exact successor");
+        CaptureLivingHumans();StoreLivingCamp(group);var packet=PlayerRules.Copy();StorePlayer(packet);packet.Validate();
+        long successorId=successor.Officeholder.LocalPersonId;
+        var saved=Task.Run(()=>
+        {
+            var entry=new WorldLibrary(Path.GetFullPath(Path.Combine(output,"ruler-save-library"))).SaveNew("Witnessed ruler succession",sourceWorld,play:packet);
+            return (World:WorldFile.ReadFile(entry.SnapshotPath),Play:WorldLibrary.ReadPlaySession(entry.SnapshotPath));
+        });
+        while(!saved.IsCompleted)yield return null;var cold=saved.GetAwaiter().GetResult();
+        var coldMemory=cold.Play.Humans.People.Single(p=>p.Person==id);var coldPolity=cold.World.Prehistory.Foragers.Polities[polityId];
+        Check(coldMemory.Dead&&coldMemory.OfficeholderDeathApplied&&coldMemory.OfficeholderDeathSeconds==died&&coldPolity.Officeholder.LocalPersonId==successorId&&cold.World.Prehistory.Foragers.NotableDeaths.Single(p=>p.Id==id).DeathYear==diedYear,"Normal current world/session cold save retains the acknowledged exact death and the same living successor without resurrection");
+        File.WriteAllText(Path.Combine(output,"ruler-succession.json"),WorldJson.Write(new NativeRulerReceipt{Band=band,Polity=polityId,Serial=serial,Person=id,Name=office.Name,DeathSeconds=died,NaturalDeathYear=naturalDeath,Successor=successorId,SuccessorName=successor.Officeholder.Name,PhysicalCount=livingPeople.Count,BeforeHash=before.Hash,AfterHash=after.Hash}));
+    }
+}
+
+public sealed partial class WorldGenRuntime
+{
+    // The existing town harness owns a standalone explorer. Bind that exact
+    // fixture to the disabled bootstrap runtime so this optional check exercises
+    // the production death queue, task ownership and publication acknowledgement.
+    public void BeginNotablePublicationReview(World reviewWorld,PlaySession reviewPlay,LocalTerrainExplorer explorer,Prehistory engine)
+    {
+        if(enabled||!Environment.GetCommandLineArgs().Contains("--worldgen-npc-ruler-check"))throw new InvalidOperationException("Notable publication review requires the disabled native town harness.");
+        world=humanWorld=reviewWorld;play=reviewPlay;terrainExplorer=explorer;humans=engine;worldReady=true;screen="Simulation";
+        humanCancellation=new System.Threading.CancellationTokenSource();
+        explorer.OfficeholderDeathReported+=memory=>QueueOfficeholderDeath(reviewWorld,memory);
+    }
+    public void PollNotablePublicationReview()
+    {
+        PollHumans();if(!string.IsNullOrEmpty(error))throw new InvalidOperationException(error);
     }
 }

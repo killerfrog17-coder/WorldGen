@@ -3,6 +3,16 @@ using WorldGen.Serialization;
 
 static class RegionalNotableDeathTests
 {
+    public static void ResealFixture(string input,string output)
+    {
+        if(Path.GetFullPath(input)==Path.GetFullPath(output))throw new ArgumentException("Write the controlled fixture to a different scratch path.");
+        var world=WorldFile.ReadFile(input);var state=world.Prehistory;string original=state.Hash;
+        if(state.Foragers.NotableDeaths?.Length>0)throw new ArgumentException("This helper only admits an empty new death-exception field.");
+        state.Foragers.NotableDeaths=Array.Empty<ForagerPersonRecord>();state.Seal();
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);File.WriteAllBytes(output,WorldFile.Write(world));
+        File.WriteAllText(output+".reseal.json",System.Text.Json.JsonSerializer.Serialize(new{input,output,originalHash=original,currentHash=state.Hash,world.Stages.Last().Hash,note="Controlled test-fixture reseal with an empty new early-death exception field. No history advance, regeneration or runtime compatibility behavior."}));
+        Console.WriteLine("Current-format natural fixture written: "+output);
+    }
     public static void Run(string input,string output)
     {
         Directory.CreateDirectory(output);var checks=new List<string>();
