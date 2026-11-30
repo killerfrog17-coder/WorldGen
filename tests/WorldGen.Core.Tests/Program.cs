@@ -1,6 +1,7 @@
 using WorldGen.Core;
 using WorldGen.Serialization;
 using WorldGen.Presentation;
+if(args.Contains("--settlement-hierarchy")){SettlementHierarchyTests.Run(args[1],args[2]);return;}
 if(args.Contains("--current-notable-fixture")){RegionalNotableDeathTests.ResealFixture(args[1],args[2]);return;}
 if(args.Contains("--regional-notable-death")){RegionalNotableDeathTests.Run(args[1],args[2]);return;}
 if(args.Contains("--city-neighbourhood-exact")){CityNeighbourhoodTests.Run(args[1],args[2],null,new V(double.Parse(args[4],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[5],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[6],System.Globalization.CultureInfo.InvariantCulture)),long.Parse(args[3]));return;}

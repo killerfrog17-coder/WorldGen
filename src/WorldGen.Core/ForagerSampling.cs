@@ -88,52 +88,56 @@ namespace WorldGen.Core
                 ForagerProduction.Use(c,ForagerDevelopment.HerdManagement)*ForagerProduction.Use(c,ForagerDevelopment.BreedingStock)*D.Clamp(d.HerdOpportunity*2));
             double support=.5*D.Clamp(d.Productivity/900d)+.25*D.Clamp(c.FoodSecurity)+.25*managed;
             double tradition=Rng.Value(seed,"settled-community-size",c.Id);
-            var stage=ForagerDevelopment.Classify(c);
-            // Residence was admitted from actual farm calories and reliable
-            // stored food. Do not demand high wild-forager biomass or multiply
-            // farming opportunity into another .45 threshold here: productive
-            // irrigated/dryland farming centres need neither.
-            if(culture.Residence==ForagerResidence.SettledVillage&&stage>=ForagerDevelopmentStage.Neolithic&&managed>.1&&c.FoodSecurity>.7&&c.Connectivity>.15&&ForagerPolities.Administration(c)>=.3)
-                return (stage==ForagerDevelopmentStage.Medieval?12000:stage==ForagerDevelopmentStage.IronAge?6000:stage==ForagerDevelopmentStage.BronzeAge?2500:stage==ForagerDevelopmentStage.CopperAge?1800:1200)*(.75+.5*tradition)*(.65+.35*support);
             double typical=D.Clamp((35+165*managed*support+25*c.Connectivity*culture.ChildcareCooperation)*(.8+.4*tradition),35,250);
-            if(managed>.55&&support>.65&&c.Connectivity>.3&&Rng.Value(seed,"settled-major-community",c.Id)>.965)typical=300+50*tradition;
-            return typical;
+            typical+=150*managed*support*D.Clamp(c.Connectivity)*Math.Pow(Rng.Value(seed,"settled-major-community",c.Id),64);
+            // These are practiced productive/logistical capacities, not era
+            // labels. Crossing a toolkit classification cannot resize a town.
+            double surplus=managed*D.Clamp((c.FoodSecurity-.7)/.25)*D.Clamp((c.Connectivity-.1)/.4)*ForagerPolities.Administration(c);
+            double scale=900+1600*ForagerProduction.Use(c,ForagerDevelopment.AnimalTraction)+1800*ForagerProduction.Use(c,ForagerDevelopment.Wheels)+
+                1800*ForagerProduction.Use(c,ForagerDevelopment.SailingNavigation)+2300*ForagerProduction.Use(c,ForagerDevelopment.IronAgriculture)+
+                2200*Math.Max(ForagerProduction.Use(c,ForagerDevelopment.WaterMills),ForagerProduction.Use(c,ForagerDevelopment.WindMills));
+            return typical+(culture.Residence==ForagerResidence.SettledVillage?surplus*scale*(.65+.35*support)*(.75+.5*tradition):0);
         }
         public static int SettledCommunityCount(double population,double target)
         {
             int people=(int)Math.Min(int.MaxValue,Math.Max(0,Math.Floor(population)));
             if(people<12)return 0;
-            if(target>600)
-            {
-                int major=people>=2000?Math.Max(1,(int)Math.Round(people*.2/target)):0;
-                return major+Math.Max(1,(int)Math.Round((people-(major>0?(int)Math.Floor(people*.2):0))/150d));
-            }
-            int maximum=target>250?600:250;
-            return Math.Max((people+maximum-1)/maximum,Math.Min(Math.Max(1,people/35),Math.Max(1,(int)Math.Round(people/target))));
+            // Later concentration does not erase rural addresses. Only the
+            // lowest-population suffix is admitted/retired as people change.
+            return Math.Min(Math.Max(1,people/35),Math.Max(1,(int)Math.Round(people/D.Clamp(target,35,150))));
         }
-        static int SettledMajorCount(double population,int count,double target)
-            =>target>600&&population>=2000&&count>1?Math.Min(Math.Max(1,count/4),Math.Max(1,(int)Math.Round(population*.2/target))):0;
+        static (int people,int urban,double mean,double jitter,double scale) SettledRank(int seed,int cohort,double population,int count,double target)
+        {
+            int people=(int)Math.Min(int.MaxValue,Math.Max(0,Math.Floor(population)));
+            double share=(.12+.06*Rng.Value(seed,"settled-urban-share",cohort))*(1-Math.Exp(-Math.Max(0,target-200)/300));
+            int urban=(int)Math.Floor(people*share);double mean=(people-urban)/(double)count;
+            double jitter=Math.Max(0,Math.Min(mean*.35,Math.Min((mean-35)*.49,(250-mean)*.49)));
+            return (people,urban,mean,jitter,Math.Max(.1,urban/Math.Max(1,target)-1));
+        }
+        static int SettledMajorCount(int seed,int cohort,double population,int count,double target)
+        {
+            if(count<=0)return 0;var rank=SettledRank(seed,cohort,population,count,target);
+            double threshold=600-Math.Ceiling(rank.mean+2*rank.jitter)-1;
+            if(threshold<=0)return count;if(rank.urban==0)return 0;
+            // A conservative direct prefix contains every >600-person centre,
+            // including rural jitter, without walking all village addresses.
+            double limit=rank.urban*rank.scale*(count+rank.scale)/(count*threshold);
+            return Math.Min(count,Math.Max(0,(int)Math.Ceiling((Math.Sqrt(1+4*limit)-1)*.5-rank.scale)+1));
+        }
         public static int SettledCommunityPeople(int seed,int cohort,double population,int count,int ordinal,double target=0)
         {
             if(count<=0||ordinal<0||ordinal>=count)return 0;
-            int people=(int)Math.Min(int.MaxValue,Math.Max(0,Math.Floor(population)));
-            int major=SettledMajorCount(population,count,target);
-            if(major>0)
+            var rank=SettledRank(seed,cohort,population,count,target);
+            long Boundary(int i)
             {
-                // A finite urban share is concentrated into major centres;
-                // the remaining population still lives in rural communities.
-                double share=.12+.08*Rng.Value(seed,"settled-urban-share",cohort);
-                int urban=(int)Math.Floor(people*share),localCount=ordinal<major?major:count-major,at=ordinal<major?ordinal:ordinal-major,total=ordinal<major?urban:people-urban;
-                long UrbanBoundary(int i)=>i==localCount?total:(long)total*i/localCount;
-                return (int)(UrbanBoundary(at+1)-UrbanBoundary(at));
+                if(i==0)return 0;if(i==count)return rank.people;
+                long rural=(long)Math.Floor(rank.mean*i+rank.jitter*(Rng.Value(seed,"settled-household-boundary",unchecked(cohort*104729+i*7919))*2-1));
+                long urban=(long)Math.Floor(rank.urban*(i/(i+rank.scale))*((count+rank.scale)/count));
+                return rural+urban;
             }
-            double mean=people/(double)count;
-            double maximum=mean>250?600:250;
-            double amplitude=Math.Max(0,Math.Min(mean*.35,Math.Min((mean-35)*.49,(maximum-mean)*.49)));
-            int Boundary(int i)=>i==0?0:i==count?people:(int)Math.Floor(mean*i+amplitude*(Rng.Value(seed,"settled-household-boundary",unchecked(cohort*104729+i*7919))*2-1));
-            // Jitter cumulative boundaries, not independent population draws:
-            // adjacent communities partition one finite regional population.
-            return Math.Max(0,Boundary(ordinal+1)-Boundary(ordinal));
+            // One stable rank distribution has no city/rural membership switch.
+            // Differences of its cumulative boundaries conserve every person.
+            return (int)(Boundary(ordinal+1)-Boundary(ordinal));
         }
         static int SettledHomeCapacity(double radiusKm)=>Math.Max(1,(int)Math.Floor(radiusKm*radiusKm/9)+1);
         static SmallIsland SettledHomeIsland(World world,int cell)
@@ -236,7 +240,7 @@ namespace WorldGen.Core
             {
                 if(source.Population<1||f.Cultures[source.Culture].Residence!=ForagerResidence.SettledVillage)continue;
                 var c=ForagerAdoption.Project(f,source);int count=ForagerBandCount(s,c);double population=ForagerDemography.Present(f,c);
-                int requested=majorOnly?Math.Min(count,Math.Max(1,SettledMajorCount(population,count,SettledCommunityTarget(World.Recipe.Seed,f.Districts[c.District],c,f.Cultures[c.Culture])))):count;
+                int requested=majorOnly?Math.Min(count,Math.Max(1,SettledMajorCount(World.Recipe.Seed,c.Id,population,count,SettledCommunityTarget(World.Recipe.Seed,f.Districts[c.District],c,f.Cultures[c.Culture])))):count;
                 foreach(var home in SettledHomes(f,c,requested))
                     yield return new SettlementSite{Band=ForagerBandId(c.Id,home.ordinal),Cohort=c.Id,Ordinal=home.ordinal,Cell=home.cell,Position=home.position,
                         Population=SettledCommunityPeople(World.Recipe.Seed,c.Id,population,count,home.ordinal,SettledCommunityTarget(World.Recipe.Seed,f.Districts[c.District],c,f.Cultures[c.Culture])),Name=ForagerHomeName(f,c,home.ordinal)};

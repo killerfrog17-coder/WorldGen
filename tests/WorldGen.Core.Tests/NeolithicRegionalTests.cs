@@ -118,10 +118,10 @@ static class NeolithicRegionalTests
         check(Enumerable.Range(0,villageCount).All(i=>Prehistory.SettledCommunityPeople(42,ordinary.Id,3200.75,villageCount,i)==sizes[i]),"Community sizes are stable under repeated queries without a date or frame seed.");
         check(Prehistory.SettledCommunityPeople(42,c.Id,20,1,0)==20&&Prehistory.SettledCommunityCount(11,150)==0,"Small founding populations are never inflated to an invented village minimum.");
         var targets=Enumerable.Range(0,256).Select(i=>{var p=c.Copy();p.Id=i;return Prehistory.SettledCommunityTarget(42,d,p,villageCulture);}).ToArray();
-        check(targets.Count(x=>x>250)>0&&targets.Count(x=>x>250)<20&&targets.Min()>=35&&targets.Max()<=350,"Rare larger settlements require a productive managed-food region and a stable cultural draw.");
+        check(targets.Any(x=>x>250)&&targets.Any(x=>x<=250)&&targets.Min()>=35&&targets.Max()<=600,"The same supported early farming package permits continuously varied modest centres and ordinary villages across stable cultural draws.");
         int majorCount=Prehistory.SettledCommunityCount(6000,targets.Max());
-        var major=Enumerable.Range(0,majorCount).Select(i=>Prehistory.SettledCommunityPeople(42,77,6000,majorCount,i)).ToArray();
-        check(major.Sum()==6000&&major.Max()>300&&major.Max()<=600,"A rare major base can contain several hundred people without turning the whole population into one city.");
+        var major=Enumerable.Range(0,majorCount).Select(i=>Prehistory.SettledCommunityPeople(42,77,6000,majorCount,i,targets.Max())).ToArray();
+        check(major.Sum()==6000&&major.Max()>300&&major.Max()<=600,"An early farming centre can contain several hundred people while the same finite population retains its rural majority.");
         var poor=c.Copy();poor.Use=new double[ForagerTechnology.Count];poor.Connectivity=0;
         check(Enumerable.Range(0,128).All(i=>{poor.Id=i;return Prehistory.SettledCommunityTarget(42,barren,poor,villageCulture)<=250;}),"Absent managed food and connectivity cannot produce the large-settlement tail.");
         var homes=Enumerable.Range(0,40).Select(i=>Prehistory.SettledHomeOffset(42,7,3,i)).ToArray();

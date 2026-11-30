@@ -1,0 +1,39 @@
+﻿{
+    "checks":  10,
+    "oldThresholdIron":  13084.486750494689,
+    "oldThresholdMedieval":  13084.486750494689,
+    "before":  [
+                   13200,
+                   1624,
+                   702,
+                   488,
+                   233,
+                   325,
+                   149,
+                   198,
+                   185,
+                   241,
+                   81,
+                   174
+               ],
+    "after":  [
+                  13200,
+                  1624,
+                  702,
+                  488,
+                  233,
+                  325,
+                  149,
+                  198,
+                  185,
+                  241,
+                  81,
+                  174
+              ],
+    "projectedSites":  667,
+    "overviewSites":  6,
+    "grownSites":  800,
+    "scope":  "Controlled allocation regression on one actual saved 20k geography. Current era-label continuity, exact finite population, direct overview completeness and surviving address stability; not natural history or native city visual evidence.",
+    "implementation":  "Continuous practiced food/admin/transport support and one closed-form stable rank distribution; cumulative integer boundaries conserve every person. No city/rural cutoff, era-dependent site removal or saved village ledger.",
+    "related_checks":  "Core compilation succeeded; Neolithic regional food/production checks PASS55. Existing urban allocation assertions pass before unrelated compact-layout direction/width test failure reported to city agent."
+}
