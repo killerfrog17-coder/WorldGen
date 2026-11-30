@@ -8,6 +8,15 @@ static class NeolithicRegionalTests
     {
         check(ForagerTechnology.Count==89&&ForagerTechnology.ValidGraph(),"Food-production, building and metal methods retain a contiguous acyclic graph.");
         check(ForagerDevelopment.Cultivation==48&&ForagerDevelopment.CopperCasting==57&&ForagerDevelopment.Spinning==58,"Later crafts append after the unchanged Neolithic and Copper technique IDs.");
+        foreach(int technique in new[]{5,ForagerDevelopment.Cultivation,ForagerDevelopment.IronForging})
+        {
+            double Rate(double adults)=>ForagerAdoption.InventionRate(technique,adults,.8,.6,.7,.8,.9,4);
+            double whole=Rate(100000),split=Enumerable.Range(0,10).Sum(_=>Rate(10000));
+            check(Math.Abs(whole-split)<whole*1e-12,"Dividing the same practicing population into ten aggregate regions preserves total invention opportunity for technique "+technique+".");
+            double survival=1;for(int part=0;part<10;part++)survival*=Math.Exp(-120*Rate(10000));
+            check(Math.Abs((1-Math.Exp(-120*whole))-(1-survival))<1e-12,"Aggregate probability of a discovery is conserved under an administrative split for technique "+technique+".");
+            check(Rate(0)==0&&Math.Abs(Rate(500)-whole/200)<whole*1e-12,"Empty regions receive no invention trials and small populations receive no artificial trial floor for technique "+technique+".");
+        }
         var d=new ForagerDistrict{AreaKm2=1000,Productivity=700,GrowingDays=240,MeanC=18,WinterC=8,SummerC=28,Water=.8,River=.5,Canopy=.3,Wood=.8,Fiber=.8,Stone=.8,Aridity=.8,
             Food=new[]{.7,.3,.4,.3,.1},Seasonality=new[]{.6,.3,.4,.3,.2},CropSuitability=new[]{.7,.5,0,0,.3,.4},HerdOpportunity=.6,HerdTaxa=new[]{1,3},Clay=.8,NativeCopper=.6,CopperOre=.7,TinOre=.4,IronOre=.7};
         ForagerEnvironment Environment(double summer=28,double water=.8,double ice=0,double drought=0)=>new ForagerEnvironment(0,8,summer,18,ice,1,700,.3,water,.1,drought,1,(double[])d.Food.Clone(),new[]{.3,.6,.6,.6,.8});
@@ -15,10 +24,24 @@ static class NeolithicRegionalTests
         ForagerCohort Community()=>new ForagerCohort{Adults=5000,Children=1500,Elders=500,FoodSecurity=.95,Admixture=new[]{1d},Knowledge=new double[ForagerTechnology.Count],Skill=new double[ForagerTechnology.Count],Use=new double[ForagerTechnology.Count],
             FirstKnownYear=Enumerable.Repeat(-1,ForagerTechnology.Count).ToArray(),FirstSkilledYear=Enumerable.Repeat(-1,ForagerTechnology.Count).ToArray(),LastLossYear=Enumerable.Repeat(-1,ForagerTechnology.Count).ToArray()};
         var c=Community();for(int k=0;k<48;k++)c.Knowledge[k]=c.Skill[k]=c.Use[k]=.8;
+        var reliable=Environment();reliable.Food[3]=reliable.Food[4]=2;Array.Fill(reliable.LeanSeason,1);
+        var seasonal=Environment();Array.Fill(seasonal.Food,.05);Array.Fill(seasonal.LeanSeason,.15);
+        var lowPressure=c.Copy();ForagerDemography.SetPopulation(lowPressure,100);lowPressure.ResourcePressure=.3;var highPressure=c.Copy();highPressure.ResourcePressure=.9;
+        check(ForagerProduction.CultivationDemand(d,reliable,lowPressure)<.15&&ForagerProduction.CultivationDemand(d,seasonal,highPressure)>.6,"Rich reliable foraging remains attractive while suitable crowded seasonal communities have a reason to invest in cultivation.");
+        check(ForagerProduction.CultivationDemand(d,Environment(water:0),highPressure)==0&&ForagerProduction.CultivationDemand(d,Environment(ice:1),highPressure)==0,"Pressure and stores cannot create cultivation demand on waterless or ice-covered land.");
+        var dependent=lowPressure.Copy();ForagerDemography.SetPopulation(dependent,50000);dependent.Use[ForagerDevelopment.Cultivation]=.95;
+        check(ForagerProduction.CultivationDemand(d,reliable,dependent)>.9,"A larger population dependent on farming cannot treat the same productive wild patches as enough land to feed everyone after abandoning crops.");
+        var pastoralAlternative=lowPressure.Copy();ForagerDemography.SetPopulation(pastoralAlternative,1000);double withoutHerds=ForagerProduction.CultivationDemand(d,reliable,pastoralAlternative);
+        pastoralAlternative.Use[ForagerDevelopment.HerdManagement]=pastoralAlternative.Use[ForagerDevelopment.BreedingStock]=1;
+        check(ForagerProduction.CultivationDemand(d,reliable,pastoralAlternative)<withoutHerds,"Actual supported herds reduce dependence on crops rather than treating all non-foraging people as farmers.");
         var culture=new ForagerCulture{FoodPreference=Enumerable.Repeat(.5,5).ToArray(),TechniquePreference=Enumerable.Repeat(.8,ForagerTechnology.Count).ToArray(),ExchangeOpenness=.8};
         var lineage=new HomininLineage{CulturalLearning=1,SymbolicPotential=1};
         var wild=ForagerEcology.Livelihood(d,e,lineage,c,culture,null);
         check(wild.CultivationShare==0&&wild.HerdingShare==0&&ForagerProduction.Evaluate(d,e,c).LaborFraction==0,"Earlier forager food loops receive no invented managed food or labor cost.");
+        var experiments=c.Copy();experiments.Use[ForagerDevelopment.Cultivation]=.08;
+        var experimentalFood=ForagerEcology.Livelihood(d,e,lineage,experiments,culture,null);
+        check(experimentalFood.CultivationShare>0&&experimentalFood.CultivationShare<.08&&experimentalFood.Capacity<wild.Capacity*1.12,"Eight percent proto-cultivation neither feeds almost the entire district nor instantly raises its carrying capacity to mature farming density.");
+        check(!ForagerDevelopment.FarmingResidence(e,experiments,experimentalFood),"A small minority experimenting with seed plots does not make the whole region permanently settled.");
         c.Use[ForagerDevelopment.Cultivation]=c.Use[ForagerDevelopment.SeedSelection]=.85;c.Use[ForagerDevelopment.HerdManagement]=c.Use[ForagerDevelopment.BreedingStock]=.75;
         var farming=ForagerEcology.Livelihood(d,e,lineage,c,culture,null);
         check(farming.CultivationShare>0&&farming.HerdingShare>0&&farming.CultivationShare+farming.HerdingShare<1&&Math.Abs(farming.Diet.Sum()-1)<1e-9,"Net managed food shares remain bounded alongside retained wild-food activity.");
@@ -42,7 +65,7 @@ static class NeolithicRegionalTests
         check(d.Copy().CropSuitability!=d.CropSuitability&&d.Copy().HerdTaxa!=d.HerdTaxa,"District opportunity arrays copy independently.");
         ForagerState State(ForagerDevelopmentStage cap)
         {
-            var people=Community();for(int k=0;k<48;k++)people.Knowledge[k]=people.Skill[k]=people.Use[k]=1;
+            var people=Community();people.ResourcePressure=.9;for(int k=0;k<48;k++)people.Knowledge[k]=people.Skill[k]=people.Use[k]=1;
             var language=ForagerLanguages.Create(42,0,0,0);language.TechnicalRegister=1;
             return new ForagerState{DevelopmentCap=cap,Cohorts=new[]{people},Districts=new[]{d},Lineages=new[]{lineage},Languages=new[]{language},Adoption=new[]{ForagerAdoption.Seed(people)}};
         }

@@ -150,13 +150,35 @@ namespace WorldGen.Core
             // local water or fuel. Only downstream material uses can benefit.
             return Math.Max(local,D.Clamp(supplied));
         }
+        public static double CultivationDemand(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c)
+        {
+            double fit=CropOpportunity(d,e);if(fit<=0)return 0;
+            double wild=ForagerEcology.ForagingWorkReturn(d,e,c,out double lean),stored=Math.Max(Use(c,23),Use(c,32));
+            // Work returns are distinct from people supported per unit of land.
+            // Early sowing need not beat diverse, reliable wild foods. Seed
+            // selection/tools improve work; crowded or seasonal communities
+            // may still invest in crops as an additional, storable food source.
+            double tools=1+.3*Use(c,ForagerDevelopment.ArdPloughs)*Use(c,ForagerDevelopment.AnimalTraction)+.4*Use(c,ForagerDevelopment.IronAgriculture)+.3*Use(c,ForagerDevelopment.CropRotation);
+            double cropWork=.045*fit*(.55+.45*Use(c,ForagerDevelopment.SeedSelection))*(.5+.5*stored)*tools*(1-.6*e.Drought);
+            double advantage=D.Clamp((cropWork/Math.Max(.005,wild)-.65)/.8),crowding=D.Clamp((c.ResourcePressure-.55)/.25),seasonal=D.Clamp((.8-lean)/.6);
+            // Once population has grown, abundant wild food per hour does not
+            // imply enough wild land for everybody. Compare the actual people
+            // with the capacity retained if this community stopped cropping;
+            // current herds remain a genuine alternative to cultivation.
+            double herding=Use(c,ForagerDevelopment.HerdManagement),herd=Evaluate(d,e,c).HerdReturn;
+            double alternative=herding>0&&herd>0?1/((1-herding)/Math.Max(1e-12,wild)+herding*herding/herd):wild;
+            double winter=Math.Max(c.WinterSecurity,ForagerEcology.Sigmoid((e.WinterC+4)/3.5));
+            double environment=(.25+.75*lean)*winter*D.Clamp(e.Water/.33)*(.55+.45*Math.Exp(-d.Relief/1400d))*(1-.55*e.Pathogens)*(1-e.IceCover);
+            double dependence=D.Clamp(1-d.AreaKm2*alternative*environment/Math.Max(1,c.Population));
+            return Math.Max(dependence,D.Clamp(.04+.65*advantage+.35*crowding*fit+.25*seasonal*stored*fit));
+        }
         public static double Demand(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,int k)
         {
             double pressure=D.Clamp(c.ResourcePressure),stored=Math.Max(Use(c,23),Use(c,32));
             double production=Math.Max(Use(c,ForagerDevelopment.Cultivation),Use(c,ForagerDevelopment.HerdManagement)),connected=D.Clamp(c.Connectivity),cold=D.Clamp((15-e.WinterC)/30);
             switch(k)
             {
-                case ForagerDevelopment.Cultivation:return D.Clamp(.35+.35*pressure+.3*stored);
+                case ForagerDevelopment.Cultivation:return CultivationDemand(d,e,c);
                 case ForagerDevelopment.SeedSelection:return D.Clamp(.25+.75*Use(c,ForagerDevelopment.Cultivation));
                 case ForagerDevelopment.HerdManagement:return D.Clamp(.3+.35*pressure+.25*Use(c,25));
                 case ForagerDevelopment.BreedingStock:return D.Clamp(.2+.8*Use(c,ForagerDevelopment.HerdManagement));

@@ -1,39 +1,133 @@
 {
-  "status": "Regional history repair in progress; not yet a calibrated or fully validated medieval simulation.",
+  "status": "Current dependency-aware subsistence case passes strict natural history to 700k. Wholesale food conversion and caller-boundary coherence bugs are repaired; normal 200k calibration is next after the coordinator build.",
+  "acceptance": "An unforced regional history develops genuine food production, finite towns and coexisting governments through medieval craft packages; map resolution must not multiply invention opportunities for the same practicing population. Current save/load and deterministic local people remain intact.",
   "baseline": {
     "case": "artifacts/history-repair-20261130/baseline700k",
-    "world": "Fresh Continents seed73422, 20k cells, natural history to700k; source before repairs.",
-    "at700k": "118 occupied regions, 1.80M people, zero major-city regions and zero states."
+    "world": "Fresh Continents seed 73422, 20k cells, natural history to 700k, before repairs.",
+    "result": "1.80 million people, zero major-city regions and zero governments."
   },
   "mechanisms_repaired": [
-    "Practice was constrained by material access and then multiplied by the same raw material opportunity a second time. Remove the duplicate attenuation; actual input access and ecological production limits remain.",
-    "Farming residence now uses actual cultivated diet, stored food, reliable water, winter protection and food security. A normalized technique/opportunity score is not a household calorie fraction. Herds alone do not force mobile pastoralists into farming villages.",
-    "Urban size sampling no longer requires a second high wild-forager biomass/opportunity score. It requires settled production, sufficient administrative coordination, food security and contact; it partitions the same finite regional population into towns and rural communities.",
-    "Mature crop-support coefficients were at forager density even after successful agriculture. Recalibrate regional net support while preserving local land, climate, seed selection, storage, disease and seasonal limits.",
-    "New local inventions require actual use of prerequisite crafts. External teaching can still introduce a new method. Reliable managed food and exchange can support sustained later-craft experiments and teaching; there is no universal invention date.",
-    "Later practical access checks each method's actual inputs rather than requiring local access to every upstream geological deposit. A taught ore district need not have a separate native-copper deposit.",
-    "Bounded neighbour contact can provide Cu, tin and iron stock availability from actual regional producers. Imported finished stock enables downstream working but does not create ore reduction, farmland, water or fuel. This is aggregate access, not a physical shipment ledger.",
-    "Large settled food-producing communities can form government without a universal Bronze or writing gate. The supporting administrative and population conditions remain.",
-    "Conditional succession disputes and rival governing coalitions can end institutions without removing people, settlements or techniques. Ordinary reign changes usually preserve government; no country has a hard expiry date."
+    "Removed duplicate material attenuation of routine practice; actual input access and ecological production limits remain.",
+    "Permanent farming residence uses actual cultivated diet, stores, water, winter protection and food security. Herding alone does not force sedentary villages.",
+    "Major settlements require supported settled production and coordination, partition the existing finite population, and no longer require a second high wild-food productivity score.",
+    "Agricultural net support now reaches regional farming densities while preserving crop fit, seed selection, storage, land, disease and seasonal limits.",
+    "Resource pressure now reflects actual regional food-capacity load instead of remaining permanently zero.",
+    "Local invention requires practiced prerequisites. Sustained tending, processing, stores and pressure support seasonal sowing; established managed food and exchange support specialist experimentation. No universal calendar gate.",
+    "Invention intensity scales linearly with practicing adults, removing the per-region population cap that made finer maps invent faster. Split-conservation checks cover tools, cultivation and forging.",
+    "Neighbour exchange supplies metal stock from actual producers. Imported stock enables working, not local ore reduction, water or farmland. Later access does not require every upstream deposit to occur locally.",
+    "Large supported communities may establish government without a universal Bronze or writing gate. Conditional succession disputes can fracture institutions while people, settlements and techniques persist; ordinary reign changes preserve government.",
+    "Known succession deadlines bound the otherwise coarse political review interval. Current actual officeholders are bound to deterministic local people with physical profiles generated only when needed.",
+    "Flooded land bridges allow boat crossings rather than blocking navigation. Practiced sailing expands bounded voyage range; exposed shelves remain walkable.",
+    "Mesolithic classification requires genuine intensified plant or aquatic packages; ordinary snares, plant processing and stores alone do not create an early Mesolithic label.",
+    "Cached culture summaries evaluate at canonical regional population/biota review times, rather than arbitrary caller endpoints. Biota changes and both sides of a cultural change dirty summaries. This restores exact full/split and save-resume histories without rebuilding all cultures for every clock tick.",
+    "Food density is blended through population-weighted land requirements rather than adding dense crop returns to every forager diet. A small minority using cultivation cannot make almost all regional calories cultivated.",
+    "Cultivation choice compares a toolkit-adjusted wild-work proxy, seasonal shortfalls, stores, crop fit, seed selection, tools and drought. Existing people are compared with the carrying capacity available without crops, including real supported herds; this prevents treating unchanged wild patches as enough land for an enlarged farming population."
   ],
   "measured_checkpoints": {
-    "residence_and_access_only": "Same20k seed at700k:33 major-city regions/20 active states; regional population2.55M. This exposed the remaining agricultural carrying-capacity problem.",
-    "agricultural_capacity": "Same20k seed at300k:27.53M people.71 farming regions have weighted density1.395/km2, median1.318, range0.016–3.07. No global population/city-count floor was imposed.",
-    "natural_craft_sequence": "Working-prerequisite/specialist case: first cultivation204243, seedselection208029, iron reduction214626, forging215263, steel222537, urbanjoinery227137. These are one seed's realized discoveries, not universal schedules.",
-    "political_mechanism": "Focused20k-year five-region political fixture: ended institutional duration median900 years, maximum4900. Most reign changes preserve institutions; demographic records remain unchanged and country storage reuses bounded retired slots.",
-    "focused_checks": "Latest focused Core checkpoints: regional food/material/development39, lifeway development38, political21. Counts identify receipts; they are not an art or historical-realism quality claim."
+    "lazy-offices20k": {
+      "year": 700000,
+      "seed": 73422,
+      "detail": 20000,
+      "elapsed": 25.2354636,
+      "population": 33691046.84645279,
+      "regions": 123,
+      "cityRegions": 63,
+      "states": 11,
+      "StatesEnded": 13239,
+      "RulerSuccessions": 274505,
+      "timing_note": "Shared CPU functional run including world read, preparation and report work; not an isolated FPS measurement."
+    },
+    "world200k-current": {
+      "year": 300000,
+      "seed": 73424,
+      "detail": 200000,
+      "elapsed": 81.9971382,
+      "population": 61739057.69416085,
+      "regions": 783,
+      "cityRegions": 153,
+      "states": 42,
+      "StatesEnded": 8865,
+      "RulerSuccessions": 170199,
+      "timing_note": "Shared CPU functional run including world read, preparation and report work; not an isolated FPS measurement."
+    },
+    "readiness20k": {
+      "year": 400000,
+      "seed": 73422,
+      "detail": 20000,
+      "elapsed": 16.5990319,
+      "population": 83646806.79291649,
+      "regions": 124,
+      "cityRegions": 69,
+      "states": 18,
+      "StatesEnded": 9300,
+      "RulerSuccessions": 148727,
+      "timing_note": "Shared CPU functional run including world read, preparation and report work; not an isolated FPS measurement."
+    },
+    "readiness200k": {
+      "year": 300000,
+      "seed": 73424,
+      "detail": 200000,
+      "elapsed": 88.8856763,
+      "population": 149916603.9850161,
+      "regions": 778,
+      "cityRegions": 190,
+      "states": 35,
+      "StatesEnded": 19382,
+      "RulerSuccessions": 286562,
+      "timing_note": "Shared CPU functional run including world read, preparation and report work; not an isolated FPS measurement."
+    },
+    "conserved20k": {
+      "year": 700000,
+      "seed": 73422,
+      "detail": 20000,
+      "elapsed": 28.8105138,
+      "population": 78369261.9012967,
+      "regions": 123,
+      "cityRegions": 69,
+      "states": 9,
+      "StatesEnded": 20948,
+      "RulerSuccessions": 332806,
+      "note": "Functional shared CPU run including 4.2s read/init and reports; precedes the derived-summary coherence repair, actual Forager ledgers unaffected by that repair."
+    },
+    "subsistence20k_unaccepted": {
+      "year": 700000,
+      "seed": 73422,
+      "detail": 20000,
+      "elapsed": 18.9246483,
+      "population": 1750456.8887481533,
+      "regions": 124,
+      "cityRegions": 10,
+      "states": 3,
+      "StatesEnded": 3955,
+      "RulerSuccessions": 62823,
+      "note": "Food mixture is corrected, but cultivation choice still fails to account for existing people who cannot return to limited wild land. Resulting repeated agricultural abandonment/population collapse is a real failure; not accepted as calibration."
+    },
+    "dependent20k": {
+      "year": 700000,
+      "seed": 73422,
+      "detail": 20000,
+      "elapsed": 23.623684,
+      "population": 7516148.337047255,
+      "regions": 124,
+      "cityRegions": 61,
+      "states": 8,
+      "StatesEnded": 11680,
+      "RulerSuccessions": 189138,
+      "note": "Shared CPU functional run including read/init/reports. At100k settled regional area/population ~0.2%/0.2%, versus49%/82% before mixture correction. At150k area44%/population79%; origin/spread still too early for intended Earth-inspired history. Established farming persists; farming density about0.38 persons/km2 at700k."
+    }
   },
-  "open_failures": [
-    "Natural lifetimes-trade20k run passed to250k (8 active states,615 ended,11456 successions,13.6seconds including about5seconds read/init), then failed actual officeholder identity validation before300k. Suspected defender-capital relocation synchronizes only the attacker's current/previous owner. Notables agent owns correction; assertion remains enforced.",
-    "Current actual-person officeholder binding costs about0.207ms/accession in a small synthetic test. Current-only storage is bounded, but full-world CPU can still be unacceptable. Root/notables agent plans cheap deterministic identity/lifespan with detailed profile generated on demand; normal200k throughput remains unverified.",
-    "Mesolithic/Epipaleolithic labels are overly permissive toolkit classifications; no label-only patch or hard chronological gate was used to conceal the problem.",
-    "Coarse polity ownership still assigns ecological districts rather than literal fine city-state territories. Continuous territorial control/borders remain a separate integration task.",
-    "Pastoral states, complete long-distance economic supply, a meaningful exceptional-career archive and broad cross-seed/200k-cell calibration are unfinished."
+  "latest_focused_checks": "Regional food/material checks pass including split conservation, low-level cultivation mixture, rich/reliable foraging versus seasonal pressure, actual farm dependence and retained herding alternatives. Existing temporal/save integration passed after canonical-summary correction. The latest subsistence semantic changes still need their final affected integration checkpoint.",
+  "limits": [
+    "The latest20k case retains first proto-cultivation87,914, but it no longer immediately makes the whole district farm. Settled area expands substantially before the intended Holocene-inspired window, so early chronology remains uncertain; normal200k geography must be assessed before further calibration.",
+    "The two geography fixtures use different seeds and resolutions; their date difference cannot establish resolution convergence. The controlled split check isolates the actual opportunity bug.",
+    "Political ownership still covers coarse ecological districts, not continuous river-following city-state borders. Pastoral states and complete long-distance economics remain incomplete.",
+    "No global individual tribes, villages, rulers archive or physical shipments ledger has been added. Current officeholders are bounded; notable careers beyond ordinary encountered-person memory remain future work.",
+    "Full medieval architecture and city admission are separate coordinator/city work. These simulation results do not prove acceptable visuals or player frame times.",
+    "Current community-adoption shares are an aggregate approximation when translated to livelihood population shares; farming villages can be larger than mobile bands. Do not hide that remaining issue behind an arbitrary city-count or density floor."
   ],
   "next": [
-    "Finish current native geography checkpoint, then fix officeholder residence synchronization and cheap unseen reign handling.",
-    "Run one current-schema natural20k timeline to700k; inspect actual state ages, coexistence, turnover, city sizes, rural share and craft discoveries.",
-    "Reuse root's actual200k geography fixture rather than regenerating it, then compare a small number of different natural worlds. Separate geographic differences from simulation calibration changes.",
-    "Preserve broad aggregate history and deterministic local villages/people. Do not globally enumerate every village to report or draw an overview map."
+    "After the coordinator build/native checks release CPU, run one current200k natural case from existing planetary geography. Assess actual land/population distributions and climate constraints before proposing more changes; do not fit sparse20k ecoregions to Earth dates.",
+    "Reuse existing planetary fixtures; do not regenerate geography or globally enumerate rural villages.",
+    "Coordinate any shared test builds and source freezes with the build owner."
   ]
 }

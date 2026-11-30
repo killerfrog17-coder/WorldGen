@@ -81,6 +81,16 @@ namespace WorldGen.Core
         {if(ReferenceEquals(a,b))return true;for(int k=0;k<ForagerTechnology.Count;k++)if(!Equal(a.Knowledge[k],b.Knowledge[k])||!Equal(a.Access[k],b.Access[k])||!Equal(a.Use[k],b.Use[k]))return false;return true;}
         static AdoptionCurve Spread(double year,double from,double to,double duration,AdoptionShape shape,double delay=0)
             =>Math.Abs(from-to)<1e-9?AdoptionCurve.Fixed(to):new AdoptionCurve{Start=year+delay,End=year+delay+Math.Max(1,duration),From=from,To=D.Clamp(to),Shape=shape};
+        // Independent experiments scale with practicing adults. Capping each
+        // aggregate region makes the same people invent more often merely when
+        // the map divides them into more regions. Network/specialist effects
+        // remain explicit context rather than a hidden per-region entitlement.
+        public static double InventionRate(int technique,double adults,double foundation,double workingFoundation,double materials,double demand,double symbolicPotential,double specialistOpportunity)
+        {
+            var t=ForagerTechnology.All[technique];
+            double complexity=D.Clamp((t.InnovationYears-60000)/640000d),capacity=(1-complexity)+complexity*(.25+.75*D.Clamp(symbolicPotential));
+            return Math.Max(0,adults)/2500/t.InnovationYears*foundation*workingFoundation*(.2+.8*materials)*(.15+.85*demand)*capacity*specialistOpportunity;
+        }
         // Only inventions, new contact or a substantial change of practical
         // context create curves. There is no scheduled integration of percentages.
         public static ForagerAdoptionPlan Review(int seed,ForagerState f,ForagerCohort c,ForagerDistrict d,ForagerEnvironment e,ForagerCulture culture,int elapsed,double[] teachers,out List<int> inventions,ForagerMetalSupply imports=default)
@@ -105,7 +115,6 @@ namespace WorldGen.Core
                 double workingFoundation=ForagerTechnology.Prerequisites(current.Use,k);
                 if(known==0&&c.Adults>=2&&foundation>0&&workingFoundation>0&&(k<ForagerDevelopment.Cultivation||materials>.01))
                 {
-                    double complexity=D.Clamp((t.InnovationYears-60000)/640000d),innovationCapacity=(1-complexity)+complexity*(.25+.75*D.Clamp(symbolicPotential));
                     double specialistOpportunity=k>ForagerDevelopment.Cultivation?1+49*specialists:1;
                     if(k==ForagerDevelopment.Cultivation)
                     {
@@ -116,7 +125,7 @@ namespace WorldGen.Core
                         int since=c.FirstKnownYear[ForagerDevelopment.WildPlantTending];double experience=since<0?0:1-Math.Exp(-Math.Max(0,year-since)/3000);
                         specialistOpportunity=1+99*experience*D.Clamp((workingFoundation-.1)/.5)*D.Clamp(c.ResourcePressure);
                     }
-                    double hazard=1-Math.Exp(-elapsed/t.InnovationYears*Math.Min(12,Math.Max(0,c.Adults)/2500)*foundation*workingFoundation*(.2+.8*materials)*(.15+.85*demand)*innovationCapacity*specialistOpportunity);
+                    double hazard=1-Math.Exp(-elapsed*InventionRate(k,c.Adults,foundation,workingFoundation,materials,demand,symbolicPotential,specialistOpportunity));
                     invented=Rng.ValueFromStreamHash(seed,InventionStreams[k],unchecked(c.Id*104729+(int)year))<hazard;
                 }
                 bool contact=teachers!=null&&teachers[k]>.001&&foundation>.01;

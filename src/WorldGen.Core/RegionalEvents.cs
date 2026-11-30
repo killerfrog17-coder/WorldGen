@@ -57,7 +57,7 @@ namespace WorldGen.Core
             {this.engine=engine;this.state=state;this.f=state.Foragers;this.token=token;this.exclusive=exclusive;oldPolities=f.Polities.Length;oldSummaries=state.Society.Cultures.Length;climate=new ForagerEnvironment[f.Districts.Length];climateEpoch=Enumerable.Repeat(int.MinValue,climate.Length).ToArray();}
             ForagerCohort Read(int region){int id=f.RegionResidents[region];return id<0?null:f.Cohorts[id];}
             ForagerCohort Write(int region)
-            {var c=Read(region);if(c!=null&&people.Add(c.Id)&&!exclusive)f.Cohorts[c.Id]=c=c.Copy();return c;}
+            {var c=Read(region);if(c!=null&&people.Add(c.Id)){summaries.Add(c.Culture);if(!exclusive)f.Cohorts[c.Id]=c=c.Copy();}return c;}
             void Materialize(int region)
             {
                 var c=Write(region);if(c==null||f.PopulationAt[region]>=now)return;
@@ -206,7 +206,7 @@ namespace WorldGen.Core
                             engine.SchedulePoliticalReview(state,region,now);
                         }
                     }
-                    else if(item.Process==5){biota.Add(region);ForagerBiota.AdvanceRegion(engine.World,f,Environment,region,year,elapsed,token);}
+                    else if(item.Process==5){biota.Add(region);ForagerBiota.AdvanceRegion(engine.World,f,Environment,region,year,elapsed,token);if(c!=null)summaries.Add(c.Culture);}
                     else if(c!=null)
                     {
                         Materialize(region);c=Write(region);

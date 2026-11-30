@@ -86,36 +86,60 @@ namespace WorldGen.Core
             return (monsoon+winterStorms)*d.OceanMoistureAccess;
         }
         public static double Sigmoid(double x)=>x>35?1:x< -35?0:1/(1+Math.Exp(-x));
+        static void WildFoodReturns(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,Span<double> returns)
+        {
+            double Use(int k)=>k<c.Use.Length?D.Clamp(c.Use[k]):0;
+            double plants=D.Clamp(Use(27)+.08*Use(33)+.1*Use(39)),tending=ForagerDevelopment.WildPlantSupport(d,e,c);
+            double microliths=Use(ForagerDevelopment.Microliths),weirs=Use(ForagerDevelopment.FishWeirs)*D.Clamp(d.River),dugouts=Use(ForagerDevelopment.Dugouts)*D.Clamp(d.River+d.Coast);
+            returns[0]=.038*(.35+.2*Use(0)+.35*plants+.25*Use(26)+.1*Use(28)+.06*Use(38))*(1+.18*tending);
+            returns[1]=.014*(.2+.45*Use(25)+.3*Use(17)+.1*Use(4)+.15*Use(40))+.014*.12*microliths;
+            returns[2]=.034*(.2+.3*Use(4)+.25*Use(22)+.12*Use(17)+.1*Use(3)+.06*Use(33))+.034*.06*microliths;
+            returns[3]=.075*(.08+.3*Use(19)+.5*Use(24)+.2*Use(18)+.18*Use(37))+.075*(.22*weirs+.08*dugouts);
+            returns[4]=.13*(.18+.22*Use(19)+.3*Use(24)+.45*Use(30)+.1*Use(37))+.13*.06*dugouts;
+        }
+        public static double ForagingWorkReturn(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,out double leanReliability)
+        {
+            Span<double> returns=stackalloc double[5];WildFoodReturns(d,e,c,returns);double annual=0,lean=0;
+            double stored=D.Clamp(.28*ForagerProduction.Use(c,23)+.27*ForagerProduction.Use(c,32)+.08*ForagerProduction.Use(c,28));
+            for(int k=0;k<5;k++){double food=e.Food[k]*returns[k];annual+=food;lean+=food*D.Clamp(e.LeanSeason[k]+stored);}
+            leanReliability=annual>0?lean/annual:0;return annual;
+        }
         // Returns are person-support equivalents per km², not raw plant biomass.
         // Numerical coefficients are comparative game priors; the mechanisms
         // (winter bottleneck, pathogens, storage, toolkit fit) have separate tests.
         public static ForagerLivelihood Livelihood(ForagerDistrict d,ForagerEnvironment e,HomininLineage lineage,ForagerCohort c,ForagerCulture culture,ForagerResources resources,bool sharedProducts=false)
         {
             double Use(int k)=>k<c.Use.Length?D.Clamp(c.Use[k]):0;
-            double flake=Use(0),haft=Use(4),fire=Use(5),hide=Use(8),fitted=Use(13),insulated=Use(14),bow=Use(17),barbs=Use(18),line=Use(19),atlatl=Use(22),preserve=Use(23);
-            double nets=Use(24),snares=Use(25),grinding=Use(26),plants=Use(27),baskets=Use(28),containers=Use(29),boats=Use(30),shelter=Use(31),storage=Use(32);
-            double handtools=Use(33),frames=Use(34),coverings=Math.Max(Use(35),Use(36)),hooks=Use(37),axes=Use(38),pots=Use(39),slings=Use(40);
-            double microliths=Use(ForagerDevelopment.Microliths),weirs=Use(ForagerDevelopment.FishWeirs)*D.Clamp(d.River),dugouts=Use(ForagerDevelopment.Dugouts)*D.Clamp(d.River+d.Coast);
-            double tending=ForagerDevelopment.WildPlantSupport(d,e,c);
-            containers=D.Clamp(containers+.35*pots);plants=D.Clamp(plants+.08*handtools+.1*pots);
-            double[] returns={.038*(.35+.2*flake+.35*plants+.25*grinding+.1*baskets+.06*axes),.014*(.2+.45*snares+.3*bow+.1*haft+.15*slings),.034*(.2+.3*haft+.25*atlatl+.12*bow+.1*Use(3)+.06*handtools),.075*(.08+.3*line+.5*nets+.2*barbs+.18*hooks),.13*(.18+.22*line+.3*nets+.45*boats+.1*hooks)};
-            // Managed wild patches remain wild-food support. They do not create
-            // domesticated crops, fields or an agricultural population ledger.
-            returns[0]*=1+.18*tending;
-            returns[1]+=.014*.12*microliths;returns[2]+=.034*.06*microliths;
-            returns[3]+=.075*(.22*weirs+.08*dugouts);returns[4]+=.13*.06*dugouts;
+            double preserve=Use(23),baskets=Use(28),containers=D.Clamp(Use(29)+.35*Use(39)),storage=Use(32);
+            double weirs=Use(ForagerDevelopment.FishWeirs)*D.Clamp(d.River),tending=ForagerDevelopment.WildPlantSupport(d,e,c);
+            Span<double> returns=stackalloc double[5];WildFoodReturns(d,e,c,returns);
             var managed=ForagerProduction.Evaluate(d,e,c);
             var diet=new double[5];double annual=0,lean=0;
             for(int k=0;k<5;k++)
             {
                 double stock=resources?.Stock[k]??1,preference=culture?.FoodPreference.Length>k?culture.FoodPreference[k]:.5;
-                diet[k]=e.Food[k]*returns[k]*stock*(.65+.7*preference)*(1-managed.LaborFraction);annual+=diet[k];
+                diet[k]=e.Food[k]*returns[k]*stock*(.65+.7*preference);annual+=diet[k];
                 double stored=D.Clamp(.28*preserve+.27*storage+.08*baskets);
                 double localReliability=k==0?.07*tending:k==3?.06*weirs:0;
                 lean+=diet[k]*D.Clamp(e.LeanSeason[k]+stored+localReliability,0,1);
             }
-            diet[0]+=managed.CropReturn;diet[2]+=managed.HerdReturn;annual+=managed.CropReturn+managed.HerdReturn;
-            lean+=managed.CropReturn*(.25+.7*Math.Max(preserve,storage))+managed.HerdReturn*(.55+.35*preserve);
+            // Adoption is a share of communities, not a share of regional land.
+            // A few cultivating households must not supply almost everybody's
+            // diet merely because cultivated land supports denser populations.
+            // Add the land needed by each livelihood, then invert to capacity.
+            double wildReturn=annual,wildLean=annual>0?lean/annual:0;
+            double cultivation=Use(ForagerDevelopment.Cultivation),herding=Use(ForagerDevelopment.HerdManagement);
+            double cropDensity=cultivation>0?managed.CropReturn/cultivation:0,herdDensity=herding>0?managed.HerdReturn/herding:0;
+            double cropGroup=cropDensity>0?cultivation:0,herdGroup=herdDensity>0?(1-cropGroup)*herding:0,wildGroup=1-cropGroup-herdGroup;
+            double farmDensity=cropDensity+herding*herdDensity;
+            double land=(wildGroup>0?wildGroup/Math.Max(1e-12,wildReturn):0)+(cropGroup>0?cropGroup/farmDensity:0)+(herdGroup>0?herdGroup/herdDensity:0);
+            annual=cropGroup+herdGroup>0?(land>0?1/land:0):wildReturn;
+            double cropCalories=cropGroup*.85*(farmDensity>0?cropDensity/farmDensity:0);
+            double herdCalories=.85*(herdGroup+cropGroup*(farmDensity>0?herding*herdDensity/farmDensity:0));
+            double wildCalories=1-cropCalories-herdCalories;
+            for(int k=0;k<5;k++)diet[k]=wildReturn>0?diet[k]/wildReturn*wildCalories:0;
+            diet[0]+=cropCalories;diet[2]+=herdCalories;
+            lean=annual*(wildCalories*wildLean+cropCalories*(.25+.7*Math.Max(preserve,storage))+herdCalories*(.55+.35*preserve));
             // Annual routine use is not the fraction of protection people wear
             // in winter. A trained community can prepare its known winter gear
             // before entering a colder district. Material access still matters;
@@ -137,9 +161,8 @@ namespace WorldGen.Core
             // toolkit, diet, climate and resource access instead.
             double capacity=d.AreaKm2*effective;
             double population=c.Population,security=population>0?D.Clamp(capacity/Math.Max(1,population),0,1.5):1;
-            for(int k=0;k<5;k++)diet[k]=annual>0?diet[k]/annual:0;
             double health=D.Clamp((.85-.3*e.Pathogens)*(.25+.75*D.Clamp(security))*(.5+.5*winter));
-            return new ForagerLivelihood(capacity,winter,security,health,annual,diet,annual>0?managed.CropReturn/annual:0,annual>0?managed.HerdReturn/annual:0);
+            return new ForagerLivelihood(capacity,winter,security,health,annual,diet,cropCalories,herdCalories);
         }
         public static void RecoverResources(ForagerResources r,double years,double population,double capacity,double[] diet)
         {

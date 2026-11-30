@@ -36,7 +36,15 @@
       "consulted": "Full four-page paper, methods, results and limitations.",
       "finding": "A small dataset of 41 empires fits a memoryless lifetime distribution with a mean near 220 years; definitions and dataset limitations prevent interpreting that as a mandatory expiry rule for every polity.",
       "application": "Investigate a simulation producing institutional continuity for tens of thousands of years. Prefer conditional rivalry, succession stress, administrative limits and recovery over a hard lifespan or automatic collapse every generation."
+    },
+    {
+      "title": "Bowles (2011), Cultivation of cereals by the first farmers was not more productive than foraging",
+      "url": "https://sites.santafe.edu/~bowles/CultivationOfCereals.pdf",
+      "doi": "10.1073/pnas.1010733108",
+      "consulted": "Author-hosted article and supporting information, especially abstract, comparative accounting, results and discussion.",
+      "finding": "Estimated early cereal cultivation need not exceed foraging in labor productivity despite supporting more people per land area. Delayed returns, processing, storage, seed reserve and correlated harvest risks matter; estimates vary and remain uncertain.",
+      "application": "Do not make knowledge of cultivation automatically replace productive wild foods. Retain ecological and labor choices while allowing denser agricultural populations to develop."
     }
   ],
-  "limits": "The research does not validate every simulated region or a universal chronological sequence. First repair demonstrated on one fresh 20k-cell seed; normal 200k and multi-seed calibration remain required."
+  "limits": "These primary sources guide mechanisms and broad ranges, not universal dates or uniquely established coefficients. Natural 20k and 200k cases now show viable food production, towns and governments; different seeds and geography prevent treating them as a resolution-convergence proof. Controlled invention split conservation isolates one genuine resolution bug. Origin chronology and broader cross-seed calibration remain uncertain."
 }

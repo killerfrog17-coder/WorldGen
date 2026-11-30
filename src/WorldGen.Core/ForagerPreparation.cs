@@ -78,14 +78,20 @@ namespace WorldGen.Core
         {ValidateForagers(source);if(source.Started)return source;var s=source.Copy();s.Started=true;s.Seal();return s;}
         CultureIdentity ForagerCultureSummary(PrehistoryState state,ForagerCulture culture)
         {
-            var f=state.Foragers;double population=0,area=0,farming=0,herding=0,hunting=0,gathering=0,fishing=0,organization=0;var stage=SocietyStage.Foragers;
-            foreach(var raw in f.Cohorts.Where(c=>c.Culture==culture.Id))
+            var source=state.Foragers;var members=source.Cohorts.Where(c=>c.Culture==culture.Id).ToArray();
+            // This cached ledger summary must depend on completed regional
+            // reviews, not the arbitrary final time requested by a caller.
+            // Live population/technology queries still project to the present.
+            long reviewed=members.Select(c=>Math.Max(source.PopulationAt[c.District],source.Biota[c.District].ReviewedYear*SimulationTime.Year)).DefaultIfEmpty(0).Max();
+            var f=source.ClockCopy();f.Seconds=reviewed;var summaryState=new PrehistoryState{Foragers=f,Years=(int)(reviewed/SimulationTime.Year)};
+            double population=0,area=0,farming=0,herding=0,hunting=0,gathering=0,fishing=0,organization=0;var stage=SocietyStage.Foragers;
+            foreach(var raw in members)
             {
                 double present=ForagerDemography.Present(f,raw);if(present<.5)continue;var c=ForagerAdoption.Project(f,raw);var d=f.Districts[c.District];var e=ForagerBiota.Apply(ForagerEcology.At(World.Recipe.Seed,d,f.Seconds/(double)SimulationTime.Year,World.ElevationM[d.Cell]),f.Biota[d.Id]);
                 var life=ForagerEcology.Livelihood(d,e,f.Lineages[c.Lineage],c,culture,f.Resources[d.Id],true);
                 population+=present;area+=d.AreaKm2*c.Occupation;farming+=present*life.CultivationShare;herding+=present*life.HerdingShare;
                 gathering+=present*Math.Max(0,life.Diet[0]-life.CultivationShare);hunting+=present*Math.Max(0,life.Diet[1]+life.Diet[2]-life.HerdingShare);fishing+=present*(life.Diet[3]+life.Diet[4]);organization+=present*ForagerPolities.Administration(c);
-                var local=ForagerPolities.Owner(f,c.District)>=0?SocietyStage.Civilization:ForagerDevelopment.Classify(c)>=ForagerDevelopmentStage.BronzeAge&&ForagerPoliticalSiteAt(state,c.District).Population>=400?SocietyStage.EmbryonicCivilization:ForagerDevelopment.Classify(c)>=ForagerDevelopmentStage.Neolithic?SocietyStage.AdvancedCulture:SocietyStage.Foragers;if(local>stage)stage=local;
+                var local=ForagerPolities.Owner(f,c.District)>=0?SocietyStage.Civilization:ForagerDevelopment.Classify(c)>=ForagerDevelopmentStage.BronzeAge&&ForagerPoliticalSiteAt(summaryState,c.District).Population>=400?SocietyStage.EmbryonicCivilization:ForagerDevelopment.Classify(c)>=ForagerDevelopmentStage.Neolithic?SocietyStage.AdvancedCulture:SocietyStage.Foragers;if(local>stage)stage=local;
             }
             int Share(double value)=>(int)Math.Round(1000*D.Clamp(value/Math.Max(1,population)));
             return new CultureIdentity{Id=culture.Id,Name=culture.Name,OriginCell=f.Districts[culture.OriginDistrict].Cell,FoundedYear=culture.FoundedYear,Stage=stage,Population=(long)Math.Round(population),AreaKm2=(long)Math.Round(area),Farming=Share(farming),Herding=Share(herding),Hunting=Share(hunting),Gathering=Share(gathering),Fishing=Share(fishing),Organization=Share(organization),
