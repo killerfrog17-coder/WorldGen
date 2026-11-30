@@ -13,10 +13,18 @@ static class LaterWorldScout
         history.WorkObserver=m=>{metrics.TryGetValue(m.Stage,out var prior);metrics[m.Stage]=(prior.items+m.Items,prior.milliseconds+m.Milliseconds,Math.Max(prior.maximumBatch,m.Milliseconds),prior.batches+1);};
         var state=history.StartForagers(history.PrepareForagers());world.Prehistory=state;double prepareSeconds=watch.Elapsed.TotalSeconds-phase;
         phase=watch.Elapsed.TotalSeconds;File.WriteAllBytes(Path.Combine(output,"initial.world"),WorldFile.Write(world));double initialSaveSeconds=watch.Elapsed.TotalSeconds-phase,advanceSeconds=0,validationAndReportSeconds=0;
-        var summaries=new List<object>();
+        var summaries=new List<object>();bool capturedIron=false;double inventorCheckpointSeconds=0;
         foreach(int year in new[]{0,50000,100000,150000,190000,200000,210000,230000,250000,300000,400000,500000,700000}.Where(y=>y<=end).Append(end).Distinct().OrderBy(y=>y))
         {
+            phase=watch.Elapsed.TotalSeconds;var priorIron=capturedIron?null:state.Copy();inventorCheckpointSeconds+=watch.Elapsed.TotalSeconds-phase;
             phase=watch.Elapsed.TotalSeconds;if(year>state.Years)history.AdvanceRegionalExclusive(state,year*SimulationTime.Year-state.Foragers.Seconds);advanceSeconds+=watch.Elapsed.TotalSeconds-phase;
+            if(!capturedIron&&state.Foragers.Discoveries.FirstOrDefault(d=>d.Technique==ForagerDevelopment.IronForging) is ForagerDiscovery firstIron)
+            {
+                phase=watch.Elapsed.TotalSeconds;string original=state.ComputeHash();
+                RegionalInventorTests.CaptureNaturalCheckpoint(world,priorIron,firstIron,Path.Combine(output,"live-iron-contributor"));
+                if(state.ComputeHash()!=original)throw new Exception("Live inventor checkpoint capture mutated the main natural timeline.");
+                capturedIron=true;inventorCheckpointSeconds+=watch.Elapsed.TotalSeconds-phase;
+            }
             phase=watch.Elapsed.TotalSeconds;try{history.ValidateForagers(state);}catch(Exception error)
             {File.WriteAllText(Path.Combine(output,"validation-failure.json"),WorldJson.Write(new{year,error=error.ToString(),state.Foragers.Polities}));throw;}
             var f=state.Foragers;
@@ -27,7 +35,7 @@ static class LaterWorldScout
                 var production=ForagerProduction.Evaluate(d,e,c);var life=ForagerEcology.Livelihood(d,e,f.Lineages[c.Lineage],c,culture,f.Resources[d.Id],true);double target=Prehistory.SettledCommunityTarget(seed,d,c,culture),population=ForagerDemography.Present(f,raw);int count=history.ForagerBandCount(state,c);
                 int capital=culture.Residence==ForagerResidence.SettledVillage?Prehistory.SettledCommunityPeople(seed,c.Id,population,count,0,target):0;
                 var site=new ForagerPoliticalSite(((long)(c.Id+1)<<32)|1u,c.Id,capital,"audit");
-                return new{c.Id,c.District,c.Lineage,population,stage=ForagerDevelopment.Classify(c).ToString(),residence=culture.Residence.ToString(),c.FoodSecurity,c.ResourcePressure,c.Connectivity,d.Productivity,d.AreaKm2,d.River,d.Water,d.Aridity,d.SummerC,d.WinterC,d.CropSuitability,production.Cultivation,production.Herding,life.CultivationShare,life.HerdingShare,life.Capacity,permanent=ForagerDevelopment.CanMaintainPermanentBase(d,e,c),target,count,capital,administration=ForagerPolities.Administration(c),eligible=ForagerPolities.Eligible(f,c.District,site),canFound=ForagerPolities.CanFound(f,c.District,site),known=c.Knowledge,use=c.Use};
+                return new{c.Id,c.District,c.Lineage,population,stage=ForagerDevelopment.Classify(c).ToString(),residence=culture.Residence.ToString(),c.FoodSecurity,c.ResourcePressure,c.Connectivity,d.Productivity,d.AreaKm2,d.River,d.Water,d.Aridity,d.SummerC,d.WinterC,d.CropSuitability,d.CropBufferedFraction,production.Cultivation,production.Herding,life.CultivationShare,life.HerdingShare,life.Capacity,permanent=ForagerDevelopment.CanMaintainPermanentBase(d,e,c),target,count,capital,administration=ForagerPolities.Administration(c),eligible=ForagerPolities.Eligible(f,c.District,site),canFound=ForagerPolities.CanFound(f,c.District,site),known=c.Knowledge,use=c.Use};
             }).ToArray();
             var summary=new{year,seed,detail,cap=f.DevelopmentCap.ToString(),elapsed=watch.Elapsed.TotalSeconds,population=rows.Sum(r=>r.population),regions=rows.Length,glacialIce=PaleolithicRules.Climate(seed,year,0).Ice,
                 lineages=Enumerable.Range(0,f.Lineages.Length).Select(k=>new{k,f.Lineages[k].Name,f.Lineages[k].ScientificName,f.Lineages[k].PlayerSpecies,
@@ -44,7 +52,7 @@ static class LaterWorldScout
             validationAndReportSeconds+=watch.Elapsed.TotalSeconds-phase;
         }
         phase=watch.Elapsed.TotalSeconds;world.Prehistory=state;File.WriteAllBytes(Path.Combine(output,"final.world"),WorldFile.Write(world));double finalSaveSeconds=watch.Elapsed.TotalSeconds-phase;
-        File.WriteAllText(Path.Combine(output,"work-summary.json"),JsonSerializer.Serialize(new{readSeconds,prepareSeconds,initialSaveSeconds,advanceSeconds,validationAndReportSeconds,finalSaveSeconds,totalSeconds=watch.Elapsed.TotalSeconds,
+        File.WriteAllText(Path.Combine(output,"work-summary.json"),JsonSerializer.Serialize(new{readSeconds,prepareSeconds,initialSaveSeconds,advanceSeconds,validationAndReportSeconds,inventorCheckpointSeconds,finalSaveSeconds,totalSeconds=watch.Elapsed.TotalSeconds,
             note="Shared CPU functional test harness; observer overhead included. Maximum is a checkpoint's process-batch duration, not a worst individual event or frame.",
             stages=metrics.OrderBy(p=>p.Key).Select(p=>new{stage=p.Key,items=p.Value.items,milliseconds=p.Value.milliseconds,maximumBatchMilliseconds=p.Value.maximumBatch,batches=p.Value.batches}).ToArray()},new JsonSerializerOptions{WriteIndented=true}));
     }

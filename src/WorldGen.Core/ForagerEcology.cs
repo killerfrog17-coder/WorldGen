@@ -3,10 +3,11 @@ namespace WorldGen.Core
 {
     public readonly struct ForagerEnvironment
     {
-        public readonly double Years,WinterC,SummerC,MeanC,IceCover,Moisture,Productivity,Canopy,Water,Pathogens,Drought,Disturbance,Aridity,RainMm;
+        public readonly double Years,WinterC,SummerC,MeanC,IceCover,Moisture,Productivity,Canopy,Water,Pathogens,Drought,Disturbance,Aridity,RainMm,MeanWater;
+        public readonly int WorldSeed;
         public readonly double[] Food,LeanSeason;
-        public ForagerEnvironment(double years,double winter,double summer,double mean,double ice,double moisture,double productivity,double canopy,double water,double pathogens,double drought,double disturbance,double[] food,double[] lean,double aridity=1,double rainMm=0)
-        {Years=years;WinterC=winter;SummerC=summer;MeanC=mean;IceCover=ice;Moisture=moisture;Productivity=productivity;Canopy=canopy;Water=water;Pathogens=pathogens;Drought=drought;Disturbance=disturbance;Food=food;LeanSeason=lean;Aridity=aridity;RainMm=rainMm;}
+        public ForagerEnvironment(double years,double winter,double summer,double mean,double ice,double moisture,double productivity,double canopy,double water,double pathogens,double drought,double disturbance,double[] food,double[] lean,double aridity=1,double rainMm=0,double meanWater=double.NaN,int worldSeed=0)
+        {Years=years;WinterC=winter;SummerC=summer;MeanC=mean;IceCover=ice;Moisture=moisture;Productivity=productivity;Canopy=canopy;Water=water;Pathogens=pathogens;Drought=drought;Disturbance=disturbance;Food=food;LeanSeason=lean;Aridity=aridity;RainMm=rainMm;MeanWater=double.IsNaN(meanWater)?water:meanWater;WorldSeed=worldSeed;}
     }
     public readonly struct ForagerLivelihood
     {
@@ -33,6 +34,11 @@ namespace WorldGen.Core
             int epoch=(int)Math.Floor(years/period);double t=years/period-epoch;t=t*t*(3-2*t);
             double a=Rng.ValueFromStreamHash(seed,stream,unchecked(location*7919+epoch)),b=Rng.ValueFromStreamHash(seed,stream,unchecked(location*7919+epoch+1));return a+(b-a)*t;
         }
+        static double HydrologicalWater(ForagerDistrict d,double moisture,double rain,double greening,double drought)
+        {
+            double water=D.Clamp(d.Water*moisture+.2*d.River*(1-.5*drought));
+            return water+Math.Max(0,D.Clamp((rain-180)/700)*.65-water)*greening;
+        }
         public static ForagerEnvironment At(int seed,ForagerDistrict d,double years,int elevationM=0,bool climateMean=false)
         {
             var glacial=PaleolithicRules.Climate(seed,years,d.Center.Z,elevationM,d.Province);
@@ -52,8 +58,12 @@ namespace WorldGen.Core
             npp+=Math.Max(0,900*(1-Math.Exp(-rain/900))*growth*(1-.9*ice)-npp)*greening;
             double trees=D.Clamp((winter+30)/25)*D.Clamp((summer-5)/14)*D.Clamp((aridity-.25)/.9);
             double forestPotential=Math.Max(d.Canopy,.7*D.Clamp((npp-250)/700)*D.Clamp((aridity-.3)/.9));
-            double canopy=forestPotential*trees,water=D.Clamp(d.Water*moisture+.2*d.River*(1-.5*drought));
-            water+=Math.Max(0,D.Clamp((rain-180)/700)*.65-water)*greening;
+            double canopy=forestPotential*trees,water=HydrologicalWater(d,moisture,rain,greening,drought);
+            // A review covers centuries: average the fast local moisture
+            // oscillation, retaining the slower province/drought/monsoon regime.
+            double slowMoisture=D.Clamp(glacial.PrecipitationMultiplier*(.72+.5*province)*(1-.75*drought),.12,1.6);
+            double slowRain=d.PetMm>0?Math.Max(0,d.AnnualRainMm*slowMoisture+pulse):0;
+            double meanWater=HydrologicalWater(d,slowMoisture,slowRain,greening,drought);
             double pathogens=d.Pathogens*D.Clamp((mean-6)/18)*D.Clamp(moisture/.8);
             double disturbance=climateMean?1:.7+.6*SmoothStream(seed,ResourceMosaic,d.Id,years,650);
             var food=new double[5];var lean=new double[5];
@@ -73,7 +83,7 @@ namespace WorldGen.Core
                 food[2]+=Math.Max(0,d.Food[2]*(.08+.6*green)/(.08+.6*baseGreen)*(1+.7*open)*disturbance-food[2])*greening;
                 lean[0]*=1-.3*D.Clamp(pulse/Math.Max(1,rain))*greening;
             }
-            return new ForagerEnvironment(years,winter,summer,mean,ice,moisture,npp,canopy,water,pathogens,drought,disturbance,food,lean,aridity,rain);
+            return new ForagerEnvironment(years,winter,summer,mean,ice,moisture,npp,canopy,water,pathogens,drought,disturbance,food,lean,aridity,rain,meanWater,seed);
         }
         public static double MonsoonRain(ForagerDistrict d,double years,double ice)
         {
@@ -104,6 +114,25 @@ namespace WorldGen.Core
             for(int k=0;k<5;k++){double food=e.Food[k]*returns[k];annual+=food;lean+=food*D.Clamp(e.LeanSeason[k]+stored);}
             leanReliability=annual>0?lean/annual:0;return annual;
         }
+        public static (double crops,double herds) ManagedPopulationShares(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,ForagerCulture culture,double cropCommunities,double herdCommunities)
+        {
+            cropCommunities=D.Clamp(cropCommunities);herdCommunities=D.Clamp(herdCommunities);
+            if(cropCommunities==0&&herdCommunities==0)return(0,0);
+            if(culture==null||c.Population<=0)return(cropCommunities,(1-cropCommunities)*herdCommunities);
+            if(cropCommunities==1)return(1,0);
+            // Use the existing sampled community sizes, rather than treating
+            // one farming village as the same number of people as one band.
+            double farming=0;
+            if(cropCommunities>0)
+            {
+                double target=Prehistory.SettledCommunityTarget(e.WorldSeed,d,c,culture);int count=Prehistory.SettledCommunityCount(c.Population,target);
+                farming=count>0?c.Population/count:c.Population;
+            }
+            double wild=Math.Min(c.Population,Prehistory.ResidentialCommunityTarget(e.WorldSeed,d,c,culture,e,false));
+            double pastoral=herdCommunities>0?Math.Min(c.Population,Prehistory.ResidentialCommunityTarget(e.WorldSeed,d,c,culture,e)):0;
+            double crops=cropCommunities*farming,herds=(1-cropCommunities)*herdCommunities*pastoral,foragers=(1-cropCommunities)*(1-herdCommunities)*wild,total=crops+herds+foragers;
+            return total>0?(crops/total,herds/total):(0,0);
+        }
         // Returns are person-support equivalents per km², not raw plant biomass.
         // Numerical coefficients are comparative game priors; the mechanisms
         // (winter bottleneck, pathogens, storage, toolkit fit) have separate tests.
@@ -124,13 +153,14 @@ namespace WorldGen.Core
                 lean+=diet[k]*D.Clamp(e.LeanSeason[k]+stored+localReliability,0,1);
             }
             // Adoption is a share of communities, not a share of regional land.
-            // A few cultivating households must not supply almost everybody's
-            // diet merely because cultivated land supports denser populations.
-            // Add the land needed by each livelihood, then invert to capacity.
+            // Convert it using actual community sizes before adding the land
+            // needed by each population's livelihood, then invert to capacity.
+            // Dense cultivated land cannot feed unrelated foraging bands.
             double wildReturn=annual,wildLean=annual>0?lean/annual:0;
             double cultivation=Use(ForagerDevelopment.Cultivation),herding=Use(ForagerDevelopment.HerdManagement);
             double cropDensity=cultivation>0?managed.CropReturn/cultivation:0,herdDensity=herding>0?managed.HerdReturn/herding:0;
-            double cropGroup=cropDensity>0?cultivation:0,herdGroup=herdDensity>0?(1-cropGroup)*herding:0,wildGroup=1-cropGroup-herdGroup;
+            var populationShares=ManagedPopulationShares(d,e,c,culture,cropDensity>0?cultivation:0,herdDensity>0?herding:0);
+            double cropGroup=populationShares.crops,herdGroup=populationShares.herds,wildGroup=Math.Max(0,1-cropGroup-herdGroup);
             double farmDensity=cropDensity+herding*herdDensity;
             double land=(wildGroup>0?wildGroup/Math.Max(1e-12,wildReturn):0)+(cropGroup>0?cropGroup/farmDensity:0)+(herdGroup>0?herdGroup/herdDensity:0);
             annual=cropGroup+herdGroup>0?(land>0?1/land:0):wildReturn;

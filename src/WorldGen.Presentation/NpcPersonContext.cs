@@ -15,6 +15,7 @@ namespace WorldGen.Presentation
             text.Append("; visible appearance=").Append(string.IsNullOrEmpty(appearance)?"not available":appearance);
             if(personallyKnown&&person?.Phenotype!=null)text.Append("; people identity=").Append(person.Phenotype.PeopleName);
             if(!personallyKnown||person==null||band==null)return text.Append("; partner identity=unknown; children=unknown.").ToString();
+            text.Append("; known role=").Append(person.Role);
             bool KnownDead(long id)=>knowledge?.KnownPeople.Any(p=>p.Person==id&&p.SeenDead)==true;
             var members=band.Members??Array.Empty<ForagerPersonSample>();var records=band.FamilyRecords??Array.Empty<ForagerPersonRecord>();
             text.Append("; mother identity=").Append(members.FirstOrDefault(p=>p.Id==person.Mother)?.Name??"unknown");

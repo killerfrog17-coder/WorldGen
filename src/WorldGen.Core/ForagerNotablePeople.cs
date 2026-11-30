@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace WorldGen.Core
 {
@@ -8,6 +9,15 @@ namespace WorldGen.Core
     // Prior ordinary rulers are not appended to a planet-wide person archive.
     public static class ForagerNotablePeople
     {
+        sealed class ContributorView
+        {
+            public readonly ForagerDiscovery Discovery;
+            public ContributorView(ForagerDiscovery[] rows){foreach(var d in rows)if(d.Technique==ForagerDevelopment.IronForging){Discovery=d;break;}}
+        }
+        // Published discovery arrays are immutable. One sparse view per actual
+        // array avoids walking the regional rediscovery journal for each NPC.
+        static readonly ConditionalWeakTable<ForagerDiscovery[],ContributorView> Contributors=new ConditionalWeakTable<ForagerDiscovery[],ContributorView>();
+        static ForagerDiscovery IronDiscovery(ForagerState f)=>Contributors.GetValue(f.Discoveries,rows=>new ContributorView(rows)).Discovery;
         public static double DeathYear(ForagerState f,long person,double natural)
         {
             var rows=f.NotableDeaths;if(rows==null)return natural;int low=0,high=rows.Length-1;
@@ -26,6 +36,12 @@ namespace WorldGen.Core
             if(office?.LocalPerson==null||years<office.LocalPerson.BirthYear||years>=office.LocalPerson.DeathYear)return null;
             var person=office.LocalPerson.Copy();person.AgeYears=years-person.BirthYear;person.HouseholdSlot=office.LocalHouseholdSlot;return person;
         }
+        public static HistoricalNotablePerson IronContributor(ForagerState f)
+            =>IronDiscovery(f)?.Contributor;
+        public static HistoricalNotablePerson ContributorAtBand(ForagerState f,long band,double years)
+        {
+            var d=IronDiscovery(f);var p=d?.Contributor;return p?.LocalPerson!=null&&p.LocalBand==band&&years>=d.Seconds/(double)SimulationTime.Year&&p.LocalPerson.BirthYear<=years&&DeathYear(f,p.LocalPersonId,p.LocalPerson.DeathYear)>years?p:null;
+        }
         public static void Validate(ForagerPolity polity)
         {
             var p=polity.Officeholder;if(p==null)return;var person=p.LocalPerson;
@@ -33,10 +49,52 @@ namespace WorldGen.Core
                 throw new ArgumentException("Invalid actual regional officeholder identity.");
             person.Phenotype?.Validate();
         }
+        public static void ValidateContributor(ForagerDiscovery discovery)
+        {
+            var p=discovery.Contributor;if(p==null)return;var person=p.LocalPerson;double year=discovery.Seconds/(double)SimulationTime.Year;
+            var method=ForagerTechnology.All[discovery.Technique];
+            if(discovery.Technique!=ForagerDevelopment.IronForging||person==null||person.Id!=p.LocalPersonId||person.Name!=p.Name||person.Phenotype==null||p.LocalBand<=0||p.LocalHouseholdSlot<1||person.HouseholdSlot!=p.LocalHouseholdSlot||person.BirthYear+18>year||person.DeathYear<=year||p.LocalFamily==null||!p.LocalFamily.Any(r=>r.Id==person.Id)||p.LocalAppearance.Length<8||p.LocalLineage<0||person.Skills.Length!=ForagerTechnology.Count||person.Knowledge[discovery.Technique]!=1||person.Skills[discovery.Technique]<.65||!method.Prerequisites.All(k=>person.Skills[k]>=.35)||!p.Deeds.Any(d=>d.Technology==discovery.Technique&&d.Kind=="helped-develop"))
+                throw new ArgumentException("Invalid actual regional discovery contributor identity or practiced foundation.");
+            person.Phenotype.Validate();
+        }
     }
 
     public sealed partial class Prehistory
     {
+        public void CreditRegionalIronContributor(PrehistoryState state,ForagerDiscovery discovery)
+        {
+            if(discovery==null||discovery.Technique!=ForagerDevelopment.IronForging||discovery.Contributor!=null)return;
+            var f=state.Foragers;if(f.Discoveries.Any(d=>d.Technique==discovery.Technique&&d.Id<discovery.Id))return;
+            var c=ForagerResident(f,discovery.Cohort);if(c==null)return;var projected=ForagerAdoption.Project(f,c);
+            double years=discovery.Seconds/(double)SimulationTime.Year;var method=ForagerTechnology.All[discovery.Technique];
+            bool Qualified(ForagerPersonSample p)=>p.AgeYears>=18&&p.DeathYear>years&&method.Prerequisites.All(k=>p.Skills[k]>=.35)&&
+                (method.AlternativePaths.Length==0||method.AlternativePaths.Any(path=>path.All(k=>p.Skills[k]>=.35)));
+            ForagerPersonSample chosen=null;ForagerBandSample source=null;double best=-1;
+            int count=ForagerBandCount(state,c),sampled=0;
+            // Metadata rejects unrelated/untrained communities cheaply. Only
+            // eight actual family pages are inspected, once at this genuine
+            // first-world milestone; no population-wide craftsperson census.
+            for(int ordinal=0;ordinal<Math.Min(count,64)&&sampled<8;ordinal++)
+            {
+                var metadata=ForagerBandLayout(state,projected,ordinal,count);int key=unchecked(c.Id*104729+ordinal*7919);FillForagerBandTechniques(projected,metadata,key);
+                if(!method.Prerequisites.All(k=>metadata.Techniques[k])||method.AlternativePaths.Length>0&&!method.AlternativePaths.Any(path=>path.All(k=>metadata.Techniques[k])))continue;
+                var band=ForagerBand(state,c.Id,ordinal,Enumerable.Range(1,Math.Min(8,Math.Max(0,metadata.HouseholdSlotCount-1))),years);sampled++;
+                foreach(var candidate in band.Members.Where(Qualified))
+                {
+                    double rank=method.Prerequisites.Select(k=>candidate.Skills[k]).Min()+.001*Rng.Value(World.Recipe.Seed,"iron-contributor",unchecked((int)candidate.Id^(int)(candidate.Id>>32)));
+                    if(rank>best){chosen=candidate;source=band;best=rank;}
+                }
+            }
+            if(chosen==null)return;
+            var person=chosen.Copy();person.Knowledge[discovery.Technique]=1;person.Skills[discovery.Technique]=Math.Max(.65,person.Skills[discovery.Technique]);
+            person.Role="Craftsperson who helped develop iron forging";
+            discovery.Contributor=new HistoricalNotablePerson{Id=-1,Name=person.Name,Roles=HistoricalPersonRoles.Inventor,Interests=HistoricalPersonRoles.Inventor,
+                RecordedYear=discovery.Year,LastDeedYear=discovery.Year,BirthYear=(int)Math.Floor(person.BirthYear),ExpectedDeathYear=(int)Math.Floor(person.DeathYear),BirthSeconds=(long)(person.BirthYear*SimulationTime.Year),DeathSeconds=(long)(person.DeathYear*SimulationTime.Year),
+                OriginCell=ForagerBandHome(f,c,(int)(uint)source.Id-1).cell,Cell=ForagerBandHome(f,c,(int)(uint)source.Id-1).cell,Culture=c.Culture,Faith=source.Belief,Ethnicity=c.Identity,Language=source.Language,Sex=person.Female?0:1,
+                LocalBand=source.Id,LocalPersonId=person.Id,LocalHouseholdSlot=person.HouseholdSlot,LocalCohort=c.Id,LocalLineage=source.Lineage,LocalAppearance=(double[])c.Appearance.Clone(),LocalPerson=person,
+                LocalFamily=source.FamilyRecords.Where(p=>p.Household==person.Household).Select(p=>p.Copy()).ToArray(),
+                Deeds=new[]{new HistoricalPersonDeed{Year=discovery.Year,Technology=discovery.Technique,Kind="helped-develop",Text="Helped develop "+method.Name+" with local craftspeople."}}};
+        }
         readonly struct OfficeFamily
         {
             public readonly int Birth;public readonly long Household;public readonly double Rank;

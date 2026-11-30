@@ -35,7 +35,14 @@ namespace WorldGen.Core
                     double weight=LandArea(cell)/area;var h=World.Ecology.Habitat[cell];var soil=ground.Cell(cell);
                     double coast=cells[cell].Neighbors.Any(n=>World.Hydrology.OceanConnected[n])?1:0;
                     double river=D.Clamp(HistoricalRiverAccess(cell)*8+h.FloodFractionPermille/1000.0);
-                    for(int crop=0;crop<6;crop++)d.CropSuitability[crop]+=weight*ForagerProduction.NativeCropFit(h,soil,crop,World.Ecology.Province[cell],World.Recipe.Seed,river);
+                    // Coverage of the crop-supporting habitat, not the mean
+                    // strength of a river across a whole ecological district.
+                    double buffered=Math.Max(D.Clamp(h.FloodFractionPermille/1000d),D.Clamp((150-h.WaterTableCm)/150d));
+                    for(int crop=0;crop<6;crop++)
+                    {
+                        double native=ForagerProduction.NativeCropFit(h,soil,crop,World.Ecology.Province[cell],World.Recipe.Seed,river);
+                        d.CropSuitability[crop]+=weight*native;d.CropBufferedFraction[crop]+=weight*native*buffered;
+                    }
                     d.Clay+=weight*D.Clamp(soil.Clay/.35)*D.Clamp(soil.DepthM/.25);
                     ForagerProduction.CopperPotential(soil,cells[cell].Position,World.Recipe.Seed,out double nativeCopper,out double copperOre);
                     d.NativeCopper=Math.Max(d.NativeCopper,nativeCopper);d.CopperOre=Math.Max(d.CopperOre,copperOre);
@@ -69,6 +76,7 @@ namespace WorldGen.Core
                     d.Seasonality[0]+=weight*(.15+.75*season);d.Seasonality[1]+=weight*(.15+.35*season);d.Seasonality[2]+=weight*(.2+.6*season);d.Seasonality[3]+=weight*(.25+.6*season);d.Seasonality[4]+=weight*(.15+.35*season);
                     d.HerdOpportunity+=weight*herd;
                 }
+                for(int crop=0;crop<6;crop++)d.CropBufferedFraction[crop]=d.CropSuitability[crop]>0?D.Clamp(d.CropBufferedFraction[crop]/d.CropSuitability[crop]):0;
                 d.HerdTaxa=herdTaxa.OrderBy(x=>x).ToArray();
                 districts.Add(d);
             }

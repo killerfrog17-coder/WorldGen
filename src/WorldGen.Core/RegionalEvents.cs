@@ -116,8 +116,9 @@ namespace WorldGen.Core
                     if(c.Skill[k]>=.5&&c.FirstSkilledYear[k]<0)c.FirstSkilledYear[k]=year;
                     if(invented?.Contains(k)==true)
                     {
-                        RecordForagerDiscovery(f,k,c,year);
-                        engine.AddRegionalEvent(f,c,year,ForagerEventKind.Innovation,ForagerTechnology.All[k].Name+" is being developed in this region.");
+                        var discovery=RecordForagerDiscovery(f,k,c,year,out bool firstWorld);
+                        if(firstWorld&&k==ForagerDevelopment.IronForging)engine.CreditRegionalIronContributor(state,discovery);
+                        engine.AddRegionalEvent(f,c,year,ForagerEventKind.Innovation,discovery?.Contributor is HistoricalNotablePerson contributor?contributor.Name+" helped develop "+ForagerTechnology.All[k].Name+" in this region.":ForagerTechnology.All[k].Name+" is being developed in this region.");
                     }
                 }
             }

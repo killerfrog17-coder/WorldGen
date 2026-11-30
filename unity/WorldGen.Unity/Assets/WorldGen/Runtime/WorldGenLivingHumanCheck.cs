@@ -27,9 +27,10 @@ public sealed partial class LocalTerrainExplorer
         Application.targetFrameRate=60;QualitySettings.vSyncCount=0;
         var load=Task.Run(()=>WorldFile.ReadFile(path));while(!load.IsCompleted)yield return null;var world=load.GetAwaiter().GetResult();
         string Option(string key,string fallback){var arguments=Environment.GetCommandLineArgs();int index=Array.IndexOf(arguments,key);return index>=0&&index+1<arguments.Length?arguments[index+1]:fallback;}
-        string context=Option("--worldgen-npc-context","temperate"),residence=Option("--worldgen-npc-residence","any");double hour=double.Parse(Option("--worldgen-npc-hour","9"),System.Globalization.CultureInfo.InvariantCulture);
+        bool inventorCheck=Environment.GetCommandLineArgs().Contains("--worldgen-npc-inventor-check");
+        string context=inventorCheck?"inventor":Option("--worldgen-npc-context","temperate"),residence=Option("--worldgen-npc-residence","any");double hour=double.Parse(Option("--worldgen-npc-hour","9"),System.Globalization.CultureInfo.InvariantCulture);
         var engine=new Prehistory(world);var state=world.Prehistory;
-        if(context=="medieval")Check(Prehistory.Foraging(state)&&state.Foragers.Version==ForagerState.RegionalVersion,"The medieval review uses current-version regional history directly, without a history-generation fallback");
+        if(context=="medieval"||inventorCheck)Check(Prehistory.Foraging(state)&&state.Foragers.Version==ForagerState.RegionalVersion,"The native review uses current-version regional history directly, without a history-generation fallback");
         if(!Prehistory.Foraging(state)||state.Foragers.Version!=ForagerState.RegionalVersion)
         {
             var history=Task.Run(()=>engine.AdvanceYears(engine.StartForagers(engine.PrepareForagers()),40000));while(!history.IsCompleted)yield return null;
@@ -38,6 +39,8 @@ public sealed partial class LocalTerrainExplorer
         double scale=double.Parse(Option("--worldgen-npc-scale","0.1"),System.Globalization.CultureInfo.InvariantCulture);
         var play=new PlaySession();play.Settings.HorizontalScale=scale;play.Settings.RealMinutesPerDay=60;play.Settings.CalendarDaysPerDay=365.2425/24;play.Mode=GameMode.Creative;
         play.SolarDays=((hour-9+24)%24)/24;play.PendingHistorySeconds=play.SolarDays*SimulationTime.Day*play.Settings.CalendarDaysPerDay;
+        var inventor=inventorCheck?ForagerNotablePeople.IronContributor(state.Foragers):null;
+        if(inventorCheck)Check(inventor!=null&&ForagerNotablePeople.ContributorAtBand(state.Foragers,inventor.LocalBand,(SimulationTime.Seconds(state)+play.PendingHistorySeconds)/SimulationTime.Year)!=null,"The supplied unmodified world contains the actual living contributor to its genuine first iron discovery");
         double Suitability(ForagerCohort c)
         {
             var d=state.Foragers.Districts[c.District];if(context=="medieval"){var projected=engine.ForagerProjectedCohort(state,c.Id);return projected.Use[ForagerDevelopment.MedievalConstruction]*4+projected.Use[ForagerDevelopment.IronForging]+projected.Use[ForagerDevelopment.TailoredClothing]-.1*Math.Abs(d.MeanC-16);}
@@ -48,6 +51,7 @@ public sealed partial class LocalTerrainExplorer
         foreach(var cohort in state.Foragers.Cohorts.Where(c=>engine.ForagerBandCount(state,c)>0&&(residence=="any"||state.Foragers.Cultures[c.Culture].Residence.ToString()==residence)).OrderByDescending(Suitability).ThenByDescending(c=>c.Population))
         {
             var region=state.Foragers.Districts[cohort.District];
+            if(inventorCheck&&cohort.Id!=inventor.LocalCohort)continue;
             if(rulerCheck&&!state.Foragers.Polities.Any(p=>p.EndedYear<0&&p.CapitalCohort==cohort.Id&&p.Officeholder!=null))continue;
             if(context=="medieval"&&state.Foragers.Cultures[cohort.Culture].Residence!=ForagerResidence.SettledVillage)continue;
             if(context=="neolithic"&&(state.Foragers.Cultures[cohort.Culture].Residence!=ForagerResidence.SettledVillage||engine.ForagerProjectedCohort(state,cohort.Id).Use[ForagerDevelopment.Cultivation]<.25||region.MeanC<8||region.MeanC>30))continue;
@@ -55,9 +59,10 @@ public sealed partial class LocalTerrainExplorer
             for(int ordinal=0;ordinal<engine.ForagerBandCount(state,cohort);ordinal++)
             {
                 long id=((long)(cohort.Id+1)<<32)|(uint)(ordinal+1);
+                if(inventorCheck&&id!=inventor.LocalBand)continue;
                 if(rulerCheck&&ForagerNotablePeople.AtBand(state.Foragers,id,(SimulationTime.Seconds(state)+play.PendingHistorySeconds)/SimulationTime.Year)==null)continue;
                 var group=planner.Group(state,new HumanLifeClock(SimulationTime.Seconds(state)+play.PendingHistorySeconds,play.SolarDays,60,play.Settings.CalendarDaysPerDay,scale),cohort.Id,ordinal);
-                if(group.Band.People<=600&&!HumanLocalLife.SpatialAdmission(world.Recipe.Seed,id,scale))continue;
+                if(group.Band.People<=600&&!HumanLocalLife.SpatialAdmission(world.Recipe.Seed,id,scale)&&!inventorCheck)continue;
                 if(context=="medieval"&&(group.Band.People<=600||group.Band.Residence!=ForagerResidence.SettledVillage||group.Camp.BuildingEra<=0))continue;
                 if(smithyCheck&&!group.Camp.IronSmithy)continue;
                 if(context=="neolithic"&&(group.Band.RoutineTechniques?.Length<=ForagerDevelopment.Cultivation||!group.Band.RoutineTechniques[ForagerDevelopment.Cultivation]))continue;
@@ -86,12 +91,12 @@ public sealed partial class LocalTerrainExplorer
         owner.npcModel??=new NpcModelClient();owner.npcModel.Config.Enabled=false;
         double deadline=Time.realtimeSinceStartupAsDouble+180;
         double firstStatusAt=0,initialFollowDeadline=deadline+120;bool requestedCityVisit=false;
-        while((!owner.Ready||!owner.CenterReady||owner.livingPeople.Count==0)&&Time.realtimeSinceStartupAsDouble<deadline)
+        while((!owner.Ready||!owner.CenterReady||owner.livingPeople.Count==0||inventorCheck&&!requestedCityVisit)&&Time.realtimeSinceStartupAsDouble<deadline)
         {
             // Exercise the ordinary command. Its shared resolver finishes the
             // destination before the one teleport; the harness never follows a
             // subsequently moved city or places the observer at its houses.
-            if(context=="medieval"&&!requestedCityVisit&&owner.Ready&&owner.livingGroups.ContainsKey(chosen.Band.Id))
+            if((context=="medieval"||inventorCheck)&&!requestedCityVisit&&owner.Ready&&owner.livingGroups.ContainsKey(chosen.Band.Id))
             {
                 var groups=owner.livingGroups.Values.OrderBy(g=>g.Situation.DistanceToPlayerM).ToArray();int index=Array.FindIndex(groups,g=>g.Situation.Band.Id==chosen.Band.Id);
                 var command=owner.ExecuteLivingCamps(new[]{"/camps","visit",(index+1).ToString()});Check(command.Success,"Ordinary /camps visit starts the authoritative city destination resolver");requestedCityVisit=true;
@@ -107,12 +112,13 @@ public sealed partial class LocalTerrainExplorer
         Check(owner.Ready&&owner.CenterReady,"Actual local terrain and centre tiles are ready");
         Check(owner.livingPeople.Count>0,"Natural residents stream from world history, without a spawn command");
         if(context=="medieval")Check(requestedCityVisit&&owner.cityVisitWork==null,"Production city visit resolves and completes before residents are required");
+        if(inventorCheck)Check(requestedCityVisit&&owner.cityVisitWork==null,"Ordinary nearby-community admission and /camps visit reach the contributor's real community");
         var groupRuntime=owner.livingGroups[chosen.Band.Id];
         var expectedHome=groupRuntime.Activities.Where(p=>p.Activity!=HumanActivity.Travel&&p.Activity!=HumanActivity.GatherPlants&&p.Activity!=HumanActivity.GatherFuel&&p.Activity!=HumanActivity.FetchWater&&p.Activity!=HumanActivity.Carried)
             .Where(p=>owner.HumanDistance(owner.LivingPosition(groupRuntime,p.Position),owner.Position)<450).Select(p=>p.Person).ToArray();
         int expectedNear=expectedHome.Length;
         double statusAt=0;bool followedValidatedCamp=false;
-        while((!groupRuntime.CampLoaded||context!="neolithic"&&context!="medieval"&&expectedHome.Any(id=>!owner.livingPeople.ContainsKey(id)))&&Time.realtimeSinceStartupAsDouble<deadline)
+        while((!groupRuntime.CampLoaded||context!="neolithic"&&context!="medieval"&&!inventorCheck&&expectedHome.Any(id=>!owner.livingPeople.ContainsKey(id)))&&Time.realtimeSinceStartupAsDouble<deadline)
         {
             // The broad camp estimate is not its terrain-validated clearing.
             // Follow the real accepted site before asking its near field to load;
@@ -122,7 +128,8 @@ public sealed partial class LocalTerrainExplorer
                 followedValidatedCamp=true;double distance=owner.HumanDistance(groupRuntime.Anchor,owner.Position);
                 File.WriteAllText(Path.Combine(output,"validated-site-follow.txt"),"Actual accepted camp distance from initial review position: "+distance+"m; attempts="+groupRuntime.PlacementAttempt);
                 if(context=="medieval")Check(distance<1,"Ordinary city visit reaches the actual founding anchor without a later harness follow");
-                if(distance>450&&context!="medieval")
+                if(inventorCheck)Check(distance<(groupRuntime.Situation.Band.People>600?1:35),"The ordinary visit reaches the actual contributor community without a later harness follow");
+                if(distance>450&&context!="medieval"&&!inventorCheck)
                 {
                     TerrainHandoff.Coordinates(owner.frame,groupRuntime.Anchor,out double siteX,out double siteZ);owner.motion.Place(siteX,siteZ,owner.VisibleGround(siteX,siteZ,0));
                     deadline=Math.Max(deadline,Time.realtimeSinceStartupAsDouble+120);
@@ -132,6 +139,11 @@ public sealed partial class LocalTerrainExplorer
             yield return null;
         }
         Check(groupRuntime.CampLoaded,"Natural camp passes local ground validation and is loaded");
+        if(inventorCheck)
+        {
+            yield return owner.CheckNativeInventor(groupRuntime,output,checks);
+            File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);owner.Close();Destroy(owner.gameObject);yield return null;Debug.Log("NATIVE INVENTOR PASS "+checks.Count);Application.Quit(0);yield break;
+        }
         if(context=="medieval")
         {
             bool timingOnly=performance&&Environment.GetCommandLineArgs().Contains("--worldgen-npc-perf-only");
@@ -146,6 +158,7 @@ public sealed partial class LocalTerrainExplorer
                 File.WriteAllText(Path.Combine(output,"timing-scope.txt"),"Performance only. Natural96-person physical page of the same actual town; no functional/save recheck and no invented residents. Shared-PC conditions; focus and render counts recorded per mode.");
             }
             else yield return owner.CheckLaterVillageFlow(groupRuntime,output,checks);
+            if(performance&&Environment.GetCommandLineArgs().Contains("--worldgen-npc-crowd"))yield return PrepareLivingCrowd(owner,output);
             if(performance)yield return MeasureLivingHumans(owner,output);
             File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);owner.Close();Destroy(owner.gameObject);yield return null;Debug.Log("MEDIEVAL TOWN PASS "+checks.Count);Application.Quit(0);yield break;
         }
@@ -210,5 +223,51 @@ public sealed partial class LocalTerrainExplorer
         owner.UnloadLivingCamp(groupRuntime);owner.LoadLivingCamp(groupRuntime);owner.Camp.Validate();
         Check(owner.Camp.Objects.Select(c=>c.Id).Distinct().Count()==owner.Camp.Objects.Count,"Unloading/revisiting a camp does not duplicate its objects");
         File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);Debug.Log("LIVING HUMANS PASS "+checks.Count);owner.view.targetTexture=null;target.Release();Destroy(target);Application.Quit(0);
+    }
+    IEnumerator CheckNativeInventor(LivingGroup group,string output,List<string> report)
+    {
+        void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("NATIVE INVENTOR "+why);report.Add("PASS "+why);Debug.Log("NATIVE INVENTOR PASS "+why);}
+        var expected=ForagerNotablePeople.ContributorAtBand(sourceWorld.Prehistory.Foragers,group.Situation.Band.Id,LivingClock.Years);
+        Check(expected!=null,"The ordinary visited community owns the actual living first-iron contributor");
+        string hash=sourceWorld.Prehistory.Hash;bool priorPaused=paused,priorFreeze=livingBenchmarkFreeze;var oldWeather=TestWeatherOverride;var oldCamera=landscapeReviewCamera;var oldRotation=landscapeReviewRotation;
+        var viewer=humanPlayer?.Root.GetComponentsInChildren<Renderer>(true)??Array.Empty<Renderer>();var enabledViewer=viewer.Select(r=>r.enabled).ToArray();
+        try
+        {
+            paused=false;livingBenchmarkFreeze=false;TestWeatherOverride=new WeatherFrame(20,.45,0,0,.15,0,1500,500,10000,1,1,2,0);
+            TerrainMapViewport.Degrees(Position,out _,out double longitude);PlayerRules.SetLocalSolarHour(11,longitude);nextDaylightAt=0;SetDaylight(LocalSolarHour,skyYear);livingQueryAt=0;
+            double until=Time.unscaledTimeAsDouble+120,statusAt=0;HumanActor actor=null;
+            while(Time.unscaledTimeAsDouble<until)
+            {
+                livingPeople.TryGetValue(expected.LocalPersonId,out actor);if(actor?.Health>0&&actor.Root.activeInHierarchy)break;
+                if(Time.unscaledTimeAsDouble>=statusAt){statusAt=Time.unscaledTimeAsDouble+4;File.WriteAllText(Path.Combine(output,"inventor-admission.txt"),"person="+expected.LocalPersonId+" band="+expected.LocalBand+" household="+expected.LocalHouseholdSlot+" sourceMember="+group.Residents.Members.Any(p=>p.Id==expected.LocalPersonId)+" people="+livingPeople.Count+" residentPage="+group.Residents.Members.Length);}
+                yield return null;
+            }
+            Check(actor?.Health>0&&actor.Root.activeInHierarchy&&actor.ResidentId==expected.LocalPersonId&&actor.GroupId==expected.LocalBand&&actor.Resident.Name==expected.Name&&actor.Resident.BirthYear==expected.LocalPerson.BirthYear&&actor.Resident.DeathYear==expected.LocalPerson.DeathYear,"The normal physical actor has the recorded real ID, name, band and exact natural lifespan");
+            Check(actor.Resident.Mother==expected.LocalPerson.Mother&&actor.Resident.Father==expected.LocalPerson.Father&&actor.Resident.Partner==expected.LocalPerson.Partner&&WorldJson.Write(actor.Phenotype)==WorldJson.Write(expected.LocalPerson.Phenotype),"The encountered contributor retains their original biological kin and actual generated body");
+            Check(actor.Resident.Knowledge[ForagerDevelopment.IronForging]==1&&actor.Resident.Skills[ForagerDevelopment.IronForging]>=.65&&expected.Deeds.Any(d=>d.Kind=="helped-develop"&&d.Technology==ForagerDevelopment.IronForging),"The actual person knows their personally developed method and retains its collective-development deed");
+            Check(group.Situation.Band.People<=600||livingPeople.Count<=96,"The contributor uses ordinary community admission and the existing city actor budget");
+            var context=NpcContext(actor,new NpcEventQueue.Event{Person=actor.ResidentId,Priority=4,Words="What have you helped develop?",Trigger="A visitor asks about your own craft experience."},new[]{"player"});
+            Check(context.Contains(expected.Name)&&expected.Deeds.All(d=>context.Contains(d.Text))&&context.Contains("collective development"),"The ordinary dialogue context knows this actual person's contribution without claiming they invented all preceding metalwork");
+            File.WriteAllText(Path.Combine(output,"inventor-dialogue-context.txt"),context);
+            livingBenchmarkFreeze=true;var focus=actor.Root.transform.localPosition+Vector3.up;
+            var camera=focus+new Vector3(2.5f,.6f,3);landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);
+            motion.Place(camera.x+originX,camera.z+originZ,CampFloor(camera.x+originX,camera.z+originZ));motion.Flying=false;UpdateCamera();
+            double needed=Vector3.Distance(camera,focus)+64;until=Time.unscaledTimeAsDouble+180;
+            bool ReadyForPhoto()=>InitialViewReady&&CenterReady&&(view.cullingMask&(1<<30))!=0&&(AllReady||terrainRevealRadius>=needed)&&StreamingFogDistance>=needed&&renderedStreamingFog>=needed&&landMaterial.GetFloat("_FogDistance")>=needed;
+            while(!ReadyForPhoto()&&Time.unscaledTimeAsDouble<until)yield return null;
+            Check(ReadyForPhoto(),"Ordinary terrain and rendered fog fully reveal the actual contributor photo");
+            foreach(var renderer in viewer)if(renderer!=null)renderer.enabled=false;
+            paused=true;UpdateCamera();DrawUrbanBuildings();Capture(Path.Combine(output,"actual-iron-contributor.png"));
+            CaptureLivingPerson(actor);
+            Check(LivingState.People.Any(p=>p.Person==actor.ResidentId&&!p.Dead)&&sourceWorld.Prehistory.Hash==hash,"Ordinary local memory captures this person while the review leaves supplied global history unchanged");
+            File.WriteAllText(Path.Combine(output,"inventor-person.json"),WorldJson.Write(actor.Resident));
+            File.WriteAllText(Path.Combine(output,"inventor-deed.json"),WorldJson.Write(expected));
+            File.WriteAllText(Path.Combine(output,"inventor-photo-readiness.txt"),"camera="+camera+" focus="+focus+" margin="+needed+" renderedFog="+renderedStreamingFog+" terrain="+terrainRevealRadius+" actualActivity="+actor.CurrentActivity+" task="+actor.TaskDetail+" people="+livingPeople.Count);
+        }
+        finally
+        {
+            for(int i=0;i<viewer.Length;i++)if(viewer[i]!=null)viewer[i].enabled=enabledViewer[i];
+            paused=priorPaused;livingBenchmarkFreeze=priorFreeze;TestWeatherOverride=oldWeather;landscapeReviewCamera=oldCamera;landscapeReviewRotation=oldRotation;UpdateCamera();
+        }
     }
 }

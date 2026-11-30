@@ -131,12 +131,15 @@ namespace WorldGen.Core
             {
                 var t=ForagerTechnology.All[k];double known=current.Knowledge[k],access=Access(current,k),use=current.Use[k];
                 if(!ForagerProduction.Allowed(f,k))continue;
-                double materials=ForagerProduction.WithMetalImports(d,e,k,ForagerTechnology.Materials(d,e,k),imports),demand=ForagerTechnology.Demand(d,e,current,k),foundation=ForagerTechnology.Prerequisites(current.Knowledge,k);
+                double materials=ForagerProduction.WithMetalImports(d,e,k,ForagerTechnology.Materials(d,e,k),imports),demand=ForagerTechnology.Demand(d,e,current,k,culture),foundation=ForagerTechnology.Prerequisites(current.Knowledge,k);
                 bool invented=false;
                 double workingFoundation=ForagerTechnology.Prerequisites(current.Use,k);
                 if(known==0&&c.Adults>=2&&foundation>0&&workingFoundation>0&&(k<ForagerDevelopment.Cultivation||materials>.01))
                 {
                     double specialistOpportunity=k>ForagerDevelopment.Cultivation?1+49*specialists*(CooperativeChain(k)?cooperation:1):1;
+                    // Cultivation already counts practicing adults, tending /
+                    // processing / storage prerequisites, inputs and demand.
+                    // Do not multiply those opportunities again by familiarity.
                     double hazard=1-Math.Exp(-elapsed*InventionRate(k,c.Adults,foundation,workingFoundation,materials,demand,symbolicPotential,specialistOpportunity));
                     invented=Rng.ValueFromStreamHash(seed,InventionStreams[k],unchecked(c.Id*104729+(int)year))<hazard;
                 }

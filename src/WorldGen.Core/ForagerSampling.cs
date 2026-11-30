@@ -234,7 +234,7 @@ namespace WorldGen.Core
             double typical=ResidentialCommunityTarget(World.Recipe.Seed,d,projected,culture,environment);
             return population<12?0:Math.Max(1,(int)Math.Round(population/typical));
         }
-        public static double ResidentialCommunityTarget(int seed,ForagerDistrict d,ForagerCohort projected,ForagerCulture culture,ForagerEnvironment environment)
+        public static double ResidentialCommunityTarget(int seed,ForagerDistrict d,ForagerCohort projected,ForagerCulture culture,ForagerEnvironment environment,bool includeManaged=true)
         {
             // Residential communities include children as well as adults.
             // The history review already has this same local environment.
@@ -242,7 +242,7 @@ namespace WorldGen.Core
             if(culture.Residence==ForagerResidence.AquaticResidence)typical+=14*D.Clamp(d.Coast+d.River);
             if(culture.Residence!=ForagerResidence.ResidentialMobility)
             {
-                double support=D.Clamp((ForagerDevelopment.ResidencePotential(d,environment,projected)-.35)/.65);
+                double support=D.Clamp((ForagerDevelopment.ResidencePotential(d,environment,projected,includeManaged)-.35)/.65);
                 double localTradition=Rng.Value(seed,"resident-base-aggregation",projected.Id);
                 // A continuous, uncommon tail of larger co-resident bases.
                 // Regional population and procedural ordinal identities remain
@@ -356,17 +356,7 @@ namespace WorldGen.Core
             band.CultivationShare=production.CultivationShare;band.HerdingShare=production.HerdingShare;
             band.CropOpportunity=ForagerProduction.CropOpportunity(d,environment);band.HerdOpportunity=ForagerProduction.HerdOpportunity(d,environment);
             band.ClayOpportunity=d.Clay;band.NativeCopperOpportunity=d.NativeCopper;band.CopperOreOpportunity=d.CopperOre;
-            band.RoutineTechniques=new bool[ForagerTechnology.Count];band.WinterTechniques=new bool[ForagerTechnology.Count];
-            for(int k=0;k<band.Techniques.Length;k++)
-            {
-                // Knowing a maker does not imply routinely using every tool.
-                // Group availability is distinct from individual skill prevalence.
-                double rank=tribalRank;
-                bool products=band.Techniques[k];
-                band.RoutineTechniques[k]=products&&rank<c.Use[k];
-                bool winter=k==5||k==8||k==13||k==14||k==31||k==34||k==35||k==36;
-                band.WinterTechniques[k]=winter?products&&rank<ForagerTechnology.WinterPractice(d,environment,c,k,f.Version==ForagerState.RegionalVersion):band.RoutineTechniques[k];
-            }
+            FillForagerBandPractice(f,c,band,tribalRank,environment);
             var residents=ForagerResidents.GetValue(f,value=>new ForagerResidentIndex(World,value));
             var contacts=residents.Contacts.TryGetValue(c.Id,out var nearby)?nearby:Array.Empty<ForagerExchange>();
             band.ContactBands=contacts.Where(e=>e.Strength>.005).OrderByDescending(e=>e.Strength).Take(8).Select(e=>e.A==c.Id?e.B:e.A).Select(other=>ForagerResident(f,other)).Where(other=>ForagerBandCount(s,other)>0).Select(other=>ForagerBandId(other.Id,(int)(Rng.Value(World.Recipe.Seed,"band-marriage-contact",key^other.Id)*ForagerBandCount(s,other)))).ToArray();
@@ -378,6 +368,21 @@ namespace WorldGen.Core
             for(int k=0;k<band.Techniques.Length;k++)band.Techniques[k]=rank<c.Knowledge[k];
             bool[] visited=new bool[band.Techniques.Length];bool Can(int k){if(visited[k])return band.Techniques[k];visited[k]=true;var t=ForagerTechnology.All[k];return band.Techniques[k]=band.Techniques[k]&&t.Prerequisites.All(Can)&&(t.AlternativePaths.Length==0||t.AlternativePaths.Any(path=>path.All(Can)));}
             for(int k=0;k<band.Techniques.Length;k++)Can(k);return rank;
+        }
+        static void FillForagerBandPractice(ForagerState f,ForagerCohort c,ForagerBandSample band,double tribalRank,ForagerEnvironment environment)
+        {
+            var d=f.Districts[c.District];
+            band.RoutineTechniques=new bool[ForagerTechnology.Count];band.WinterTechniques=new bool[ForagerTechnology.Count];
+            for(int k=0;k<band.Techniques.Length;k++)
+            {
+                // Knowing a maker does not imply routinely using every tool.
+                // Group availability is distinct from individual skill prevalence.
+                double rank=tribalRank;
+                bool products=band.Techniques[k];
+                band.RoutineTechniques[k]=products&&rank<c.Use[k];
+                bool winter=k==5||k==8||k==13||k==14||k==31||k==34||k==35||k==36;
+                band.WinterTechniques[k]=winter?products&&rank<ForagerTechnology.WinterPractice(d,environment,c,k,f.Version==ForagerState.RegionalVersion):band.RoutineTechniques[k];
+            }
         }
         // Spatial queries need current itineraries, not thousands of fully
         // generated households. This layout is shared with full band sampling.
@@ -507,15 +512,15 @@ namespace WorldGen.Core
                     foreach(var child in group){child.Household=guardian;selected.Add(child);}
                 }
             }
-            var office=ForagerNotablePeople.AtBand(f,band.Id,years);
-            if(office!=null&&(householdSlots==null||householdSlots.Contains(office.LocalHouseholdSlot)))
+            var office=ForagerNotablePeople.AtBand(f,band.Id,years);var contributor=ForagerNotablePeople.ContributorAtBand(f,band.Id,years);
+            foreach(var notable in new[]{office,contributor})if(notable!=null&&(householdSlots==null||householdSlots.Contains(notable.LocalHouseholdSlot)))
             {
                 // A public office retains its actual household member even if
                 // another living generation wins the ordinary household rank.
                 // The founding city admits this reserved source frontage.
-                foreach(var relative in office.LocalFamily){var known=relative.Copy();known.DeathYear=ForagerNotablePeople.DeathYear(f,known.Id,known.DeathYear);records[relative.Id]=known;recordSlots[relative.Id]=office.LocalHouseholdSlot;}
-                var bound=office.LocalPerson;
-                selected.RemoveAll(p=>recordSlots[p.Id]==office.LocalHouseholdSlot);
+                foreach(var relative in notable.LocalFamily){var known=relative.Copy();known.DeathYear=ForagerNotablePeople.DeathYear(f,known.Id,known.DeathYear);records[relative.Id]=known;recordSlots[relative.Id]=notable.LocalHouseholdSlot;}
+                var bound=notable.LocalPerson;
+                selected.RemoveAll(p=>recordSlots[p.Id]==notable.LocalHouseholdSlot);
                 selected.AddRange(records.Values.Where(p=>p.Household==bound.Household&&p.BirthYear<=years&&p.DeathYear>years));
             }
             var related=selected.SelectMany(p=>new[]{p.Id,p.Mother,p.Father,p.Partner}).Where(id=>id>=0).ToHashSet();
@@ -523,7 +528,7 @@ namespace WorldGen.Core
             return selected.OrderBy(p=>p.Household).ThenBy(p=>p.BirthYear).Select(Person).ToArray();
             ForagerPersonSample Person(ForagerPersonRecord record)
             {
-                bool publicPerson=office?.LocalPersonId==record.Id;
+                var notable=office?.LocalPersonId==record.Id?office:contributor?.LocalPersonId==record.Id?contributor:null;bool publicPerson=notable!=null;
                 long id=record.Id;double age=years-record.BirthYear;
                 var person=new ForagerPersonSample{Id=id,Household=record.Household,HouseholdSlot=recordSlots[id],Mother=record.Mother,Father=record.Father,Partner=age>=18?record.Partner:-1,Female=record.Female,AgeYears=age,BirthYear=record.BirthYear,DeathYear=record.DeathYear,
                     Name=LanguageGenerator.Capitalize(LanguageGenerator.WordWithRootSeed(f.Languages[band.Language].Sounds,"person",unchecked((int)id)).Text),
@@ -538,8 +543,8 @@ namespace WorldGen.Core
                 }
                 person.Languages=languages.ToArray();
                 for(int k=0;k<8;k++)person.Appearance[k]=D.Clamp(c.Appearance[k]+(Rng.Value(World.Recipe.Seed,"household-appearance-"+k,(int)record.Household)-.5)*.12+(Rng.Value(World.Recipe.Seed,"individual-appearance-"+k,(int)id)-.5)*.08);
-                var ancestry=publicPerson?new ForagerCohort{District=f.Cohorts[office.LocalCohort].District,Appearance=office.LocalAppearance}:c;
-                person.Phenotype=HumanPhenotypes.Sample(World.Recipe.Seed,ancestry,f.Lineages[publicPerson?office.LocalLineage:band.Lineage],f.Peoples[publicPerson?office.Ethnicity:c.Identity],record,records);
+                var ancestry=publicPerson?new ForagerCohort{District=f.Cohorts[notable.LocalCohort].District,Appearance=notable.LocalAppearance}:c;
+                person.Phenotype=HumanPhenotypes.Sample(World.Recipe.Seed,ancestry,f.Lineages[publicPerson?notable.LocalLineage:band.Lineage],f.Peoples[publicPerson?notable.Ethnicity:c.Identity],record,records);
                 person.Appearance=person.Phenotype.Traits.Take(8).ToArray();
                 person.Grooming=HumanPhenotypes.Grooming(World.Recipe.Seed,f.Cultures[band.Culture],record,age,person.Appearance[3]);
                 double apprenticeship=D.Clamp((age-5)/18);
@@ -559,7 +564,13 @@ namespace WorldGen.Core
                     if(band.Techniques[k]&&Rng.Value(World.Recipe.Seed,"individual-familiarity-"+k,(int)id)<.8)person.Knowledge[k]=Math.Max(person.Knowledge[k],D.Clamp((age-2)/12)*(.65+.35*Rng.Value(World.Recipe.Seed,"individual-familiarity-depth-"+k,(int)id)));
                     if(Rng.Value(World.Recipe.Seed,"individual-trained-"+k,(int)id)<c.Skill[k]/Math.Max(.000001,c.Knowledge[k]))Skilled(k,apprenticeship*(.65+.35*Rng.Value(World.Recipe.Seed,"individual-skill-"+k,(int)id)));
                 }
-                if(publicPerson){person.Name=office.Name;person.Role=office.LocalPerson.Role;}
+                if(publicPerson){person.Name=notable.Name;person.Role=notable.LocalPerson.Role;}
+                if(contributor?.LocalPersonId==id)
+                {
+                    // Personal experience of the genuine discovery does not
+                    // make the whole district instantly adopt the new method.
+                    for(int k=0;k<person.Skills.Length;k++){person.Knowledge[k]=Math.Max(person.Knowledge[k],contributor.LocalPerson.Knowledge[k]);person.Skills[k]=Math.Max(person.Skills[k],contributor.LocalPerson.Skills[k]);}
+                }
                 return person;
             }
         }
@@ -607,9 +618,12 @@ namespace WorldGen.Core
                 double rank=Rng.Value(World.Recipe.Seed,"band-knowledge-rank",key),draw=Rng.Value(World.Recipe.Seed,"regional-band-species",key),cumulative=0;
                 for(int k=0;k<f.Lineages.Length;k++){cumulative+=f.SpeciesShare(c,k);if(draw<cumulative){band.Lineage=k;break;}}
                 band.Language=ForagerAffiliations.Pick(c.Speech,Rng.Value(World.Recipe.Seed,"band-minority-language",key));band.Belief=ForagerAffiliations.Pick(c.Traditions,Rng.Value(World.Recipe.Seed,"band-minority-belief",key));
-                for(int k=0;k<band.Techniques.Length;k++)band.Techniques[k]=rank<c.Knowledge[k];
-                bool[] visited=new bool[band.Techniques.Length];bool Can(int k){if(visited[k])return band.Techniques[k];visited[k]=true;var t=ForagerTechnology.All[k];return band.Techniques[k]=band.Techniques[k]&&t.Prerequisites.All(Can)&&(t.AlternativePaths.Length==0||t.AlternativePaths.Any(path=>path.All(Can)));}
-                for(int k=0;k<band.Techniques.Length;k++)Can(k);
+                FillForagerBandTechniques(c,band,key);
+                // A footprint omits people, not the community's actual practice.
+                // Site/routine decisions must agree with direct band sampling.
+                int homeCell=ForagerBandHome(f,c,x.ordinal).cell;var d=f.Districts[c.District];
+                var environment=ForagerEcology.At(World.Recipe.Seed,d,f.Seconds/(double)SimulationTime.Year,World.ElevationM[homeCell]);
+                FillForagerBandPractice(f,c,band,rank,environment);
                 return band;
             }).ToArray();
         }

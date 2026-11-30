@@ -93,7 +93,7 @@ namespace WorldGen.Core
         public static ForagerEnvironment Apply(ForagerEnvironment e,ForagerBiotaDistrict row)
         {
             if(row==null)return e;var food=new double[5];for(int k=0;k<5;k++)food[k]=e.Food[k]*row.FoodAvailability[k];
-            return new ForagerEnvironment(e.Years,e.WinterC,e.SummerC,e.MeanC,e.IceCover,e.Moisture,e.Productivity,row.ForestCover,e.Water,e.Pathogens,e.Drought,e.Disturbance,food,e.LeanSeason,e.Aridity,e.RainMm);
+            return new ForagerEnvironment(e.Years,e.WinterC,e.SummerC,e.MeanC,e.IceCover,e.Moisture,e.Productivity,row.ForestCover,e.Water,e.Pathogens,e.Drought,e.Disturbance,food,e.LeanSeason,e.Aridity,e.RainMm,e.MeanWater,e.WorldSeed);
         }
         static bool PassageOpen(int seed,Taxon t,ForagerPassage p,ForagerDistrict d,ForagerEnvironment a,ForagerEnvironment b)
         {

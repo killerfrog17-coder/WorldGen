@@ -52,7 +52,7 @@ namespace WorldGen.Core
         readonly Dictionary<long,Plan> plans=new Dictionary<long,Plan>();
         PrehistoryState snapshot;object domain;int planYear=int.MinValue;
         double planScale,planDay,planCalendar;
-        ForagerBandSample[] spatialCandidates;V spatialCenter;double spatialRadius;
+        ForagerBandSample[] spatialCandidates;V spatialCenter;double spatialRadius;long spatialObservedNotableBand;
         sealed class Plan {public ForagerBandSample Band,Residents;public int[] ResidentSlots;public HumanCampSite[] Sites;public double[] Weights;public bool Permanent;public double Phase,SecurityRisk;}
         public int CachedGroups=>plans.Count;
         public HumanLocalLife(World world,Prehistory history,Func<ForagerBandSample,HumanCampSite,V,CityStreetLayout> prepareCity=null){this.world=world;this.history=history;this.prepareCity=prepareCity;}
@@ -84,17 +84,18 @@ namespace WorldGen.Core
             {plans.Clear();spatialCandidates=null;domain=state.DomainToken;planYear=year;planScale=clock.HorizontalScale;planDay=clock.DayMinutes;planCalendar=clock.CalendarRate;}
             snapshot=state;
         }
-        public HumanGroupSituation[] Nearby(PrehistoryState state,HumanLifeClock clock,V observer,double radiusM=50000,System.Collections.Generic.IReadOnlyDictionary<long,double> localDelays=null)
+        public HumanGroupSituation[] Nearby(PrehistoryState state,HumanLifeClock clock,V observer,double radiusM=50000,System.Collections.Generic.IReadOnlyDictionary<long,double> localDelays=null,long observedNotableBand=0)
         {
             if(!Prehistory.Foraging(state)||radiusM<0)return Array.Empty<HumanGroupSituation>();Rebase(state,clock);
             // Cache a conservative wider footprint query. Exact current camp
             // positions are still projected below on every call; walking a few
             // metres must not rescan regional geometry or rebuild itineraries.
-            if(spatialCandidates==null||spatialRadius!=radiusM||Angle(observer,spatialCenter)*world.Recipe.RadiusKm*1000*clock.HorizontalScale>5000)
+            if(spatialCandidates==null||spatialRadius!=radiusM||spatialObservedNotableBand!=observedNotableBand||Angle(observer,spatialCenter)*world.Recipe.RadiusKm*1000*clock.HorizontalScale>5000)
             {
                 double rawRadius=(radiusM+10000)/(1000*clock.HorizontalScale);
-                spatialCandidates=history.ForagerBandFootprintsNear(state,observer,rawRadius,id=>SpatialAdmission(world.Recipe.Seed,id,clock.HorizontalScale));
-                spatialCenter=observer;spatialRadius=radiusM;
+                var contributor=ForagerNotablePeople.IronContributor(state.Foragers);long livingBand=contributor!=null&&ForagerNotablePeople.ContributorAtBand(state.Foragers,contributor.LocalBand,clock.Years)!=null?contributor.LocalBand:0;
+                spatialCandidates=history.ForagerBandFootprintsNear(state,observer,rawRadius,id=>id==livingBand||id==observedNotableBand||SpatialAdmission(world.Recipe.Seed,id,clock.HorizontalScale));
+                spatialCenter=observer;spatialRadius=radiusM;spatialObservedNotableBand=observedNotableBand;
             }
             var candidates=spatialCandidates;
             var found=new List<HumanGroupSituation>();var retained=new HashSet<long>();
@@ -308,6 +309,15 @@ namespace WorldGen.Core
                 WorkTrip(result,home,seat,hour,civicBegin,civicEnd,clock,HumanActivity.Socialise,"Civic");
                 if(result.Activity==HumanActivity.Socialise)result.Role="CouncilBusiness";
                 return result;
+            }
+            var contributor=ForagerNotablePeople.ContributorAtBand(f,residents.Id,clock.Years);
+            if(contributor?.LocalPersonId==person.Id)
+            {
+                bool smith=city&&group.Camp.IronSmithy&&NpcBelongings.Smith(person,residents);
+                var yard=smith?HumanCampLayout.SmithyWorkOffset(group.Camp,seed):default;
+                var workplace=smith?Offset(activityAnchor,yard.Length/1000/clock.HorizontalScale,Math.Atan2(yard.Z,yard.X)):workCenter;
+                WorkTrip(result,home,workplace,hour,Math.Max(wake+1.3,8),Math.Min(dusk-1,17),clock,HumanActivity.Craft,"Contributor");
+                if(result.Activity==HumanActivity.Craft)result.Role=smith?"Smithing":"InventorCraft";return result;
             }
             if(city&&group.Camp.IronSmithy&&NpcBelongings.Smith(person,residents))
             {

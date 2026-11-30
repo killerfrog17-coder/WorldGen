@@ -14,20 +14,22 @@ namespace WorldGen.Core
             readonly ForagerState state;readonly ForagerEvent[] recent=new ForagerEvent[2048];
             int start,count;bool changed;List<ForagerDiscovery> discoveries;
             readonly HashSet<long> regionalDiscoveries=new HashSet<long>();
+            readonly HashSet<int> worldDiscoveries=new HashSet<int>();
             public ForagerJournal(ForagerState f)
             {
-                state=f;foreach(var item in f.Events)Append(item);foreach(var item in f.Discoveries)regionalDiscoveries.Add(((long)item.District<<32)|(uint)item.Technique);changed=false;ForagerJournals.Add(f,this);
+                state=f;foreach(var item in f.Events)Append(item);foreach(var item in f.Discoveries){regionalDiscoveries.Add(((long)item.District<<32)|(uint)item.Technique);worldDiscoveries.Add(item.Technique);}changed=false;ForagerJournals.Add(f,this);
             }
             public void Append(ForagerEvent item)
             {
                 if(count<recent.Length){recent[(start+count)%recent.Length]=item;count++;}
                 else{recent[start]=item;start=(start+1)%recent.Length;}changed=true;
             }
-            public void Discover(int technique,ForagerCohort cohort,int year)
+            public ForagerDiscovery Discover(int technique,ForagerCohort cohort,int year,out bool firstWorld)
             {
-                if(!regionalDiscoveries.Add(((long)cohort.District<<32)|(uint)technique))return;
+                firstWorld=false;if(!regionalDiscoveries.Add(((long)cohort.District<<32)|(uint)technique))return null;
+                firstWorld=worldDiscoveries.Add(technique);
                 if(discoveries==null)discoveries=new List<ForagerDiscovery>(state.Discoveries);
-                discoveries.Add(new ForagerDiscovery{Id=discoveries.Count,Technique=technique,Cohort=cohort.Id,District=cohort.District,Year=year});
+                var discovery=new ForagerDiscovery{Id=discoveries.Count,Technique=technique,Cohort=cohort.Id,District=cohort.District,Year=year,Seconds=state.Seconds};discoveries.Add(discovery);return discovery;
             }
             public void Flush()
             {
@@ -36,13 +38,16 @@ namespace WorldGen.Core
             }
             public void Dispose()=>ForagerJournals.Remove(state);
         }
-        static void RecordForagerDiscovery(ForagerState state,int technique,ForagerCohort cohort,int year)
+        static ForagerDiscovery RecordForagerDiscovery(ForagerState state,int technique,ForagerCohort cohort,int year)
+            =>RecordForagerDiscovery(state,technique,cohort,year,out _);
+        static ForagerDiscovery RecordForagerDiscovery(ForagerState state,int technique,ForagerCohort cohort,int year,out bool firstWorld)
         {
-            if(ForagerJournals.TryGetValue(state,out var journal))journal.Discover(technique,cohort,year);
+            if(ForagerJournals.TryGetValue(state,out var journal))return journal.Discover(technique,cohort,year,out firstWorld);
             else
             {
+                firstWorld=true;foreach(var old in state.Discoveries)if(old.Technique==technique){firstWorld=false;if(old.District==cohort.District)return null;}
                 var result=new ForagerDiscovery[state.Discoveries.Length+1];Array.Copy(state.Discoveries,result,state.Discoveries.Length);
-                result[result.Length-1]=new ForagerDiscovery{Id=state.Discoveries.Length,Technique=technique,Cohort=cohort.Id,District=cohort.District,Year=year};state.Discoveries=result;
+                result[result.Length-1]=new ForagerDiscovery{Id=state.Discoveries.Length,Technique=technique,Cohort=cohort.Id,District=cohort.District,Year=year,Seconds=state.Seconds};state.Discoveries=result;return result[result.Length-1];
             }
         }
     }

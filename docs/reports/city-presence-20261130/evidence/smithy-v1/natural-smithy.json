@@ -1,0 +1,32 @@
+{
+  "Band": 154618822657,
+  "Name": "Pyn wimjur \u00B7 Jebwo",
+  "Population": 6109,
+  "SmithId": 249518632479781242,
+  "SmithName": "Rizzub",
+  "Household": 5860883272270650781,
+  "Role": "Smithing",
+  "ParcelSource": 327895043,
+  "CanopySpreadM": 0.04800000000000182,
+  "InitialIronKg": 0.8,
+  "InitialCharcoalKg": 2,
+  "ActualTools": [
+    {
+      "Id": "npc-tool-37677dfcdcc717a-smith-hammer-IronHammer",
+      "Kind": "IronHammer",
+      "OwnerPerson": 249518632479781242,
+      "OwnerHousehold": 5860883272270650781
+    },
+    {
+      "Id": "npc-tool-37677dfcdcc717a-smith-tongs-IronTongs",
+      "Kind": "IronTongs",
+      "OwnerPerson": 249518632479781242,
+      "OwnerHousehold": 5860883272270650781
+    }
+  ],
+  "ForgePosition": [
+    -0.202512844,
+    -0.712177197,
+    -0.672154883
+  ]
+}

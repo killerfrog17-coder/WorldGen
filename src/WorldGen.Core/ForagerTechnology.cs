@@ -141,9 +141,9 @@ namespace WorldGen.Core
                 default:return .4+.6*D.Clamp(wood+fiber);
             }
         }
-        public static double Demand(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,int k)
+        public static double Demand(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,int k,ForagerCulture culture=null)
         {
-            if(k>=ForagerDevelopment.Cultivation)return ForagerProduction.Demand(d,e,c,k);
+            if(k>=ForagerDevelopment.Cultivation)return ForagerProduction.Demand(d,e,c,k,culture);
             double cold=D.Clamp((12-e.WinterC)/32),aquatic=D.Clamp(e.Food[3]+e.Food[4]),forest=D.Clamp(e.Canopy),season=D.Clamp(d.Seasonality[0]+e.Drought*.6);
             switch(k)
             {

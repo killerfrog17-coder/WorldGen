@@ -76,9 +76,10 @@ public sealed partial class LocalTerrainExplorer
         var localCommunities=LivingState.Groups.Where(g=>g.Community!=null).ToDictionary(g=>g.Group,g=>g.Community.Copy());
         foreach(var g in LivingState.Groups)if(g.Travel?.HoldCalendarDay>=0)g.Travel.DelayCalendarDays=Math.Max(g.Travel.DelayCalendarDays,clock.CalendarDay-g.Travel.HoldCalendarDay);
         var localDelays=LivingState.Groups.Where(g=>g.Travel?.DelayCalendarDays>0).ToDictionary(g=>g.Group,g=>g.Travel.DelayCalendarDays);
+        var contributor=ForagerNotablePeople.IronContributor(state.Foragers);long observedNotableBand=contributor!=null&&LivingState.Camps.Any(c=>c.Group==contributor.LocalBand)?contributor.LocalBand:0;
         livingWork=Task.Run(()=>
         {
-            var timer=System.Diagnostics.Stopwatch.StartNew();var packet=new LivingPacket{Groups=livingPlanner.Nearby(state,clock,observer,50000,localDelays),SolarDay=clock.SolarDays,Source=state};
+            var timer=System.Diagnostics.Stopwatch.StartNew();var packet=new LivingPacket{Groups=livingPlanner.Nearby(state,clock,observer,50000,localDelays,observedNotableBand),SolarDay=clock.SolarDays,Source=state};
             foreach(var group in packet.Groups)
             {
                 if(closed)break;
@@ -208,8 +209,9 @@ public sealed partial class LocalTerrainExplorer
             // An actual nearby officeholder must not be permanently excluded
             // by household-array order. Retire one farther ordinary actor,
             // preserving their normal memory and the same physical actor cap.
-            if(ForagerNotablePeople.AtBand(sourceWorld.Prehistory.Foragers,group.Situation.Band.Id,LivingClock.Years)?.LocalPersonId!=activity.Person)return false;
-            displaced=livingPeople.Values.Where(a=>a.Health>0&&a.ResidentId!=activity.Person).OrderByDescending(a=>HumanDistance(a.Planet,Position)).FirstOrDefault();
+            var f=sourceWorld.Prehistory.Foragers;double years=LivingClock.Years;
+            if(ForagerNotablePeople.AtBand(f,group.Situation.Band.Id,years)?.LocalPersonId!=activity.Person&&ForagerNotablePeople.ContributorAtBand(f,group.Situation.Band.Id,years)?.LocalPersonId!=activity.Person)return false;
+            displaced=livingPeople.Values.Where(a=>a.Health>0&&a.ResidentId!=activity.Person&&ForagerNotablePeople.AtBand(f,a.GroupId,years)?.LocalPersonId!=a.ResidentId&&ForagerNotablePeople.ContributorAtBand(f,a.GroupId,years)?.LocalPersonId!=a.ResidentId).OrderByDescending(a=>HumanDistance(a.Planet,Position)).FirstOrDefault();
             if(displaced==null)return false;
         }
         if(!CreateLivingHuman(group,person,activity,point,memory))return false;
@@ -279,7 +281,8 @@ public sealed partial class LocalTerrainExplorer
                 group.Residents=residents;if(packet.Activities.TryGetValue(id,out var activities))
                 {
                     long office=ForagerNotablePeople.AtBand(sourceWorld.Prehistory.Foragers,id,LivingClock.Years)?.LocalPersonId??0;
-                    group.Activities=situation.Band.People>600?activities.OrderBy(a=>a.Person==office?0:1).ThenBy(a=>HumanDistance(LivingPosition(group,a.Position),Position)).ToArray():activities;
+                    long credited=ForagerNotablePeople.ContributorAtBand(sourceWorld.Prehistory.Foragers,id,LivingClock.Years)?.LocalPersonId??0;
+                    group.Activities=situation.Band.People>600?activities.OrderBy(a=>a.Person==office?0:a.Person==credited?1:2).ThenBy(a=>HumanDistance(LivingPosition(group,a.Position),Position)).ToArray():activities;
                 }
                 if(packet.UrbanProjections.TryGetValue(id,out var projection)){group.UrbanProjection=projection;group.UrbanPageReady=true;}
             }

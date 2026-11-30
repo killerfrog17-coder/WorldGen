@@ -21,10 +21,25 @@ static class NeolithicRegionalTests
         double glacialCereal=ForagerProduction.CropNetYieldFactor(0,1,0),glacialMillet=ForagerProduction.CropNetYieldFactor(1,1,0);
         check(glacialCereal>0&&glacialMillet>glacialCereal&&glacialMillet<1,"Measured crop-type response reduces glacial seed surplus more for C3 cereal than warm-season C4 grain, without a universal ice-age ban.");
         check(ForagerProduction.CropNetYieldFactor(0,1,1)>glacialCereal,"Better seed returns buffer the seed reserve burden under poor atmospheric growing conditions.");
+        check(ForagerProduction.CropNetYieldFactor(0,1,0,.3)==0&&glacialCereal*.3>0,"A stressed gross harvest that cannot replace next sowing's seed cannot produce positive food by scaling an already-net yield.");
         var d=new ForagerDistrict{AreaKm2=1000,Productivity=700,GrowingDays=240,MeanC=18,WinterC=8,SummerC=28,Water=.8,River=.5,Canopy=.3,Wood=.8,Fiber=.8,Stone=.8,Aridity=.8,
-            Food=new[]{.7,.3,.4,.3,.1},Seasonality=new[]{.6,.3,.4,.3,.2},CropSuitability=new[]{.7,.5,0,0,.3,.4},HerdOpportunity=.6,HerdTaxa=new[]{1,3},Clay=.8,NativeCopper=.6,CopperOre=.7,TinOre=.4,IronOre=.7};
-        ForagerEnvironment Environment(double summer=28,double water=.8,double ice=0,double drought=0)=>new ForagerEnvironment(0,8,summer,18,ice,1,700,.3,water,.1,drought,1,(double[])d.Food.Clone(),new[]{.3,.6,.6,.6,.8});
+            Food=new[]{.7,.3,.4,.3,.1},Seasonality=new[]{.6,.3,.4,.3,.2},CropSuitability=new[]{.7,.5,0,0,.3,.4},CropBufferedFraction=new[]{.4,.2,0,0,.5,.3},HerdOpportunity=.6,HerdTaxa=new[]{1,3},Clay=.8,NativeCopper=.6,CopperOre=.7,TinOre=.4,IronOre=.7};
+        ForagerEnvironment Environment(double summer=28,double water=.8,double ice=0,double drought=0)=>new ForagerEnvironment(0,8,summer,18,ice,1,700,.3,water,.1,drought,1,(double[])d.Food.Clone(),new[]{.3,.6,.6,.6,.8},meanWater:water*(1-.75*drought));
         var e=Environment();
+        ForagerEnvironment HarvestClimate(double year,double meanWater,double instantWater=.8)=>new ForagerEnvironment(year,8,28,18,0,1,700,.3,instantWater,.1,0,1,(double[])d.Food.Clone(),new[]{.3,.6,.6,.6,.8},.8,0,meanWater);
+        var rainfed=d.Copy();rainfed.CropSuitability=new double[6];rainfed.CropSuitability[0]=.4;Array.Clear(rainfed.CropBufferedFraction);
+        var buffered=rainfed.Copy();buffered.CropBufferedFraction[0]=1;
+        double normalHarvest=ForagerProduction.CropHarvestPotential(rainfed,HarvestClimate(200000,.9),0);
+        double glacialHarvest=ForagerProduction.CropHarvestPotential(rainfed,HarvestClimate(55000,.63),0);
+        check(normalHarvest>glacialHarvest&&glacialHarvest>0,"The same warm rainfed niche has lower dependable support during glacial dry regimes without a universal farming ban.");
+        check(ForagerProduction.CropHarvestPotential(buffered,HarvestClimate(55000,.63),0)>glacialHarvest,"Actual buffered crop habitat bridges dry regimes without declaring the entire region a strong river.");
+        check(ForagerProduction.CropHarvestPotential(buffered,HarvestClimate(55000,0),1)==0,"Buffered habitat cannot create water when regional mean supply is absent.");
+        check(ForagerProduction.CropHarvestPotential(rainfed,HarvestClimate(55000,.63),1)>glacialHarvest,"Selected seed returns reduce the replacement burden under poor growing regimes.");
+        var diverse=rainfed.Copy();diverse.CropSuitability[1]=.4;
+        check(ForagerProduction.CropHarvestPotential(diverse,HarvestClimate(55000,.63),0)>glacialHarvest,"A native repertoire containing a hardier warm-season crop offers a viable alternative without an arbitrary diversity multiplier.");
+        check(ForagerProduction.CropHarvestPotential(rainfed,HarvestClimate(55000,.63,.1),0)==ForagerProduction.CropHarvestPotential(rainfed,HarvestClimate(55000,.63,.95),0),"A single fast wet/dry observation is not treated as centuries of dependable harvest when the review-scale supply is the same.");
+        var supplied=HarvestClimate(55000,.63,.1);var overlaid=ForagerBiota.Apply(supplied,new ForagerBiotaDistrict());
+        check(overlaid.MeanWater==supplied.MeanWater,"Ecological overlays preserve the review-scale water supply used by crop harvests.");
         ForagerCohort Community()=>new ForagerCohort{Adults=5000,Children=1500,Elders=500,FoodSecurity=.95,Admixture=new[]{1d},Knowledge=new double[ForagerTechnology.Count],Skill=new double[ForagerTechnology.Count],Use=new double[ForagerTechnology.Count],
             FirstKnownYear=Enumerable.Repeat(-1,ForagerTechnology.Count).ToArray(),FirstSkilledYear=Enumerable.Repeat(-1,ForagerTechnology.Count).ToArray(),LastLossYear=Enumerable.Repeat(-1,ForagerTechnology.Count).ToArray()};
         var c=Community();for(int k=0;k<48;k++)c.Knowledge[k]=c.Skill[k]=c.Use[k]=.8;
@@ -44,10 +59,22 @@ static class NeolithicRegionalTests
         check(wild.CultivationShare==0&&wild.HerdingShare==0&&ForagerProduction.Evaluate(d,e,c).LaborFraction==0,"Earlier forager food loops receive no invented managed food or labor cost.");
         var experiments=c.Copy();experiments.Use[ForagerDevelopment.Cultivation]=.08;
         var experimentalFood=ForagerEcology.Livelihood(d,e,lineage,experiments,culture,null);
-        check(experimentalFood.CultivationShare>0&&experimentalFood.CultivationShare<.08&&experimentalFood.Capacity<wild.Capacity*1.12,"Eight percent proto-cultivation neither feeds almost the entire district nor instantly raises its carrying capacity to mature farming density.");
+        double experimentalPopulation=ForagerEcology.ManagedPopulationShares(d,e,experiments,culture,.08,0).crops;
+        check(experimentalFood.CultivationShare>0&&experimentalFood.CultivationShare<=.85*experimentalPopulation&&experimentalPopulation<.2&&
+            experimentalFood.AnnualReturn<=wild.AnnualReturn/(1-experimentalPopulation),
+            "Eight percent cultivating communities feed only their actual population share; high farm-land yield cannot supply unrelated foraging bands.");
         check(!ForagerDevelopment.FarmingResidence(e,experiments,experimentalFood),"A small minority experimenting with seed plots does not make the whole region permanently settled.");
         c.Use[ForagerDevelopment.Cultivation]=c.Use[ForagerDevelopment.SeedSelection]=.85;c.Use[ForagerDevelopment.HerdManagement]=c.Use[ForagerDevelopment.BreedingStock]=.75;
         var farming=ForagerEcology.Livelihood(d,e,lineage,c,culture,null);
+        var mixedCulture=culture.Copy();mixedCulture.Residence=ForagerResidence.SettledVillage;
+        double mixedFarmTarget=Prehistory.SettledCommunityTarget(e.WorldSeed,d,c,mixedCulture);
+        double mixedFarmSize=c.Population/Prehistory.SettledCommunityCount(c.Population,mixedFarmTarget);
+        double mixedBandSize=Prehistory.ResidentialCommunityTarget(e.WorldSeed,d,c,mixedCulture,e,false);
+        var mixedPopulation=ForagerEcology.ManagedPopulationShares(d,e,c,mixedCulture,.5,0);
+        check(mixedPopulation.crops>.5&&Math.Abs(mixedPopulation.crops-mixedFarmSize/(mixedFarmSize+mixedBandSize))<1e-12,
+            "Half of communities farming represents the actual larger village population, rather than permanently reserving half the people for small foraging bands.");
+        check(ForagerEcology.ManagedPopulationShares(d,e,c,mixedCulture,0,0)==(0d,0d)&&ForagerEcology.ManagedPopulationShares(d,e,c,mixedCulture,1,.5)==(1d,0d),
+            "Pure foraging and pure farming retain exact population-share endpoints without fabricated mixed groups.");
         check(farming.CultivationShare>0&&farming.HerdingShare>0&&farming.CultivationShare+farming.HerdingShare<1&&Math.Abs(farming.Diet.Sum()-1)<1e-9,"Net managed food shares remain bounded alongside retained wild-food activity.");
         check(farming.Capacity>wild.Capacity&&ForagerProduction.Evaluate(d,e,c).LaborFraction>0,"Suitable practiced production adds capacity while consuming labor rather than multiplying all wild resources.");
         check(farming.Capacity/d.AreaKm2>.5&&farming.Capacity/d.AreaKm2<12,"A suitable established farm region supports agricultural regional densities, not the former forager-scale ceiling or cultivated-hectare density everywhere.");
@@ -74,13 +101,20 @@ static class NeolithicRegionalTests
         c.Use[ForagerDevelopment.NativeCopper]=.5;check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.Neolithic,"Native copper objects alone do not claim an extractive/casting copper package.");
         c.Use[ForagerDevelopment.CopperSmelting]=.4;check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.CopperAge,"Food production and practiced copper processing identify the bounded Copper Age frontier.");
         var potter=Community();potter.Use[39]=1;check(ForagerDevelopment.Classify(potter)<ForagerDevelopmentStage.Neolithic,"Hunter-gatherer pottery is not relabelled as farming.");
-        check(d.Copy().CropSuitability!=d.CropSuitability&&d.Copy().HerdTaxa!=d.HerdTaxa,"District opportunity arrays copy independently.");
+        check(d.Copy().CropSuitability!=d.CropSuitability&&d.Copy().CropBufferedFraction!=d.CropBufferedFraction&&d.Copy().HerdTaxa!=d.HerdTaxa,"District opportunity arrays copy independently.");
         ForagerState State(ForagerDevelopmentStage cap)
         {
             var people=Community();people.ResourcePressure=.9;for(int k=0;k<48;k++)people.Knowledge[k]=people.Skill[k]=people.Use[k]=1;
             var language=ForagerLanguages.Create(42,0,0,0);language.TechnicalRegister=1;
             return new ForagerState{DevelopmentCap=cap,Cohorts=new[]{people},Districts=new[]{d},Lineages=new[]{lineage},Languages=new[]{language},Adoption=new[]{ForagerAdoption.Seed(people)}};
         }
+        var longFamiliar=State(ForagerDevelopmentStage.Neolithic);longFamiliar.Seconds=20000*SimulationTime.Year;
+        longFamiliar.Cohorts[0].FirstKnownYear[ForagerDevelopment.WildPlantTending]=0;
+        var newlyFamiliar=longFamiliar.Copy();newlyFamiliar.Cohorts[0].FirstKnownYear[ForagerDevelopment.WildPlantTending]=20000;
+        bool samePracticeSameTrials=Enumerable.Range(0,32).All(seed=>
+            ForagerAdoption.Review(seed,longFamiliar,longFamiliar.Cohorts[0],d,e,culture,20000,null,out _).Knowledge[ForagerDevelopment.Cultivation].To==
+            ForagerAdoption.Review(seed,newlyFamiliar,newlyFamiliar.Cohorts[0],d,e,culture,20000,null,out _).Knowledge[ForagerDevelopment.Cultivation].To);
+        check(samePracticeSameTrials,"The same current practicing population and context receive the same cultivation trials; historical familiarity alone cannot multiply invention opportunities.");
         ForagerCohort ContactAdvance(ForagerState state,ForagerMetalSupply imports=default)
         {
             var people=state.Cohorts[0];
@@ -119,7 +153,7 @@ static class NeolithicRegionalTests
         check(exports.Copper>0&&exports.Tin>0&&exports.Iron>0,"Actual practiced production at real mineral sources supplies regional exchange opportunities.");
         d.NativeCopper=nativeCopper;d.CopperOre=copperOre;d.TinOre=tinOre;d.IronOre=ironOre;d.CropSuitability=nativeCrops;
         var restored=WorldJson.Read<ForagerState>(WorldJson.Write(copper));
-        check(restored.DevelopmentCap==ForagerDevelopmentStage.CopperAge&&restored.Districts[0].CropSuitability[0]==d.CropSuitability[0]&&restored.Copy().DevelopmentCap==restored.DevelopmentCap,"Current JSON and copies retain the cap and material opportunities.");
+        check(restored.DevelopmentCap==ForagerDevelopmentStage.CopperAge&&restored.Districts[0].CropSuitability[0]==d.CropSuitability[0]&&restored.Districts[0].CropBufferedFraction[0]==d.CropBufferedFraction[0]&&restored.Copy().DevelopmentCap==restored.DevelopmentCap,"Current JSON and copies retain the cap and material opportunities.");
         check(StateHash.Compute(neo)!=StateHash.Compute(copper),"Development caps and later adoption affect authoritative state hashes.");
         var villageCulture=culture.Copy();villageCulture.Residence=ForagerResidence.SettledVillage;villageCulture.ChildcareCooperation=.8;c.Connectivity=.8;
         var ordinary=c.Copy();ordinary.Id=Enumerable.Range(0,256).First(i=>{var p=c.Copy();p.Id=i;return Prehistory.SettledCommunityTarget(42,d,p,villageCulture)<=250;});

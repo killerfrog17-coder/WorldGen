@@ -59,6 +59,8 @@ static class CityNeighbourhoodTests
             Check(slots.All(i=>(city.Layout.Parcel(i).Offset-cold.Layout.Parcel(i).Offset).Length<1e-7&&city.Layout.Parcel(i).SourceId==cold.Layout.Parcel(i).SourceId),"Saved founding anchor reconstructs the same actual street addresses for "+site.Name+".");
             if(requireSmithy)
             {
+                var nearbyLife=new HumanLocalLife(world,history);var nearby=nearbyLife.Nearby(state,clock,sourceOrigin,100).Single(g=>g.Band.Id==group.Band.Id);
+                Check(nearby.Band.Members.Length==0&&nearby.Band.Techniques.SequenceEqual(group.Band.Techniques)&&nearby.Band.RoutineTechniques.SequenceEqual(group.Band.RoutineTechniques)&&nearby.Band.WinterTechniques.SequenceEqual(group.Band.WinterTechniques)&&nearby.Camp.IronSmithy==group.Camp.IronSmithy&&nearby.Camp.IronSmithy,"The lightweight ordinary Nearby community retains exact knowledge/practice/winter gates and smithy eligibility without generating households.");
                 group.Camp.StreetLayout=city.Layout;group.Camp.LocalAnchor=city.Position;group.Camp.SettlementRadiusM=city.Layout.Radius(group.Band.HouseholdSlotCount);group.LocalHour=11;group.DaylightHours=12;
                 var residents=history.ForagerBand(state,site.Cohort,site.Ordinal,new[]{1});var smith=residents.Members.Single(p=>NpcBelongings.Smith(p,residents));
                 var routine=life.Activity(group,residents,smith,clock,20,0);

@@ -62,7 +62,9 @@ namespace WorldGen.Core
     [Serializable] public sealed class ForagerDiscovery
     {
         public int Id,Technique,Cohort,District,Year;
-        public ForagerDiscovery Copy()=>(ForagerDiscovery)MemberwiseClone();
+        public long Seconds;
+        public HistoricalNotablePerson Contributor;
+        public ForagerDiscovery Copy(){var d=(ForagerDiscovery)MemberwiseClone();d.Contributor=Contributor?.Copy();return d;}
     }
     [Serializable] public sealed class ForagerBiotaDistrict
     {
@@ -89,11 +91,11 @@ namespace WorldGen.Core
         public V Center;
         public double AreaKm2,RadiusKm,Productivity,WinterC,SummerC,MeanC,Aridity,GrowingDays,Water,Coast,River,Relief,Canopy,Stone,Fiber,Wood,Resin,Pathogens;
         public double PetMm,AnnualRainMm,OceanMoistureAccess;
-        public double[] CropSuitability=new double[6];
+        public double[] CropSuitability=new double[6],CropBufferedFraction=new double[6];
         public double HerdOpportunity,Clay,NativeCopper,CopperOre,TinOre,IronOre;
         public int[] HerdTaxa=Array.Empty<int>();
         public double[] Food=new double[5],Seasonality=new double[5];
-        public ForagerDistrict Copy(){var c=(ForagerDistrict)MemberwiseClone();c.CropSuitability=(double[])CropSuitability.Clone();c.HerdTaxa=(int[])HerdTaxa.Clone();c.Cells=(int[])Cells.Clone();c.Passages=Passages.Select(x=>x.Copy()).ToArray();c.Food=(double[])Food.Clone();c.Seasonality=(double[])Seasonality.Clone();return c;}
+        public ForagerDistrict Copy(){var c=(ForagerDistrict)MemberwiseClone();c.CropSuitability=(double[])CropSuitability.Clone();c.CropBufferedFraction=(double[])CropBufferedFraction.Clone();c.HerdTaxa=(int[])HerdTaxa.Clone();c.Cells=(int[])Cells.Clone();c.Passages=Passages.Select(x=>x.Copy()).ToArray();c.Food=(double[])Food.Clone();c.Seasonality=(double[])Seasonality.Clone();return c;}
     }
     [Serializable] public sealed class ForagerPassage
     {
