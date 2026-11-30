@@ -145,7 +145,9 @@ public sealed partial class LocalTerrainExplorer
                 }
                 while(!ShopReady()&&Time.unscaledTimeAsDouble<until)
                 {if(Time.unscaledTimeAsDouble>=status){status=Time.unscaledTimeAsDouble+4;File.WriteAllText(Path.Combine(output,"smithy-readiness.txt"),SmithProof());}yield return null;}
-                File.WriteAllText(Path.Combine(output,"smithy-readiness.txt"),SmithProof());Check(ShopReady(),"A real scheduled adult reaches the owned forge and lights its actual finite charcoal charge with real held tools");
+                File.WriteAllText(Path.Combine(output,"smithy-readiness.txt"),SmithProof());
+                if(!ShopReady())Capture(Path.Combine(output,"smithy-blocked-actual-view.png"));
+                Check(ShopReady(),"A real scheduled adult reaches the owned forge and lights its actual finite charcoal charge with real held tools");
                 CheckDrawnSurvey(cover,"Smithy canopy");
                 var smithPlan=house.Blueprint;var smithCamera=HouseAt(house,new V(smithPlan.WidthM*.3625,2.1,smithPlan.DepthM*.5+1.6));var smithFocus=HouseAt(house,new V(smithPlan.WidthM*.3625,1.0,smithPlan.DepthM*.27));
                 yield return Shot("01-working-household-smithy",smithCamera,smithFocus,40,simulatePeople:true);

@@ -115,17 +115,21 @@ public sealed partial class LocalTerrainExplorer
         if(plan.Footprint!=null)
         {
             var entry=PermanentDwellings.Entrance(plan);var outward=PermanentDwellings.EntranceOutward(plan);
-            double lx=(actor.Motor.X-cx)*Math.Cos(a)-(actor.Motor.Z-cz)*Math.Sin(a)-entry.X,lz=(actor.Motor.X-cx)*Math.Sin(a)+(actor.Motor.Z-cz)*Math.Cos(a)-entry.Z;
-            double across=lx*outward.Z-lz*outward.X,ahead=lx*outward.X+lz*outward.Z;
-            if(!from&&Math.Abs(across)<.3&&ahead>-.15)return false;
-            double ex=entry.X+outward.X*2.1,ez=entry.Z+outward.Z*2.1;x=cx+ex*Math.Cos(a)+ez*Math.Sin(a);z=cz+ez*Math.Cos(a)-ex*Math.Sin(a);return true;
+            double lx=(actor.Motor.X-cx)*Math.Cos(a)-(actor.Motor.Z-cz)*Math.Sin(a),lz=(actor.Motor.X-cx)*Math.Sin(a)+(actor.Motor.Z-cz)*Math.Cos(a);
+            double ex=entry.X+outward.X*2.1,ez=entry.Z+outward.Z*2.1;
+            if(!from&&!NpcShelterRouting.ApproachDoor(lx,lz,entry.X,entry.Z,outward.X,outward.Z,plan.WidthM*.5+.05,plan.DepthM*.5+.05,out ex,out ez))return false;
+            x=cx+ex*Math.Cos(a)+ez*Math.Sin(a);z=cz+ez*Math.Cos(a)-ex*Math.Sin(a);return true;
         }
         double entrySide=plan.Design==CampDesign.LeanTo?-1:1;
         double doorX=cx+Math.Sin(a)*(plan.DepthM*.5+.85)*entrySide,doorZ=cz+Math.Cos(a)*(plan.DepthM*.5+.85)*entrySide;
         double actorX=(actor.Motor.X-cx)*Math.Cos(a)-(actor.Motor.Z-cz)*Math.Sin(a),actorZ=(actor.Motor.X-cx)*Math.Sin(a)+(actor.Motor.Z-cz)*Math.Cos(a);
         // Once aligned in front of the opening, continue through it. Routing
         // back to an exterior waypoint here creates a stop/turn oscillation.
-        if(!from&&Math.Abs(actorX)<.32&&actorZ*entrySide>plan.DepthM*.5-.15)return false;
+        if(!from)
+        {
+            if(!NpcShelterRouting.ApproachDoor(actorX,actorZ,0,plan.DepthM*.5*entrySide,0,entrySide,plan.WidthM*.5+.05,plan.DepthM*.5+.05,out double wx,out double wz))return false;
+            doorX=cx+wx*Math.Cos(a)+wz*Math.Sin(a);doorZ=cz+wz*Math.Cos(a)-wx*Math.Sin(a);
+        }
         x=doorX;z=doorZ;return true;
     }
     void AvoidNpcSolid(HumanActor actor,Collider collider,Vector3 hitNormal)

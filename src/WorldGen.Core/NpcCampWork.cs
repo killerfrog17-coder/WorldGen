@@ -14,6 +14,17 @@ namespace WorldGen.Core
     }
     public static class NpcShelterRouting
     {
+        public static bool ApproachDoor(double x,double z,double entryX,double entryZ,double outwardX,double outwardZ,double halfWidth,double halfDepth,out double nextX,out double nextZ)
+        {
+            double dx=x-entryX,dz=z-entryZ;
+            nextX=entryX;nextZ=entryZ;
+            // Once aligned outside the opening, let the original indoor goal
+            // take the walker through it instead of sending them back outside.
+            if(Math.Abs(dx*outwardZ-dz*outwardX)<.3&&dx*outwardX+dz*outwardZ>-.15)return false;
+            double exteriorX=entryX+outwardX*2.1,exteriorZ=entryZ+outwardZ*2.1;
+            OutsideWaypoint(x,z,exteriorX,exteriorZ,halfWidth,halfDepth,out nextX,out nextZ);
+            return true;
+        }
         // At most four corners and sixteen two-corner paths, no allocation,
         // physics queries or per-frame navigation mesh construction.
         public static bool OutsideWaypoint(double x,double z,double goalX,double goalZ,double halfWidth,double halfDepth,out double nextX,out double nextZ)

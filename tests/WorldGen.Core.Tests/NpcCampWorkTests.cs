@@ -67,6 +67,19 @@ static class NpcCampWorkTests
             }
             Check(steps<20,"Corner routing reaches the far side without returning endlessly to the doorway");
         }
+        // An indoor destination must first approach its real door from the
+        // outside. A straight line from the rear to the front door crosses
+        // the house, even though the door waypoint itself is outside.
+        foreach(var start in new[]{new V(-5,0,-7),new V(5,0,-7),new V(-5,0,0),new V(5,0,0)})
+        {
+            double x=start.X,z=start.Z;int steps=0;
+            while(NpcShelterRouting.ApproachDoor(x,z,0,5,0,1,3.5,5,out double nx,out double nz)&&steps++<12)
+            {
+                for(int k=1;k<=30;k++){double t=k/30d,px=x+(nx-x)*t,pz=z+(nz-z)*t;Check(Math.Abs(px)>=3.5||Math.Abs(pz)>=5,"An incoming door route never crosses a solid house wall");}
+                x=nx;z=nz;
+            }
+            Check(steps<12&&Math.Abs(x)<.3&&z>=5,"Rear and side approaches reach the real entrance without a wall or waypoint loop");
+        }
         for(int i=0;i<100;i++)NpcShelterRouting.OutsideWaypoint(-4,0,4,0,1.5,1.8,out _,out _);
         long beforeRouting=GC.GetAllocatedBytesForCurrentThread();for(int i=0;i<20000;i++)NpcShelterRouting.OutsideWaypoint(-4,0,4,0,1.5,1.8,out _,out _);long routingBytes=GC.GetAllocatedBytesForCurrentThread()-beforeRouting;
         Check(routingBytes==0,"Twenty thousand corner-routing queries allocate no managed memory after warmup");
