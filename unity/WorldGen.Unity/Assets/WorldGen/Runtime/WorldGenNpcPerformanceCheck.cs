@@ -150,8 +150,8 @@ public sealed partial class LocalTerrainExplorer
         var group=owner.livingGroups.Values.Where(g=>g.CampLoaded&&!g.TraceOnly).OrderBy(g=>owner.HumanDistance(g.Anchor,owner.Position)).First();
         TerrainHandoff.Coordinates(owner.frame,group.Anchor,out double campX,out double campZ);float floor=(float)owner.VisibleGround(campX,campZ,0);
         var focus=owner.npcCrowdFocus??new Vector3((float)(campX-owner.originX),floor+1,(float)(campZ-owner.originZ));
-        // Repeat the same slow scenic orbit in every mode. No head whipping,
-        // no invisible off-screen-only render target and no model inference.
+        // Repeat the same slow scenic orbit in every mode. Hidden review uses
+        // the same ordinary camera offscreen; model inference remains disabled.
         owner.npcModel??=new NpcModelClient();owner.npcModel.Config.Enabled=false;
         var priorReviewCamera=owner.landscapeReviewCamera;var priorReviewRotation=owner.landscapeReviewRotation;
         bool closeCrowd=owner.npcCrowdFocus.HasValue&&arguments.Contains("--worldgen-npc-crowd-close");
@@ -165,7 +165,17 @@ public sealed partial class LocalTerrainExplorer
             owner.landscapeReviewCamera=eye;owner.view.transform.localPosition=owner.landscapeReviewCamera.Value;
             owner.view.transform.LookAt(owner.transform.TransformPoint(focus));owner.landscapeReviewRotation=owner.view.transform.localRotation;
         }
-        owner.view.targetTexture=null;
+        var priorTarget=owner.view.targetTexture;RenderTexture hiddenTarget=null;
+        bool hidden=arguments.Contains("--worldgen-review-hidden");
+        if(hidden)
+        {
+            // A hidden batch player has no useful displayed backbuffer. Keep
+            // the ordinary URP camera rendering each frame into one persistent
+            // target, rather than timing an unrendered scene or rendering twice.
+            hiddenTarget=new RenderTexture(Screen.width,Screen.height,24){name="Hidden NPC review camera"};hiddenTarget.Create();owner.view.targetTexture=hiddenTarget;
+            File.WriteAllText(Path.Combine(output,"performance-scope.txt"),"Hidden offscreen ordinary camera at "+Screen.width+"x"+Screen.height+"; includes actual URP scene rendering, excludes window compositor. Shared-PC timings unless separately confirmed idle; not an unconditional gameplay FPS claim.");
+        }
+        else owner.view.targetTexture=null;
         bool trace=WorldGenPerformance.TraceEnabled,priorQueryTrace=TerrainQueryTiming.Enabled;
         if(trace)
         {
@@ -190,7 +200,7 @@ public sealed partial class LocalTerrainExplorer
             if(owner.npcCrowdFocus.HasValue&&mode=="normal")
             {
                 if(owner.livingPeople.Count!=100||owner.livingPeople.Values.Any(a=>a.Health<=0))throw new InvalidOperationException("Crowd benchmark lost a living resident before measurement.");
-                yield return new WaitForEndOfFrame();var capture=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,"crowd-100.png"),capture.EncodeToPNG());Destroy(capture);
+                yield return new WaitForEndOfFrame();if(hidden)owner.Capture(Path.Combine(output,"crowd-100.png"));else{var capture=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,"crowd-100.png"),capture.EncodeToPNG());Destroy(capture);}
             }
             if(owner.npcAutomaticPoses){yield return new WaitForEndOfFrame();string controls;try{controls=owner.VerifyAutomaticNpcPoses();}catch{WorldGenNativeGcProbe.Write(output);throw;}File.WriteAllText(Path.Combine(output,"automatic-pose-controls.txt"),controls);}
             long heapStart=UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
@@ -254,6 +264,7 @@ public sealed partial class LocalTerrainExplorer
         UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds=priorGcSlice;owner.SetNpcAutomaticPoses(requestedAutomatic);WorldGenNativeGcProbe.Write(output);
         owner.livingBenchmarkFreeze=false;foreach(var actor in owner.livingPeople.Values)actor.Root.SetActive(true);Application.targetFrameRate=cap;
         owner.landscapeReviewCamera=priorReviewCamera;owner.landscapeReviewRotation=priorReviewRotation;owner.UpdateCamera();
+        owner.view.targetTexture=priorTarget;if(hiddenTarget!=null){hiddenTarget.Release();Destroy(hiddenTarget);}
         if(trace)TerrainQueryTiming.Enabled=priorQueryTrace;
         File.WriteAllText(Path.Combine(output,"performance.json"),WorldJson.Write(report.ToArray()));
         Debug.Log("NPC measured main-thread normal "+report[0].MeanNpcMs.ToString("F3")+"ms / repeat "+report[report.Count-1].MeanNpcMs.ToString("F3")+"ms; "+owner.livingPeople.Count+" residents");

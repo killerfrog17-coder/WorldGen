@@ -1,5 +1,5 @@
 {
-  "status": "In progress. First native map and ordinary city visit exposed real failures; not delivered or accepted yet.",
+  "status": "Active overnight implementation. First usable map/city checkpoint selected in slot A; current candidate B and historical calibration remain under review. Do not call full medieval realism complete.",
   "date": "2026-11-30",
   "priority": "Player-visible correctness and useful implementation; focused checks, early visual review, no repeated unchanged suites",
   "acceptance": [
@@ -39,24 +39,27 @@
     "city_v1": "artifacts/world-repair-20261130/city-visit-v1: ordinary /camps visit fails for Xuk butmo ? Gatzy at(-.855980662,-.027701275,.516265190), best0/248foundingprobes; prior Thilqo best10. No city screenshot, not accepted.",
     "map_v3": "a291d53e: base40.43ms; cold all-fine FAILED45s with15built. No acceptance.",
     "map_v3b": "a291d53e:15diskhits+4missingtiles, fine10.210s. Inspected coast still speckled and colour cells hard. Native pan median1.66/p9523.05ms excludes IMGUI, sharedCPU.",
-    "city_v2": "a291d53e: ordinary city arrival PASSED, real homes/residents and street/skyline captured. Inspected skyline is sparse forest subdivision; compact frontages/civic centre next, not accepted as full medieval city."
+    "city_v2": "a291d53e: ordinary city arrival PASSED, real homes/residents and street/skyline captured. Inspected skyline is sparse forest subdivision; compact frontages/civic centre next, not accepted as full medieval city.",
+    "map_cached_v5": "A8c805: actual200k coastal fine view,18diskhits/0builds, allfineGPU .630s, actualrender/readback/file .728s PASS. PNG actual continuous coast, no speckled shelf or hard colour cells.",
+    "city_v3": "A8c805:29PASS street/skyline actualVewyvor; skyline substantially denser. Street8m camera was inside opposite house; source corrected to1.6m, new hall/court shot and strict near drawn/canonical footings nextB.",
+    "ruler_v1": "A8c805, natural20k dependent fixture:22PASS including real physical Gelny/ordinarydamage/real successor/coldsave. Picture obscured by fog; not visualproof. B adds ordinary terrain/fog readiness.",
+    "ruler_v2_200k": "B9d469: actual Wize exists within96, exact name/ID/sex/lifespan, but civic attendance FAILED:46.78m fromcentre despite Routine CouncilBusiness. Source traced opportunistic Socialise?repair/tender override; patch ready. Do not waive or teleport.",
+    "fresh_entry_v1": "B9d469 genuine generated204k bareRecipe, seed73422/entry2011: .632s actual Randomland choice?renderedplayable, strictunder1PASS. Source says samplerprepared already as normal map ready. Initial image white/snowland, weathercontext pending; not denseforest proof. Normal NewGame200k preset now sourceharness."
   },
   "current_unbuilt_changes": [
-    "LocalTerrain126/Hyper109: submerged edges retain inherited seabed rather than clipping amplified peaks onto near-zero shelves; full-detail channel plans use width-scaled spine anchors, not terminal terrain descendants.",
-    "Natural satellite/terrain colours now interpolate the existing dated cell palette at shared corners, including the no-detail fallback. Removed the duplicate palette task/texture; no LOD-dependent material colours. HLSL FULL candidate building04b5b780.",
-    "Mapcachev9: indexed river candidates rejected outside tile before exact plans; streams below about0.14displaypixel omitted rather than preparing all streams. Shared canonical channel plan retained at visible scales.",
-    "Exact same200k nativecoast twoL4tiles: v3 river4.68/4.49seconds of6.02/5.06 total; v5 river.027/.106seconds of.828/.759 total, remaining height.584/.587. Core geometry/wire/cache check passes. Native pending.",
-    "Real ruler early death uses existing owned regional session publication; focused cold save/wire/idempotence9PASS. Optional native ruler encounter/death check ready; native pending.",
-    "History invention opportunity now conserved when same practicing adults are split across regions; temporal caller-boundary regression fixed at canonical summary time. Latest food-mixture/adoption repair in progress."
+    "See current_checkpoint.source_unbuilt; old duplicate map land-palette task/texture was removed in04b5b780. Natural map uses existing dated palette corner interpolation.",
+    "Stable-rank settlements009db044 preserve all sizes across tiny Iron?Medieval threshold, exact100k people/667 addresses; growth120k adds800 without moving existing positions.",
+    "Fertility-derived demographic kernel98bf7baf passes mechanism and full temporal/save integration; current200k case functional, chronology still early.",
+    "Active local camp memory now retains actual objects instead of cloning all houses/materials after each action. Snapshot/catch-up boundaries still deep-copy. Native reference identity passes, but Mono byte counter unsupported: NO allocation-byte/FPS claim."
   ],
   "open_failures": [
-    "Map native quality, cold fine speed, cached coast<5s and actual UI frame time still need current-build evidence. Existing image coast confetti and hard material cells are not accepted.",
-    "Medieval neighbourhood needs denser occupied street frontages, distinct civic hall/court and appropriate local ruler. City agent owns bounded next slice.",
-    "Natural history currently turns too much occupied land to farming far too early. Agent fixing adoption/diet/carrying mixture and subsistence choice rather than hard calendar gates.",
-    "Polities still own whole ecoregion districts; read-only audit confirms cosmetic border rendering cannot fix it. Spatial political-control slice must also update conquest, local allegiance and aggregate shares.",
-    "Full medieval civic/defensive/industrial variety, meaningful exceptional people, realistic political expansion, throughput and local frame-time acceptance remain unfinished."
+    "Chronology not accepted: vital200k has19.1% occupied area/51%people settled at100k,165 medieval regions by150k. Firstproto34800/medievalconstruction124997 too early.7.25Mpeople/72majorcentres/16states at300k;73.8s incl11.7read/init/report sharedCPU, not isolated playback throughput.",
+    "Default200k civic ruler attendance failed, source priority fix awaiting native retry; readable ruler/civic screenshots still required.",
+    "Political ownership still whole ecological districts. Read-only spatial-control plan recorded; no cosmetic claim of river-following authoritative boundaries.",
+    "Denseforest entry, normal200k fresh preset, actual UI/performance and broader map variation still need relevant native evidence. No100fps-floor/isolatedFPS claim.",
+    "Complete medieval city industry/defensive/palace variety and exceptional careers remain further authorized priorities after current correctness/calibration checkpoints."
   ],
-  "checkpoint_utc": "2026-11-30T11:47:00Z",
+  "checkpoint_utc": "2026-11-30T12:50:00Z",
   "map_method_sources": [
     {
       "url": "https://github.com/CesiumGS/quantized-mesh",
@@ -72,5 +75,24 @@
     "slice": "One authoritative OwnerAt(point) from sparse persisted city/fort/control anchors and event-driven frontier progress. Shared geography triangulation supports interpolated claimant scores, uncontrolled baseline and constrained major rivers. Conquest and local allegiance must consume the same result; regional population/revenue shares derived by bounded quadrature.",
     "acceptance": "Two states share one ecological district; an actual campaign moves their frontier; river border agrees with map, selection and NPC government on opposite banks.",
     "status": "Read-only feasibility complete; implementation waits until current map/city/ruler checkpoint is reviewed."
-  }
+  },
+  "current_checkpoint": {
+    "branch": "work/terrain-render-repair-20261111",
+    "selected": "slot-a FULL8c805fe4, normal root shortcut verified target/working directory/icon/emptyargs; launcher commit9d469060. Do NOT overwrite A.",
+    "candidate": "slot-b FULL9d469060 clean source receipt12:40:42UTC. Own tests only, all windows hidden.",
+    "own_running": "WorldGen PID8000, city-visit-v4-200k, actual vital200k/final.world, visual-only street/skyline/hall. Inspect before next build.",
+    "source_unbuilt": [
+      "NPC civic duty protected from opportunistic repair/hearth crews; real attendance failure in ruler-v2 default200k still needs native retry.",
+      "Crop-specific thermal physiology reuses HistoricalCrops, preserves native wet-valley niches. History agent proceeding with experimentally supported C3/C4 CO2 response and explicit seed replacement.",
+      "Shared-map harness optional actual historical map-layer photos, no history injection. Fresh-entry harness now uses normal NewGame preset (200k) instead of bare Recipe default204k and records snow/temperature after timing."
+    ],
+    "next": [
+      "Finish/inspect native default200k city-v4 (hall and street).",
+      "Once source checkpoints ready, guarded ScriptsOnly B build, no overwriting selectedA/runningB. Retry exact default200k ruler case with civic priority; do not relax30m attendance or actualactivity assertion.",
+      "Run normal-preset genuine fresh random entry and dense-forest case; first raw-recipe204k case passed.632s but image is snowy/white, needs weather context.",
+      "Render actual state/technology/language/religion/ethnicity/species maps on real current200k history; inspect variation.",
+      "Continue realistic climate/food/specialist chronology mechanisms and representative city performance; one final screenshot PDF only, open leftmostChrome."
+    ]
+  },
+  "blocked_cleanup": "Historical automatic approval-review blocked deletions remain untouched; do not retry/bypass. Separate brief disclosure required at final handoff."
 }

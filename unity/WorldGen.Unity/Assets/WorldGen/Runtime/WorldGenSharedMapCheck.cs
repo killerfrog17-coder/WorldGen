@@ -52,6 +52,21 @@ public sealed partial class WorldGenRuntime
         while((Busy||!worldReady||humans==null||humanStep!=null||humanPaletteJob!=null||humanPaletteReady!=null)&&error.Length==0&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         Check(worldReady&&!Busy&&humans!=null,"Saved world and retained simulation geometry are ready");
         screen="Simulation";humanPlaying=false;simulationPaused=false;atlasOpen=false;saveDialog=false;peoplesOpen=chronicleOpen=detailsOpen=false;
+        if(Environment.GetCommandLineArgs().Contains("--worldgen-history-map-review"))
+        {
+            Check(Prehistory.Foraging(world.Prehistory),"History map review uses the actual loaded regional history without injecting population, knowledge or governments");
+            SetProjection(Projection.Map);gridSpacing=0;layer=preferredLayer=Layer.Simulation;mapZoom=1;mapPan=Vector3.zero;centerLongitude=0;satelliteOpacity=0;humanOverlayOpacity=1;
+            var layers=new[]{HistoryOverlay.Civilizations,HistoryOverlay.States,HistoryOverlay.Technology,HistoryOverlay.Languages,HistoryOverlay.Religions,HistoryOverlay.Ethnicities,HistoryOverlay.HumanSpecies};
+            foreach(var overlay in layers)
+            {
+                historyOverlay=overlay;humanPalettePending=true;UpdateHumanPalette();ApplyCachedDisplay();
+                yield return null;yield return null;
+                Check(legendOverlay==overlay&&surfaceMaterial.GetFloat("_OverlayOpacity")>.9,"Actual renderer binds the "+overlay+" regional layer");
+                receipts.Add(overlay+": "+cachedHistoryLegend.Length+" legend entries; world year "+world.Prehistory.Years);
+                yield return Shot("history-"+overlay.ToString().ToLowerInvariant());
+            }
+            Check(errors.Count==0,"History layer review has no runtime or shader errors");File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts);Application.logMessageReceived-=record;Application.Quit(0);yield break;
+        }
         bool entryCheck=Environment.GetCommandLineArgs().Contains("--worldgen-entry-time-check");
         SetProjection(Projection.Map);gridSpacing=0;layer=preferredLayer=entryCheck?Layer.Climate:Layer.Satellite;satelliteOpacity=1;humanOverlayOpacity=0;showRivers=true;mapZoom=.8f;ApplyCachedDisplay();
         // Batch mode does not automatically render the map the player already
@@ -92,7 +107,8 @@ public sealed partial class WorldGenRuntime
         {
             if(hiddenReview&&terrainExplorer!=null&&terrainExplorer.InitialViewReady)terrainExplorer.Capture(null);else yield return new WaitForEndOfFrame();
             double entrySeconds=Time.realtimeSinceStartupAsDouble-entryStarted;
-            File.WriteAllText(Path.Combine(output,"entry-time.txt"),entrySeconds.ToString("F3")+" seconds from the actual Random land entry choice to the first playable rendered frame\n"+terrainExplorer?.EntryReadinessState+"\nentry error="+worldEntryError);
+            string context=terrainExplorer?.InitialViewReady==true?"\npoint="+terrainExplorer.Position.X+","+terrainExplorer.Position.Y+","+terrainExplorer.Position.Z+"; temperature="+terrainExplorer.CurrentWeather.TemperatureC+"; snow="+terrainExplorer.WeatherSurface.SnowDepthM:"";
+            File.WriteAllText(Path.Combine(output,"entry-time.txt"),entrySeconds.ToString("F3")+" seconds from the actual Random land entry choice to the first playable rendered frame\n"+terrainExplorer?.EntryReadinessState+"\nentry error="+worldEntryError+"; cells="+world.Surface.Cells.Length+context);
             if(terrainExplorer!=null&&terrainExplorer.InitialViewReady)yield return Shot("00-first-playable");
             if(Environment.GetCommandLineArgs().Contains("--worldgen-entry-generated"))File.Copy(terrainSnapshotPath,Path.Combine(output,"generated"+Path.GetExtension(terrainSnapshotPath)),true);
             Check(entrySeconds<1,"Enter World reaches an actually rendered playable scene in under one second");
