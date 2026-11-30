@@ -114,7 +114,7 @@ public sealed partial class LocalTerrainExplorer
     {
         // Controlled gathering, not a change to world population or camp density.
         // Every actor comes from a distinct real sampled person and retains the
-        // production motor, belongings, perception, daily tasks and pose graph.
+        // production motor, belongings, perception, safety and pose graph.
         owner.livingQueryAt=double.PositiveInfinity;
         while(owner.livingWork!=null)yield return null;
         var host=owner.livingGroups.Values.Where(g=>g.CampLoaded&&!g.TraceOnly).OrderBy(g=>owner.HumanDistance(g.Anchor,owner.Position)).First();
@@ -133,6 +133,7 @@ public sealed partial class LocalTerrainExplorer
             }
             yield return null;
         }
+        if(WorldGenPerformance.TraceEnabled)owner.PerformanceWriteGroundTrace(Path.Combine(output,"loading-ground-corrections.csv"));
         if(!owner.AllReady||!owner.residentForestReady)throw new InvalidOperationException("Crowd gathering needs resident terrain/forest before choosing a physically clear site.");
         File.WriteAllText(Path.Combine(output,"crowd-resident-ready.txt"),"WaitSeconds="+(180-(readyDeadline-Time.realtimeSinceStartupAsDouble))+"; "+owner.PerformanceForestState+"; residentForest="+owner.residentForestReady+"; "+owner.CheckStreamingState);
         Physics.SyncTransforms();
@@ -191,7 +192,7 @@ public sealed partial class LocalTerrainExplorer
                 {
                     if(owner.livingPeople.Count>=100)break;
                     int index=owner.livingPeople.Count;double x=gathering[index].x,z=gathering[index].z;
-                    var point=owner.frame.Position(x,z);var activity=new HumanActivitySample{Person=person.Id,Group=band.Id,Activity=HumanActivity.Socialise,Position=point,Destination=point,Role="CrowdGathering"};
+                    var point=owner.frame.Position(x,z);var activity=new HumanActivitySample{Person=person.Id,Group=band.Id,Activity=HumanActivity.Socialise,Position=point,Destination=point,Role="CouncilBusiness"};
                     if(owner.CreateLivingHuman(group,person,activity,point,null))activities.Add(activity);
                     yield return null;
                 }
@@ -207,7 +208,7 @@ public sealed partial class LocalTerrainExplorer
             var slot=gathering[gathered++];var group=owner.livingGroups[actor.GroupId];var point=owner.frame.Position(slot.x,slot.z);
             var routinePoint=group.Situation.Band.People>600&&group.Situation.Camp.LocalAnchor.Length>.5?point:!group.Grounded?point:(point-group.Anchor+group.Situation.Camp.Position).Unit;
             bool carried=actor.Routine?.Activity==HumanActivity.Carried;
-            var activity=new HumanActivitySample{Person=actor.ResidentId,Group=actor.GroupId,Activity=carried?HumanActivity.Carried:HumanActivity.Socialise,Partner=carried?actor.Routine.Partner:0,Position=routinePoint,Destination=routinePoint,Role="CrowdGathering"};
+            var activity=new HumanActivitySample{Person=actor.ResidentId,Group=actor.GroupId,Activity=carried?HumanActivity.Carried:HumanActivity.Socialise,Partner=carried?actor.Routine.Partner:0,Position=routinePoint,Destination=routinePoint,Role="CouncilBusiness"};
             actor.Routine=activity;actor.CurrentActivity=activity.Activity;actor.Planet=point;actor.Motor.Place(slot.x,slot.z,slot.y);
             actor.Root.transform.localPosition=new Vector3((float)(slot.x-owner.originX),slot.y,(float)(slot.z-owner.originZ));
             actor.Speed=actor.TargetSpeed=0;actor.Yaw=actor.TargetYaw=(float)(Math.Atan2(hx-slot.x,hz-slot.z)*180/Math.PI);actor.Root.transform.localRotation=Quaternion.Euler(0,actor.Yaw,0);
@@ -223,7 +224,7 @@ public sealed partial class LocalTerrainExplorer
         double radius=VerifyGatheredCrowd(owner);
         owner.Capture(null);
         var skins=owner.livingPeople.Values.SelectMany(a=>a.Root.GetComponentsInChildren<SkinnedMeshRenderer>()).ToArray();
-        File.WriteAllText(Path.Combine(output,"crowd-fixture.json"),WorldJson.Write(new NpcCrowdProof{SrpBatching=UnityEngine.Rendering.GraphicsSettings.useScriptableRenderPipelineBatching,NativePropertyBlockedSkins=skins.Count(r=>r.sharedMaterial!=null&&r.sharedMaterial.shader.name=="WorldGen/Human"&&r.HasPropertyBlock()),Residents=owner.livingPeople.Count,Groups=owner.livingPeople.Values.Select(a=>a.GroupId).Distinct().Count(),CenterX=hx,CenterZ=hz,MaximumRadiusM=radius,WidthM=8.1,DepthM=8.1,Positions=owner.livingPeople.Values.OrderBy(a=>a.ResidentId).Select(a=>new NpcCrowdPosition{Id=a.ResidentId,Group=a.GroupId,X=a.Motor.X,Y=a.Motor.Y-TerrainMotion.EyeHeightM,Z=a.Motor.Z,Role=a.Routine.Role}).ToArray(),SkinnedRenderers=skins.Length,EnabledSkinnedRenderers=skins.Count(r=>r.enabled),Vertices=skins.Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),EnabledVertices=skins.Where(r=>r.enabled).Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),Scope="Controlled gathering: ALL100 distinct real sampled actors relocated once to a dry/solid-checked10x10 grid at0.9m spacing; "+probes+" site probes. Gathered local social routines replace prior targets and stale transient fetch/work claims only; normal motors, belongings, perception, safety, daily tasks and poses remain active. Natural population/camps/history unchanged; broad itinerary projection held fixed for this benchmark only.",People=owner.livingPeople.Values.Select(a=>new NpcResidentCheckRow{Id=a.ResidentId,Group=a.GroupId,Name=a.Resident.Name,Age=a.Resident.AgeYears,Activity=a.CurrentActivity.ToString()}).ToArray()}));
+        File.WriteAllText(Path.Combine(output,"crowd-fixture.json"),WorldJson.Write(new NpcCrowdProof{SrpBatching=UnityEngine.Rendering.GraphicsSettings.useScriptableRenderPipelineBatching,NativePropertyBlockedSkins=skins.Count(r=>r.sharedMaterial!=null&&r.sharedMaterial.shader.name=="WorldGen/Human"&&r.HasPropertyBlock()),Residents=owner.livingPeople.Count,Groups=owner.livingPeople.Values.Select(a=>a.GroupId).Distinct().Count(),CenterX=hx,CenterZ=hz,MaximumRadiusM=radius,WidthM=8.1,DepthM=8.1,Positions=owner.livingPeople.Values.OrderBy(a=>a.ResidentId).Select(a=>new NpcCrowdPosition{Id=a.ResidentId,Group=a.GroupId,X=a.Motor.X,Y=a.Motor.Y-TerrainMotion.EyeHeightM,Z=a.Motor.Z,Role=a.Routine.Role}).ToArray(),SkinnedRenderers=skins.Length,EnabledSkinnedRenderers=skins.Count(r=>r.enabled),Vertices=skins.Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),EnabledVertices=skins.Where(r=>r.enabled).Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),Scope="Controlled gathering: ALL100 distinct real sampled actors relocated once to a dry/solid-checked10x10 grid at0.9m spacing; "+probes+" site probes. Gathered local social routines replace prior targets and stale transient fetch/work claims only; Existing scheduled assembly duty keeps ordinary repairs from conscripting this gathering; normal motors, belongings, perception, safety, social thought and poses remain active. This does not benchmark every job schedule. Natural population/camps/history unchanged; broad itinerary projection held fixed for this benchmark only.",People=owner.livingPeople.Values.Select(a=>new NpcResidentCheckRow{Id=a.ResidentId,Group=a.GroupId,Name=a.Resident.Name,Age=a.Resident.AgeYears,Activity=a.CurrentActivity.ToString()}).ToArray()}));
         if(!UnityEngine.Rendering.GraphicsSettings.useScriptableRenderPipelineBatching)throw new InvalidOperationException("Crowd pipeline has SRP batching disabled.");
         if(skins.Any(r=>r.sharedMaterial!=null&&r.sharedMaterial.shader.name=="WorldGen/Human"&&r.HasPropertyBlock()))throw new InvalidOperationException("Unwounded NPC native skins still carry per-renderer overrides.");
         var subject=owner.livingPeople.Values.First(a=>a.Resident.AgeYears>=18);owner.EnsureHumanDetail();
