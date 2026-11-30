@@ -142,7 +142,7 @@ namespace WorldGen.Core
             double preserve=Use(23),baskets=Use(28),containers=D.Clamp(Use(29)+.35*Use(39)),storage=Use(32);
             double weirs=Use(ForagerDevelopment.FishWeirs)*D.Clamp(d.River),tending=ForagerDevelopment.WildPlantSupport(d,e,c);
             Span<double> returns=stackalloc double[5];WildFoodReturns(d,e,c,returns);
-            var managed=ForagerProduction.Evaluate(d,e,c);
+            var managed=ForagerProduction.Evaluate(d,e,c,culture);
             var diet=new double[5];double annual=0,lean=0;
             for(int k=0;k<5;k++)
             {

@@ -1,5 +1,5 @@
 {
-  "status": "Harvest/community-weighted default200k history completed and current fixtures exist; broad chronology still too early. The redundant cultivation-only familiarity boost was then removed, preserving generic practiced-adult/prerequisite/material/demand constraints and all later specialist rates. New regression fails on old code and passes after this simplification. No natural case yet for this final rate checkpoint.",
+  "status": "Pastoral net-support correction compiles and passes focused capture/breeding/winter/mobile/keeper/wild-alternative checks. No rate, stage or schema change. New natural history not yet run; preceding no-boost200k result is retained as the measured baseline.",
   "acceptance": "An unforced regional history develops genuine food production, finite towns and coexisting governments through medieval craft packages; map resolution must not multiply invention opportunities for the same practicing population. Current save/load and deterministic local people remain intact.",
   "baseline": {
     "case": "artifacts/history-repair-20261130/baseline700k",
@@ -161,11 +161,25 @@
       "StatesEnded": 13449,
       "RulerSuccessions": 190957,
       "note": "Actual native habitat buffering, gross-before-seed harvest, community-to-population mixture, math-preserving migration reorder, ancestry exchange and first-Iron attribution Core. Current-schema initial/final.world available. No live-inventor replay checkpoint: only the later test-only scout hunk was absent in Release; configuration mismatch disclosed."
+    },
+    "cultivation_baseline200k": {
+      "year": 300000,
+      "seed": 73424,
+      "detail": 200000,
+      "advanceSeconds": 56.56511239999999,
+      "totalSeconds": 85.1571802,
+      "population": 31670841.430571157,
+      "regions": 714,
+      "cityRegions": 181,
+      "states": 21,
+      "StatesEnded": 6160,
+      "RulerSuccessions": 87853,
+      "note": "Same actual planet and food/community/contact mechanisms as harvest200k; only redundant cultivation familiarity boost removed. ExplicitRelease assembly hashes in compiled-inputs.json. Integrated exact live-inventor checkpoint captured at actualfirstIron200016, Qunes9178382742004271676; main state hash unchanged. No settled regions/cities/states through150k. Strict current-case validation passes."
     }
   },
-  "latest_focused_checks": "ExplicitRelease compiles; current food/adoption/crop72. New fixed32seed review contrast is demonstrated failing before removal and passing after: changing only tending FirstKnownYear cannot multiply cultivation opportunities for identical current practice/population/context. Harvest mechanism57 and temporal/current-save12 passed at preceding harvest checkpoint. City full/footprint parity queued separately.",
+  "latest_focused_checks": "ExplicitRelease build complete. Current food/crop/husbandry78 and affected mechanism57 pass. New contrasts prove containment without breeding gives zero renewable herd return, keeper work reduces gross food, seasonal pasture supports mobile herders without farming, stored fodder buffers fixed bases, absent water/ice prevents food, and rich reliable wild food competes with herding.",
   "limits": [
-    "Latest harvest200k: settled occupied-region area/people50k0.2%/0.3%,100k28.4%/81.2%,150k34.1%/72.6%,300k52.7%/88.6%. Cultivation34800,selectedseed62378,ironreduction100041,forging101203,medievalbuildings104382;261Medieval-classified regions by150k. Chronology remains too early. Valid larger-farming-community weighting raises effective farmer population and exposes strong existing invention acceleration.",
+    "Current cultivation-baseline200k settled occupied-region area/people50k0/0,100k0/0,150k0/0,190k16.2%/42.2%,210k26.2%/79.5%,300k48.4%/83.4%. Cultivation154285,selectedseed165036,ironforging200016,medievalbuildings203076. This removes the prior premature settledworld, but one seed cannot establish realistic cross-world timing/spread. At150k187regions classifyNeolithic from herding packages despite no settled crop villages: earlypastoral progression remains a separate realism limitation.",
     "The two geography fixtures use different seeds and resolutions; their date difference cannot establish resolution convergence. The controlled split check isolates the actual opportunity bug.",
     "Political ownership still covers coarse ecological districts, not continuous river-following city-state borders. Pastoral states and complete long-distance economics remain incomplete.",
     "No global individual tribes, villages, rulers archive or physical shipments ledger has been added. Current officeholders are bounded; notable careers beyond ordinary encountered-person memory remain future work.",
@@ -177,9 +191,9 @@
     "Community-size conversion reuses existing procedural means and treats practice prevalence as communities; it is a bounded aggregate approximation, not a census of individual transitions. Current food risk is not a full crop-genetics/carbon-cycle model; seed ratio, glacial dry-regime amplification and mean/dry weighting are explicit priors awaiting broad calibration."
   ],
   "next": [
-    "City footprint parity and coordinator ScriptsOnly B build at coherent source checkpoint; no shared binary/build overlap.",
-    "ONE current default200k natural comparison after coordinator build/CPU release to assess removing the duplicate cultivation opportunity, retaining harvest/community/ancestry mechanisms. Do not run a separate20k timeline or tune multiple rates simultaneously.",
-    "Live genuine first-Iron fixture recovered exactly from the preceding natural run: harvest200k/live-iron-contributor/natural-iron-discovery.world, Hedpe3375962470055292396, actualeventyear101203. It is valid for current native identity/encounter checks; it does not reflect the later cultivation-rate simplification."
+    "Coordinator native checks/build checkpoint; no heavy child history run until CPU release.",
+    "Cross-map current200k validation: reuse genuine73422 runtime via existing codec (small scout loader branch required), then one actual200k73426 if no independent fixture exists; no separate20k case or rate tuning.",
+    "Assess actual husbandry food shares and regional adoption on these maps, retaining crop-origin/no-boost baseline and reporting residual uncertainty."
   ],
   "pending_harvest_design": {
     "data": "One6-value CropBufferedFraction array on immutable districts, weighted by existing native crop support and actual habitat flood/shallow-groundwater coverage. One query-only MeanWater scalar averages fast local160-year variation while retaining slower province/drought/monsoon regime.",
@@ -187,5 +201,14 @@
     "risk_prior": "A representative dry-regime deviation can reuse local moisture coefficient0.36/sqrt(12), amplified smoothly with glacial intensity and growing-season exposure. Any amplitude and mean/dry weight are explicitly game priors, not measured universal archaeological constants or date targets.",
     "verification": "Focused seed-failure ordering, buffered habitat, selected seed, diverse crop alternatives, mean-water/biota propagation, immutable copy and current save/wire checks before one combined default-world case. No per-coefficient world sweep.",
     "coordination": "Source now coherent and compile-checked. CropBufferedFraction changes current required district schema; next natural fixture must start fresh regional history from existing planetary input, with no old-save compatibility machinery."
+  },
+  "pastoral_diagnosis": {
+    "scope": "Implemented bounded source correction after coordinator approval; no natural case yet.",
+    "evidence": "187Neolithic-classified regions,572714.8people,45.96percent herd-calorie share weighted by their population. First containment112406, breeding131106. This is actual modeled pastoral food, not only a label.",
+    "mechanism": "Wild native domesticability/biomass/water feeds continuous HerdOpportunity; output has12percent breeding-free baseline and no regional breeding-stock replacement/seasonal keeping ledger. High default herding demand ignores wild-work alternative. That early managed diet can also provide the generic later-specialist bonus for breeding.",
+    "proposal": "Review renewable reproductive output and real keeper/feed support before changing invention rates or stage labels. Preserve mobile pastoral niches; no universal crop-first gate or individual global herd simulation.",
+    "cross_map_plan": "Reuse actual200k seed73422 fresh-entry-v2-default/generated.runtime via existing RegionalWire.ReadWorldSnapshot, not ReadPlanetaryFile (different magic); propose one actual200k73426 planetary generation only if no independent fixture exists. No jobs started.",
+    "correction": "Removed12percent breeding-free renewable output. Actual breeding practice multiplies seasonal grazing/fodder survival and net keeper-time support. Mobile cultures retain access to complementary pasture, fixed cultures retain some movement; stored gathered fodder buffers lean grazing without crop prerequisites. Herd demand now compares net work and finite no-herd alternative with wild/crop food. Existing reproductive/capture knowledge graph and all invention rates/stage labels remain unchanged.",
+    "priors": "Seasonal access.8mobile/.3fixed, keeper-time.2+.25seasonalshortfall, comparative work.045 and demand weights are explicit bounded aggregate priors. This is not a detailed species-specific herd demography or universal crop-first hypothesis."
   }
 }

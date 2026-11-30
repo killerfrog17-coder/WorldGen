@@ -104,13 +104,29 @@ namespace WorldGen.Core
         }
         public static double HerdOpportunity(ForagerDistrict d,ForagerEnvironment e)
             =>D.Clamp(d.HerdOpportunity*2*D.Clamp((e.Productivity-25)/350d)*D.Clamp(e.Water/.4)*(1-e.IceCover)*(1-.6*e.Drought));
-        public static ForagerManagedProduction Evaluate(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c)
+        static double HerdNetSupport(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,ForagerCulture culture,out double keeperWork)
+        {
+            // Native wild populations are potential founders, not renewable
+            // managed food. Replacing slaughtered animals needs actual breeding.
+            double breeding=Use(c,ForagerDevelopment.BreedingStock);
+            double lean=D.Clamp(e.LeanSeason[0]),water=D.Clamp(e.MeanWater/.4);
+            double mobility=culture?.Residence==ForagerResidence.SettledVillage ? .3 : .8;
+            double pasture=lean+(1-lean)*mobility*Use(c,ForagerDevelopment.HerdManagement)*water;
+            double fodder=Math.Min(Use(c,32),Math.Min(Use(c,28),Use(c,0)))*D.Clamp(e.Productivity/450d)*water;
+            double survival=D.Clamp(pasture+(1-pasture)*fodder)*water;
+            // Explicit aggregate keeper-time priors: scarce seasonal forage
+            // costs more work; stored fodder cannot replace absent annual water.
+            keeperWork=.2+.25*(1-survival);
+            return breeding*survival*(1-keeperWork);
+        }
+        public static ForagerManagedProduction Evaluate(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,ForagerCulture culture=null)
         {
             double practice=Use(c,ForagerDevelopment.Cultivation),opportunity=0;
             double cropPotential=practice>0?CropPotential(d,e,Use(c,ForagerDevelopment.SeedSelection),true,out opportunity):0;
             double cultivation=practice*opportunity;
             double herding=Use(c,ForagerDevelopment.HerdManagement)*HerdOpportunity(d,e);
-            double selected=.45+.55*Use(c,ForagerDevelopment.SeedSelection),breeding=.12+.88*Use(c,ForagerDevelopment.BreedingStock);
+            double selected=.45+.55*Use(c,ForagerDevelopment.SeedSelection);
+            double keeper=0,herdNet=herding>0?HerdNetSupport(d,e,c,culture,out keeper):0;
             double storage=Math.Max(Use(c,23),Use(c,32));
             // Net food after seed reserve/processing and animal maintenance.
             // Comparative person-support/km2 priors, not measured crop yields.
@@ -122,8 +138,8 @@ namespace WorldGen.Core
             // Land fit, practiced share, seed, storage, seasonal reliability,
             // water, disease and terrain still independently limit capacity.
             double cropReturn=12*practice*cropPotential*selected*(.55+.45*storage)*improvements;
-            double herdReturn=1.6*herding*breeding*(.55+.45*storage);
-            return new ForagerManagedProduction(cultivation,herding,cropReturn,herdReturn,D.Clamp(.45*cultivation+.2*herding,0,.65));
+            double herdReturn=1.6*herding*herdNet;
+            return new ForagerManagedProduction(cultivation,herding,cropReturn,herdReturn,D.Clamp(.45*cultivation+keeper*herding,0,.65));
         }
         public static double Materials(ForagerDistrict d,ForagerEnvironment e,int k)
         {
@@ -212,13 +228,29 @@ namespace WorldGen.Core
             // imply enough wild land for everybody. Compare the actual people
             // with the capacity retained if this community stopped cropping;
             // current herds remain a genuine alternative to cultivation.
-            double herding=Use(c,ForagerDevelopment.HerdManagement),herd=Evaluate(d,e,c).HerdReturn;
+            double herding=Use(c,ForagerDevelopment.HerdManagement),herd=Evaluate(d,e,c,culture).HerdReturn;
             double herdShare=ForagerEcology.ManagedPopulationShares(d,e,c,culture,0,herd>0?herding:0).herds;
             double alternative=herdShare>0&&herd>0?1/((1-herdShare)/Math.Max(1e-12,wild)+herdShare/(herd/herding)):wild;
             double winter=Math.Max(c.WinterSecurity,ForagerEcology.Sigmoid((e.WinterC+4)/3.5));
             double environment=(.25+.75*lean)*winter*D.Clamp(e.Water/.33)*(.55+.45*Math.Exp(-d.Relief/1400d))*(1-.55*e.Pathogens)*(1-e.IceCover);
             double dependence=D.Clamp(1-d.AreaKm2*alternative*environment/Math.Max(1,c.Population));
             return Math.Max(dependence,D.Clamp(.04+.65*advantage+.35*crowding*fit+.25*seasonal*stored*fit));
+        }
+        static double HerdingDemand(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,ForagerCulture culture)
+        {
+            double fit=HerdOpportunity(d,e);if(fit<=0)return 0;
+            double wild=ForagerEcology.ForagingWorkReturn(d,e,c,out double lean),net=HerdNetSupport(d,e,c,culture,out _);
+            double work=.045*fit*net,advantage=D.Clamp((work/Math.Max(.005,wild)-.65)/.8);
+            double crowding=D.Clamp((c.ResourcePressure-.55)/.25),seasonal=D.Clamp((.8-lean)/.6),stores=Math.Max(Use(c,23),Use(c,32));
+            var production=Evaluate(d,e,c,culture);double cultivation=Use(c,ForagerDevelopment.Cultivation);
+            double cropShare=ForagerEcology.ManagedPopulationShares(d,e,c,culture,production.CropReturn>0?cultivation:0,0).crops;
+            double alternative=cropShare>0?1/((1-cropShare)/Math.Max(1e-12,wild)+cropShare/(production.CropReturn/cultivation)):wild;
+            double winter=Math.Max(c.WinterSecurity,ForagerEcology.Sigmoid((e.WinterC+4)/3.5));
+            double environment=(.25+.75*lean)*winter*D.Clamp(e.Water/.33)*(.55+.45*Math.Exp(-d.Relief/1400d))*(1-.55*e.Pathogens)*(1-e.IceCover);
+            double dependence=D.Clamp(1-d.AreaKm2*alternative*environment/Math.Max(1,c.Population));
+            // Small capture experiments remain possible without farming or a
+            // breeding tradition. Keeping a pastoral economy must earn its food.
+            return Math.Max(dependence,D.Clamp(.04+.65*advantage+.2*crowding*fit+.15*seasonal*stores*fit));
         }
         public static double Demand(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,int k,ForagerCulture culture=null)
         {
@@ -228,7 +260,7 @@ namespace WorldGen.Core
             {
                 case ForagerDevelopment.Cultivation:return CultivationDemand(d,e,c,culture);
                 case ForagerDevelopment.SeedSelection:return D.Clamp(.25+.75*Use(c,ForagerDevelopment.Cultivation));
-                case ForagerDevelopment.HerdManagement:return D.Clamp(.3+.35*pressure+.25*Use(c,25));
+                case ForagerDevelopment.HerdManagement:return HerdingDemand(d,e,c,culture);
                 case ForagerDevelopment.BreedingStock:return D.Clamp(.2+.8*Use(c,ForagerDevelopment.HerdManagement));
                 case ForagerDevelopment.Daub:case ForagerDevelopment.Mudbrick:return D.Clamp(.2+.4*stored+.4*Math.Max(Use(c,ForagerDevelopment.Cultivation),Use(c,ForagerDevelopment.BreedingStock)));
                 case ForagerDevelopment.NativeCopper:return D.Clamp(.3+.35*Use(c,11)+.25*c.Connectivity);

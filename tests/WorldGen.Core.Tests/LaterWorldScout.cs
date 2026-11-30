@@ -7,7 +7,7 @@ static class LaterWorldScout
     public static void Progression(string output,int seed,int detail,int end,string input=null)
     {
         Directory.CreateDirectory(output);var recipe=new Recipe{Seed=seed};WorldPresets.Apply("Continents",recipe);recipe.Detail=detail;
-        var watch=System.Diagnostics.Stopwatch.StartNew();var world=input==null?new WorldPipeline().Generate(recipe):WorldFile.ReadPlanetaryFile(input);double readSeconds=watch.Elapsed.TotalSeconds;
+        var watch=System.Diagnostics.Stopwatch.StartNew();var world=input==null?new WorldPipeline().Generate(recipe):Path.GetExtension(input).Equals(".runtime",StringComparison.OrdinalIgnoreCase)?RegionalWire.ReadWorldSnapshot(input):WorldFile.ReadPlanetaryFile(input);double readSeconds=watch.Elapsed.TotalSeconds;
         seed=world.Recipe.Seed;detail=world.Recipe.Detail;double phase=watch.Elapsed.TotalSeconds;var history=new Prehistory(world);
         var metrics=new Dictionary<string,(long items,double milliseconds,double maximumBatch,int batches)>();
         history.WorkObserver=m=>{metrics.TryGetValue(m.Stage,out var prior);metrics[m.Stage]=(prior.items+m.Items,prior.milliseconds+m.Milliseconds,Math.Max(prior.maximumBatch,m.Milliseconds),prior.batches+1);};
@@ -32,7 +32,7 @@ static class LaterWorldScout
             var rows=f.Cohorts.Where(c=>ForagerDemography.Present(f,c)>=1).Select(raw=>
             {
                 var c=ForagerAdoption.Project(f,raw);var d=f.Districts[c.District];var culture=f.Cultures[c.Culture];var e=ForagerBiota.Apply(ForagerEcology.At(seed,d,year,world.ElevationM[d.Cell]),f.Biota[d.Id]);
-                var production=ForagerProduction.Evaluate(d,e,c);var life=ForagerEcology.Livelihood(d,e,f.Lineages[c.Lineage],c,culture,f.Resources[d.Id],true);double target=Prehistory.SettledCommunityTarget(seed,d,c,culture),population=ForagerDemography.Present(f,raw);int count=history.ForagerBandCount(state,c);
+                var production=ForagerProduction.Evaluate(d,e,c,culture);var life=ForagerEcology.Livelihood(d,e,f.Lineages[c.Lineage],c,culture,f.Resources[d.Id],true);double target=Prehistory.SettledCommunityTarget(seed,d,c,culture),population=ForagerDemography.Present(f,raw);int count=history.ForagerBandCount(state,c);
                 int capital=culture.Residence==ForagerResidence.SettledVillage?Prehistory.SettledCommunityPeople(seed,c.Id,population,count,0,target):0;
                 var site=new ForagerPoliticalSite(((long)(c.Id+1)<<32)|1u,c.Id,capital,"audit");
                 return new{c.Id,c.District,c.Lineage,population,stage=ForagerDevelopment.Classify(c).ToString(),residence=culture.Residence.ToString(),c.FoodSecurity,c.ResourcePressure,c.Connectivity,d.Productivity,d.AreaKm2,d.River,d.Water,d.Aridity,d.SummerC,d.WinterC,d.CropSuitability,d.CropBufferedFraction,production.Cultivation,production.Herding,life.CultivationShare,life.HerdingShare,life.Capacity,permanent=ForagerDevelopment.CanMaintainPermanentBase(d,e,c),target,count,capital,administration=ForagerPolities.Administration(c),eligible=ForagerPolities.Eligible(f,c.District,site),canFound=ForagerPolities.CanFound(f,c.District,site),known=c.Knowledge,use=c.Use};

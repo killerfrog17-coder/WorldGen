@@ -83,6 +83,30 @@ static class NeolithicRegionalTests
         check(crowded.ResourcePressure>sparse.ResourcePressure&&sparse.ResourcePressure>0&&crowded.ResourcePressure<1,"Actual regional food-capacity load updates resource pressure instead of leaving intensification demand permanently zero.");
         check(ForagerDevelopment.FarmingResidence(e,c,farming),"Actual cultivated diet and secure stores support settled farming without a second opportunity-score threshold.");
         var pastoral=c.Copy();pastoral.Use[ForagerDevelopment.Cultivation]=0;var pasture=ForagerEcology.Livelihood(d,e,lineage,pastoral,culture,null);
+        var captured=pastoral.Copy();captured.Use[ForagerDevelopment.BreedingStock]=0;
+        var captureFood=ForagerProduction.Evaluate(d,e,captured,culture);
+        check(captureFood.HerdReturn==0&&captureFood.LaborFraction>0,"Capturing and containing wild animals costs keeper work but supplies no imaginary self-replacing herd food without practiced breeding.");
+        var breeding=captured.Copy();breeding.Use[ForagerDevelopment.BreedingStock]=1;
+        var managedHerd=ForagerProduction.Evaluate(d,e,breeding,culture);
+        check(managedHerd.HerdReturn>0&&managedHerd.HerdReturn<1.6*managedHerd.Herding&&managedHerd.LaborFraction>0,
+            "A viable reproducing herd supplies net food after keeper work, rather than awarding its full gross grazing return for free.");
+        var exposed=breeding.Copy();exposed.Use[32]=exposed.Use[28]=0;
+        var leanWinter=new ForagerEnvironment(0,-18,18,-2,0,1,700,.3,.8,.1,0,1,(double[])d.Food.Clone(),new[]{.15,.3,.3,.4,.5});
+        var mobileCulture=culture.Copy();mobileCulture.Residence=ForagerResidence.ResidentialMobility;
+        var fixedCulture=culture.Copy();fixedCulture.Residence=ForagerResidence.SettledVillage;
+        double mobileWinter=ForagerProduction.Evaluate(d,leanWinter,exposed,mobileCulture).HerdReturn;
+        double fixedWinter=ForagerProduction.Evaluate(d,leanWinter,exposed,fixedCulture).HerdReturn;
+        check(mobileWinter>fixedWinter&&mobileWinter>0,"Mobile herding can reach complementary seasonal pasture without crop farming; it is not forced into sedentary pens.");
+        exposed.Use[32]=exposed.Use[28]=1;
+        check(ForagerProduction.Evaluate(d,leanWinter,exposed,fixedCulture).HerdReturn>fixedWinter,
+            "Actual storage and gathering equipment buffer a lean grazing season; uncovered captive stock does not retain the same annual support.");
+        check(ForagerProduction.Evaluate(d,Environment(water:0),breeding,mobileCulture).HerdReturn==0&&ForagerProduction.Evaluate(d,Environment(ice:1),breeding,mobileCulture).HerdReturn==0,
+            "Pastoral knowledge cannot create renewable forage or drinking water in waterless or fully ice-covered land.");
+        var testKeeper=breeding.Copy();ForagerDemography.SetPopulation(testKeeper,20);testKeeper.ResourcePressure=.1;
+        double richHerdDemand=ForagerProduction.Demand(d,reliable,testKeeper,ForagerDevelopment.HerdManagement,mobileCulture);
+        double poorHerdDemand=ForagerProduction.Demand(d,seasonal,testKeeper,ForagerDevelopment.HerdManagement,mobileCulture);
+        check(richHerdDemand<poorHerdDemand&&richHerdDemand<.2,
+            "Herd keeping competes with actual reliable wild food, rather than inheriting high pastoral demand merely from knowing snares.");
         check(!ForagerDevelopment.FarmingResidence(e,pastoral,pasture),"Managed herds alone do not turn mobile pastoralists into sedentary crop villages.");
         check(!ForagerDevelopment.FarmingResidence(Environment(water:0),c,farming)&&!ForagerDevelopment.FarmingResidence(Environment(ice:1),c,farming),"Stored farm knowledge cannot admit permanent residence without water or through ice cover.");
         check(ForagerProduction.CropOpportunity(d,Environment(0))==0&&ForagerProduction.CropOpportunity(d,Environment(water:0))==0&&ForagerProduction.CropOpportunity(d,Environment(ice:1))==0,"Cold, waterless and ice-covered regions do not gain farming from knowledge alone.");

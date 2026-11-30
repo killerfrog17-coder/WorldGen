@@ -59,7 +59,7 @@ namespace WorldGen.Core
         }
         public static double WildPlantSupport(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c)
             =>Use(c,WildPlantTending)*PlantOpportunity(d,e);
-        public static double ResidencePotential(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,bool includeManaged=true)
+        public static double ResidencePotential(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,bool includeManaged=true,ForagerCulture culture=null)
         {
             double stored=Math.Max(Use(c,23),Use(c,32));
             double aquatic=D.Clamp(e.Food[3]+e.Food[4])*D.Clamp(d.River+d.Coast)*(.3+.7*Math.Max(Use(c,24),Math.Max(Use(c,FishWeirs),Use(c,37))));
@@ -68,7 +68,7 @@ namespace WorldGen.Core
             double water=D.Clamp(e.Water/.45),security=D.Clamp((c.FoodSecurity-.3)/.6);
             if(includeManaged)
             {
-                var managed=ForagerProduction.Evaluate(d,e,c);
+                var managed=ForagerProduction.Evaluate(d,e,c,culture);
                 lean=Math.Max(lean,D.Clamp(managed.Cultivation*(.45+.55*stored)+managed.Herding*Use(c,BreedingStock)*.45)*1.6);
             }
             // Storage already cushions seasonal shortages above and is an

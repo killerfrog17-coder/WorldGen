@@ -242,7 +242,7 @@ namespace WorldGen.Core
             if(culture.Residence==ForagerResidence.AquaticResidence)typical+=14*D.Clamp(d.Coast+d.River);
             if(culture.Residence!=ForagerResidence.ResidentialMobility)
             {
-                double support=D.Clamp((ForagerDevelopment.ResidencePotential(d,environment,projected,includeManaged)-.35)/.65);
+                double support=D.Clamp((ForagerDevelopment.ResidencePotential(d,environment,projected,includeManaged,culture)-.35)/.65);
                 double localTradition=Rng.Value(seed,"resident-base-aggregation",projected.Id);
                 // A continuous, uncommon tail of larger co-resident bases.
                 // Regional population and procedural ordinal identities remain
