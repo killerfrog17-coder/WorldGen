@@ -13,11 +13,11 @@ namespace WorldGen.Core
         sealed class QueryGeometry
         {
             public int Version,BuildingEra;public CampDesign Design;public CampCover Cover;public CampStore Store;
-            public CampWall Wall;public bool FlatRoof,RoofEntry,GateOpen,CivicHall;
+            public CampWall Wall;public bool FlatRoof,RoofEntry,GateOpen,CivicHall,RulingHouseHall;
             public double Width,Depth,Height;public double[] Floor;public List<CampComponent> Parts;public BuildingFootprint Footprint;public int DoorEdge;public bool StoneFootings;
             public bool Matches(CampBlueprint p)
             {
-                if(Parts==null||Version!=p.Version||BuildingEra!=p.BuildingEra||CivicHall!=p.CivicHall||Design!=p.Design||Cover!=p.Cover||Store!=p.Store||Wall!=p.Wall||FlatRoof!=p.FlatRoof||RoofEntry!=p.RoofEntry||GateOpen!=p.GateOpen||StoneFootings!=p.StoneFootings||!Width.Equals(p.WidthM)||!Depth.Equals(p.DepthM)||!Height.Equals(p.ScreenHeightM))return false;
+                if(Parts==null||Version!=p.Version||BuildingEra!=p.BuildingEra||CivicHall!=p.CivicHall||RulingHouseHall!=p.RulingHouseHall||Design!=p.Design||Cover!=p.Cover||Store!=p.Store||Wall!=p.Wall||FlatRoof!=p.FlatRoof||RoofEntry!=p.RoofEntry||GateOpen!=p.GateOpen||StoneFootings!=p.StoneFootings||!Width.Equals(p.WidthM)||!Depth.Equals(p.DepthM)||!Height.Equals(p.ScreenHeightM))return false;
                 if(DoorEdge!=p.DoorEdge||(Footprint==null)!=(p.Footprint==null))return false;
                 if(Footprint!=null){if(Footprint.Vertices.Length!=p.Footprint.Vertices.Length)return false;for(int i=0;i<Footprint.Vertices.Length;i++)if(!Footprint.Vertices[i].Equals(p.Footprint.Vertices[i]))return false;}
                 if(Floor==null||p.FloorHeights==null)return Floor==p.FloorHeights;
@@ -35,7 +35,7 @@ namespace WorldGen.Core
             {
                 if(!cached.Matches(p))
                 {
-                    cached.Parts=Components(p);cached.Version=p.Version;cached.BuildingEra=p.BuildingEra;cached.CivicHall=p.CivicHall;cached.Design=p.Design;cached.Cover=p.Cover;cached.Store=p.Store;
+                    cached.Parts=Components(p);cached.Version=p.Version;cached.BuildingEra=p.BuildingEra;cached.CivicHall=p.CivicHall;cached.RulingHouseHall=p.RulingHouseHall;cached.Design=p.Design;cached.Cover=p.Cover;cached.Store=p.Store;
                     cached.Wall=p.Wall;cached.FlatRoof=p.FlatRoof;cached.RoofEntry=p.RoofEntry;cached.GateOpen=p.GateOpen;
                     cached.Width=p.WidthM;cached.Depth=p.DepthM;cached.Height=p.ScreenHeightM;cached.Floor=p.FloorHeights==null?null:(double[])p.FloorHeights.Clone();
                     cached.Footprint=p.Footprint?.Copy();cached.DoorEdge=p.DoorEdge;

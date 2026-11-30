@@ -271,7 +271,7 @@ public sealed partial class LocalTerrainExplorer
                 floor=Math.Max(floor,Math.Min(1.9,Math.Max(-1.9,delta)));
             }
             if(!valid)continue;
-            int key=plan.BuildingEra|((int)plan.Wall<<3)|(plan.FlatRoof?64:0)|(plan.Footprint.Vertices.Length>4?128:0)|((int)plan.Cover<<8)|(plan.StoneFootings?1024:0)|(plan.CivicHall?2048:0);
+            int key=plan.BuildingEra|((int)plan.Wall<<3)|(plan.FlatRoof?64:0)|(plan.Footprint.Vertices.Length>4?128:0)|((int)plan.Cover<<8)|(plan.StoneFootings?1024:0)|(plan.CivicHall?2048:0)|(plan.RulingHouseHall?4096:0);
             if(!packet.Models.ContainsKey(key))packet.Models.Add(key,plan);
             packet.Lots.Add(new UrbanLot{Band=source.People.Id,Slot=c.Slot,Model=key,Layout=source.Site.StreetLayout,Position=position,Elevation=middle.ElevationM,FloorDelta=floor,Width=plan.WidthM,Depth=plan.DepthM,Heading=heading,Footprint=plan.Footprint,
                 Id="npc-"+source.People.Id.ToString("x")+"-"+source.Site.Id.ToString("x")+(c.Slot<0?"-public-hall":"-house-slot-"+c.Slot)});

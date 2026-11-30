@@ -8,8 +8,8 @@ namespace WorldGen.Core
     // surfaces and drawn polygon contract as the earlier houses.
     public static class LaterDwellings
     {
-        public static double Eaves(CampBlueprint p)=>p.CivicHall?3.9:p.BuildingEra>=3?2.8:2.5;
-        public static double Peak(CampBlueprint p)=>Eaves(p)+(p.CivicHall?2.9:p.BuildingEra>=3?2:1.6);
+        public static double Eaves(CampBlueprint p)=>p.RulingHouseHall?4.2:p.CivicHall?3.9:p.BuildingEra>=3?2.8:2.5;
+        public static double Peak(CampBlueprint p)=>Eaves(p)+(p.RulingHouseHall?3.2:p.CivicHall?2.9:p.BuildingEra>=3?2:1.6);
         public static V DoorHinge(CampBlueprint p)
         {
             var v=p.Footprint.Vertices;int edge=PermanentDwellings.EntranceEdge(p);var a=v[edge];var b=v[(edge+1)%v.Length];var along=(b-a).Unit;
@@ -148,7 +148,28 @@ namespace WorldGen.Core
                 }
                 for(int side=-1;side<=1;side+=2)
                     Member(new V(side*p.WidthM*.29,arcade,-p.DepthM*.5+2),new V(side*p.WidthM*.29,arcade,p.DepthM*.5-1.5),.25,"Arcade plate");
-                Member(new V(-2,floor+.45,-p.DepthM*.25),new V(2,floor+.45,-p.DepthM*.25),.32,"Council bench");
+                if(p.RulingHouseHall)
+                {
+                    // The rear range has two private chambers reached through
+                    // the existing central screen passage and an open vestibule.
+                    Panel(new V(0,0,-p.DepthM*.5),new V(0,0,-p.DepthM*.385),floor,eaves-.15,"Private council chamber partition");
+                    // A low timber dais leaves both side aisles and the rear
+                    // passage accessible. Every member is supplied and worked.
+                    for(int step=0;step<7;step++)
+                    {double z=-4.85+step*.23;Member(new V(-2.25,floor+.12,z),new V(2.25,floor+.12,z),.24,"Audience dais timber");}
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        double x=side*.36;
+                        Member(new V(x,floor+.24,-4.65),new V(x,floor+1.75,-4.65),.12,"High-seat back post",CampPartKind.Post);
+                        Member(new V(x,floor+.24,-4.02),new V(x,floor+.77,-4.02),.12,"High-seat front post",CampPartKind.Post);
+                        Member(new V(x,floor+.74,-4.65),new V(x,floor+.74,-4.02),.1,"High-seat side rail");
+                    }
+                    for(int rail=0;rail<4;rail++)
+                    {double z=-4.59+rail*.17;Member(new V(-.36,floor+.8,z),new V(.36,floor+.8,z),.12,"High-seat seat timber");}
+                    for(int rail=0;rail<3;rail++)
+                    {double y=floor+1.05+rail*.27;Member(new V(-.36,y,-4.65),new V(.36,y,-4.65),.1,"High-seat back rail");}
+                }
+                else Member(new V(-2,floor+.45,-p.DepthM*.25),new V(2,floor+.45,-p.DepthM*.25),.32,"Council bench");
             }
             return result.OrderBy(c=>c.Stage).ToList();
         }

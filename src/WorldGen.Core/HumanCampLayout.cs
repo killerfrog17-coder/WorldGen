@@ -84,11 +84,20 @@ namespace WorldGen.Core
         }
         public static V SmithyWorkOffset(HumanCampSite site,int seed)=>SmithyOffset(site,seed,.40);
         public static V SmithyHearthOffset(HumanCampSite site,int seed)=>SmithyOffset(site,seed,.23);
+        public static bool IsRulingHouseCapital(ForagerState f,ForagerBandSample band)
+        {
+            int owner=ForagerPolities.Owner(f,band.District);
+            return owner>=0&&f.Polities[owner].CapitalBand==band.Id&&f.Polities[owner].Government=="Ruling house";
+        }
         public static CampBlueprint CivicHallPlan(HumanCampSite site,int seed)
         {
             var plan=CampBlueprints.Create(CampDesign.FreeformHouse,10,16,site.Cover,layoutSeed:unchecked(seed^(int)site.Id));
             plan.WidthM=10;plan.DepthM=16;plan.CivicHall=true;plan.BuildingEra=Math.Max(1,site.BuildingEra);
-            plan.Wall=site.Wall;plan.FlatRoof=site.FlatRoof;plan.StoneFootings=true;plan.Footprint=BuildingFootprint.Rectangle(10,16);return plan;
+            plan.Wall=site.Wall;plan.FlatRoof=site.FlatRoof;plan.StoneFootings=true;
+            plan.RulingHouseHall=site.RulingHouseCapital&&site.BuildingEra>=3;
+            // A broad rear chamber range and narrower audience hall occupy
+            // the same surveyed public envelope, leaving the front side courts open.
+            plan.Footprint=plan.RulingHouseHall?BuildingFootprint.Polygon(new V(-5,0,-8),new V(5,0,-8),new V(5,0,-3.4),new V(3.6,0,-3.4),new V(3.6,0,8),new V(-3.6,0,8),new V(-3.6,0,-3.4),new V(-5,0,-3.4)):BuildingFootprint.Rectangle(10,16);return plan;
         }
         // A public court alongside the hall, rather than the ruler's front yard.
         public static V CivicMeetingOffset(HumanCampSite site)=>new V(8,0,0);

@@ -22,7 +22,7 @@ namespace WorldGen.Core
         public double SettlementRadiusM;
         public CityStreetLayout StreetLayout;
         public V LocalAnchor;
-        public bool HasCityFoundingOffset,IronSmithy;
+        public bool HasCityFoundingOffset,IronSmithy,RulingHouseCapital;
         public V CityFoundingOffset;
         public CampDesign Design;public CampCover Cover;public CampWall Wall;public bool FlatRoof,RoofEntry;public int BuildingEra;public string Purpose="";public bool LongStay,PermanentBase,ShelterAvailable,CarryPoles,StoneFootings;
     }
@@ -181,6 +181,7 @@ namespace WorldGen.Core
                 sites[i]=new HumanCampSite{Id=SiteId(band.Id,i),Index=i,Cell=cell,Position=position,Design=architecture.Design,Cover=architecture.Cover,Wall=architecture.Wall,FlatRoof=architecture.FlatRoof,RoofEntry=architecture.RoofEntry,BuildingEra=architecture.BuildingEra,IronSmithy=architecture.BuildingEra>=2&&NpcBelongings.SmithyBand(band),LongStay=longStay,PermanentBase=permanent,ShelterAvailable=architecture.Available,CarryPoles=architecture.CarryPoles,StoneFootings=architecture.StoneFootings,
                     ShelterWidth=width,ShelterDepth=depth,
                     WaterAccess=local?.WaterAccess??source.WaterAccess,FoodOpportunity=source.FoodOpportunity,Purpose=permanent?"Permanent forager base with collecting parties":source.Purpose};
+                sites[i].RulingHouseCapital=HumanCampLayout.IsRulingHouseCapital(f,band);
                 if(band.People>600)sites[i].SettlementRadiusM=HumanCampLayout.SettlementRadius(band,sites[i],world.Recipe.Seed);
                 weights[i]=.65+.7*Unit(band.Id,world.Recipe.Seed,"camp-stay",i);
                 if(source.Season==3&&cold)weights[i]*=1.3;if(stableWater&&source.Season==1)weights[i]*=1.2;

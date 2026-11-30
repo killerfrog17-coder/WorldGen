@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -149,7 +149,7 @@ public sealed partial class LocalTerrainExplorer
         if(!blueprintValid){InventoryFeedback(blueprintReason);return;}
         if(!blueprintAnchored){blueprintAnchor=frame.Position(blueprintCursorGround.x+originX,blueprintCursorGround.z+originZ);blueprintAnchored=true;blueprintGhostKey="";return;}
         var c=new CampObject{Kind=CampKind.Blueprint,Blueprint=blueprintPlacement.Copy(),Position=frame.Position(blueprintPoint.x+originX,blueprintPoint.z+originZ),Heading=blueprintYaw,LastSimulatedSeconds=Camp.SimulatedSeconds};
-        Camp.Objects.Add(c);CancelBlueprintPlacement();campUpdateAt=0;UpdateCamp();InventoryFeedback(CampBlueprints.Name(c.Blueprint.Design)+" plan placed.");
+        Camp.Objects.Add(c);CancelBlueprintPlacement();campUpdateAt=0;UpdateCamp();InventoryFeedback(CampBlueprints.Name(c.Blueprint)+" plan placed.");
     }
     void DestroyBlueprintGhost(){if(blueprintGhost==null)return;foreach(var f in blueprintGhost.GetComponentsInChildren<MeshFilter>())Destroy(f.sharedMesh);Destroy(blueprintGhost);blueprintGhost=null;}
     void CancelBlueprintPlacement(){blueprintPlacement=null;blueprintAnchored=false;drawnHousePoints.Clear();if(drawnHouseOutline!=null){Destroy(drawnHouseOutline.gameObject);drawnHouseOutline=null;}DestroyBlueprintGhost();blueprintGhostKey="";}
@@ -161,10 +161,10 @@ public sealed partial class LocalTerrainExplorer
     }
     string BlueprintPrompt(CampObject c)
     {
-        var p=c.Blueprint;if(blueprintJob?.Camp==c)return "Working on "+CampBlueprints.Name(p.Design)+"  [E cancel]";
-        if(CampBlueprints.Complete(p)&&PrimitiveWatercraft.Boat(c))return GroundedDugout(c)?"Beached dugout canoe  [E inspect / launch]":CampBlueprints.Name(p.Design)+"  [E board]  [Shift+E inspect]";
-        if(CampBlueprints.Complete(p))return CampBlueprints.Name(p.Design)+(p.Design==CampDesign.MaterialStore?" · store / take materials":p.Design==CampDesign.DryingRack?" · hang / take food":" · inspect")+"  [E]";
-        var next=CampBlueprints.Components(p).First(cmp=>!CampBlueprints.Done(p,cmp));return CampBlueprints.Name(p.Design)+" · "+CampBlueprints.Requirement(next)+"  [E]  [Shift+E inspect]";
+        var p=c.Blueprint;if(blueprintJob?.Camp==c)return "Working on "+CampBlueprints.Name(p)+"  [E cancel]";
+        if(CampBlueprints.Complete(p)&&PrimitiveWatercraft.Boat(c))return GroundedDugout(c)?"Beached dugout canoe  [E inspect / launch]":CampBlueprints.Name(p)+"  [E board]  [Shift+E inspect]";
+        if(CampBlueprints.Complete(p))return CampBlueprints.Name(p)+(p.Design==CampDesign.MaterialStore?" · store / take materials":p.Design==CampDesign.DryingRack?" · hang / take food":" · inspect")+"  [E]";
+        var next=CampBlueprints.Components(p).First(cmp=>!CampBlueprints.Done(p,cmp));return CampBlueprints.Name(p)+" · "+CampBlueprints.Requirement(next)+"  [E]  [Shift+E inspect]";
     }
     bool BlueprintInteract(CampObject c)
     {
@@ -284,7 +284,7 @@ public sealed partial class LocalTerrainExplorer
             var p=blueprintPlacement;var components=CampBlueprints.Components(p);int wood=components.Count(c=>c.Kg==0&&c.Kind!=CampPartKind.Earthwork);double binding=components.Where(c=>c.Kind==CampPartKind.Binding).Sum(c=>c.Kg),cover=components.Where(c=>c.Kind==CampPartKind.Cover).Sum(c=>c.Kg);
             string action=blueprintAnchored?"Confirm [LMB] · Rotate [R] · Back [RMB]":"Set "+(CampBlueprints.Round(p.Design)?"centre":"first corner / end")+" [LMB] · Rotate [R] · Cancel [RMB]";
             if(p.Design==CampDesign.FreeformHouse)action="Wall corners [LMB] · Finish [Enter / close outline] · Undo [RMB] · Cancel [Esc]";
-            var style=new GUIStyle(GUI.skin.box){alignment=TextAnchor.MiddleCenter,wordWrap=true,fontSize=15};GUI.Box(new Rect(Screen.width*.5f-300,Screen.height-130,600,108),CampBlueprints.Name(p.Design)+" · "+p.WidthM.ToString("0.00")+" × "+p.DepthM.ToString("0.00")+" m\n"+wood+" wood pieces · "+binding.ToString("0.00")+" kg binding · "+cover.ToString("0.0")+" kg covering\n"+(blueprintValid?action:blueprintReason),style);
+            var style=new GUIStyle(GUI.skin.box){alignment=TextAnchor.MiddleCenter,wordWrap=true,fontSize=15};GUI.Box(new Rect(Screen.width*.5f-300,Screen.height-130,600,108),CampBlueprints.Name(p)+" · "+p.WidthM.ToString("0.00")+" × "+p.DepthM.ToString("0.00")+" m\n"+wood+" wood pieces · "+binding.ToString("0.00")+" kg binding · "+cover.ToString("0.0")+" kg covering\n"+(blueprintValid?action:blueprintReason),style);
         }
         if(blueprintJob!=null)
         {
@@ -302,7 +302,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void DrawBlueprintDetails(CampObject c)
     {
-        var p=c.Blueprint;var components=CampBlueprints.Components(p);GUILayout.Label(CampBlueprints.Name(p.Design)+" · "+p.WidthM.ToString("0.00")+" × "+p.DepthM.ToString("0.00")+" m");
+        var p=c.Blueprint;var components=CampBlueprints.Components(p);GUILayout.Label(CampBlueprints.Name(p)+" · "+p.WidthM.ToString("0.00")+" × "+p.DepthM.ToString("0.00")+" m");
         GUILayout.Label(components.Count(d=>CampBlueprints.Done(p,d))+" / "+components.Count+" components fitted");
         if(PermanentDwellings.Design(p.Design)&&!p.StoneFootings&&(UnlimitedResources||c.NpcGroup==0||c.NpcGroup==PlayerRules.Identity?.Group&&c.NpcHousehold==PlayerRules.Identity?.Person?.Household)&&GUILayout.Button("Add low stone footings",GUILayout.Height(32)))
         {p.StoneFootings=true;p.Revision++;InvalidateCampVisual(c);campMenu=null;CaptureMouse();return;}

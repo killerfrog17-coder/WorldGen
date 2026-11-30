@@ -1,0 +1,20 @@
+{
+  "feature": "Ruling-house capital audience hall",
+  "scope": "One distinct later public-authority building; not a full palace, fortress, or new household/career simulation.",
+  "selection": "Actual active polity CapitalBand with Government Ruling house and locally practiced medieval building tradition. Council capitals and other settlements retain the assembly hall. Local wall/roof materials are retained.",
+  "geometry": "T-shaped occupied polygon: a narrower audience hall and broad rear range inside the existing 10x16 physical-metre validated hall envelope. Two rear chambers share the existing screen passage; a low timber dais and high seat leave side aisles open. Same blueprint generates finite supplied/worked components, collision, near geometry and instanced distant outline.",
+  "history": [
+    {
+      "source": "English Heritage, Richmond Castle description",
+      "url": "https://www.english-heritage.org.uk/visit/places/richmond-castle/history-and-stories/description/",
+      "basis": "The great hall and a separate withdrawing chamber provide a concrete hall/private-room precedent. This is a generated abstraction, not a reconstruction of Richmond."
+    },
+    {
+      "source": "National Trust, Old Soar Manor",
+      "url": "https://www.nationaltrust.org.uk/visit/kent/old-soar-manor/things-to-see-and-do-at-old-soar-manor",
+      "basis": "Distinguishes a timber hall from the household's more private withdrawing rooms."
+    }
+  ],
+  "limitations": "Ruler's existing household remains their residence. This slice adds an audience/council building, not overnight palace routines, fortification, a second storey, or an entire palace complex. Newly active capitals project the form from current authority; no separate building-history ledger is added.",
+  "verification": "Release source compiled. Existing affected --later-housing-only case passed52 construction/geometry checks, including actual capital/government/era gates, unchanged support envelope, dais/side-aisle placement, supplied finite materials, exact current-save geometry and assembly/audience-form cache invalidation. Native visual acceptance remains pending with the coordinator."
+}
