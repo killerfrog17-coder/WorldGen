@@ -19,6 +19,10 @@ public sealed partial class LocalTerrainExplorer
         }
         if(seamProof>=0){CheckRefinedResidentSeam(arguments[seamProof+1],output);TerrainVideoOptions.HardChunkUpdates=savedHardSetting;Application.Quit(0);yield break;}
         var host=new GameObject("Coverage shader check");var explorer=host.AddComponent<LocalTerrainExplorer>();explorer.enabled=false;
+        // This first fixture is only coloured render quads: it has neither a
+        // world sampler nor trees. The separate fallback fixture below supplies
+        // its own actual forest records for atomic ground preparation.
+        explorer.forestUnavailable=true;
         explorer.terrainRoot=host;
         Texture2D reused=null;int payloadFloats=0,reusedObjects=0;
         foreach(int length in new[]{4,64,1020,1024,1028,2048,12,0,4})
