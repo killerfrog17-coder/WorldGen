@@ -414,7 +414,7 @@ public sealed partial class LocalTerrainExplorer
     static void CheckPartialForestEdgeGround(string output)
     {
         var host=new GameObject("Partial forest edge grounding check");var owner=host.AddComponent<LocalTerrainExplorer>();owner.enabled=false;
-        int n=4;double size=TerrainLod.BaseSizeM*owner.HorizontalScale,step=size/n;var key=new TerrainTileKey(0,0,0,owner.HorizontalScale);
+        int n=8;double size=TerrainLod.BaseSizeM*owner.HorizontalScale,step=size/n;var key=new TerrainTileKey(0,0,0,owner.HorizontalScale);
         var heights=new float[(n+1)*(n+1)];for(int i=0;i<heights.Length;i++)heights[i]=100;
         owner.tiles[key]=new Tile{Segments=n,Heights=heights};
         var batch=new ForestBatch();var field=new ForestField{Source=new WorldGen.Core.ForestPage(),Bounds=new Bounds(new Vector3((float)size*.5f,100,(float)size*.5f),new Vector3((float)size,20,(float)size))};
@@ -474,7 +474,7 @@ public sealed partial class LocalTerrainExplorer
         expected=batch.Data.ToArray();expectedLevels=batch.GroundLevels.ToArray();expectedBounds=field.Bounds;
         for(int i=0;i<baseline.Length;i++){batch.Data[i]=baseline[i];batch.GroundLevels[i]=baselineLevels[i];}field.Bounds=bounds;
         owner.scatterGroundChanges.Clear();owner.PublishResidentEdge(key,refined);
-        if(!owner.scatterGroundChanges.Contains(key)||owner.scatterGroundChanges.Affects(key,size*.8,size*.8,.01))throw new Exception("A boundary knot omitted its change or invalidated unchanged tile interior");
+        if(!owner.scatterGroundChanges.Contains(key)||owner.scatterGroundChanges.Affects(key,size*.5,size*.5,.01))throw new Exception("A boundary knot omitted its change or invalidated unchanged tile interior");
         owner.ProjectForestGround();int knotMoved=0;
         for(int i=0;i<baseline.Length;i++)
         {if(!batch.Data[i].Equals(expected[i])||batch.GroundLevels[i]!=expectedLevels[i])throw new Exception("Boundary knot mask differs from full forest grounding");if(batch.Data[i].Position.y!=baseline[i].Position.y)knotMoved++;}
