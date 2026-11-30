@@ -6,6 +6,33 @@ using WorldGen.Presentation;
 
 static class CityNeighbourhoodTests
 {
+    public static void FoundingExact(string input,string output,long band,V origin)
+    {
+        Directory.CreateDirectory(output);var checks=new List<string>();
+        void Check(bool ok,string message){if(!ok)throw new Exception(message);checks.Add(message);}
+        // This receipt compares immutable planetary geometry. It deliberately
+        // uses the ordinary planetary reader, not an obsolete history ledger.
+        var world=WorldFile.ReadPlanetaryFile(input);long site=HumanLocalLife.SiteId(band,0);
+        var terrain=LocalTerrainDerivationCache.Create(world,horizontalScale:.1,deferRiverFitting:true);var timer=Stopwatch.StartNew();
+        var founded=CityStreetLayout.PrepareOnPlanet(terrain,site,origin,.1);double firstMs=timer.Elapsed.TotalMilliseconds;
+        var slots=founded.Layout.SlotsNear(new V(),220,int.MaxValue).Take(12).ToArray();
+        Check(founded.Layout.LocalTerrainAdmission&&founded.Layout.SupportsSlot(0)&&slots.Length==12,"The exact formerly rejected city has twelve canonical supported connected frontages and its actual civic household.");
+        Check(founded.Layout.CentreOffset.Length<6500,"The actual founding point stays inside its bounded metadata region.");
+        var memory=new HumanCampMemory{Group=band,Site=site,Position=founded.Position,HasCityFoundingOffset=true,CityFoundingOffset=founded.Layout.CentreOffset};
+        var saved=WorldJson.Read<HumanCampMemory>(WorldJson.Write(memory));var copied=memory.Copy();
+        Check(saved.Position.X==copied.Position.X&&saved.Position.Y==copied.Position.Y&&saved.Position.Z==copied.Position.Z&&(saved.CityFoundingOffset-copied.CityFoundingOffset).Length==0,"Current camp copy and saved state retain the full founding anchor and total metadata offset.");
+        var cold=new LocalTerrain(world,horizontalScale:.1,deferRiverFitting:true);timer.Restart();
+        var reconstructed=CityStreetLayout.PrepareOnPlanet(cold,site,origin,.1,savedAnchor:saved.Position,savedOffset:saved.CityFoundingOffset);double coldMs=timer.Elapsed.TotalMilliseconds;
+        Check((reconstructed.Position-founded.Position).Length==0&&(reconstructed.Layout.CentreOffset-founded.Layout.CentreOffset).Length==0,"A cold terrain/planner reconstruction retains the exact saved public centre.");
+        Check(founded.Layout.Parcels.Length==reconstructed.Layout.Parcels.Length&&founded.Layout.Parcels.Zip(reconstructed.Layout.Parcels).All(p=>p.First.SourceId==p.Second.SourceId&&(p.First.Offset-p.Second.Offset).Length==0),"Every deterministic source address and its actual geographic placement survives cold reconstruction.");
+        bool unsupported=false;
+        try{CityStreetLayout.PrepareFoundingNeighbourhood(world.Recipe.Seed,site,(x,z)=>new CityStreetGround(100,1));}
+        catch(CityStreetAdmissionException failure){unsupported=failure.Message.StartsWith("No supported initial city neighbourhood",StringComparison.Ordinal);}
+        Check(unsupported,"A wholly submerged region still fails founding explicitly rather than creating a substitute city.");
+        File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);
+        File.WriteAllText(Path.Combine(output,"founding.json"),JsonSerializer.Serialize(new{Band=band,Site=site,Origin=new[]{origin.X,origin.Y,origin.Z},Actual=new[]{founded.Position.X,founded.Position.Y,founded.Position.Z},Offset=new[]{founded.Layout.CentreOffset.X,founded.Layout.CentreOffset.Y,founded.Layout.CentreOffset.Z},FirstMs=firstMs,ColdMs=coldMs,CanonicalProbes=founded.Layout.TerrainProbeCount,SupportedSlots=slots.Length,Potential=founded.Layout.Parcels.Length},new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine("PASS "+checks.Count+" exact founding/cold-save/unsupported-region checks; firstMs="+firstMs.ToString("F1")+" coldMs="+coldMs.ToString("F1")+" offsetM="+founded.Layout.CentreOffset.Length.ToString("F1"));
+    }
     public static void Diagnose(string input,string output,V origin)
     {
         Directory.CreateDirectory(output);var world=WorldFile.ReadFile(input);var terrain=LocalTerrainDerivationCache.Create(world,horizontalScale:.1,deferRiverFitting:true);var frame=new LocalTerrainFrame(origin,terrain.RadiusM,0,.1);var patch=terrain.Patch(origin,14000/.1);var rows=new List<object>();int cell=terrain.NearestCell(origin);

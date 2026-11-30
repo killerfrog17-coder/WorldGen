@@ -6,13 +6,14 @@ if(args.Contains("--regional-inventor")){RegionalInventorTests.Run(args[1],args[
 if(args.Contains("--regional-contributions")){RegionalInventorTests.Contributions(args[1],args[2]);return;}
 if(args.Contains("--natural-iron-contributor")){RegionalInventorTests.NaturalCheckpoint(args[1],args[2],args.Length>3?int.Parse(args[3]):300000,args.Length>4?int.Parse(args[4]):ForagerDevelopment.IronForging);return;}
 if(args.Contains("--natural-contributor")){RegionalInventorTests.NaturalCheckpoint(args[1],args[2],args.Length>4?int.Parse(args[4]):200000,int.Parse(args[3]));return;}
-if(args.Contains("--recover-iron-contributor")){RegionalInventorTests.RecoverNaturalCheckpoint(args[1],args[2]);return;}
+if(args.Contains("--recover-iron-contributor")){RegionalInventorTests.RecoverNaturalCheckpoint(args[1],args[2],args.Length>3?int.Parse(args[3]):ForagerDevelopment.IronForging);return;}
 if(args.Contains("--describe-iron-contributor")){RegionalInventorTests.DescribeCheckpoint(args[1],args[2]);return;}
 if(args.Contains("--regional-ancestry")){RegionalAncestryTests.Run(args[1],args[2]);return;}
 if(args.Contains("--settlement-hierarchy")){SettlementHierarchyTests.Run(args[1],args[2]);return;}
 if(args.Contains("--current-notable-fixture")){RegionalNotableDeathTests.ResealFixture(args[1],args[2]);return;}
 if(args.Contains("--regional-notable-death")){RegionalNotableDeathTests.Run(args[1],args[2]);return;}
 if(args.Contains("--city-neighbourhood-exact")){CityNeighbourhoodTests.Run(args[1],args[2],null,new V(double.Parse(args[4],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[5],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[6],System.Globalization.CultureInfo.InvariantCulture)),long.Parse(args[3]));return;}
+if(args.Contains("--city-founding-exact")){CityNeighbourhoodTests.FoundingExact(args[1],args[2],long.Parse(args[3]),new V(double.Parse(args[4],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[5],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[6],System.Globalization.CultureInfo.InvariantCulture)));return;}
 if(args.Contains("--city-ground-diagnostic")){CityNeighbourhoodTests.Diagnose(args[1],args[2],new V(double.Parse(args[3],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[4],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[5],System.Globalization.CultureInfo.InvariantCulture)));return;}
 if(args.Contains("--settled-addresses")){SettledAddressTests.Run(args[1],args[2]);return;}
 if(args.Contains("--regional-notables")){RegionalNotablePeopleTests.Run(args[1],args[2]);return;}

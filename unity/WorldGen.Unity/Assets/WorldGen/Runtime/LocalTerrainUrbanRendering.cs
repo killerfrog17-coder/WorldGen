@@ -127,7 +127,7 @@ public sealed partial class LocalTerrainExplorer
     void PollCityVisit()
     {
         if(cityVisitWork==null||!cityVisitWork.IsCompleted)return;var work=cityVisitWork;cityVisitWork=null;if(closed||work.IsCanceled)return;
-        if(work.IsFaulted){PostExplorerChat("City visit failed: "+work.Exception.GetBaseException().Message,true);return;}
+        if(work.IsFaulted){UnityEngine.Debug.LogWarning("City visit failed: "+work.Exception.GetBaseException());PostExplorerChat("City visit failed: "+work.Exception.GetBaseException().Message,true);return;}
         InstallPreparedCity(cityVisitBand,cityVisitSite,cityVisitMetadata,work.Result.Anchor,work.Result.Layout);
         Teleport(work.Result.Anchor);motion.VerticalSpeed=0;UpdateCamera();livingQueryAt=0;PostExplorerChat("Visiting "+cityVisitName+".");
     }

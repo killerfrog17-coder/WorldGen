@@ -109,11 +109,13 @@ static class RegionalInventorTests
         File.WriteAllText(Path.Combine(output,"discovery.json"),JsonSerializer.Serialize(new{scope="Unforced first-world invention on current natural history, exported at the actual event time",path,actual.Technique,actual.Seconds,actual.Year,actual.Cohort,actual.District,contributor=actual.Contributor?.LocalPersonId,name=actual.Contributor?.Name,band=actual.Contributor?.LocalBand,householdSlot=actual.Contributor?.LocalHouseholdSlot},new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine(actual.Contributor==null?"Natural discovery remains collective: no qualifying sampled contributor.":"Natural contributor to "+ForagerTechnology.All[actual.Technique].Name+": "+actual.Contributor.Name);return path;
     }
-    public static void RecoverNaturalCheckpoint(string run,string output)
+    public static void RecoverNaturalCheckpoint(string run,string output,int technique=ForagerDevelopment.IronForging)
     {
-        var final=WorldFile.ReadFile(Path.Combine(run,"final.world"));var expected=final.Prehistory.Foragers.Discoveries.First(d=>d.Technique==ForagerDevelopment.IronForging).Copy();
+        var final=WorldFile.ReadFile(Path.Combine(run,"final.world"));
         var initial=WorldFile.ReadFile(Path.Combine(run,"initial.world"));
         if(initial.Stages.Last().Hash!=final.Stages.Last().Hash)throw new Exception("Recovery input does not belong to the same generated world.");
+        var expected=final.Prehistory.Foragers.Discoveries.FirstOrDefault(d=>d.Seconds>SimulationTime.Seconds(initial.Prehistory)&&(technique==0?ForagerNotablePeople.ContributionMilestone(d.Technique)&&d.Technique!=ForagerDevelopment.IronForging&&d.Contributor!=null:d.Technique==technique))?.Copy();
+        if(expected==null){Directory.CreateDirectory(output);File.WriteAllText(Path.Combine(output,"contribution-absence.json"),JsonSerializer.Serialize(new{status="No attributed requested nonmetal discovery in this recovery interval; no person or event injected",fromYear=initial.Prehistory.Years,toYear=final.Prehistory.Years,technique,milestones=ForagerNotablePeople.SignificantContributions(final.Prehistory.Foragers).Where(d=>d.Technique!=ForagerDevelopment.IronForging).Select(d=>new{d.Technique,d.Year,d.Seconds,attributed=d.Contributor!=null})},new JsonSerializerOptions{WriteIndented=true}));Console.WriteLine("No qualifying recorded contribution in the requested recovery interval.");return;}
         CaptureNaturalCheckpoint(initial,initial.Prehistory,expected,output);
     }
     public static void DescribeCheckpoint(string input,string output)

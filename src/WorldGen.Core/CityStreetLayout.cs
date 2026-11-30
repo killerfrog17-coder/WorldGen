@@ -179,7 +179,7 @@ namespace WorldGen.Core
                 return new CityStreetGround(g.ElevationM,depth);
             }
             var region=terrain.Patch(origin,6500/horizontalScale);
-            var layout=PrepareNeighbourhood(terrain.SourceSeed,site,(x,z)=>Ground(region,Point(origin,new V(x,0,z))),token,p=>footprint);
+            var layout=PrepareFoundingNeighbourhood(terrain.SourceSeed,site,(x,z)=>Ground(region,Point(origin,new V(x,0,z))),token,p=>footprint);
             var expected=Point(origin,layout.CentreOffset);
             if(savedAnchor.HasValue&&(HumanLocalLife.Angle(savedAnchor.Value,expected)*radius>.01||savedOffset.HasValue&&(savedOffset.Value-layout.CentreOffset).Length>1e-7))throw new CityStreetAdmissionException("Saved city founding coordinates do not match this terrain/planning version.");
             V selected=savedAnchor??expected;if(savedOffset.HasValue)layout=layout.WithCentreOffset(savedOffset.Value);
@@ -189,18 +189,32 @@ namespace WorldGen.Core
         // Select an initial supported neighbourhood once, independently of the
         // current population and observer. A whole city's eventual terrain
         // capacity must never gate its first visible street.
+        public static CityStreetLayout PrepareFoundingNeighbourhood(int seed,long site,Func<double,double,CityStreetGround> ground,CancellationToken token=default,Func<CityStreetParcel,BuildingFootprint> occupiedFootprint=null)
+        {
+            int probes=0;CityStreetGround Probe(double x,double z){token.ThrowIfCancellationRequested();probes++;return ground(x,z);}
+            string initialFailure;
+            try{return PrepareNeighbourhood(seed,site,Probe,token,occupiedFootprint);}
+            catch(CityStreetAdmissionException failure){initialFailure=failure.Message;}
+            var reasons=new List<string>();
+            // Only a failed first foundation needs the existing regional
+            // shortlist. Keep every candidate's complete local graph inside
+            // the already requested6.5km region; do not survey city capacity.
+            foreach(var candidate in RankedRegionalCandidates(Probe,3,1200,4400,founding:true).Where(c=>c.Offset.Length>0).Take(3))
+            {
+                try
+                {
+                    var layout=PrepareNeighbourhood(seed,site,(x,z)=>Probe(x+candidate.Offset.X,z+candidate.Offset.Z),token,occupiedFootprint);
+                    return new CityStreetLayout(layout.Parcels,layout.Roads,layout.CentreOffset+candidate.Offset,layout.ComponentCapacities,probes){localGround=layout.localGround,localFootprint=layout.localFootprint};
+                }
+                catch(CityStreetAdmissionException failure){reasons.Add(candidate.Id+":"+failure.Message);}
+            }
+            throw new CityStreetAdmissionException("No supported initial city neighbourhood in the bounded founding region; initial="+initialFailure+"; alternatives="+string.Join("; ",reasons)+"; terrainProbes="+probes+".");
+        }
         public static CityStreetLayout PrepareNeighbourhood(int seed,long site,Func<double,double,CityStreetGround> ground,CancellationToken token=default,Func<CityStreetParcel,BuildingFootprint> occupiedFootprint=null)
         {
             int probes=0;var exact=new Dictionary<(double,double),CityStreetGround>();
             CityStreetGround Probe(double x,double z){token.ThrowIfCancellationRequested();if(exact.TryGetValue((x,z),out var found))return found;probes++;return exact[(x,z)]=ground(x,z);}
-            bool Square(V p)
-            {
-                var middle=Probe(p.X,p.Z);if(!middle.Available||middle.WaterDepthM>=-.2)return false;
-                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){var at=Probe(p.X+x*11,p.Z+z*11);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-middle.ElevationM)>2.7)return false;}
-                // The public building has the same strict footing envelope as
-                // a house; an assembly square alone is insufficient support.
-                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){var at=Probe(p.X+x*5,p.Z+z*8);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-middle.ElevationM)>1.8)return false;}return true;
-            }
+            Func<double,double,CityStreetGround> squareGround=Probe;bool Square(V p)=>FoundingSquare(squareGround,p);
             // Flat neighbourhoods keep the cheap ordinary address plan. On
             // hills, do not hunt for a lucky translation of flat roads: guide
             // the existing terrain-adaptive graph with deterministic controls.
@@ -239,14 +253,14 @@ namespace WorldGen.Core
                 var road=guided.Roads[i];if(SegmentDistance(new V(),road.A,road.B)>900||!admitted.SupportsRoad(i))continue;
                 int a=Node(road.A),b=Node(road.B);roadNodes[i]=(a,b);int rootA=Find(a),rootB=Find(b);if(rootA!=rootB)parents[rootB]=rootA;
             }
-            V? centre=null;int[] centralSlots=null;int best=0;
+            V? centre=null;int[] centralSlots=null;int best=0,canonicalSquares=0;
             foreach(int n in Enumerable.Range(0,positions.Count).Where(i=>positions[i].Length<800).OrderBy(i=>(positions[i]+offset).Length).ThenBy(i=>i))
             {
-                var at=positions[n];if(!Square(at+offset))continue;int component=Find(n);
+                var at=positions[n];if(!Square(at+offset))continue;canonicalSquares++;int component=Find(n);
                 var nearby=admitted.SlotsNear(at,220,int.MaxValue,false).Where(i=>(guided.Parcel(i).Offset-at).Length>=24&&roadNodes.TryGetValue(guided.Parcel(i).Road,out var road)&&Find(road.A)==component&&admitted.SupportsSlot(i)).Take(12).ToArray();
                 best=Math.Max(best,nearby.Length);if(nearby.Length<12)continue;centre=at;centralSlots=nearby;break;
             }
-            if(!centre.HasValue)throw new CityStreetAdmissionException("Terrain-guided founding neighbourhood lacks twelve canonical connected frontages within220m; best="+best+" testedRoads="+roadNodes.Count+" terrainProbes="+probes+".");
+            if(!centre.HasValue)throw new CityStreetAdmissionException("Terrain-guided founding neighbourhood lacks twelve canonical connected frontages within220m; best="+best+" canonicalSquares="+canonicalSquares+" testedRoads="+roadNodes.Count+" terrainProbes="+probes+".");
             var shift=centre.Value;var first=centralSlots.Select(i=>guided.Parcel(i).SourceId).ToHashSet();
             // Source addresses survive the canonical founding selection. A
             // civic household and its first neighbours occupy supported lots;
@@ -296,37 +310,8 @@ namespace WorldGen.Core
         public static CityStreetLayout PrepareRegional(int seed,long site,Func<double,double,CityStreetGround> ground,CancellationToken token=default,int requiredSlots=48,Func<CityStreetParcel,BuildingFootprint> occupiedFootprint=null,Func<V,bool> publicCentreAvailable=null,Func<V,bool> savedCentreMatches=null)
         {
             int probes=0;CityStreetGround Probe(double x,double z){token.ThrowIfCancellationRequested();probes++;return ground(x,z);}
-            var candidates=new List<(int Id,V Offset,int Score)>();
-            for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++)
-            {
-                var offset=new V(x*2400,0,z*2400);if(!Probe(offset.X,offset.Z).Available)continue;int score=0;
-                for(int iz=-2;iz<=2;iz++)for(int ix=-2;ix<=2;ix++)
-                {
-                    double px=offset.X+ix*500,pz=offset.Z+iz*500;var middle=Probe(px,pz);if(!middle.Available||middle.WaterDepthM>=-.2)continue;
-                    var left=Probe(px-5,pz);var right=Probe(px+5,pz);var down=Probe(px,pz-5);var up=Probe(px,pz+5);
-                    if(!left.Available||!right.Available||!down.Available||!up.Available)continue;
-                    double gx=(right.ElevationM-left.ElevationM)/10,gz=(up.ElevationM-down.ElevationM)/10;if(Math.Sqrt(gx*gx+gz*gz)<.18)score++;
-                }
-                candidates.Add(((z+4)*9+x+4,offset,score));
-            }
-            // A broad slope score only shortlists terrain. Rank the shortlist
-            // with actual small-house footings, so steep-looking but supported
-            // terrain is not confused with an unusable cliff or boundary.
-            var refined=new List<(int Id,V Offset,int Score)>();
-            foreach(var candidate in candidates.OrderByDescending(c=>c.Score).ThenBy(c=>c.Offset.Length).ThenBy(c=>c.Id).Take(8))
-            {
-                int score=0;
-                for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++)
-                {
-                    double px=candidate.Offset.X+x*200,pz=candidate.Offset.Z+z*200;var middle=Probe(px,pz);if(!middle.Available||middle.WaterDepthM>=-.2)continue;bool fits=true;
-                    for(int ix=-1;ix<=1&&fits;ix++)for(int iz=-1;iz<=1;iz++)
-                    {var at=Probe(px+ix*4,pz+iz*5);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-middle.ElevationM)>1.8){fits=false;break;}}
-                    if(fits)score++;
-                }
-                refined.Add((candidate.Id,candidate.Offset,score));
-            }
             int best=0,tried=0;var reasons=new List<string>();
-            foreach(var candidate in refined.OrderByDescending(c=>c.Score).ThenBy(c=>c.Offset.Length).ThenBy(c=>c.Id).Take(3))
+            foreach(var candidate in RankedRegionalCandidates(Probe,4,2400).Take(3))
             {
                 tried++;CityStreetLayout layout;
                 try{layout=Prepare(seed,site,(x,z)=>Probe(x+candidate.Offset.X,z+candidate.Offset.Z),token,48,occupiedFootprint,publicCentreAvailable==null?null:(Func<V,bool>)(p=>publicCentreAvailable(p+candidate.Offset)));}
@@ -338,6 +323,56 @@ namespace WorldGen.Core
                 return new CityStreetLayout(layout.Parcels,layout.Roads,centre,layout.ComponentCapacities,probes);
             }
             throw new CityStreetCapacityException("Regional city survey found no "+(savedCentreMatches!=null?"matching saved public centre with ":"")+requiredSlots+"-household planning area in its source region; tried="+tried+" best="+best+" terrainProbes="+probes+". "+string.Join("; ",reasons));
+        }
+        static bool FoundingSquare(Func<double,double,CityStreetGround> ground,V p)
+        {
+            var middle=ground(p.X,p.Z);if(!middle.Available||middle.WaterDepthM>=-.2)return false;
+            for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){var at=ground(p.X+x*11,p.Z+z*11);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-middle.ElevationM)>2.7)return false;}
+            // An assembly square alone is insufficient: retain the same
+            // canonical civic-building footing envelope as local admission.
+            for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){var at=ground(p.X+x*5,p.Z+z*8);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-middle.ElevationM)>1.8)return false;}return true;
+        }
+        static (int Id,V Offset,int Score)[] RankedRegionalCandidates(Func<double,double,CityStreetGround> Probe,int rings,double step,double maximumRadius=double.PositiveInfinity,bool founding=false)
+        {
+            var candidates=new List<(int Id,V Offset,int Score)>();
+            for(int z=-rings;z<=rings;z++)for(int x=-rings;x<=rings;x++)
+            {
+                var offset=new V(x*step,0,z*step);if(offset.Length>maximumRadius||!Probe(offset.X,offset.Z).Available)continue;int score=0;
+                for(int iz=-2;iz<=2;iz++)for(int ix=-2;ix<=2;ix++)
+                {
+                    double px=offset.X+ix*500,pz=offset.Z+iz*500;var middle=Probe(px,pz);if(!middle.Available||middle.WaterDepthM>=-.2)continue;
+                    var left=Probe(px-5,pz);var right=Probe(px+5,pz);var down=Probe(px,pz-5);var up=Probe(px,pz+5);
+                    if(!left.Available||!right.Available||!down.Available||!up.Available)continue;
+                    double gx=(right.ElevationM-left.ElevationM)/10,gz=(up.ElevationM-down.ElevationM)/10;if(Math.Sqrt(gx*gx+gz*gz)<.18)score++;
+                }
+                candidates.Add(((z+rings)*(rings*2+1)+x+rings,offset,score));
+            }
+            // A broad slope score only shortlists terrain. Rank the shortlist
+            // with actual small-house footings, so steep-looking but supported
+            // terrain is not confused with an unusable cliff or boundary.
+            var refined=new List<(int Id,V Offset,int Score)>();
+            foreach(var candidate in candidates.OrderByDescending(c=>c.Score).ThenBy(c=>c.Offset.Length).ThenBy(c=>c.Id).Take(8))
+            {
+                int score=0;V? square=null;double squareDistance=double.PositiveInfinity;
+                for(int z=-4;z<=4;z++)for(int x=-4;x<=4;x++)
+                {
+                    double px=candidate.Offset.X+x*200,pz=candidate.Offset.Z+z*200;var middle=Probe(px,pz);if(!middle.Available||middle.WaterDepthM>=-.2)continue;bool fits=true;
+                    for(int ix=-1;ix<=1&&fits;ix++)for(int iz=-1;iz<=1;iz++)
+                    {var at=Probe(px+ix*4,pz+iz*5);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-middle.ElevationM)>1.8){fits=false;break;}}
+                    if(fits)
+                    {
+                        score++;
+                        if(founding)
+                        {
+                            var point=new V(px,0,pz);double distance=(point-candidate.Offset).Length;
+                            if(point.Length<=maximumRadius&&distance<squareDistance&&FoundingSquare(Probe,point)){square=point;squareDistance=distance;}
+                        }
+                    }
+                }
+                if(!founding||square.HasValue)refined.Add((candidate.Id,square??candidate.Offset,score));
+            }
+            var ranked=refined.OrderByDescending(c=>c.Score).ThenBy(c=>c.Offset.Length).ThenBy(c=>c.Id);
+            return founding?ranked.GroupBy(c=>(c.Offset.X,c.Offset.Z)).Select(g=>g.First()).ToArray():ranked.ToArray();
         }
         public static CityStreetLayout Prepare(int seed,long site,Func<double,double,CityStreetGround> ground,CancellationToken token=default,int requiredSlots=48,Func<CityStreetParcel,BuildingFootprint> occupiedFootprint=null,Func<V,bool> publicCentreAvailable=null,bool preferNearOrigin=false,bool canonicalPublicCentre=false)
         {
