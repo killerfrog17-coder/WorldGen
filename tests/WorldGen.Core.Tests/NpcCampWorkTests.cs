@@ -84,6 +84,53 @@ static class NpcCampWorkTests
         for(int i=0;i<100;i++)NpcShelterRouting.OutsideWaypoint(-4,0,4,0,1.5,1.8,out _,out _);
         long beforeRouting=GC.GetAllocatedBytesForCurrentThread();for(int i=0;i<20000;i++)NpcShelterRouting.OutsideWaypoint(-4,0,4,0,1.5,1.8,out _,out _);long routingBytes=GC.GetAllocatedBytesForCurrentThread()-beforeRouting;
         Check(routingBytes==0,"Twenty thousand corner-routing queries allocate no managed memory after warmup");
+        // Use the actual generated smith household's recessed outline and
+        // catalogue canopy posts. Its empty service bay is inside the outer
+        // rectangle, but must remain traversable by a real swept adult body.
+        var smithHouse=HumanCampLayout.ParcelPlan(new CityStreetParcel{Slot=1,SourceId=812,WidthM=7.85},new HumanCampSite{Id=713,Design=CampDesign.TimberOvalHouse,BuildingEra=3,Cover=CampCover.Reed},91);
+        var outline=smithHouse.Footprint;double radius=.24,wallClearance=radius+.22;
+        var canopy=CampBlueprints.Create(CampDesign.OpenCanopy,1.5,2.8,CampCover.Reed);
+        var canopyOrigin=new V(smithHouse.WidthM*.3625,0,smithHouse.DepthM*.335);
+        var forgeWork=new V(canopyOrigin.X,0,smithHouse.DepthM*.23+1.1);
+        var bayStart=new V(canopyOrigin.X,0,smithHouse.DepthM*.5-.1);
+        Check(!outline.Contains(bayStart.X,bayStart.Z)&&!NpcShelterRouting.OutsideWaypoint(bayStart.X,bayStart.Z,forgeWork.X,forgeWork.Z,outline,wallClearance,out double bayX,out double bayZ)&&bayX==forgeWork.X&&bayZ==forgeWork.Z,"The actual L-shaped service bay is not treated as a solid rectangular house");
+        var posts=CampBlueprints.Components(canopy).Where(p=>p.Kind==CampPartKind.Post).Select(p=>p.Points[0]+canopyOrigin).ToArray();
+        var door=PermanentDwellings.Entrance(smithHouse);var outward=PermanentDwellings.EntranceOutward(smithHouse);
+        void ClearRoute(double ax,double az,double bx,double bz,bool entering=false)
+        {
+            for(int k=0;k<=100;k++)
+            {
+                double t=k/100d;var at=new V(ax+(bx-ax)*t,0,az+(bz-az)*t);
+                double along=(at.X-door.X)*outward.X+(at.Z-door.Z)*outward.Z,across=(at.X-door.X)*outward.Z-(at.Z-door.Z)*outward.X;
+                bool portal=entering&&Math.Abs(across)<.55-radius-.02&&along>=-.7&&along<=1;
+                Check(portal||!outline.Contains(at.X,at.Z)&&(outline.ClosestBoundaryPoint(at)-at).Length>=wallClearance-1e-7,"The route retains actual body/wall clearance, crossing occupied edges only through the real door");
+                foreach(var post in posts)Check((at-post).Length>=radius+.02-1e-7,"The adult body passes between real canopy posts without disabling their collision");
+            }
+        }
+        foreach(var start in new[]{new V(smithHouse.WidthM*.5+.05,0,smithHouse.DepthM*.5+1),new V(smithHouse.WidthM*.5+3,0,canopyOrigin.Z),new V(-smithHouse.WidthM*.5-2,0,smithHouse.DepthM*.5+2)})
+        {
+            double x=start.X,z=start.Z;int steps=0;
+            while((new V(x,0,z)-forgeWork).Length>.15&&steps++<16)
+            {
+                NpcShelterRouting.OutsideWaypoint(x,z,forgeWork.X,forgeWork.Z,outline,wallClearance,out double gx,out double gz);
+                NpcShelterRouting.OpenCanopyWaypoint(canopy,outline,canopyOrigin,0,x,z,gx,gz,radius,out double nx,out double nz);
+                ClearRoute(x,z,nx,nz);x=nx;z=nz;
+            }
+            Check(steps<16,"The real smith working point is reached from front, side and opposite-side approaches without circling a post");
+        }
+        var frontPost=posts.OrderByDescending(p=>p.X).ThenByDescending(p=>p.Z).First();var exitGoal=forgeWork+(frontPost-forgeWork)*2.2;
+        Check(NpcShelterRouting.OpenCanopyWaypoint(canopy,outline,canopyOrigin,0,forgeWork.X,forgeWork.Z,exitGoal.X,exitGoal.Z,radius,out double exitX,out double exitZ),"Leaving the working bay aligns with a real opening when the direct diagonal crosses a post");
+        ClearRoute(forgeWork.X,forgeWork.Z,exitX,exitZ);
+        {
+            double x=forgeWork.X,z=forgeWork.Z;int steps=0;
+            while(!outline.Contains(x,z)&&steps++<16)
+            {
+                NpcShelterRouting.EntranceWaypoint(x,z,door.X,door.Z,outward.X,outward.Z,smithHouse.WidthM*.5+.05,smithHouse.DepthM*.5+.05,out double gx,out double gz);
+                NpcShelterRouting.OpenCanopyWaypoint(canopy,outline,canopyOrigin,0,x,z,gx,gz,radius,out double nx,out double nz);
+                ClearRoute(x,z,nx,nz,true);x=nx;z=nz;
+            }
+            Check(steps<16&&outline.Contains(x,z),"After lighting the forge, the worker can exit its real posts and cross the actual house door to retrieve owned tools");
+        }
         var offlineOrigin=new HumanCampMemory{Site=91,Group=7,Position=new V(1,0,0),Objects=new List<CampObject>{shelter.Copy()}};
         HumanCampLayout.FitShelter(offlineOrigin.Objects[0],new double[9]);
         var target=offlineOrigin.Objects[0].Copy();target.Id="next-shelter";target.NpcSite=92;target.Position=new V(0,1,0);target.Blueprint.Parts.Clear();

@@ -97,6 +97,27 @@ public sealed partial class LocalTerrainExplorer
     }
     bool LivingDoorwayGoal(HumanActor actor,CampObject house,ref double x,ref double z)
     {
+        float bodyRadius=.24f;
+        if(house.Blueprint.Footprint!=null||actor.Routine?.Role=="Smithing")LivingBodyCapsule(actor,actor.Motor.X,actor.Motor.Y,actor.Motor.Z,out _,out _,out bodyRadius);
+        bool routed=LivingHouseDoorwayGoal(actor,house,bodyRadius,ref x,ref z);
+        if(actor.Routine?.Role!="Smithing")return routed;
+        // Test the actual door/corner segment, not just the original task goal:
+        // returning indoors for tools can leave the canopy across a corner post.
+        TerrainHandoff.Coordinates(frame,house.Position,out double cx,out double cz);double a=house.Heading*Math.PI/180;
+        double startX=(actor.Motor.X-cx)*Math.Cos(a)-(actor.Motor.Z-cz)*Math.Sin(a),startZ=(actor.Motor.X-cx)*Math.Sin(a)+(actor.Motor.Z-cz)*Math.Cos(a);
+        double goalX=(x-cx)*Math.Cos(a)-(z-cz)*Math.Sin(a),goalZ=(x-cx)*Math.Sin(a)+(z-cz)*Math.Cos(a);
+        foreach(var canopy in Camp.Objects)
+        {
+            if(canopy.NpcGroup!=actor.GroupId||canopy.NpcHousehold!=actor.Resident.Household||canopy.Blueprint?.Design!=CampDesign.OpenCanopy)continue;
+            TerrainHandoff.Coordinates(frame,canopy.Position,out double canopyX,out double canopyZ);
+            double dx=canopyX-cx,dz=canopyZ-cz;var origin=new V(dx*Math.Cos(a)-dz*Math.Sin(a),0,dx*Math.Sin(a)+dz*Math.Cos(a));
+            if(!NpcShelterRouting.OpenCanopyWaypoint(canopy.Blueprint,house.Blueprint.Footprint,origin,canopy.Heading*Math.PI/180-a,startX,startZ,goalX,goalZ,bodyRadius,out double wx,out double wz))continue;
+            x=cx+wx*Math.Cos(a)+wz*Math.Sin(a);z=cz+wz*Math.Cos(a)-wx*Math.Sin(a);return true;
+        }
+        return routed;
+    }
+    bool LivingHouseDoorwayGoal(HumanActor actor,CampObject house,float bodyRadius,ref double x,ref double z)
+    {
         var plan=house.Blueprint;TerrainHandoff.Coordinates(frame,house.Position,out double cx,out double cz);double a=house.Heading*Math.PI/180;
         bool Inside(double px,double pz)
         {
@@ -106,12 +127,13 @@ public sealed partial class LocalTerrainExplorer
             if(plan.Design==CampDesign.LongHut){double end=Math.Max(0,Math.Abs(lz)-Math.Max(0,plan.DepthM-plan.WidthM)*.5);return lx*lx+end*end<Math.Pow(plan.WidthM*.5+.05,2);}
             return Math.Abs(lx)<plan.WidthM*.5+.05&&Math.Abs(lz)<plan.DepthM*.5+.05;
         }
+        double startX=(actor.Motor.X-cx)*Math.Cos(a)-(actor.Motor.Z-cz)*Math.Sin(a),startZ=(actor.Motor.X-cx)*Math.Sin(a)+(actor.Motor.Z-cz)*Math.Cos(a);
+        double goalX=(x-cx)*Math.Cos(a)-(z-cz)*Math.Sin(a),goalZ=(x-cx)*Math.Sin(a)+(z-cz)*Math.Cos(a);
         bool from=Inside(actor.Motor.X,actor.Motor.Z),to=Inside(x,z);
         if(!from&&!to)
         {
-            double startX=(actor.Motor.X-cx)*Math.Cos(a)-(actor.Motor.Z-cz)*Math.Sin(a),startZ=(actor.Motor.X-cx)*Math.Sin(a)+(actor.Motor.Z-cz)*Math.Cos(a);
-            double goalX=(x-cx)*Math.Cos(a)-(z-cz)*Math.Sin(a),goalZ=(x-cx)*Math.Sin(a)+(z-cz)*Math.Cos(a);
-            if(NpcShelterRouting.OutsideWaypoint(startX,startZ,goalX,goalZ,plan.WidthM*.5+.05,plan.DepthM*.5+.05,out double wx,out double wz)){x=cx+wx*Math.Cos(a)+wz*Math.Sin(a);z=cz+wz*Math.Cos(a)-wx*Math.Sin(a);return true;}
+            double wx,wz;bool detour=plan.Footprint!=null?NpcShelterRouting.OutsideWaypoint(startX,startZ,goalX,goalZ,plan.Footprint,bodyRadius+.22,out wx,out wz):NpcShelterRouting.OutsideWaypoint(startX,startZ,goalX,goalZ,plan.WidthM*.5+.05,plan.DepthM*.5+.05,out wx,out wz);
+            if(detour){x=cx+wx*Math.Cos(a)+wz*Math.Sin(a);z=cz+wz*Math.Cos(a)-wx*Math.Sin(a);return true;}
             return false;
         }
         if(from==to)return false;

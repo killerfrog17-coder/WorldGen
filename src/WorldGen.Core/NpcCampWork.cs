@@ -14,6 +14,89 @@ namespace WorldGen.Core
     }
     public static class NpcShelterRouting
     {
+        static double PointSegmentSquared(double x,double z,double ax,double az,double bx,double bz)
+        {
+            double dx=bx-ax,dz=bz-az,length=dx*dx+dz*dz,t=length>1e-12?Math.Max(0,Math.Min(1,((x-ax)*dx+(z-az)*dz)/length)):0;
+            double px=x-ax-dx*t,pz=z-az-dz*t;return px*px+pz*pz;
+        }
+        // Both endpoints are outdoors. Test the swept body's clearance from
+        // the actual outline, including concave service bays, not its parcel.
+        public static bool OutsideClear(BuildingFootprint footprint,double x,double z,double gx,double gz,double clearance)
+        {
+            if(footprint.Contains(x,z)||footprint.Contains(gx,gz))return false;
+            double radiusSquared=clearance*clearance;
+            for(int i=0;i<footprint.Vertices.Length;i++)
+            {
+                var a=footprint.Vertices[i];var b=footprint.Vertices[(i+1)%footprint.Vertices.Length];
+                double Cross(double ax,double az,double bx,double bz,double cx,double cz)=>(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
+                double first=Cross(x,z,gx,gz,a.X,a.Z),last=Cross(x,z,gx,gz,b.X,b.Z),from=Cross(a.X,a.Z,b.X,b.Z,x,z),to=Cross(a.X,a.Z,b.X,b.Z,gx,gz);
+                if(first*last<0&&from*to<0)return false;
+                double distance=Math.Min(Math.Min(PointSegmentSquared(x,z,a.X,a.Z,b.X,b.Z),PointSegmentSquared(gx,gz,a.X,a.Z,b.X,b.Z)),Math.Min(PointSegmentSquared(a.X,a.Z,x,z,gx,gz),PointSegmentSquared(b.X,b.Z,x,z,gx,gz)));
+                if(distance<radiusSquared-1e-10)return false;
+            }
+            return true;
+        }
+        public static bool OutsideWaypoint(double x,double z,double gx,double gz,BuildingFootprint footprint,double clearance,out double nextX,out double nextZ)
+        {
+            nextX=gx;nextZ=gz;if(OutsideClear(footprint,x,z,gx,gz,clearance))return false;
+            int count=footprint.Vertices.Length;Span<V> corners=stackalloc V[count];double area=0;
+            for(int i=0;i<count;i++){var a=footprint.Vertices[i];var b=footprint.Vertices[(i+1)%count];area+=a.X*b.Z-b.X*a.Z;}
+            double winding=area>=0?1:-1;
+            for(int i=0;i<count;i++)
+            {
+                var p=footprint.Vertices[i];var before=(p-footprint.Vertices[(i+count-1)%count]).Unit;var after=(footprint.Vertices[(i+1)%count]-p).Unit;
+                var a=new V(before.Z*winding,0,-before.X*winding);var b=new V(after.Z*winding,0,-after.X*winding);
+                corners[i]=p+(a+b)*((clearance+.3)/Math.Max(.1,1+a.X*b.X+a.Z*b.Z));
+            }
+            double best=double.PositiveInfinity;V chosen=default;
+            double Distance(double ax,double az,V b)=>Math.Sqrt((ax-b.X)*(ax-b.X)+(az-b.Z)*(az-b.Z));
+            for(int i=0;i<count;i++)
+            {
+                var a=corners[i];if(!OutsideClear(footprint,x,z,a.X,a.Z,clearance))continue;double first=Distance(x,z,a);
+                if(OutsideClear(footprint,a.X,a.Z,gx,gz,clearance))
+                {double cost=first+Distance(gx,gz,a);if(cost<best){best=cost;chosen=first<.15?new V(gx,0,gz):a;}}
+                for(int j=0;j<count;j++)
+                {
+                    var b=corners[j];if(i==j||!OutsideClear(footprint,a.X,a.Z,b.X,b.Z,clearance)||!OutsideClear(footprint,b.X,b.Z,gx,gz,clearance))continue;
+                    double cost=first+(a-b).Length+Distance(gx,gz,b);if(cost<best){best=cost;chosen=first<.15?b:a;}
+                }
+            }
+            if(double.IsInfinity(best))return false;nextX=chosen.X;nextZ=chosen.Z;return true;
+        }
+        // Match the real open canopy's perimeter posts (catalogue spacing is
+        // at most1.5m). A long side's midpoint may itself be a post; use gaps.
+        // Inputs and output use the owning house's frame; the canopy keeps its
+        // actual position/heading. The final work target is never changed.
+        public static bool OpenCanopyWaypoint(CampBlueprint canopy,BuildingFootprint house,V origin,double angle,double x,double z,double gx,double gz,double bodyRadius,out double nextX,out double nextZ)
+        {
+            nextX=gx;nextZ=gz;if(canopy.Design!=CampDesign.OpenCanopy)return false;
+            double cos=Math.Cos(angle),sin=Math.Sin(angle),w=canopy.WidthM*.5,d=canopy.DepthM*.5;
+            V Local(double px,double pz){double dx=px-origin.X,dz=pz-origin.Z;return new V(dx*cos-dz*sin,0,dx*sin+dz*cos);}
+            V Global(V p)=>origin+new V(p.X*cos+p.Z*sin,0,p.Z*cos-p.X*sin);
+            var start=Local(x,z);var goal=Local(gx,gz);bool from=Math.Abs(start.X)<w&&Math.Abs(start.Z)<d,to=Math.Abs(goal.X)<w&&Math.Abs(goal.Z)<d;
+            if(!from&&!to)return false;
+            int nx=(int)Math.Ceiling(canopy.WidthM/1.5),nz=(int)Math.Ceiling(canopy.DepthM/1.5);double safe=bodyRadius+.06;
+            bool Clear(V a,V b)
+            {
+                for(int ix=0;ix<=nx;ix++)for(int iz=0;iz<=nz;iz++)
+                {if(ix>0&&ix<nx&&iz>0&&iz<nz)continue;double px=-w+canopy.WidthM*ix/nx,pz=-d+canopy.DepthM*iz/nz;if(PointSegmentSquared(px,pz,a.X,a.Z,b.X,b.Z)<safe*safe)return false;}
+                return true;
+            }
+            if(Clear(start,goal))return false;
+            double best=double.PositiveInfinity;V chosen=default;
+            for(int side=0;side<4;side++)
+            {
+                int gaps=side<2?nx:nz;
+                for(int i=0;i<gaps;i++)
+                {
+                    var entry=side<2?new V(-w+canopy.WidthM*(i+.5)/gaps,0,(side==0?-1:1)*(d+bodyRadius+.28)):new V((side==2?-1:1)*(w+bodyRadius+.28),0,-d+canopy.DepthM*(i+.5)/gaps);
+                    if(!Clear(start,entry)||!Clear(entry,goal))continue;var world=Global(entry);
+                    if(house!=null&&!(from?OutsideClear(house,x,z,world.X,world.Z,bodyRadius+.22):OutsideClear(house,world.X,world.Z,gx,gz,bodyRadius+.22)))continue;
+                    double cost=(entry-start).Length+(entry-goal).Length;if(cost<best){best=cost;chosen=world;}
+                }
+            }
+            if(double.IsInfinity(best))return false;nextX=chosen.X;nextZ=chosen.Z;return true;
+        }
         public static void EntranceWaypoint(double x,double z,double entryX,double entryZ,double outwardX,double outwardZ,double halfWidth,double halfDepth,out double nextX,out double nextZ)
         {
             double dx=x-entryX,dz=z-entryZ;
