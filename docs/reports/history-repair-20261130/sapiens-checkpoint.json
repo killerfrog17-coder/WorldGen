@@ -1,0 +1,35 @@
+{
+  "scope": "Only Homo sapiens advances beyond the immutable original toolkit. Other Homo remain naturally co-occupying mobile bands; no global per-person or per-band simulation added.",
+  "status": "Core focused checkpoint passed; native delivery and actual new-model chronology remain coordinator-owned.",
+  "mechanisms": [
+    "Actual SpeciesShares determine eligible adults, local sapiens population and state subjects, independently of the cohort majority label or genetic Admixture.",
+    "Original knowledge/skill/use arrays are immutable per regional adoption plan and survive ordinary current save and worker transport.",
+    "Mixed food capacity is harmonic across actual farming and ancestral wild-food population demands; archaic groups cannot borrow advanced farm output or winter gear.",
+    "Local species ranges conserve finite integer people. Sapiens towns are the leading range; archaic bands have independent stable namespace addresses and mobile homes.",
+    "Full households, streaming footprints, local-life reconstruction and playable resident selection share this accounting. Political capitals and ordinary contribution candidates are actual sapiens.",
+    "Migration merges actual existing and incoming sapiens counts before the caller updates SpeciesShares; existing4000 and incoming2000 learners yield exactly1/3 incoming knowledge.",
+    "Technology tooltip states that mixed-region percentages are conditional on eligible sapiens communities; it does not imply that archaic residents share those methods."
+  ],
+  "verification": {
+    "configuration": "Release/net10.0",
+    "testDllSha256": "6EB2BB9A1FA61E133835F278C13B1B723B8CC0DEEA17D83ED546BE8A17767B33",
+    "species": 15,
+    "temporalBudgetCurrentSave": 12,
+    "regionalContributionsDeath": 11,
+    "campMaterialAndRouting": 8573,
+    "politicalFoundation": 28,
+    "foodProduction": 78,
+    "temporalHash": "71c0d05f3aa560cc0c28ba1ac81a06c547c5b10e3b936aba705e434a811363a1",
+    "actualSpeciesCurrentWorldFixture": "artifacts/history-repair-20261130/species-gate/mixed-species.world",
+    "speciesChecks": "artifacts/history-repair-20261130/species-gate/checks.txt",
+    "contributorChecks": "artifacts/history-repair-20261130/three-contributors/checks.txt"
+  },
+  "remainingLimits": [
+    "Demography still projects aggregate district age stocks; biological species shares are a regional composition, not separate species-specific fertility/age ledgers.",
+    "The old natural chronology cannot establish new-model progression: removing archaic inventors and farm residents changes actual opportunity and carrying capacity. No rate was tuned to force a replacement chronology.",
+    "Political ownership still uses aggregate districts. The previously saved natural-border plan remains unimplemented; no cosmetic map-only border noise was added.",
+    "Settled address metadata covers complete source polygons rather than cell-centre clumps, but exact local building feasibility still uses the existing canonical terrain resolver."
+  ],
+  "existingNaturalCommand": "dotnet tests/WorldGen.Core.Tests/bin/Release/net10.0/WorldGen.Core.Tests.dll --later-progression artifacts/history-repair-20261130/sapiens200k73426 73426 200000 300000 artifacts/history-repair-20261130/pastoral200k73426/initial.world",
+  "naturalInputMeaning": "ReadPlanetaryFile reuses genuine73426 geography and PrepareForagers starts fresh current-model history; it does not continue an old history."
+}

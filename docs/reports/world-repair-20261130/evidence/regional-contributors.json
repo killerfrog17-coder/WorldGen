@@ -1,0 +1,19 @@
+{
+  "scope": "At most three real contributors to genuine first-world iron forging, written accounts and water mills. Existing current regional rulers remain separate real officeholders. No global person ledger or manufactured collective genius.",
+  "source": "The ordinary actual sapiens household/person sampler supplies exact identity, age, practiced prerequisites, kin and phenotype. At most eight family pages are examined. Page-level fallback teaching is not used to manufacture qualification. An occupied notable household slot is not overwritten to fit another figure; no eligible person means collective/unattributed.",
+  "continuity": "Each existing ForagerDiscovery.Contributor stores its real person and family snapshot. Exact-person lookups and at most three-record immutable views preserve normal nearby community/admission, ordinary schedules, personal knowledge and own-deed dialogue. Regional learning/adoption is not instantly granted by naming a contributor.",
+  "death": "NPC and inhabited-player deaths reuse the saved consequential-person report, owned session publication and acknowledgement path. Contributor deaths persist in the existing sparse NotableDeaths array, create an actual NotableDeath event, prevent ordinary living reconstruction and do not fabricate a government succession.",
+  "focused_verification": {
+    "status": "PASS11 actual-person qualification/identity/kin/body/personal knowledge, distinct source households, normal cold save, saved pending death, immutable publication, no false succession, ordinary nonresurrection, idempotent replay and worker transport.",
+    "receipt": "artifacts/history-repair-20261130/three-contributors/checks.txt",
+    "command": "--regional-contributions EXISTING_PLANETARY_WORLD OUTPUT",
+    "limit": "Controlled source-person and publication verification; not proof that a selected natural world necessarily attributes every milestone."
+  },
+  "natural_encounter": {
+    "status": "Pending one bounded current-history checkpoint and native review with the coordinator.",
+    "checkpoint_command": "--natural-contributor EXISTING_PLANETARY_WORLD OUTPUT 0 200000",
+    "selection": "Technique0 selects the first actually attributed nonmetal milestone. This reads the existing planet, advances only to the genuine event and replays its last interval to exact provenance. No planet regeneration, forced invention or retroactive attribution.",
+    "native_arguments": "--worldgen-npc-check ACTUAL_CHECKPOINT --worldgen-npc-inventor-check --worldgen-npc-contribution-tech ACTUAL_TECHNIQUE --worldgen-review-hidden --worldgen-output OUTPUT"
+  },
+  "limits": "First-world contributors can naturally die long before a later world date. This adds no ongoing inventor/artist/religious-founder career system, synthetic living genius per city, or unsupported origin event."
+}

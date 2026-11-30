@@ -1,9 +1,10 @@
 {
-  "status": "Active overnight implementation. Keep working until at least22:05UTC unless owner interrupts. Selected usable sliceA; candidateB under review. Full medieval realism/performance NOT complete.",
-  "checkpoint_utc": "2026-11-30T18:44:31.179672+00:00",
+  "status": "STOPPED at owner-requested coherent playable checkpoint. No further feature work or background jobs. Resume only on owner instruction.",
+  "checkpoint_utc": "2026-11-30T19:34:23.205183+00:00",
   "work_window": {
     "started_utc": "2026-11-30T10:04:56Z",
-    "owner_request": "At least twelve hours unless interrupted; keep working on authorized priorities. No early final handoff."
+    "owner_request": "At least twelve hours unless interrupted; keep working on authorized priorities. No early final handoff.",
+    "owner_override": "Owner requested a sensible stopping point after receiving the progress PDF; old minimum12h instruction revoked."
   },
   "acceptance": [
     "Simulation and gameplay maps share continuous geographic coasts, lakes and rivers. Zoom/pan retains completed detail, has no visible tile rectangles and prioritizes the current viewport. Cached requested detail renders within five seconds; inspect actual images rather than treating data checks as art approval.",
@@ -14,9 +15,9 @@
   ],
   "current_checkpoint": {
     "branch": "work/terrain-render-repair-20261111",
-    "head": "d4b2b611",
-    "selected": "slot-a FULL8c805fe4; normal root shortcut verifiedtarget/workdir/icon/emptyargs, launcher9d469060. Protected.",
-    "candidate": "B FULL412f2e0e clean tested native crowd100 v8. A FULL8c805fe4 remains selected/protected.",
+    "head": "2cbd93ca (runtime/source checkpoint; delivery documentation/shortcut commit follows)",
+    "selected": "slot-b FULL412f2e0e + clean ScriptsOnly2cbd93ca. Normal root shortcut verified target/workdir/icon/emptyargs. slot-a FULL8c805fe4 is previous playable fallback.",
+    "candidate": "No active candidate build. B is selected/protected. Next build must use inactive A, never overwrite selected/running B.",
     "owners": {
       "root": "Measured crowd/masks/source and one FULL build; native tests hidden, PC shared video.",
       "history_progression_repair": "Owner confirms sapiens-only advanced civilization. Designing aggregate share + local toolkit split; Core held frozen during build.",
@@ -24,13 +25,13 @@
       "notable_people_plan": "Closed human body skins now backface culled, hair/eyes/garments unchanged; native visual/performance acceptance pending."
     },
     "next": [
-      "Finish FULL412 build, then release agent Core/runtime changes. Native coverage changed-knot mask + animation parity/crowd shared-workload comparison.",
-      "Correct actual smith route through open canopy edge and L courtyard, preserving work position/tools/fuel/physical output conditions.",
-      "Implement owner-confirmed Homo sapiens-only later civilization without per-tribe history, preserving archaic occupancy/survival.",
-      "Native refreshed Qunes portrait and actual mature capital hall; useful normal-shortcut selection before final handoff.",
-      "Continue authorized work until22:05UTC or owner stops; one final concise screenshot PDF with honest limits."
+      "Owner playtest. Use a newly generated current-version world; old-save compatibility was not implemented.",
+      "First repair on resume: smith fetch route hits raised canopy floor edge; full finite forge-output native check FAILED and remains recorded.",
+      "Contributor physical identity/kin/knowledge/dialogue admission PASSED, but final portrait visibility guard FAILED; do not claim an approved portrait or weaken guard.",
+      "Performance floor and cliff visual quality remain unfinished. Remaining crowd cost is largely CPU animation/skinning/render submission; do not restart broad shader/fill guesses without evidence.",
+      "Chronology remains uncalibrated and political ownership remains regional. Natural point/border authority plan exists but was not implemented."
     ],
-    "own_running": "Only hidden B automatic100 comparison PID15532; agents source-only, no build/CLI."
+    "own_running": "None. Final city and contributor native players both exited. All agents frozen/done."
   },
   "verified": {
     "map": "A8c805 actual200kcoastrequestedfineview:18diskhits0build;allfineGPU.630s,actualrender/readback/PNG.728s,strict5sPASS. PNGinspectedcontinuouscoast,conffetti/colourrectanglesgone. Numerical/categoricalmapsretaincells;terrain/waterfinefieldsseparate.",
@@ -50,7 +51,7 @@
     "smithy_native": "41cf v9 real kit retrieval, actual fire ignition and ownhammer/tongs, heat1175C/fuelburn confirmed; output FAILED at300s with575forgework because worker paced around canopy. Actual image inspected and rejected as working-pose proof.84d2 actual hearth-owned clear workpoint1.1m away; work/air credit only when stationary within.5m, source only. Native output/photo pending.",
     "pastoral_source": "Existing renewable herd return had nonzero .12 capture-only baseline and no winter/keeper net costs. Source now requires reproductive practice, seasonal grazing/fodder survival and keeper work, with culture-aware mobile pasture and wild-food competition demand; no farming-first/calendar/rate/label gate or global herd ledger. Focused78/mechanism57 pass, no new natural result yet.",
     "terrain_quads": "525 same vertices/faces, immutable diagonal mask shared mesh/contact/wire16/forest/hunting/grass. FULL80d actual GPU rim orientations pass. Native cliffv5 actual PNG inspected: large fins removed, still smooth/melted forms/tiny rim teeth.576 moves/19starts plus180controllercontacts, no footbelowdrawn, maxdifference.05423m; not complete realisticcliff claim.",
-    "politics": "6e3fe99a opposition changes actual living officeholder without wiping administration. Actual control weights revenue; weak capital can withdraw, stronglycontrolled remote centre relocates existing state, town/people retained. Focused28politics+4actualperson testsPASS. Existing73426 final300k→320k afterrepair:807realendings/863formations/82active/13regionalempires; currentagemedian1417yr,p90~7919,max15951. Largest9.22% controlledpeople,5.89%area. Fixed immortalcapitalpath; long supported static-era institutions remain uncalibrated. No forcedageexpiry.",
+    "politics": "6e3fe99a opposition changes actual living officeholder without wiping administration. Actual control weights revenue; weak capital can withdraw, stronglycontrolled remote centre relocates existing state, town/people retained. Focused28politics+4actualperson testsPASS. Existing73426 final300kâ†’320k afterrepair:807realendings/863formations/82active/13regionalempires; currentagemedian1417yr,p90~7919,max15951. Largest9.22% controlledpeople,5.89%area. Fixed immortalcapitalpath; long supported static-era institutions remain uncalibrated. No forcedageexpiry.",
     "saved_load_worker": "3efabcae current compressed-world validation/decode moved to existing CoreCLR worker and shared snapshot, no schema/validation weakening. Focused10 true current saves/corruption/cancellation/cleanup checks pass. First native later-world load9.832s in715 versus earlier Mono~50s; fixtures differ, not isolated ratio claim.",
     "map_city_ui": "2d3 normal nonbatch isolated desktop full backbuffer UI capture passes real Repaint,10 city markers/names with society colours off and exactly1 automatic camera render/frame. Cached detail remains<1s. FullUI pan17.49ms median/25.09ms p95/31.18ms max INCLUDING GPU barrier and shared/inactive desktop; not isolated foregroundFPS. Actual photo inspected: clean separated labels on genuinely flat basin, no art claim from that plain area. Unnecessary per-frame2048-event headline allocation now removed; this minor optimization not benchmarked yet.",
     "house_support": "3efd6215 housing87PASS: all active prepared houses indexed through existing NpcCampSiteIndex instead of32-house CPU cap; shader cut budget remains32. Later entrance ramp now actual worked earth with corresponding work cost and exact floor-edge join; mat stock unchanged.3f9dcef9 rise-aware actual per-step body sweep and bounded ahead support segments await native traversal.",
@@ -61,7 +62,16 @@
     "backdrop_staging": "fa87 native backdrop-transaction-v3 EXIT0: valid outside-wanted backdrop stages atomically, oldterrain/roots retained untilcommit, obsolete cancel retained. Existing opaque morph/coverage proofs pass. v7 remaining correction42.13ms actualcause ResidentEdge. b216 now indexes all affected perimeter triangles even after knot insertion instead ofwholekey, preserving conservative full fallback; focused native parity pending.",
     "smithy": "v10 d82 FAIL actual ignition: worker owns handdrill but circles outside canopy. Hit actual post; read-only geometric diagnosis finds direct oblique route too nearpost and enclosing-rectangle avoidance rejects the free L-shaped courtyard. Existing strict output checks retained. No smith gameplay completion claim.",
     "crowd100_after": "FULL412 nativev8 EXIT0: same100/allready/oneactualrender medium1920x1080/6km. Normal32.04ms mean/43.36p95/53.50max; repeat30.23/39.98/46.61. NPC8.96/8.55ms, render-only19.55ms, noresidents11.13ms. PNG inspected closed body culling preserves visible people. Shared video/otherwork; target NOTmet. Largest loading-ground correction29.38ms vs prior42.13, workloadsamefixturebutnotisolatedtiming. No claim eliminatedspikes.",
-    "boundary_mask": "b216 production boundaryknot partialmask in FULL412. Syntheticparity fixture firstfailedbecause n4 conservative indexed boundary triangle bounds reach entire4x4 domain; 1e56 uses n8 andactualcentralinterior witness, retaining unchanged-interior +exactfullgrounding assertions. Awaitnextbuild; notpassed yet."
+    "boundary_mask": "Nativeboundary-mask-v2 EXIT0 exactgrounding/unchangedinterior/ownerlevels/uprightposes/bounds plus backdrop/morph coverage. No unchanged repeats afterthis.",
+    "sapiens_scope": "5d76 species-only later-development integrated, biological shares not ancestry/majority. Exact band counts/IDs, archaic mobile kits, local/full/footprint/player, migrationweightedmerge/currentcoldsave/wire PASS15 +temporal12. Food88 afterinstitutional fix, politics28, contribution11, routes8573 focused groups passed.",
+    "institutional_fix": "303b removes actual writing29857/scholarly42195 leak in mobile34?120person communities. Real supported durable stores/exchange foundations and need gate only76/88; no farming/calendar forcing, sedentary fisheries pass. Food88 including10 meaningful contrasts; contributor11 retained.",
+    "natural_current": "Current303b same200k planet73426: no cityregions through250k;300k2.59Mpeople11cityregions0states; genuine100kextension?400k7active states,252endings259formations,21279successions. Early writing leak removed; chronological realism stilluncalibrated. No forced outcomes. Prior5d76run23cities13states is BEFOREinstitutionalrepair, not final evidence.",
+    "nonmetal_current": "Existing300k?400k actualevent replay produced WaterMills79 contributorVreby7130898181999707782 at311901,cohort399 band1717986918402 householdslot3. Exactevent/cohort/person parity PASS. Sourcefixgenesisnotcontrolled. Nativeencounterpending.",
+    "city_failure": "v11 current5d76town Si jusaji ? Khazhone band1765231558657,1664people,metadataV(-.359155257,-.804984049,.472237423):0residents aftercityvisit. Exactmatching5d76CLI reproduced canonicaladmissionfailure best0/90roads/9121probes, notdeadlock. Dry TemperateForest904m, steep9.89m/11m. Existing6.5km local patch search first bounded3candidate-gridfallback alsofails. Agent now uses existing81 actualfooting samples toseedactualguarded publicsquare, same12/support/connectivity/top3/radius; finalproofpending. Actualfaultwarnnowlogged ratherthansilentchat.",
+    "pixel_probe": "UnchangedFULL412 automatic100crowd960x540 (quarterpixels) averages26.44/25.42ms vs1920x1080automatic27.21. Explicitrender8.92/8.46ms hardlyfalls. Inference: remaining bottleneck is largelyCPU animation/skinning/render-submission rather than pixel fill. SharedPC/hidden instrumentation; not precise isolatedcost attribution. Do not start new crowdarchitecture at this stoppoint.",
+    "city_founding_final": "2cbd exact formerly failing dry/steep metadata now uses supported actual-square seed from existing bounded regional ranking. Same12frontage/connectedroad/hall/square/terrain guards. Actualoffset(-1400,600)m=1523.2m,18041canonicalprobes,2.298sCoreCLR; cold1.731s exactlyALL11618SourceIDs/positions andpubliccentre. Allwater explicitlyfails. ExistingwholecapacityPrepareRegional behavior unchanged; common supported-site path unchanged. Final native current400k cityvisit admits96 actualresidents andcomplete finite homes/farprojection; workshop subtest fails separately.",
+    "smithy_final": "Native smithy-v12-final-current B2cbd: normalvisit/actualresidents/materialhomes/farprojection/ninepointground/actualironpractice pass. FAIL actual ignition/tool retrieval: Fungosy4001078161187085857 blockedat raisedcanopyfloor edge; actualcollisiontriangle andstate saved. Nophysicalnail/output success claim. Stoprequest preventsanotherrepairloop.",
+    "contributor_final": "Native watermill-contributor-final B2cbd actualVreby7130898181999707782: normal communityvisit, exactID/name/band/lifespan/kin/body, actual personalmethod/deed, fireclearance/budget/dialogue context andinitialclearobserver passed. Finalpost-readiness portrait sightline FAILED. Noapprovedportrait included. Actualfigureexists andcanbequeried; noforcedperson."
   },
   "open_limits": [
     "Forestdenseentrystrictsubsecondunmet;cachedmapfinepassedbutcompleteUIFPSnotyetmeasured.",
@@ -83,5 +93,14 @@
   "research": "docs/reports/history-repair-20261130/research.json",
   "blocked_cleanup": "Historicalautomaticapprovalreviewblockeddeletionsremainuntouched;donotretry/bypass. Separatebriefdisclosurerequiredatfinalhandoff.",
   "owner_files": "PreserveallownerunstagedfileslistedAGENTS.md,includingAGENTS.mdandthreeweather-reviewreceipts. Neverstage/restorethem.",
-  "owner_confirmed_species": "2026-11-30: Only Homo sapiens develops later civilization for now. Other Homo lineages remain present with ancestral lifestyles. Current all6 advanced path must be corrected."
+  "owner_confirmed_species": "2026-11-30: Only Homo sapiens develops later civilization for now. Other Homo lineages remain present with ancestral lifestyles. Current all6 advanced path must be corrected.",
+  "handoff": {
+    "report": "docs/reports/world-repair-20261130/WorldGen - World and Simulation Repair.pdf",
+    "source_build": "2cbd93ca",
+    "mode": "Mono NON-DEVELOPMENT",
+    "shortcut": "WorldGen.exe - Shortcut.lnk -> builds/slot-b/WorldGen.exe",
+    "fixture_current": "artifacts/history-repair-20261130/sapiens-institutions200k73426/extension100k/final.world",
+    "fixture_contributor": "artifacts/history-repair-20261130/sapiens-institutions200k73426/extension100k/live-nonmetal/natural-method-79-discovery.world",
+    "no_completion_claim": "Not a completed medieval/Skyrim product.100FPSfloor,realisticcliffart,allNPCworkshopmovement,chronology,naturalpoliticalborders remain incomplete."
+  }
 }

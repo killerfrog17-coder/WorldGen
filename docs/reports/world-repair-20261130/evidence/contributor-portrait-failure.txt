@@ -1,0 +1,5 @@
+InvalidOperationException: NATIVE INVENTOR After ordinary scene readiness the contributor remains visible through the actual household geometry
+LocalTerrainExplorer+<>c__DisplayClass4006_0.<CheckNativeInventor>g__Check|0 (System.Boolean ok, System.String why) (at <40b778fe03e246e681a7d415f8f381d5>:0)
+LocalTerrainExplorer+<CheckNativeInventor>d__4006.MoveNext () (at <40b778fe03e246e681a7d415f8f381d5>:0)
+UnityEngine.SetupCoroutine.InvokeMoveNext (System.Collections.IEnumerator enumerator, System.IntPtr returnValueAddress) (at <9cbb64a954b741deb68ec58553207f43>:0)
+UnityEngine.StackTraceUtility:ExtractStringFromExceptionInternal(Object, String&, String&)

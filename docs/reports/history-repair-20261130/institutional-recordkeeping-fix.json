@@ -1,0 +1,18 @@
+{
+  "observedBug": "The new actual sapiens-only73426 history invented WrittenAccounts at29857 and ScholarlyLearning at42195, before durable/administrative community life. At50000, mobile SeasonalBaseCamps had writing routine use about0.61 and scholarly use about0.85 with DurableDwellings and MarketExchange both0.",
+  "cause": "Tech76 required only food storage and pigments,88 only76; generic invention demand had a15percent floor, so even zero actual institutional need could not suppress the opportunity.",
+  "repair": [
+    "WrittenAccounts logical foundations now storage32, pigments42, durable dwellings46 and measured exchange77.",
+    "Actual institutional demand for76/88 requires food support, recurrent stores, durable dwellings and measured exchange at a permanent base.",
+    "A year-round aquatic base that passes existing ecological permanent-base support can qualify without farming or herding.",
+    "Only these two institutional methods multiply invention opportunity by actual need, removing the generic floor when no institution can be supported. Diffused knowledge can remain while routine local practice stays absent."
+  ],
+  "verification": {
+    "configuration": "Release",
+    "foodProductionChecks": 88,
+    "newInstitutionContrasts": 10,
+    "actualContributorsCurrentSaveAndDeath": 11,
+    "build": "success; existing unrelated nullable warning in VegetationBenchmarkSites"
+  },
+  "scope": "No hard dates, no universal agricultural prerequisite, no invention rate constants changed, no new global institutional state or compatibility layer. Fresh natural chronology and native delivery remain coordinator-owned."
+}

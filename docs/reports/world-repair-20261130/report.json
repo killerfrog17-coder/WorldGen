@@ -1,6 +1,6 @@
 {
-  "build": "Progress snapshot - 30 November, 12:49 CST",
-  "scope": "Work continues; screenshots and timing scopes identified below.",
+  "build": "Checkpoint 2cbd93ca - 30 November",
+  "scope": "Normal shortcut selects slot B. Unfinished work is stated explicitly.",
   "pages": [
     {
       "title": "Maps: the repaired path",
@@ -21,26 +21,26 @@
       ]
     },
     {
-      "title": "Towns now exist at their destinations",
-      "subtitle": "Earlier accepted playable checkpoint: ordinary history-generated town, not a hand-placed showcase.",
+      "title": "Cities: present, still rough",
+      "subtitle": "The current native town, alongside an earlier accepted street view.",
       "photos": [
         {
-          "file": "01-real-town-street.png",
-          "caption": "An ordinary town street, fitted household buildings and a resident."
+          "file": "current-town-workshop-blocker.png",
+          "caption": "Current generated town. The final workshop test exposed a blocked route at a raised canopy edge."
         },
         {
-          "file": "02-real-town-skyline.png",
-          "caption": "The same occupied settlement from above; near and distant homes share the city layout."
+          "file": "01-real-town-street.png",
+          "caption": "Earlier accepted street view of an ordinary history-generated town."
         }
       ],
       "notes": [
-        "<b>Tested:</b> normal city travel resolves to the actual occupied town. Buildings use finite materials and ground surveys; CPU floor support now covers every admitted house rather than stopping at the first 32.",
-        "<b>Still in progress:</b> the smith retrieves real tools, but routing around an L-shaped courtyard and canopy posts blocked the latest ignition check. A geometry-based route fix is awaiting integration. Architecture remains too repetitive for the final goal."
+        "<b>Tested:</b> the current-world visit admitted96 residents and material-backed homes. The exact previously rejected steep site now finds a supported foundation1.52km away; cold reconstruction preserves every address.",
+        "<b>Unfinished:</b> the smith cannot complete tool retrieval at the canopy edge, so the full forge-output check fails. Architecture and movement still need work."
       ]
     },
     {
-      "title": "History: working mechanisms, incomplete calibration",
-      "subtitle": "These maps are from an earlier measured history, before the current sapiens-only development correction.",
+      "title": "History: corrected, calibration still pending",
+      "subtitle": "Earlier diagnostic maps below; the notes describe the latest sapiens-only rerun.",
       "photos": [
         {
           "file": "history-states.png",
@@ -52,8 +52,8 @@
         }
       ],
       "notes": [
-        "<b>Implemented:</b> food/seed/herd constraints, control-weighted state revenue and real leadership changes. Natural 200k-cell runs produce different outcomes; early chronology and long-lived institutions remain uncalibrated.",
-        "<b>In progress:</b> only sapiens develop later civilization, including mixed-population regions. Other humans keep ancestral lifestyles. Significant contributors are being extended beyond the iron-working prototype."
+        "<b>Current200k-cell run:</b> cultivation first developed at206,260;11 city regions existed at300,000 and7 active states at400,000. Written records now require real supported institutions. Absolute chronology remains uncalibrated.",
+        "<b>Contributors:</b> Vreby genuinely helped develop water mills at311,901. Replay, physical identity, kin and dialogue-context checks passed. The portrait sightline check failed; no approved portrait is presented. Only sapiens develop later civilization."
       ]
     },
     {
