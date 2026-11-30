@@ -61,17 +61,21 @@ Shader "WorldGen/VertexSurface"
                 float3 color=_UsePalette>.5 && _Natural<.5?SAMPLE_TEXTURE2D(_Palette,sampler_Palette,i.uv).rgb:i.color.rgb;
                 if(_Natural>.5)
                 {
-                    float3 p=normalize(i.localSphere);float fine=1-smoothstep(.0002,.0015,length(fwidth(p)));
-                    color*=1+.045*(noise3(p*45)-.5)+.08*(noise3(p*600)-.5)*fine;
+                    if(_MapMode<.5)
+                    {
+                        float3 p=normalize(i.localSphere);float fine=1-smoothstep(.0002,.0015,length(fwidth(p)));
+                        color*=1+.045*(noise3(p*45)-.5)+.08*(noise3(p*600)-.5)*fine;
+                    }
                     float3 ocean=lerp(float3(.025,.08,.16),float3(.12,.48,.56),saturate((i.height+6500)/6500));if(_Linear>.5)ocean=pow(ocean,2.2);
                     float aa=max(1,fwidth(i.height));color=lerp(ocean,color,smoothstep(-aa,aa,i.height));
                 }
                 if(_Natural<.5&&_Regional>.5&&_RegionalBackground>.5){float index=regionIndex(i.uv);if(_DatedCells>.5)color=SAMPLE_TEXTURE2D(_RegionalBack,sampler_RegionalBack,i.uv).rgb;else if(index>=0)color=SAMPLE_TEXTURE2D(_RegionalBack,sampler_RegionalBack,regionUV(index)).rgb;}
-                float4 geo;float3 satellite;float reliefLight,coast;
-                bool detailed=mapDetail(float2(i.mapX,i.mapY),geo,satellite,reliefLight,coast);
+                float3 residentColor=color;
+                float4 geo;float3 satellite;float reliefLight,coast,waterSpacing;
+                bool detailed=mapDetail(float2(i.mapX,i.mapY),geo,satellite,reliefLight,coast,waterSpacing);
                 // Macro tiles must never replace a sharper resident cell coast.
                 detailed=detailed&&geo.a>.5;
-                float depth=geo.g*16384;bool geographicWater=detailed&&geo.a>.5&&_MapDetailWater>.5;
+                float depth=geo.g*16384;bool geographicWater=detailed&&geo.a>.5&&_MapDetailWater>.5&&waterSpacing<=_MapCoastSpacing;
                 if(detailed)
                 {
                     float h=geo.r*16384;
@@ -82,7 +86,8 @@ Shader "WorldGen/VertexSurface"
                     else if(_MapDetailStyle>3.5&&_MapDetailStyle<4.5)color=(elevation*.45+float3(.5,.52,.46)*.55)*reliefLight;
                     else if(_MapDetailStyle>4.5&&_MapDetailStyle<5.5)color=h<0?elevation:float3(.32,.4,.35);
                     if(geographicWater){float3 water=lerp(float3(.035,.20,.29),float3(.025,.08,.16),saturate(-h/5000));if(geo.b<.5)water=float3(.055,.27,.39);if(_Linear>.5)water=pow(water,2.2);float aa=max(.05,fwidth(depth));color=lerp(color,water,smoothstep(-aa,aa,depth));}
-                    if(_MapDetailStyle<.5&&_MapDetailWater<.5)color=lerp(color,float3(.025,.045,.055),coast*.65);
+                    else if(_Natural>.5&&_MapDetailWater>.5){float aa=max(1,fwidth(i.height));color=lerp(residentColor,color,smoothstep(-aa,aa,i.height));}
+                    if(_MapDetailStyle<.5&&_MapDetailWater<.5&&waterSpacing<=_MapCoastSpacing)color=lerp(color,float3(.025,.045,.055),coast*.65);
                     light=1;
                 }
                 if(_Simulation>.5)

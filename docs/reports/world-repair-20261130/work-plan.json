@@ -43,7 +43,7 @@
   },
   "current_unbuilt_changes": [
     "LocalTerrain126/Hyper109: submerged edges retain inherited seabed rather than clipping amplified peaks onto near-zero shelves; full-detail channel plans use width-scaled spine anchors, not terminal terrain descendants.",
-    "Map satellite/terrain fallback now interpolates existing corner palettes; shared land palette always blends the same three corner cells. No LOD-dependent material rectangles. HLSL requires FULL build.",
+    "Natural satellite/terrain colours now interpolate the existing dated cell palette at shared corners, including the no-detail fallback. Removed the duplicate palette task/texture; no LOD-dependent material colours. HLSL FULL candidate building04b5b780.",
     "Mapcachev9: indexed river candidates rejected outside tile before exact plans; streams below about0.14displaypixel omitted rather than preparing all streams. Shared canonical channel plan retained at visible scales.",
     "Exact same200k nativecoast twoL4tiles: v3 river4.68/4.49seconds of6.02/5.06 total; v5 river.027/.106seconds of.828/.759 total, remaining height.584/.587. Core geometry/wire/cache check passes. Native pending.",
     "Real ruler early death uses existing owned regional session publication; focused cold save/wire/idempotence9PASS. Optional native ruler encounter/death check ready; native pending.",
@@ -56,5 +56,21 @@
     "Polities still own whole ecoregion districts; read-only audit confirms cosmetic border rendering cannot fix it. Spatial political-control slice must also update conquest, local allegiance and aggregate shares.",
     "Full medieval civic/defensive/industrial variety, meaningful exceptional people, realistic political expansion, throughput and local frame-time acceptance remain unfinished."
   ],
-  "checkpoint_utc": "2026-11-30T11:47:00Z"
+  "checkpoint_utc": "2026-11-30T11:47:00Z",
+  "map_method_sources": [
+    {
+      "url": "https://github.com/CesiumGS/quantized-mesh",
+      "use": "Separate finer antialiased water mask from terrain mesh; water need not share relief resolution."
+    },
+    {
+      "url": "https://github.com/maplibre/maplibre-gl-js/blob/main/developer-guides/life-of-a-tile.md",
+      "use": "Fixed tile addresses, best resident child/parent fallback, independent cached GPU layers; no full view regeneration on a slight pan."
+    }
+  ],
+  "political_control_next": {
+    "finding": "RegionPolity is genuinely authoritative throughout conquest, people, capitals, NPC context and map textures. HistoryBorders alone cannot repair district-shaped states.",
+    "slice": "One authoritative OwnerAt(point) from sparse persisted city/fort/control anchors and event-driven frontier progress. Shared geography triangulation supports interpolated claimant scores, uncontrolled baseline and constrained major rivers. Conquest and local allegiance must consume the same result; regional population/revenue shares derived by bounded quadrature.",
+    "acceptance": "Two states share one ecological district; an actual campaign moves their frontier; river border agrees with map, selection and NPC government on opposite banks.",
+    "status": "Read-only feasibility complete; implementation waits until current map/city/ruler checkpoint is reviewed."
+  }
 }

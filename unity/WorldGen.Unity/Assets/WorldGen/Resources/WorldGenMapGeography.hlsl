@@ -5,7 +5,7 @@
             TEXTURE2D(_MapElevationLut);SAMPLER(sampler_MapElevationLut);
             TEXTURE2D(_MapPages);SAMPLER(sampler_MapPages);
             float4 _MapRects[96],_MapInfo[96],_MapPageOrigin,_MapPageSize;
-            float _MapDetailCount,_MapLongitude,_MapDetailStyle,_MapDetailWater,_MapPixelWorld;
+            float _MapDetailCount,_MapLongitude,_MapDetailStyle,_MapDetailWater,_MapPixelWorld,_MapCoastSpacing;
             float2 mapAddress(float2 location)
             {return float2(frac((location.x*90+_MapLongitude+180)/360),(1-location.y)*.5);}
             int2 mapPageAt(float2 location)
@@ -42,21 +42,25 @@
                 if(page.y>=0&&blend<1){float4 parent=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,mapUV(address,page.y),page.y,0);parent.g=mapWater(address,page.y);data=lerp(parent,data,blend);}
                 return true;
             }
-            bool mapDetail(float2 location,out float4 data,out float3 satellite,out float shade,out float coast)
+            bool mapDetail(float2 location,out float4 data,out float3 satellite,out float shade,out float coast,out float waterSpacing)
             {
-                data=0;satellite=0;shade=1;coast=0;int2 page=mapPageAt(location);if(page.x<0)return false;
+                data=0;satellite=0;shade=1;coast=0;waterSpacing=1e20;int2 page=mapPageAt(location);if(page.x<0)return false;
                 int slot=page.x;float2 address=mapAddress(location),uv=mapUV(address,slot);float4 rect=_MapRects[slot];
                 data=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv,slot,0);
                 data.g=mapWater(address,slot);
                 satellite=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapColors,sampler_MapColors,uv,slot,0).rgb;
                 float spacing=max(1,_MapInfo[slot].y);
+                waterSpacing=spacing*.25;
                 float dx=(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv+float2(1.0/67,0),slot,0).r-SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv-float2(1.0/67,0),slot,0).r)*16384/(2*spacing);
                 float dy=(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv+float2(0,1.0/67),slot,0).r-SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv-float2(0,1.0/67),slot,0).r)*16384/(2*spacing);
                 float blend=mapEdgeWeight(slot,address);
                 if(page.y>=0&&blend<1)
                 {
                     float2 parentUV=mapUV(address,page.y);
-                    float4 parent=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV,page.y,0);parent.g=mapWater(address,page.y);data=lerp(parent,data,blend);
+                    float4 parent=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV,page.y,0);
+                    // A coarse parent can shade missing relief, but its water
+                    // outline must not erase a completed child's real coast.
+                    float childWater=data.g;data=lerp(parent,data,blend);data.g=childWater;
                     satellite=lerp(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapColors,sampler_MapColors,parentUV,page.y,0).rgb,satellite,blend);
                     float parentSpacing=max(1,_MapInfo[page.y].y);
                     float parentDx=(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV+float2(1.0/67,0),page.y,0).r-SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV-float2(1.0/67,0),page.y,0).r)*16384/(2*parentSpacing);

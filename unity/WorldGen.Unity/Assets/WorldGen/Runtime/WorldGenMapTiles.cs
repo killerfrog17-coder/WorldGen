@@ -114,6 +114,7 @@ public sealed partial class WorldGenRuntime
             if(material==null)continue;material.SetTexture("_MapFields",geographicFields);material.SetTexture("_MapColors",geographicColors);
             material.SetTexture("_MapElevationLut",geographicElevationLut);
             material.SetTexture("_MapWater",geographicWater);
+            material.SetFloat("_MapCoastSpacing",(float)(geographicScale*world.Recipe.RadiusKm*1000*Math.Sqrt(4*Math.PI/world.Surface.Cells.Length)));
             material.SetTexture("_MapPages",geographicPages);
             material.SetVector("_MapPageOrigin",new Vector4((float)(geographicLookup.X/(double)geographicLookup.Columns),(float)(geographicLookup.Y/(double)geographicLookup.Rows),geographicLookup.Columns,geographicLookup.Rows));
             material.SetVector("_MapPageSize",new Vector4(geographicLookup.Width,geographicLookup.Height,0,0));
