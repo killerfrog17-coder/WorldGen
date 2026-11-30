@@ -14,6 +14,7 @@ public sealed partial class WorldGenRuntime
         public HistoryLegendEntry[] Legend,Labels;public double Updated;
     }
     World regionalMapWorld;Texture2D regionalCells;
+    ForagerEvent[] regionalHeadlineSource;ChronicleEvent[] regionalHeadlines=Array.Empty<ChronicleEvent>();
     Task<(World World,PrehistoryState State,SettlementMarker[][] Marks,V Centre,double Radius)> regionalSettlementTask;
     PrehistoryState regionalSettlementState;double regionalSettlementsAt,regionalSettlementRadius;V regionalSettlementCentre;
     void PollRegionalSettlements(PrehistoryState state,double time)
@@ -100,7 +101,12 @@ public sealed partial class WorldGenRuntime
             background=back.Texture;}
         }
         BindRegional(surfaceMaterial,cache.Texture,background,cellBackground);BindRegional(naturalMaterial,cache.Texture,background,cellBackground);BindRegional(smallFeatureMaterial,cache.Texture,background,cellBackground);
-        legendState=cache.State;legendEngine=humans;legendOverlay=historyOverlay;legendSort=societySort;cachedHistoryLegend=cache.Legend;cachedMapLabels=cache.Labels;cachedHeadlines=f.Events.Select(e=>new ChronicleEvent{Year=(int)(e.Seconds/SimulationTime.Year),Category=ChronicleCategory.Society,Text=e.Text}).ToArray();
+        legendState=cache.State;legendEngine=humans;legendOverlay=historyOverlay;legendSort=societySort;cachedHistoryLegend=cache.Legend;cachedMapLabels=cache.Labels;
+        // Published event arrays are replaced when the journal changes. A pan
+        // or unchanged frame must not allocate the whole headline list again.
+        if(!ReferenceEquals(regionalHeadlineSource,f.Events))
+        {regionalHeadlineSource=f.Events;regionalHeadlines=f.Events.Select(e=>new ChronicleEvent{Year=(int)(e.Seconds/SimulationTime.Year),Category=ChronicleCategory.Society,Text=e.Text}).ToArray();}
+        cachedHeadlines=regionalHeadlines;
         PollRegionalSettlements(state,time);lastHumanSelection=selectedCell;humanPalettePending=false;return true;
     }
 }
