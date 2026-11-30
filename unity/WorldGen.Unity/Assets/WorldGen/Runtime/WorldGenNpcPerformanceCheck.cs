@@ -121,8 +121,16 @@ public sealed partial class LocalTerrainExplorer
         var world=owner.sourceWorld;var history=new Prehistory(world);var state=world.Prehistory;
         // Initialize the actual URP pipeline before inspecting its batching flag.
         owner.Capture(null);
-        double readyDeadline=Time.realtimeSinceStartupAsDouble+180;
-        while((!owner.AllReady||!owner.residentForestReady||owner.installingScatter!=null)&&Time.realtimeSinceStartupAsDouble<readyDeadline)yield return null;
+        double readyDeadline=Time.realtimeSinceStartupAsDouble+180,nextReadiness=0;
+        while((!owner.AllReady||!owner.residentForestReady||owner.installingScatter!=null)&&Time.realtimeSinceStartupAsDouble<readyDeadline)
+        {
+            if(Time.realtimeSinceStartupAsDouble>=nextReadiness)
+            {
+                nextReadiness=Time.realtimeSinceStartupAsDouble+10;
+                File.AppendAllText(Path.Combine(output,"crowd-loading.txt"),owner.EntryReadinessState+"; residentForest="+owner.residentForestReady+"; required="+owner.terrainForestRequired.Count+"; canPrepare="+owner.CanPrepareForest+"; ground="+owner.PerformanceGroundPublication+"\n");
+            }
+            yield return null;
+        }
         if(!owner.AllReady||!owner.residentForestReady)throw new InvalidOperationException("Crowd gathering needs resident terrain/forest before choosing a physically clear site.");
         Physics.SyncTransforms();
         var obstacles=owner.Camp.Objects.Select(c=>{TerrainHandoff.Coordinates(owner.frame,c.Position,out double x,out double z);double a=c.Heading*Math.PI/180;return(Item:c,X:x,Z:z,Cos:Math.Cos(a),Sin:Math.Sin(a));}).ToArray();
