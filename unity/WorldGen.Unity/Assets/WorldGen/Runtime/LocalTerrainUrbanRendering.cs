@@ -51,6 +51,8 @@ public sealed partial class LocalTerrainExplorer
         public UrbanCityRecommendationException(V anchor,CityStreetLayout layout):base("Prepared terrain-connected component recommends a public centre with "+layout.Parcels.Length+" safe frontages."){Anchor=anchor;Layout=layout;}
     }
     readonly Dictionary<long,StreetCache> cityStreetLayouts=new Dictionary<long,StreetCache>();
+    readonly Dictionary<long,Lazy<(V Anchor,CityStreetLayout Layout)>> preparingCityStreets=new Dictionary<long,Lazy<(V,CityStreetLayout)>>();
+    Task<(V Anchor,CityStreetLayout Layout)> cityVisitWork;long cityVisitBand,cityVisitSite;V cityVisitMetadata;string cityVisitName;
     Task<UrbanPacket> urbanWork;UrbanPacket urbanPending;UrbanCandidate[] urbanCandidates;UrbanRoadCandidate[] urbanRoadCandidates;int urbanNext,urbanSignature,urbanDrawFrame=-1,urbanGroundRevision=-1;
     UrbanLot[] urbanOrdered=Array.Empty<UrbanLot>();int urbanProjectCursor;bool urbanProjecting;
     UrbanRoadPiece[] urbanRoadOrdered=Array.Empty<UrbanRoadPiece>();int urbanRoadCursor;bool urbanRoadMeshDirty;Mesh urbanRoadMesh;
@@ -70,45 +72,63 @@ public sealed partial class LocalTerrainExplorer
     static V UrbanOffset(V anchor,V point,double radius)
     {
         V east=V.Cross(new V(0,0,1),anchor).Unit;if(east.Length<.1)east=new V(0,1,0);V north=V.Cross(anchor,east).Unit,delta=point-anchor;
-        double x=V.Dot(point,east),z=V.Dot(point,north),length=Math.Sqrt(x*x+z*z);if(length<1e-14)return new V();double scale=Math.Atan2(length,V.Dot(point,anchor))*radius/length;return new V(x*scale,0,z*scale);
+        double Dot(V a,V b)=>a.X*b.X+a.Y*b.Y+a.Z*b.Z;double x=Dot(point,east),z=Dot(point,north),length=Math.Sqrt(x*x+z*z);if(length<1e-14)return new V();double scale=Math.Atan2(length,Dot(point,anchor))*radius/length;return new V(x*scale,0,z*scale);
+    }
+    public (V Anchor,CityStreetLayout Layout) ResolveCityStreets(long site,V metadata,V? savedAnchor=null,V? savedOffset=null)
+    {
+        Lazy<(V Anchor,CityStreetLayout Layout)> work;
+        lock(cityStreetLayouts)
+        {
+            if(cityStreetLayouts.TryGetValue(site,out var cached)){cached.Used=Stopwatch.GetTimestamp();return(cached.Anchor,cached.Layout);}
+            if(!preparingCityStreets.TryGetValue(site,out work))
+            {
+                var model=terrain;double scale=HorizontalScale;var token=cancellation.Token;
+                preparingCityStreets[site]=work=new Lazy<(V,CityStreetLayout)>(()=>{var result=CityStreetLayout.PrepareOnPlanet(model,site,metadata,scale,token,savedAnchor,savedOffset);return(result.Position,result.Layout);});
+            }
+        }
+        var prepared=work.Value;
+        lock(cityStreetLayouts)
+        {
+            cityStreetLayouts[site]=new StreetCache{Origin=metadata,Anchor=prepared.Anchor,Layout=prepared.Layout,Used=Stopwatch.GetTimestamp()};preparingCityStreets.Remove(site);
+            while(cityStreetLayouts.Count>8)cityStreetLayouts.Remove(cityStreetLayouts.OrderBy(p=>p.Value.Used).First().Key);
+        }
+        return prepared;
     }
     CityStreetLayout PrepareNativeCityStreets(ForagerBandSample people,HumanCampSite site,V anchor)
     {
-        double radius=terrain.RadiusM*HorizontalScale;V origin=site.Position;
-        lock(cityStreetLayouts)if(cityStreetLayouts.TryGetValue(site.Id,out var cached)&&HumanLocalLife.Angle(cached.Origin,origin)*radius<.01)
-        {cached.Used=Stopwatch.GetTimestamp();if(HumanLocalLife.Angle(cached.Anchor,anchor)*radius<.01)return cached.Layout;throw new UrbanCityRecommendationException(cached.Anchor,cached.Layout);}
-        var timer=Stopwatch.StartNew();var token=cancellation.Token;
-        // A bounded founding-neighbourhood survey, not a census of all future
-        // houses. Local parcels and roads retain their canonical admission.
-        var patch=terrain.Patch(origin,6500/HorizontalScale);var occupied=BuildingFootprint.Rectangle(8,10);
-        CityStreetGround Ground(LocalTerrain.LocalTerrainPatch at,V point)
+        var timer=Stopwatch.StartNew();var prepared=ResolveCityStreets(site.Id,site.Position,site.LocalAnchor.Length>.5?(V?)site.LocalAnchor:null,site.HasCityFoundingOffset?(V?)site.CityFoundingOffset:null);
+        if(timer.Elapsed.TotalMilliseconds>10)UnityEngine.Debug.Log("City initial neighbourhood prepared: "+people.Name+" potentialAddresses="+prepared.Layout.Parcels.Length+" elapsedMs="+timer.Elapsed.TotalMilliseconds.ToString("0.0")+". Remaining lots validate locally on demand.");
+        if(HumanLocalLife.Angle(prepared.Anchor,anchor)*terrain.RadiusM*HorizontalScale>=.01)throw new UrbanCityRecommendationException(prepared.Anchor,prepared.Layout);
+        return prepared.Layout;
+    }
+    public void InstallPreparedCity(long band,long site,V metadata,V anchor,CityStreetLayout layout)
+    {
+        lock(cityStreetLayouts)cityStreetLayouts[site]=new StreetCache{Origin=metadata,Anchor=anchor,Layout=layout,Used=Stopwatch.GetTimestamp()};
+        var saved=LivingState.Camps.FirstOrDefault(c=>c.Site==site);
+        if(saved==null){saved=new HumanCampMemory{Group=band,Site=site};LivingState.Camps.Add(saved);}
+        saved.Position=anchor;saved.LastSolarDay=PlayerRules.SolarDays;saved.HasCityFoundingOffset=true;saved.CityFoundingOffset=layout.CentreOffset;
+        if(livingGroups.TryGetValue(band,out var group)&&group.Situation.Camp.Id==site)
         {
-            token.ThrowIfCancellationRequested();var geometry=at.Geometry(point);
-            double depth=double.IsNaN(geometry.WaterSurfaceM)||geometry.WaterMaskM<0?-1000:geometry.WaterSurfaceM-geometry.ElevationM;
-            return new CityStreetGround(geometry.ElevationM,depth);
+            if(group.CampLoaded&&HumanDistance(group.Anchor,anchor)>.01)throw new InvalidOperationException("A visited city's founding anchor changed.");
+            group.Situation.Camp.LocalAnchor=anchor;group.Situation.Camp.StreetLayout=layout;group.Situation.Camp.HasCityFoundingOffset=true;group.Situation.Camp.CityFoundingOffset=layout.CentreOffset;
+            group.Situation.Camp.SettlementRadiusM=layout.Radius(group.Situation.Band.HouseholdSlotCount);group.Anchor=anchor;group.Grounded=true;group.CityRecommendedAnchor=null;group.CityRecommendedLayout=null;
         }
-        CityStreetLayout layout;V selected;
-        if(site.LocalAnchor.Length>.5)
-        {
-            selected=site.LocalAnchor;
-            layout=CityStreetLayout.Prepare(sourceWorld.Recipe.Seed,site.Id,(x,z)=>new CityStreetGround(100),token,48,p=>occupied).WithCentreOffset(UrbanOffset(origin,selected,radius)).WithGeographicFrame(origin,selected,radius);
-        }
-        else
-        {
-            layout=CityStreetLayout.PrepareNeighbourhood(sourceWorld.Recipe.Seed,site.Id,(x,z)=>Ground(patch,UrbanPoint(origin,new V(x,0,z),radius)),token,p=>occupied);
-            selected=UrbanPoint(origin,layout.CentreOffset,radius);
-            layout=layout.WithGeographicFrame(origin,selected,radius);
-        }
-        var localPatch=terrain.Patch(selected,3000/HorizontalScale);
-        layout=layout.WithLocalTerrain((x,z)=>Ground(localPatch,UrbanPoint(selected,new V(x,0,z),radius)),p=>occupied);
-        UnityEngine.Debug.Log("City initial neighbourhood prepared: "+people.Name+" potentialAddresses="+layout.Parcels.Length+" foundingSurveyMs="+timer.Elapsed.TotalMilliseconds.ToString("0.0")+" metadataOffsetM="+(HumanLocalLife.Angle(origin,selected)*radius).ToString("0.0")+". Remaining lots validate locally on demand.");
-        lock(cityStreetLayouts)
-        {
-            cityStreetLayouts[site.Id]=new StreetCache{Origin=origin,Anchor=selected,Layout=layout,Used=Stopwatch.GetTimestamp()};
-            while(cityStreetLayouts.Count>8)cityStreetLayouts.Remove(cityStreetLayouts.OrderBy(p=>p.Value.Used).First().Key);
-        }
-        if(HumanLocalLife.Angle(selected,anchor)*radius>=.01)throw new UrbanCityRecommendationException(selected,layout);
-        return layout;
+        livingQueryAt=0;
+    }
+    void BeginCityVisit(LivingGroup group)
+    {
+        if(cityVisitWork!=null)return;var camp=group.Situation.Camp;var people=group.Situation.Band;
+        cityVisitBand=people.Id;cityVisitSite=camp.Id;cityVisitMetadata=camp.Position;cityVisitName=people.Name;
+        var saved=LivingState.Camps.FirstOrDefault(c=>c.Site==camp.Id)?.Copy();var token=cancellation.Token;
+        lock(cityStreetLayouts)if(cityStreetLayouts.TryGetValue(camp.Id,out var ready)){cityVisitWork=Task.FromResult((ready.Anchor,ready.Layout));return;}
+        cityVisitWork=Task.Run(()=>ResolveCityStreets(camp.Id,camp.Position,saved?.Position,saved?.HasCityFoundingOffset==true?(V?)saved.CityFoundingOffset:null),token);
+    }
+    void PollCityVisit()
+    {
+        if(cityVisitWork==null||!cityVisitWork.IsCompleted)return;var work=cityVisitWork;cityVisitWork=null;if(closed||work.IsCanceled)return;
+        if(work.IsFaulted){PostExplorerChat("City visit failed: "+work.Exception.GetBaseException().Message,true);return;}
+        InstallPreparedCity(cityVisitBand,cityVisitSite,cityVisitMetadata,work.Result.Anchor,work.Result.Layout);
+        Teleport(work.Result.Anchor);motion.VerticalSpeed=0;UpdateCamera();livingQueryAt=0;PostExplorerChat("Visiting "+cityVisitName+".");
     }
     static ulong[] PrepareUrbanPageClearings(LocalScatter natural,CampObject[] objects,V anchor,double radius,LocalTerrain model,double scale,CancellationToken token)
     {

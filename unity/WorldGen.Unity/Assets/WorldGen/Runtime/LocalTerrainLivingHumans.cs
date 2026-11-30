@@ -68,7 +68,7 @@ public sealed partial class LocalTerrainExplorer
         livingQueryAt=Time.unscaledTimeAsDouble+Math.Max(.05,2/Math.Max(1,CampTimeRate));var state=sourceWorld.Prehistory;var clock=LivingClock;var observer=Position;
         var physicalGroups=livingPeople.Values.Select(p=>p.GroupId).ToHashSet();
         var anchors=livingGroups.Values.Where(g=>g.Grounded).ToDictionary(g=>g.Situation.Band.Id,g=>g.Anchor);
-        var savedCampAnchors=LivingState.Camps.Where(c=>c.AbandonedCalendarDay<0).ToDictionary(c=>c.Site,c=>c.Position);
+        var savedCampAnchors=LivingState.Camps.Where(c=>c.AbandonedCalendarDay<0).ToDictionary(c=>c.Site,c=>(c.Position,c.HasCityFoundingOffset,c.CityFoundingOffset));
         var residentPages=livingGroups.Values.ToDictionary(g=>g.Situation.Band.Id,g=>g.Residents);double campSeconds=Camp.SimulatedSeconds,planetRadius=frame.RadiusM;var naturalScatter=scatter;
         var blockedCities=livingGroups.Values.Where(g=>g.CityAdmissionBlocked).Select(g=>g.Situation.Band.Id).ToHashSet();
         double temperature=CurrentWeather.TemperatureC,rain=CurrentWeather.RainMmPerHour;
@@ -85,8 +85,8 @@ public sealed partial class LocalTerrainExplorer
                 // Cold saves have no LivingGroup yet. Recover the encountered
                 // city's actual anchor before metadata-distance culling and
                 // before reconstructing its fixed regional street candidate.
-                if(group.Band.People>600&&savedCampAnchors.TryGetValue(group.Camp.Id,out var savedAnchor))
-                {group.Camp.LocalAnchor=savedAnchor;group.Position=savedAnchor;group.DistanceToPlayerM=HumanLocalLife.Angle(observer,savedAnchor)*planetRadius;anchors[group.Band.Id]=savedAnchor;}
+                if(group.Band.People>600&&savedCampAnchors.TryGetValue(group.Camp.Id,out var savedCity))
+                {var savedAnchor=savedCity.Position;group.Camp.LocalAnchor=savedAnchor;group.Camp.HasCityFoundingOffset=savedCity.HasCityFoundingOffset;group.Camp.CityFoundingOffset=savedCity.CityFoundingOffset;group.Position=savedAnchor;group.DistanceToPlayerM=HumanLocalLife.Angle(observer,savedAnchor)*planetRadius;anchors[group.Band.Id]=savedAnchor;}
                 foreach(var trace in livingPlanner.RecentCamps(group,clock))
                     if(HumanLocalLife.Angle(trace.Site.Position,observer)*sourceWorld.Recipe.RadiusKm*1000*clock.HorizontalScale<900)
                     {packet.Traces.Add(trace);if(!packet.Residents.ContainsKey(group.Band.Id))packet.Residents[group.Band.Id]=livingPlanner.Residents(group);}
@@ -119,6 +119,7 @@ public sealed partial class LocalTerrainExplorer
     }
     void UpdateLivingHumans(bool stopped,float dt)
     {
+        PollCityVisit();
         if(sourceWorld?.Prehistory==null||!Prehistory.Foraging(sourceWorld.Prehistory)||humanLibrary==null)return;
         UpdateUrbanClearings();
         if(livingPlanner==null)livingPlanner=new HumanLocalLife(sourceWorld,new Prehistory(sourceWorld),PrepareNativeCityStreets);
@@ -230,7 +231,7 @@ public sealed partial class LocalTerrainExplorer
             if(packet.CityRecommendations.TryGetValue(id,out var recommendation))
             {
                 if(group.CampLoaded||LivingState.Camps.Any(c=>c.Site==situation.Camp.Id))throw new InvalidOperationException("An established city's deterministic public centre changed.");
-                group.Situation=situation;group.Anchor=recommendation.Anchor;group.CityRecommendedAnchor=null;group.CityRecommendedLayout=null;situation.Camp.LocalAnchor=recommendation.Anchor;situation.Camp.StreetLayout=recommendation.Layout;situation.Camp.SettlementRadiusM=recommendation.Layout.Radius(situation.Band.HouseholdSlotCount);group.Grounded=true;group.UrbanPageReady=false;group.Activities=null;group.SiteSurvey=null;group.GroundRejectReason="supported initial neighbourhood; individual houses validate locally";livingQueryAt=0;
+                group.Situation=situation;group.Anchor=recommendation.Anchor;group.CityRecommendedAnchor=null;group.CityRecommendedLayout=null;situation.Camp.LocalAnchor=recommendation.Anchor;situation.Camp.StreetLayout=recommendation.Layout;situation.Camp.HasCityFoundingOffset=true;situation.Camp.CityFoundingOffset=recommendation.Layout.CentreOffset;situation.Camp.SettlementRadiusM=recommendation.Layout.Radius(situation.Band.HouseholdSlotCount);group.Grounded=true;group.UrbanPageReady=false;group.Activities=null;group.SiteSurvey=null;group.GroundRejectReason="supported initial neighbourhood; individual houses validate locally";livingQueryAt=0;
                 Debug.Log("City prepared public centre: "+situation.Band.Name+" frontages="+recommendation.Layout.Parcels.Length+" metadataOffset="+recommendation.Layout.CentreOffset.Length.ToString("0.0")+"m.");continue;
             }
             if(packet.RejectedCityAnchors.TryGetValue(id,out var rejected)&&group.Grounded&&HumanDistance(group.Anchor,rejected.Anchor)<.01)
@@ -527,6 +528,7 @@ public sealed partial class LocalTerrainExplorer
         var memory=state.Camps.FirstOrDefault(c=>c.Site==group.Situation.Camp.Id);
         if(memory==null){memory=new HumanCampMemory{Site=group.Situation.Camp.Id,Group=group.Situation.Band.Id,Position=group.Anchor};state.Camps.Add(memory);}
         memory.LastSolarDay=PlayerRules.SolarDays;
+        if(group.Situation.Band.People>600&&group.Situation.Camp.StreetLayout?.LocalTerrainAdmission==true){memory.HasCityFoundingOffset=true;memory.CityFoundingOffset=group.Situation.Camp.StreetLayout.CentreOffset;}
         var visible=Camp.Objects.Where(c=>c.NpcSite==memory.Site&&c.NpcGroup==memory.Group).Select(c=>c.Copy());
         if(group.Situation.Band.People>600)
         {
@@ -824,6 +826,7 @@ public sealed partial class LocalTerrainExplorer
         var group=groups[index-1];var band=group.Situation.Band;var f=sourceWorld.Prehistory.Foragers;
         if(visit)
         {
+            if(band.People>600){BeginCityVisit(group);return new PlayCommandResult(true,"Locating the supported neighbourhood of "+band.Name+"...");}
             V destination=group.CityRecommendedAnchor??(group.Grounded?group.Anchor:group.Situation.Position);var east=V.Cross(new V(0,0,1),destination).Unit;
             destination=(destination+east*(25/frame.RadiusM)).Unit;Teleport(destination);motion.Y=Ground(0,0)+TerrainMotion.EyeHeightM;
             motion.VerticalSpeed=0;UpdateCamera();livingQueryAt=0;return new PlayCommandResult(true,"Visiting "+band.Name+".");

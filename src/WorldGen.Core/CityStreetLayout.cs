@@ -141,6 +141,38 @@ namespace WorldGen.Core
             =>new CityStreetLayout(Parcels,Roads,CentreOffset,ComponentCapacities,TerrainProbeCount){localGround=ground,localFootprint=footprint};
         public CityStreetLayout WithCentreOffset(V offset)
             =>new CityStreetLayout(Parcels,Roads,offset,ComponentCapacities,TerrainProbeCount);
+        public static (V Position,CityStreetLayout Layout) PrepareOnPlanet(LocalTerrain terrain,long site,V origin,double horizontalScale,CancellationToken token=default,V? savedAnchor=null,V? savedOffset=null)
+        {
+            double radius=terrain.RadiusM*horizontalScale;var footprint=BuildingFootprint.Rectangle(8,10);
+            V Point(V anchor,V offset)
+            {
+                var east=V.Cross(new V(0,0,1),anchor).Unit;if(east.Length<.1)east=new V(0,1,0);var north=V.Cross(anchor,east).Unit;
+                double length=offset.Length;return length<1e-8?anchor:(anchor*Math.Cos(length/radius)+(east*offset.X+north*offset.Z)*(Math.Sin(length/radius)/length)).Unit;
+            }
+            V Offset(V anchor,V point)
+            {
+                var east=V.Cross(new V(0,0,1),anchor).Unit;if(east.Length<.1)east=new V(0,1,0);var north=V.Cross(anchor,east).Unit;
+                double Dot(V a,V b)=>a.X*b.X+a.Y*b.Y+a.Z*b.Z;
+                double x=Dot(point,east),z=Dot(point,north),length=Math.Sqrt(x*x+z*z);if(length<1e-14)return new V();double scale=Math.Atan2(length,Dot(point,anchor))*radius/length;return new V(x*scale,0,z*scale);
+            }
+            CityStreetGround Ground(LocalTerrain.LocalTerrainPatch patch,V point)
+            {
+                token.ThrowIfCancellationRequested();var g=patch.Geometry(point);double depth=double.IsNaN(g.WaterSurfaceM)||g.WaterMaskM<0?-1000:g.WaterSurfaceM-g.ElevationM;
+                return new CityStreetGround(g.ElevationM,depth);
+            }
+            CityStreetLayout layout;V selected;
+            if(savedAnchor.HasValue)
+            {
+                selected=savedAnchor.Value;layout=Prepare(terrain.SourceSeed,site,(x,z)=>new CityStreetGround(100),token,48,p=>footprint).WithCentreOffset(savedOffset??Offset(origin,selected));
+            }
+            else
+            {
+                var region=terrain.Patch(origin,6500/horizontalScale);
+                layout=PrepareNeighbourhood(terrain.SourceSeed,site,(x,z)=>Ground(region,Point(origin,new V(x,0,z))),token,p=>footprint);selected=Point(origin,layout.CentreOffset);
+            }
+            layout=layout.WithGeographicFrame(origin,selected,radius);var local=terrain.Patch(selected,3000/horizontalScale);
+            return(selected,layout.WithLocalTerrain((x,z)=>Ground(local,Point(selected,new V(x,0,z))),p=>footprint));
+        }
         // Select an initial supported neighbourhood once, independently of the
         // current population and observer. A whole city's eventual terrain
         // capacity must never gate its first visible street.
@@ -157,6 +189,7 @@ namespace WorldGen.Core
                 for(int x=-1;x<=1&&square;x++)for(int z=-1;z<=1;z++){var at=Probe(x*11,z*11);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-center.ElevationM)>2.7){square=false;break;}}
                 if(!square)continue;
                 var candidate=new CityStreetLayout(basis.Parcels,basis.Roads,offset,basis.ComponentCapacities,0){localGround=Probe,localFootprint=occupiedFootprint};int supported=0;
+                if(!candidate.SupportsSlot(0))continue;
                 foreach(var parcel in basis.Parcels.Take(48))if(candidate.SupportsSlot(parcel.Slot)&&++supported>=12)return new CityStreetLayout(basis.Parcels,basis.Roads,offset,basis.ComponentCapacities,probes){localGround=Probe,localFootprint=occupiedFootprint};
                 best=Math.Max(best,supported);
             }

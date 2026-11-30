@@ -22,6 +22,8 @@ namespace WorldGen.Core
         public double SettlementRadiusM;
         public CityStreetLayout StreetLayout;
         public V LocalAnchor;
+        public bool HasCityFoundingOffset;
+        public V CityFoundingOffset;
         public CampDesign Design;public CampCover Cover;public CampWall Wall;public bool FlatRoof,RoofEntry;public int BuildingEra;public string Purpose="";public bool LongStay,PermanentBase,ShelterAvailable,CarryPoles,StoneFootings;
     }
     public sealed class HumanGroupSituation
@@ -61,6 +63,7 @@ namespace WorldGen.Core
             var layout=prepareCity(group.Band,group.Camp,acceptedAnchor);
             if(!layout.LocalTerrainAdmission&&group.Band.HouseholdSlotCount>layout.Parcels.Length)throw new CityStreetCapacityException("City population requires "+group.Band.HouseholdSlotCount+" frontage slots; accepted local streets provide "+layout.Parcels.Length+".");
             group.Camp.StreetLayout=layout;
+            if(layout.LocalTerrainAdmission){group.Camp.HasCityFoundingOffset=true;group.Camp.CityFoundingOffset=layout.CentreOffset;}
             group.Camp.LocalAnchor=acceptedAnchor;
             group.Camp.SettlementRadiusM=group.Camp.StreetLayout.Radius(group.Band.HouseholdSlotCount);
         }

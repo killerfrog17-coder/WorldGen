@@ -13,8 +13,12 @@ public sealed partial class WorldGenRuntime
     public bool SharedWorldMapActive=>terrainExplorer!=null&&terrainExplorer.MapVisible;
     bool sharedBaseMenu,sharedHistoryMenu,sharedMapHasSelection;
     Vector2 sharedMapMenuScroll;V sharedMapSelection;World sharedMapOpenedWorld;
-    Dictionary<long,V> sharedSettlementPositions=new Dictionary<long,V>();
-    V SharedSettlementPosition(Prehistory.SettlementSite site)=>SharedWorldMapActive&&sharedSettlementPositions.TryGetValue(site.Band,out var position)?position:site.Position;
+    Dictionary<long,V> sharedSettlementPositions=new Dictionary<long,V>();World sharedSettlementPositionWorld;
+    V SharedSettlementPosition(Prehistory.SettlementSite site)
+    {
+        if(ReferenceEquals(sharedSettlementPositionWorld,world)&&sharedSettlementPositions.TryGetValue(site.Band,out var position))return position;
+        QueueVisibleCityLocation(site);return site.Position;
+    }
     Rect SharedMapMenuRect=>new Rect(Screen.width-300,52,292,Mathf.Min(440,Screen.height-108));
     static void AssignSharedMapLayer(GameObject root)
     {
@@ -34,7 +38,7 @@ public sealed partial class WorldGenRuntime
         cameraView.enabled=open;
         if(globe!=null)globe.SetActive(open);
         if(!open)return;
-        sharedSettlementPositions=terrainExplorer.KnownSettlementPositions();
+        sharedSettlementPositions=terrainExplorer.KnownSettlementPositions();sharedSettlementPositionWorld=world;
         SetProjection(Projection.Map);humanPlaying=false;
         if(sharedMapOpenedWorld!=world)
         {
@@ -69,7 +73,7 @@ public sealed partial class WorldGenRuntime
         {
             if(key.cKey.wasPressedThisFrame)settlementMarkerMode=SettlementMarkers.Next(settlementMarkerMode);
             if(key.rKey.wasPressedThisFrame){showRivers=!showRivers;ApplyCachedDisplay();}
-            if(key.pKey.wasPressedThisFrame&&sharedMapHasSelection&&play.Mode!=GameMode.Survival)terrainExplorer.TeleportFromSharedMap(sharedMapSelection);
+            if(key.pKey.wasPressedThisFrame&&sharedMapHasSelection&&play.Mode!=GameMode.Survival)TeleportSharedSelection();
         }
         var mouse=Mouse.current;if(mouse==null)return;var pos=mouse.position.ReadValue();
         var gui=new Vector2(pos.x,Screen.height-pos.y);
@@ -89,7 +93,7 @@ public sealed partial class WorldGenRuntime
             {
                 var ray=cameraView.ScreenPointToRay(pos);var p=ray.GetPoint(-ray.origin.z/ray.direction.z);
                 double lon=p.x*Math.PI/2+centerLongitude*Math.PI/180,lat=p.y*Math.PI/2;
-                sharedMapSelection=new V(Math.Cos(lat)*Math.Cos(lon),Math.Cos(lat)*Math.Sin(lon),Math.Sin(lat));sharedMapHasSelection=true;
+                sharedMapSelection=new V(Math.Cos(lat)*Math.Cos(lon),Math.Cos(lat)*Math.Sin(lon),Math.Sin(lat));sharedMapHasSelection=true;selectedSettlement=null;
             }
         }
         if(surface)
@@ -102,7 +106,7 @@ public sealed partial class WorldGenRuntime
     {
         if(!SharedWorldMapActive)return;
         GUI.skin=Theme();GUI.skin.label.wordWrap=true;GUI.color=GUI.contentColor=GUI.backgroundColor=Color.white;
-        DrawSocietyMarks(false);
+        DrawSocietyMarks(true);
         GUI.Box(new Rect(0,0,Screen.width,52),"");GUI.Box(new Rect(0,Screen.height-DockHeight,Screen.width,DockHeight),"");
         GUI.Label(new Rect(12,13,120,28),"WORLD MAP");
         if(GUI.Button(new Rect(136,7,92,36),"Player"))RecenterSharedMap();
@@ -116,7 +120,7 @@ public sealed partial class WorldGenRuntime
         if(GUI.Button(new Rect(Screen.width-74,7,66,36),"Close"))terrainExplorer.CloseSharedWorldMap();
         bool rivers=GUI.Toggle(new Rect(12,Screen.height-29,80,24),showRivers,"Rivers [R]");if(rivers!=showRivers){showRivers=rivers;ApplyCachedDisplay();}
         GUI.Label(new Rect(108,Screen.height-28,Screen.width-490,25),"Drag to pan · scroll to zoom · M/Esc to close");
-        if(play.Mode!=GameMode.Survival&&sharedMapHasSelection&&GUI.Button(new Rect(Screen.width-160,Screen.height-30,150,25),"Teleport [P]"))terrainExplorer.TeleportFromSharedMap(sharedMapSelection);
+        if(play.Mode!=GameMode.Survival&&sharedMapHasSelection&&GUI.Button(new Rect(Screen.width-160,Screen.height-30,150,25),resolvingCityVisit?"Locating city...":"Teleport [P]"))TeleportSharedSelection();
         if(SocietyPosition(terrainExplorer.Position,out var player))
         {GUI.color=new Color(1,.73f,.2f);GUI.DrawTexture(new Rect(player.x-4,player.y-4,8,8),Texture2D.whiteTexture);GUI.color=Color.white;GUI.Label(new Rect(player.x+7,player.y-10,60,24),"You");}
         if(sharedMapHasSelection&&SocietyPosition(sharedMapSelection,out var selected))

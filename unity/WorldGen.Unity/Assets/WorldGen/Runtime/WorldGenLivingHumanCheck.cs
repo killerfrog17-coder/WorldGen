@@ -80,17 +80,16 @@ public sealed partial class LocalTerrainExplorer
         owner.Initialize(setup,chosen.Position,()=>{},world,play,worker:producer);
         owner.npcModel??=new NpcModelClient();owner.npcModel.Config.Enabled=false;
         double deadline=Time.realtimeSinceStartupAsDouble+180;
-        double firstStatusAt=0,initialFollowDeadline=deadline+120;
+        double firstStatusAt=0,initialFollowDeadline=deadline+120;bool requestedCityVisit=false;
         while((!owner.Ready||!owner.CenterReady||owner.livingPeople.Count==0)&&Time.realtimeSinceStartupAsDouble<deadline)
         {
-            // Site admission may legitimately move a town beyond the initial
-            // 220m resident page. Follow its accepted anchor before waiting for
-            // any resident, not only after that otherwise circular wait.
-            if(context=="medieval"&&owner.livingGroups.TryGetValue(chosen.Band.Id,out var initialGroup)&&(initialGroup.Grounded||initialGroup.CityRecommendedAnchor.HasValue)&&owner.Ready&&owner.HumanDistance(initialGroup.Anchor,owner.Position)>180)
+            // Exercise the ordinary command. Its shared resolver finishes the
+            // destination before the one teleport; the harness never follows a
+            // subsequently moved city or places the observer at its houses.
+            if(context=="medieval"&&!requestedCityVisit&&owner.Ready&&owner.livingGroups.ContainsKey(chosen.Band.Id))
             {
-                double distance=owner.HumanDistance(initialGroup.Anchor,owner.Position);
-                TerrainHandoff.Coordinates(owner.frame,initialGroup.Anchor,out double siteX,out double siteZ);owner.motion.Place(siteX,siteZ,owner.VisibleGround(siteX,siteZ,0));deadline=Math.Min(initialFollowDeadline,Math.Max(deadline,Time.realtimeSinceStartupAsDouble+120));
-                File.AppendAllText(Path.Combine(output,"initial-anchor-follow.txt"),"Prepared centre distance="+distance+"m; grounded="+initialGroup.Grounded+" placementAttempts="+initialGroup.PlacementAttempt+"; observer follows for normal terrain/solid admission before requiring residents\n");
+                var groups=owner.livingGroups.Values.OrderBy(g=>g.Situation.DistanceToPlayerM).ToArray();int index=Array.FindIndex(groups,g=>g.Situation.Band.Id==chosen.Band.Id);
+                var command=owner.ExecuteLivingCamps(new[]{"/camps","visit",(index+1).ToString()});Check(command.Success,"Ordinary /camps visit starts the authoritative city destination resolver");requestedCityVisit=true;
             }
             if(Time.realtimeSinceStartupAsDouble>=firstStatusAt)
             {
@@ -102,6 +101,7 @@ public sealed partial class LocalTerrainExplorer
         }
         Check(owner.Ready&&owner.CenterReady,"Actual local terrain and centre tiles are ready");
         Check(owner.livingPeople.Count>0,"Natural residents stream from world history, without a spawn command");
+        if(context=="medieval")Check(requestedCityVisit&&owner.cityVisitWork==null,"Production city visit resolves and completes before residents are required");
         var groupRuntime=owner.livingGroups[chosen.Band.Id];
         var expectedHome=groupRuntime.Activities.Where(p=>p.Activity!=HumanActivity.Travel&&p.Activity!=HumanActivity.GatherPlants&&p.Activity!=HumanActivity.GatherFuel&&p.Activity!=HumanActivity.FetchWater&&p.Activity!=HumanActivity.Carried)
             .Where(p=>owner.HumanDistance(owner.LivingPosition(groupRuntime,p.Position),owner.Position)<450).Select(p=>p.Person).ToArray();
@@ -116,7 +116,8 @@ public sealed partial class LocalTerrainExplorer
             {
                 followedValidatedCamp=true;double distance=owner.HumanDistance(groupRuntime.Anchor,owner.Position);
                 File.WriteAllText(Path.Combine(output,"validated-site-follow.txt"),"Actual accepted camp distance from initial review position: "+distance+"m; attempts="+groupRuntime.PlacementAttempt);
-                if(distance>450)
+                if(context=="medieval")Check(distance<1,"Ordinary city visit reaches the actual founding anchor without a later harness follow");
+                if(distance>450&&context!="medieval")
                 {
                     TerrainHandoff.Coordinates(owner.frame,groupRuntime.Anchor,out double siteX,out double siteZ);owner.motion.Place(siteX,siteZ,owner.VisibleGround(siteX,siteZ,0));
                     deadline=Math.Max(deadline,Time.realtimeSinceStartupAsDouble+120);

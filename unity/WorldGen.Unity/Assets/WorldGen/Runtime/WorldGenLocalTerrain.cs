@@ -70,6 +70,12 @@ public sealed partial class WorldGenRuntime
         while(humanStep!=null||terrainUnloading!=null&&!terrainUnloading.isDone)yield return null;
         PrepareLocalTerrain();
         yield return LocalTreeTextures.Prepare();
+        if(selectedSettlement?.Site?.Population>600&&ReferenceEquals(terrainPickedWorld,world)&&terrainPickedCell==selectedSettlement.Cell)
+        {
+            var locating=PrepareCityLocation(selectedSettlement.Site);while(!locating.IsCompleted)yield return null;
+            if(locating.IsCanceled||locating.IsFaulted){enteringTerrain=false;error="City entry: "+locating.Exception?.GetBaseException().Message;yield break;}
+            PublishCityLocation(locating.Result);if(play.HasPlayer)play.PlayerPosition=locating.Result.Position;
+        }
         enteringTerrain=false;ExploreTerrain();
     }
     void PrepareLocalTerrain()
@@ -123,6 +129,7 @@ public sealed partial class WorldGenRuntime
         terrainExplorer.RequireInitialCoverage();
         terrainExplorer.ConfigureStartingStars(localStartingStars,localStartingStarSeed,localStartingStarEnvironment);
         terrainExplorer.ConfigureSharedWorldMap(SetSharedMapVisible);
+        foreach(var prepared in preparedCityLocations.Values.Where(t=>t.IsCompletedSuccessfully)){var city=prepared.Result;if(ReferenceEquals(city.World,world))terrainExplorer.InstallPreparedCity(city.Band,city.Site,city.Metadata,city.Position,city.Layout);}
         terrainExplorer.MenuSkin=gameSkin;
         terrainExplorer.SetCommandHandler(text=>PlayCommands.Execute(play,SimulationTime.Seconds(world.Prehistory),text,terrainExplorer.Ready?Math.Atan2(terrainExplorer.Position.Y,terrainExplorer.Position.X)*180/Math.PI:play.PrimeMeridianLongitude,terrainExplorer.Ready?Math.Asin(Math.Max(-1,Math.Min(1,terrainExplorer.Position.Z)))*180/Math.PI:0,terrainExplorer.WeatherControl));
     }

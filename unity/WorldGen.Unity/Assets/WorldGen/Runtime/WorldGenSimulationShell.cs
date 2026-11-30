@@ -130,6 +130,8 @@ public sealed partial class WorldGenRuntime
     {
         selectedCell=mark.Cell;selectedSettlement=mark;detailsOpen=true;mapSettings=false;
         terrainPickedPosition=SharedSettlementPosition(mark.Site);terrainPickedCell=mark.Cell;terrainPickedWorld=world;
+        if(mark.Site?.Population>600)StartCoroutine(LocateSelectedCity(mark));
+        if(SharedWorldMapActive){sharedMapSelection=terrainPickedPosition;sharedMapHasSelection=true;}
     }
     SelectionCard CurrentSelectionCard(){if(!SameHumanDomain(cardState,world?.Prehistory)||cardCell!=selectedCell||cardOverlay!=historyOverlay||cardSettlement!=selectedSettlement){cardState=world?.Prehistory;cardCell=selectedCell;cardOverlay=historyOverlay;cardSettlement=selectedSettlement;selectionCard=Prehistory.Foraging(cardState)&&selectedSettlement?.Site!=null&&selectedSettlement.Cell==selectedCell?SettlementMarkers.RegionalCard(cardState,selectedSettlement):HistoryAtlas.Card(cardState,selectedCell,historyOverlay,humans);}return selectionCard;}
     void DrawSelectionCard(SelectionCard card)
