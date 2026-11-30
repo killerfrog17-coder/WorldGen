@@ -10,20 +10,21 @@ Shader "WorldGen/Human"
         _PigmentReference("Source luminance",Float)=.12
         _Roughness("Roughness",Range(.05,1))=.72
         _Cutoff("Alpha threshold",Range(0,1))=0
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull("Surface culling",Float)=0
         _VegetationSceneEnabled("World day/night lighting",Float)=1
         [PerRendererData] _HumanViewId("Human view identity",Float)=0
     }
     SubShader
     {
         Tags {"RenderType"="Opaque" "RenderPipeline"="UniversalPipeline"}
-        Cull Off
+        Cull [_Cull]
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "WorldGenBlood.hlsl"
         TEXTURE2D(_BaseMap);SAMPLER(sampler_BaseMap);
         CBUFFER_START(UnityPerMaterial)
         float4 _BloodColor;float _BloodEnabled;
-        float4 _BaseMap_ST;float _SkyExposure;float _Roughness,_Cutoff,_HumanViewId,_VegetationSceneEnabled;
+        float4 _BaseMap_ST;float _SkyExposure;float _Roughness,_Cutoff,_Cull,_HumanViewId,_VegetationSceneEnabled;
         float4 _PigmentColor;float _PigmentMode,_PigmentReference;
         CBUFFER_END
         #define WORLDGEN_VEGETATION_SCENE_MATERIAL_SWITCH

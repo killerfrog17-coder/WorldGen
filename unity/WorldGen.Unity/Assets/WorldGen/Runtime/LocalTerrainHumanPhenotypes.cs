@@ -57,6 +57,9 @@ public sealed partial class LocalTerrainExplorer
         var key=(original,mode,r,g,b);if(humanPigments.TryGetValue(key,out var material))return material;
         material=new Material(original);material.name="Human pigment "+mode+" "+r+"-"+g+"-"+b;
         material.SetFloat("_PigmentMode",mode);material.SetColor("_PigmentColor",new Color(r/63f,g/63f,b/63f,1).linear);
+        // Complete native body skins have outward-facing closed topology.
+        // Hair/eye cards retain their original two-sided material path.
+        material.SetFloat("_Cull",mode==1?(float)UnityEngine.Rendering.CullMode.Back:(float)UnityEngine.Rendering.CullMode.Off);
         var texture=original.GetTexture("_BaseMap");material.SetFloat("_PigmentReference",texture!=null&&humanPigmentReferences.TryGetValue(texture,out float reference)?reference:.12f);
         humanPigments[key]=material;return material;
     }
