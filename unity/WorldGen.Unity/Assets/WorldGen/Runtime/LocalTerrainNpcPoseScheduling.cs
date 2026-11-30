@@ -6,10 +6,11 @@ using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
-    // Experimental opt-in: let Unity schedule the independent NPC graphs in
-    // its normal animation phase, instead of synchronously completing each one
-    // inside the AI loop. Clip clocks remain explicit; motors/senses unchanged.
-    bool npcAutomaticPoses=Environment.GetCommandLineArgs().Contains("--worldgen-npc-automatic-poses"),deferNpcPoses;
+    // Unity schedules independent NPC graphs in its normal animation phase,
+    // instead of completing every graph serially inside the AI loop. Clip
+    // clocks remain explicit; motors/senses unchanged. The manual switch is
+    // retained for direct comparisons of the same physical crowd.
+    bool npcAutomaticPoses=!Environment.GetCommandLineArgs().Contains("--worldgen-npc-manual-poses"),deferNpcPoses;
     double livingLatePoseMs;
     bool AutomaticNpcPose(HumanActor actor)=>npcAutomaticPoses&&actor.Shared!=null&&actor.Resident?.AgeYears>=3;
     void SetNpcAutomaticPoses(bool enabled)
