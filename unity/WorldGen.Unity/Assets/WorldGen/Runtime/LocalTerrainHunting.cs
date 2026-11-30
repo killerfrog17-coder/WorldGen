@@ -23,11 +23,10 @@ public sealed partial class LocalTerrainExplorer
             int n=tile.Segments,side=n+1;double gx=(x/size-key.X)*n,gz=(z/size-key.Z)*n;
             int a=Math.Min(n-1,Math.Max(0,(int)gx)),b=Math.Min(n-1,Math.Max(0,(int)gz));double u=gx-a,v=gz-b;
             double Node(int xx,int zz,int c)=>tile.Cover[(zz*side+xx)*16+c];
-            double At(int c){double h00=Node(a,b,c),h10=Node(a+1,b,c),h01=Node(a,b+1,c),h11=Node(a+1,b+1,c);return u+v<=1?h00+(h10-h00)*u+(h01-h00)*v:h11+(h01-h11)*(1-u)+(h10-h11)*(1-v);}
+            double At(int c){double h00=Node(a,b,c),h10=Node(a+1,b,c),h01=Node(a,b+1,c),h11=Node(a+1,b+1,c);return TerrainQuads.Height(TerrainQuads.Across(tile.QuadDiagonals,n,a,b),h00,h10,h01,h11,u,v);}
             cover=new GroundCoverProfile{Grasses=new V(At(4),At(5),At(6)),Herbs=new V(At(7),At(8),At(9)),Stature=At(13)};ground=At(15);
             double clearing=CampGroundClearing(x,z);cover.Grasses*=1-clearing;cover.Herbs*=1-clearing;
-            double step=size/n,sx=u+v<=1?(Node(a+1,b,15)-Node(a,b,15))/step:(Node(a+1,b+1,15)-Node(a,b+1,15))/step;
-            double sz=u+v<=1?(Node(a,b+1,15)-Node(a,b,15))/step:(Node(a+1,b+1,15)-Node(a+1,b,15))/step;
+            TerrainQuads.Slopes(TerrainQuads.Across(tile.QuadDiagonals,n,a,b),Node(a,b,15),Node(a+1,b,15),Node(a,b+1,15),Node(a+1,b+1,15),u,v,size/n,out double sx,out double sz);
             admission=GroundFlora.GrassSlopeAdmission(1/Math.Sqrt(1+sx*sx+sz*sz));return true;
         }
         return false;

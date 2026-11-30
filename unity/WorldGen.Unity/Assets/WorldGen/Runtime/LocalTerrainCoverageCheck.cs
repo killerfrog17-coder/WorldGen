@@ -345,7 +345,7 @@ public sealed partial class LocalTerrainExplorer
                     var writable=vertices;for(int i=0;i<writable.Length;i++)writable[i]=new TerrainVertex{Position=new Vector3(source.Positions[i*3],source.Positions[i*3+1],source.Positions[i*3+2])};
                     data=ResidentEdgeData.Build(source,vertices);
                 }
-                owner.tiles.Add(key,new Tile{Root=root,Materials=new[]{material},Segments=source.Segments,Edges=edges[key],Heights=heights,ResidentEdges=data,Contact=TerrainContactSurface.Build(source)});
+                owner.tiles.Add(key,new Tile{Root=root,Materials=new[]{material},Segments=source.Segments,QuadDiagonals=source.QuadDiagonals,Edges=edges[key],Heights=heights,ResidentEdges=data,Contact=TerrainContactSurface.Build(source)});
                 owner.CoverageIndex(key,true);
             }
             var coarse=owner.tiles[keys[0]];var fine=owner.tiles[keys[1]];int witness=-1;

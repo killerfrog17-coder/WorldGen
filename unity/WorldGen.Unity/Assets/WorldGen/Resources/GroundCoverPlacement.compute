@@ -1,6 +1,7 @@
 #pragma kernel Place
 #pragma kernel Cull
 StructuredBuffer<float> _Grid;
+StructuredBuffer<uint> _Diagonals;int _HasDiagonals;
 struct Root { float4 positionForm;float4 colorHeight;float4 shape;float4 normal;float4 grasses;float4 herbs; };
 AppendStructuredBuffer<Root> _Roots;
 int4 _Candidate;float4 _Tile;uint _Seed;float _Spacing;
@@ -38,11 +39,12 @@ void Place(uint3 id:SV_DispatchThreadID)
     float2 p=(float2(cell)+.5)*_Spacing;
     float2 uv=(p-_Tile.xy)/_Tile.z;if(any(uv<0)||any(uv>=1))return;
     float2 q=uv*_Tile.w;int2 a=min((int2)floor(q),(int)_Tile.w-1);float2 f=q-a;
+    uint quad=a.y*(int)_Tile.w+a.x;bool across=false;if(_HasDiagonals!=0)across=(_Diagonals[quad>>5]&(1u<<(quad&31u)))!=0;
     float values[16];
     [unroll]for(int k=0;k<16;k++)
     {
         float h00=Attribute(a.x,a.y,k),h10=Attribute(a.x+1,a.y,k),h01=Attribute(a.x,a.y+1,k),h11=Attribute(a.x+1,a.y+1,k);
-        values[k]=f.x+f.y<=1?h00+(h10-h00)*f.x+(h01-h00)*f.y:h11+(h01-h11)*(1-f.x)+(h10-h11)*(1-f.y);
+        values[k]=across?(f.y<=f.x?h00+(h10-h00)*f.x+(h11-h10)*f.y:h00+(h11-h01)*f.x+(h01-h00)*f.y):(f.x+f.y<=1?h00+(h10-h00)*f.x+(h01-h00)*f.y:h11+(h01-h11)*(1-f.x)+(h10-h11)*(1-f.y));
     }
     // Ferns and succulents use the existing specialist/mid-plant models.
     // Rendering their potential cover again as generic ribbons made shaded
@@ -50,8 +52,9 @@ void Place(uint3 id:SV_DispatchThreadID)
     if(values[13]<=.0001)return; // Physical water/root mask; material weights remain continuous.
     float cover=saturate(values[3]-values[9]-values[10]-values[11]-values[12]);if(cover<.002)return;
     float step=_Tile.z/_Tile.w;
-    float sx=f.x+f.y<=1?(Attribute(a.x+1,a.y,15)-Attribute(a.x,a.y,15))/step:(Attribute(a.x+1,a.y+1,15)-Attribute(a.x,a.y+1,15))/step;
-    float sz=f.x+f.y<=1?(Attribute(a.x,a.y+1,15)-Attribute(a.x,a.y,15))/step:(Attribute(a.x+1,a.y+1,15)-Attribute(a.x+1,a.y,15))/step;
+    float h00=Attribute(a.x,a.y,15),h10=Attribute(a.x+1,a.y,15),h01=Attribute(a.x,a.y+1,15),h11=Attribute(a.x+1,a.y+1,15);
+    float sx=(across?(f.y<=f.x?h10-h00:h11-h01):(f.x+f.y<=1?h10-h00:h11-h01))/step;
+    float sz=(across?(f.y<=f.x?h11-h10:h01-h00):(f.x+f.y<=1?h01-h00:h11-h10))/step;
     // Interpolated flora can bleed across a sharp cliff from neighbouring soil
     // vertices. The actual rendered triangle is authoritative for rooting.
     float up=rsqrt(1+sx*sx+sz*sz);if(up<=.62)return;

@@ -131,7 +131,7 @@ public sealed partial class LocalTerrainExplorer
         int n=tile.Segments;double gx=Math.Max(0,Math.Min(n,x/key.SizeM*n)),gz=Math.Max(0,Math.Min(n,z/key.SizeM*n));
         int a=Math.Min(n-1,(int)gx),b=Math.Min(n-1,(int)gz);double u=gx-a,v=gz-b;var heights=tile.Heights;
         int i=b*(n+1)+a;double h00=heights[i],h10=heights[i+1],h01=heights[i+n+1],h11=heights[i+n+2];
-        return u+v<=1?h00+(h10-h00)*u+(h01-h00)*v:h11+(h01-h11)*(1-u)+(h10-h11)*(1-v);
+        return TerrainQuads.Height(TerrainQuads.Across(tile.QuadDiagonals,n,a,b),h00,h10,h01,h11,u,v);
     }
     static bool ResidentHeight(TerrainTileKey key,Tile tile,double x,double z,out double height)
     {

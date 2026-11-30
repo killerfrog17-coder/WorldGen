@@ -7,6 +7,7 @@ using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
+    struct GroundCoverRootProof {public Vector4 Position,Color,Shape,Normal,Grasses,Herbs;}
     public static IEnumerator CheckGroundCover(string output)
     {
         Directory.CreateDirectory(output);
@@ -14,6 +15,34 @@ public sealed partial class LocalTerrainExplorer
         Application.logMessageReceived+=(message,trace,kind)=>{if(kind==LogType.Error||kind==LogType.Exception){File.WriteAllText(Path.Combine(output,"failure.txt"),message+"\n"+trace);Application.Quit(1);}};
         var host=new GameObject("Ground cover fixture");var e=host.AddComponent<LocalTerrainExplorer>();e.enabled=false;e.closed=true;
         e.InitializeGroundCover();if(e.groundCoverMaterial==null)throw new Exception("Ground cover GPU path unavailable");
+        // Exercise the real placement kernel against both immutable diagonals,
+        // including the one-corner rim that originally cut teeth in plateaus.
+        using(var grid=new GraphicsBuffer(GraphicsBuffer.Target.Structured,64,4))
+        using(var diagonals=new GraphicsBuffer(GraphicsBuffer.Target.Structured,1,4))
+        using(var roots=new GraphicsBuffer(GraphicsBuffer.Target.Append,64,96))
+        using(var count=new GraphicsBuffer(GraphicsBuffer.Target.Raw,1,4))
+        {
+            var placement=e.groundCoverPlacement;
+            for(int corner=0;corner<4;corner++)
+            {
+                var heights=new double[]{4,4,4,4};heights[corner]=1;
+                bool across=TerrainQuads.Choose(heights[0],heights[1],heights[2],heights[3]);
+                var data=new float[64];for(int i=0;i<4;i++){int at=i*16;data[at+3]=data[at+4]=.8f;data[at+13]=data[at+14]=1;data[at+15]=(float)heights[i];}
+                grid.SetData(data);diagonals.SetData(new[]{across?1:0});roots.SetCounterValue(0);
+                placement.SetBuffer(0,"_Grid",grid);placement.SetBuffer(0,"_Diagonals",diagonals);placement.SetInt("_HasDiagonals",1);placement.SetBuffer(0,"_Roots",roots);
+                placement.SetInts("_Candidate",0,0,8,8);placement.SetVector("_Tile",new Vector4(0,0,8,1));placement.SetFloat("_Spacing",1);placement.SetInt("_Seed",731);placement.Dispatch(0,1,1,1);
+                GraphicsBuffer.CopyCount(roots,count,0);var total=new uint[1];count.GetData(total);if(total[0]!=64)throw new Exception("Adaptive quad grass fixture lost eligible roots");
+                var generated=new GroundCoverRootProof[64];roots.GetData(generated);
+                foreach(var root in generated)
+                {
+                    double u=root.Position.x/8,v=root.Position.z/8;
+                    double y=TerrainQuads.Height(across,heights[0],heights[1],heights[2],heights[3],u,v)-.016;
+                    TerrainQuads.Slopes(across,heights[0],heights[1],heights[2],heights[3],u,v,8,out double sx,out double sz);
+                    var normal=new Vector3((float)-sx,1,(float)-sz).normalized;
+                    if(Math.Abs(root.Position.y-y)>.00002||Vector3.Distance(normal,new Vector3(root.Normal.x,root.Normal.y,root.Normal.z))>.00002)throw new Exception("GPU grass disagrees with its drawn terrain triangle");
+                }
+            }
+        }
         using var covers=new ResidentCoverBuffers(new float[33*33*16],null,null);
         var tile=new Tile{Segments=32,Cover=covers.Ground};
         for(int z=0;z<33;z++)for(int x=0;x<33;x++)
@@ -71,7 +100,7 @@ public sealed partial class LocalTerrainExplorer
         if(changed<2000)throw new Exception("GPU grass not visible: "+changed);
         camera.transform.position=new Vector3(54,12,4);camera.transform.LookAt(new Vector3(54,0,48));yield return null;Capture(true,"overview");
         camera.transform.position=new Vector3(48,1.75f,20);camera.transform.LookAt(new Vector3(49,1.70f,60));yield return null;Capture(true,"tallgrass");
-        File.WriteAllText(Path.Combine(output,"ground-cover-check.txt"),"PASS native GPU generation/indirect rendering: "+counts[0]+" compact roots; "+changed+" changed pixels; "+(gpu.Bytes/1048576d).ToString("F2")+"MiB fixture buffers. Not actual-world performance/art acceptance.");
+        File.WriteAllText(Path.Combine(output,"ground-cover-check.txt"),"PASS adaptive quad GPU/CPU height+normal parity (four rim orientations); native GPU generation/indirect rendering: "+counts[0]+" compact roots; "+changed+" changed pixels; "+(gpu.Bytes/1048576d).ToString("F2")+"MiB fixture buffers. Not actual-world performance/art acceptance.");
         ReleaseGroundCover(tile);covers.Dispose();Application.Quit(0);
     }
 }

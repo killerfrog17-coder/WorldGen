@@ -6,6 +6,45 @@ static class TerrainContactSurfaceTests
     {
         int checks=0;
         void Check(bool ok,string reason){if(!ok)throw new Exception(reason);checks++;}
+        // Three plateau corners and one drop must join the plateau rather
+        // than cut a repeated notch into it. Check all orientations, then
+        // compare the inexpensive regular lookup with actual triangle planes.
+        for(int corner=0;corner<4;corner++)for(int sign=-1;sign<=1;sign+=2)
+        {
+            const int q=4,sideQ=5;var p=new float[sideQ*sideQ*3];
+            for(int z=0;z<=q;z++)for(int x=0;x<=q;x++){int i=(z*sideQ+x)*3;p[i]=x;p[i+1]=20;p[i+2]=z;}
+            int[] corners={0,1,sideQ,sideQ+1};p[corners[corner]*3+1]+=sign*12;
+            var triangles=LocalTerrainMesh.SurfaceTriangles(q,p,out var diagonals);
+            bool across=TerrainQuads.Across(diagonals,q,0,0);
+            Check(across==(corner==1||corner==2),"One-corner rim joins the three equal-height corners in every orientation");
+            Check(triangles.Length==q*q*6&&p.Length==sideQ*sideQ*3&&diagonals.Length==1,"Adaptive quads preserve mesh counts with one bit per cell");
+            double A=p[1],B=p[4],C=p[sideQ*3+1],D=p[(sideQ+1)*3+1];
+            void Compare(double u,double v)
+            {
+                double actual=double.NaN;
+                for(int t=0;t<6;t+=3)
+                {
+                    int ia=triangles[t]*3,ib=triangles[t+1]*3,ic=triangles[t+2]*3;
+                    double ax=p[ia],az=p[ia+2],dx=p[ib]-ax,dz=p[ib+2]-az,ex=p[ic]-ax,ez=p[ic+2]-az,det=dx*ez-dz*ex;
+                    Check(det<0,"Adaptive triangle winding still faces upward");
+                    double b=((u-ax)*ez-(v-az)*ex)/det,c=(dx*(v-az)-dz*(u-ax))/det;
+                    if(b>=-1e-9&&c>=-1e-9&&b+c<=1+1e-9)actual=p[ia+1]+b*(p[ib+1]-p[ia+1])+c*(p[ic+1]-p[ia+1]);
+                }
+                Check(double.IsFinite(actual)&&Math.Abs(actual-TerrainQuads.Height(across,A,B,C,D,u,v))<1e-8,"Regular height matches the exact drawn triangle");
+                TerrainQuads.Slopes(across,A,B,C,D,u,v,1,out double sx,out double sz);
+                if(Math.Abs(u-v)>1e-5&&Math.Abs(u+v-1)>1e-5)
+                {
+                    double eps=1e-6;
+                    Check(Math.Abs((TerrainQuads.Height(across,A,B,C,D,u+eps,v)-actual)/eps-sx)<1e-6&&Math.Abs((TerrainQuads.Height(across,A,B,C,D,u,v+eps)-actual)/eps-sz)<1e-6,"Forest/grass slopes match the same drawn plane");
+                }
+            }
+            foreach(double u in new[]{.1,.35,.65,.9})foreach(double v in new[]{.1,.3,.7,.9})Compare(u,v);
+            // Resident edge conformance changes heights, not index topology.
+            A+=7;B-=2;C+=3;D-=5;foreach(int i in corners)p[i*3+1]=i==0?(float)A:i==1?(float)B:i==sideQ?(float)C:(float)D;
+            Compare(.2,.7);Compare(.8,.3);
+            Check(TerrainContactSurface.Build(new LocalTerrainMesh{SizeM=q,Segments=q,GroundVertices=sideQ*sideQ,Positions=p,Triangles=triangles,QuadDiagonals=diagonals})==null,"Adaptive ordinary grids do not allocate refined contact CSR");
+        }
+        Check(!TerrainQuads.Choose(1,2,2,1)&&!TerrainQuads.Across(null,4,0,0),"Equal diagonal relief and unmasked manual grids retain the stable original diagonal");
         // A steep wall and a cut riverbed share the same regular corner heights.
         // The extra centre is part of the final mesh and must own contact height.
         var mesh=new LocalTerrainMesh{SizeM=16,Segments=4,GroundVertices=25,

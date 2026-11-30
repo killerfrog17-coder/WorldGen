@@ -119,7 +119,7 @@ public sealed partial class LocalTerrainExplorer
                 bool partial=mode==1,retiring=mode==2;
                 var old=tiles[key];var heights=(float[])old.Heights.Clone();
                 if(partial)heights[heights.Length/2]+=.35f;else for(int i=0;i<heights.Length;i++)heights[i]+=.25f;
-                var next=new Tile{Heights=heights,Segments=old.Segments};
+                var next=new Tile{Heights=heights,Segments=old.Segments,QuadDiagonals=old.QuadDiagonals};
                 var plan=new GroundPublication{Key=key,Product=retiring?old:next,Retiring=retiring,Frame=frame};if(retiring)plan.Changes.Add(key);else plan.Changes.Add(key,old,next);
                 var work=PrepareGroundPublication(plan);int steps=0;
                 while(work.MoveNext())
@@ -220,7 +220,7 @@ public sealed partial class LocalTerrainExplorer
             filter.sharedMesh.vertices=vertices;filter.sharedMesh.RecalculateBounds();
         }
         var heights=(float[])old.Heights.Clone();for(int i=0;i<heights.Length;i++)heights[i]+=.25f;
-        var product=new Tile{Root=root,Heights=heights,Segments=old.Segments,Edges=old.Edges,BufferBytes=old.BufferBytes};
+        var product=new Tile{Root=root,Heights=heights,Segments=old.Segments,QuadDiagonals=old.QuadDiagonals,Edges=old.Edges,BufferBytes=old.BufferBytes};
         bool selected=false;int slices=0;
         try
         {

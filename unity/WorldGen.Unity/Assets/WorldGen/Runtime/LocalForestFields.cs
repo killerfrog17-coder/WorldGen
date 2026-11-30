@@ -764,7 +764,7 @@ public sealed partial class LocalTerrainExplorer
                 double gx=(root.Position.x/key.SizeM-key.X)*n,gz=(root.Position.z/key.SizeM-key.Z)*n;
                 int a=Math.Max(0,Math.Min(n-1,(int)gx)),b=Math.Max(0,Math.Min(n-1,(int)gz));double u=gx-a,v=gz-b,step=key.SizeM/n;
                 float h00=tile.Heights[b*side+a],h10=tile.Heights[b*side+a+1],h01=tile.Heights[(b+1)*side+a],h11=tile.Heights[(b+1)*side+a+1];
-                double dx=(u+v<=1?h10-h00:h11-h01)/step,dz=(u+v<=1?h01-h00:h11-h10)/step;
+                TerrainQuads.Slopes(TerrainQuads.Across(tile.QuadDiagonals,n,a,b),h00,h10,h01,h11,u,v,step,out double dx,out double dz);
                 if((root.Face>>8)/16777216.0>TreeFlora.SlopeAdmission(1/Math.Sqrt(1+dx*dx+dz*dz)))root.Padding=-1;
             }
         }
@@ -789,7 +789,7 @@ public sealed partial class LocalTerrainExplorer
         if(tile.Contact==null||!tile.Contact.TryHeight(localX,localZ,out y))
         {
             float h00=tile.Heights[b*side+a],h10=tile.Heights[b*side+a+1],h01=tile.Heights[(b+1)*side+a],h11=tile.Heights[(b+1)*side+a+1];
-            y=u+v<=1?h00+(h10-h00)*u+(h01-h00)*v:h11+(h01-h11)*(1-u)+(h10-h11)*(1-v);
+            y=TerrainQuads.Height(TerrainQuads.Across(tile.QuadDiagonals,n,a,b),h00,h10,h01,h11,u,v);
         }
         int cx=Math.Min(n,Math.Max(0,(int)Math.Round(gx))),cz=Math.Min(n,Math.Max(0,(int)Math.Round(gz)));
         // TerrainSurfaceVertex writes TreeFlora.Surface/Rooting admission here,

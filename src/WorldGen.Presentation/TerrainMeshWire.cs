@@ -8,7 +8,7 @@ namespace WorldGen.Presentation
     /// Core/Presentation assemblies; coverage requests explicitly use their coarse hierarchy.</summary>
     public static class TerrainMeshWire
     {
-        public const int Version=15;
+        public const int Version=16;
         [ThreadStatic] static byte[]? scratch;
         static byte[] Scratch=>scratch??(scratch=new byte[65536]);
         static void ArrayOut(BinaryWriter writer,Array data)
@@ -45,7 +45,7 @@ namespace WorldGen.Presentation
         {
             w.Write(m.EastM);w.Write(m.NorthM);w.Write(m.SizeM);w.Write(m.MinHeightM);w.Write(m.MaxHeightM);w.Write(m.BuildMilliseconds);w.Write(m.Segments);w.Write(m.GroundVertices);
             foreach(var a in new[]{m.Positions,m.Normals,m.Colors,m.SurfaceWeights,m.GroundWeightsB,m.Lithology,m.WaterPositions,m.WaterColors})ArrayOut(w,a);
-            ArrayOut(w,m.Triangles);ArrayOut(w,m.WaterTriangles);ArrayOut(w,m.GroundCover);ArrayOut(w,m.MidCover);ArrayOut(w,m.ForestCover);w.Flush();
+            ArrayOut(w,m.Triangles);ArrayOut(w,m.WaterTriangles);ArrayOut(w,m.QuadDiagonals);ArrayOut(w,m.GroundCover);ArrayOut(w,m.MidCover);ArrayOut(w,m.ForestCover);w.Flush();
         }
         public static LocalTerrainMesh ReadMesh(BinaryReader r,TerrainUploadBufferPool? pool=null,TerrainUploadBufferPool? coverPool=null)
         {
@@ -54,6 +54,8 @@ namespace WorldGen.Presentation
             m.UploadPool=pool;
             try{
             m.Positions=Floats(r,pool);m.Normals=Floats(r,pool);m.Colors=Floats(r,pool);m.SurfaceWeights=Floats(r,pool);m.GroundWeightsB=Floats(r,pool);m.Lithology=Floats(r,pool);m.WaterPositions=Floats(r,pool);m.WaterColors=Floats(r,pool);m.Triangles=Ints(r,pool);m.WaterTriangles=Ints(r,pool);
+            m.QuadDiagonals=Ints(r,null);
+            if(m.QuadDiagonals.Length!=0&&m.QuadDiagonals.Length!=(m.Segments*m.Segments+31)/32)throw new InvalidDataException("Incomplete terrain quad diagonals.");
             float[] ground=Array.Empty<float>(),mid=Array.Empty<float>(),forest=Array.Empty<float>();
             try
             {

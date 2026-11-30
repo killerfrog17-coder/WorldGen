@@ -65,16 +65,27 @@ namespace WorldGen.Presentation
         public float[] MidCover = Array.Empty<float>();
         public float[] ForestCover = Array.Empty<float>();
         public int[] Triangles = Array.Empty<int>();
+        public int[] QuadDiagonals = Array.Empty<int>();
         public int[] WaterTriangles = Array.Empty<int>();
         public int[] WaterClipTriangles = Array.Empty<int>();
         public double EastM, NorthM, SizeM, MinHeightM, MaxHeightM, BuildMilliseconds;
         public int Segments, GroundVertices;
         public static int[] SurfaceTriangles(int segments)
+            =>SurfaceTriangles(segments,null,out _);
+        public static int[] SurfaceTriangles(int segments,float[]? positions,out int[] diagonals)
         {
             if(segments<4||segments>128)throw new ArgumentOutOfRangeException(nameof(segments));
+            if(positions!=null&&positions.Length<(segments+1)*(segments+1)*3)throw new ArgumentException("Incomplete terrain grid.",nameof(positions));
             int side=segments+1,cursor=0;var indices=new int[segments*segments*6];
+            diagonals=positions==null?Array.Empty<int>():new int[(segments*segments+31)/32];
             for(int z=0;z<segments;z++)for(int x=0;x<segments;x++)
-            {int a=z*side+x;indices[cursor++]=a;indices[cursor++]=a+side;indices[cursor++]=a+1;indices[cursor++]=a+1;indices[cursor++]=a+side;indices[cursor++]=a+side+1;}
+            {
+                int a=z*side+x,b=a+1,c=a+side,d=c+1;
+                bool across=positions!=null&&TerrainQuads.Choose(positions[a*3+1],positions[b*3+1],positions[c*3+1],positions[d*3+1]);
+                if(across){int cell=z*segments+x;diagonals[cell>>5]|=unchecked((int)(1u<<(cell&31)));}
+                indices[cursor++]=a;indices[cursor++]=c;indices[cursor++]=across?d:b;
+                indices[cursor++]=across?a:b;indices[cursor++]=across?d:c;indices[cursor++]=across?b:d;
+            }
             return indices;
         }
         public static LocalTerrainMesh Build(LocalTerrain terrain, LocalTerrainFrame frame, double eastM, double northM,
@@ -318,7 +329,7 @@ namespace WorldGen.Presentation
                 return vertex;
             }
             timing?.Mark(2);TerrainSurfaceEdges.Apply(mesh,edgeSteps,Boundary,token);timing?.Mark(3);
-            mesh.Triangles=SurfaceTriangles(segments);
+            mesh.Triangles=SurfaceTriangles(segments,mesh.Positions,out mesh.QuadDiagonals);
             // Planned neighbors already share collapsed triangle edges above.
             // The old >=80m perimeter skirts also appeared on INTERIOR fallback
             // boundaries, making manufactured cliffs through loaded terrain.

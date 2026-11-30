@@ -47,7 +47,7 @@ public sealed partial class LocalTerrainExplorer
     static void ReleaseGroundCover(Tile tile)
     {
         ReleaseCoverGpu(tile.Grass);ReleaseCoverGpu(tile.GrassSprites);tile.Grass=null;tile.GrassSprites=null;
-        foreach(var page in tile.CoverPages.Values)ReleaseCoverGpu(page);tile.CoverPages.Clear();tile.CoverGrid?.Dispose();tile.CoverGrid=null;
+        foreach(var page in tile.CoverPages.Values)ReleaseCoverGpu(page);tile.CoverPages.Clear();tile.CoverGrid?.Dispose();tile.CoverGrid=null;tile.CoverDiagonals?.Dispose();tile.CoverDiagonals=null;
     }
     static void ReleaseCoverGpu(CoverGpu gpu)
     {if(gpu==null)return;gpu.Roots?.Dispose();gpu.Args?.Dispose();gpu.Count?.Dispose();foreach(var visible in gpu.Visible)visible?.Dispose();}
@@ -149,6 +149,11 @@ public sealed partial class LocalTerrainExplorer
         try
         {
             if(tile.CoverGrid==null){tile.CoverGrid=new GraphicsBuffer(GraphicsBuffer.Target.Structured,tile.Cover.Length,4);tile.CoverGrid.SetData(tile.Cover);}
+            if(tile.CoverDiagonals==null)
+            {
+                var diagonals=tile.QuadDiagonals;tile.CoverDiagonals=new GraphicsBuffer(GraphicsBuffer.Target.Structured,Math.Max(1,diagonals?.Length??0),4);
+                tile.CoverDiagonals.SetData(diagonals!=null&&diagonals.Length>0?diagonals:new int[1]);
+            }
             gpu.Grid=tile.CoverGrid;
             var bounds=gpu.LocalBounds;bounds.center=new Vector3((float)((minX+maxX)*.5-key.X*key.SizeM),bounds.center.y,(float)((minZ+maxZ)*.5-key.Z*key.SizeM));
             bounds.size=new Vector3((float)(maxX-minX),bounds.size.y,(float)(maxZ-minZ));gpu.LocalBounds=bounds;
@@ -156,7 +161,7 @@ public sealed partial class LocalTerrainExplorer
             gpu.Args=new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments,6,GraphicsBuffer.IndirectDrawArgs.size);
             gpu.Count=new GraphicsBuffer(GraphicsBuffer.Target.Raw,1,4);
             for(int lod=0;lod<6;lod++)gpu.Visible[lod]=new GraphicsBuffer(GraphicsBuffer.Target.Append,count,4);
-            groundCoverPlacement.SetBuffer(0,"_Grid",gpu.Grid);groundCoverPlacement.SetBuffer(0,"_Roots",gpu.Roots);
+            groundCoverPlacement.SetBuffer(0,"_Grid",gpu.Grid);groundCoverPlacement.SetBuffer(0,"_Diagonals",tile.CoverDiagonals);groundCoverPlacement.SetInt("_HasDiagonals",tile.QuadDiagonals!=null&&tile.QuadDiagonals.Length>0?1:0);groundCoverPlacement.SetBuffer(0,"_Roots",gpu.Roots);
             groundCoverPlacement.SetInts("_Candidate",x0,z0,width,height);
             groundCoverPlacement.SetFloat("_Spacing",(float)spacing);
             groundCoverPlacement.SetVector("_Tile",new Vector4((float)(key.X*key.SizeM),(float)(key.Z*key.SizeM),(float)key.SizeM,tile.Segments));
@@ -278,6 +283,7 @@ public sealed partial class LocalTerrainExplorer
         {
             var key=pair.Key;var tile=pair.Value;
             if(tile.CoverGrid!=null)GroundCoverBytes+=(long)tile.Cover.Length*4;
+            if(tile.CoverDiagonals!=null)GroundCoverBytes+=(long)Math.Max(1,tile.QuadDiagonals?.Length??0)*4;
             foreach(var page in tile.CoverPages)
             {
             var gpu=page.Value;bool sprites=page.Key.Far;double distance2=PageDistanceSquared(key,page.Key);

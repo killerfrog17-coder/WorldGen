@@ -1035,9 +1035,11 @@ public sealed partial class LocalTerrainExplorer
         // a cliff triangle even when all four input vertices claim full grass.
         var placement=Resources.Load<ComputeShader>("GroundCoverPlacement");
         using(var grid=new GraphicsBuffer(GraphicsBuffer.Target.Structured,64,4))
+        using(var diagonals=new GraphicsBuffer(GraphicsBuffer.Target.Structured,1,4))
         using(var roots=new GraphicsBuffer(GraphicsBuffer.Target.Append,64,96))
         using(var count=new GraphicsBuffer(GraphicsBuffer.Target.Raw,1,4))
         {
+            diagonals.SetData(new int[1]);placement.SetBuffer(0,"_Diagonals",diagonals);placement.SetInt("_HasDiagonals",0);
             foreach(int fixture in new[]{0,1,2,3,4})
             {
                 float grade=fixture==1?2:0;int weight=fixture==2?9:fixture==3?12:4;

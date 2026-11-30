@@ -338,7 +338,9 @@ namespace WorldGen.Presentation
             {
                 token.ThrowIfCancellationRequested();
                 buckets.TryGetValue(z*mesh.Segments+x,out var relevant);int a=z*side+x;
-                Triangle(a,a+side,a+1,relevant);Triangle(a+1,a+side,a+side+1,relevant);
+                if(TerrainQuads.Across(mesh.QuadDiagonals,mesh.Segments,x,z))
+                {Triangle(a,a+side,a+side+1,relevant);Triangle(a,a+side+1,a+1,relevant);}
+                else{Triangle(a,a+side,a+1,relevant);Triangle(a+1,a+side,a+side+1,relevant);}
             }
             double clippingEnd=timer?.Elapsed.TotalMilliseconds??0;
             if(timing!=null)timing.ChannelClippingMs=clippingEnd-timing.ChannelConstraintsMs-timing.ChannelIndexMs;

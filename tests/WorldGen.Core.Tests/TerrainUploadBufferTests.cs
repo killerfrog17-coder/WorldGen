@@ -10,11 +10,12 @@ static class TerrainUploadBufferTests
         var source=new LocalTerrainMesh{Segments=4,GroundVertices=25,EastM=-125,NorthM=40,SizeM=128,MinHeightM=-10,MaxHeightM=24,BuildMilliseconds=1.25,
             Positions=Values(75,11),Normals=Values(75,12),Colors=Values(100,13),SurfaceWeights=Values(100,14),GroundWeightsB=Values(100,15),Lithology=Values(150,16),
             WaterPositions=Values(18,17),WaterColors=Values(24,18),Triangles=new[]{0,5,1,1,5,6},WaterTriangles=new[]{0,1,2,3,4,5},
-            GroundCover=Values(400,20),MidCover=Values(150,21),ForestCover=Values(200,22)};
+            QuadDiagonals=new[]{0x5429},GroundCover=Values(400,20),MidCover=Values(150,21),ForestCover=Values(200,22)};
         byte[] Encode(LocalTerrainMesh mesh){using var stream=new MemoryStream();using var writer=new BinaryWriter(stream);TerrainMeshWire.WriteMesh(writer,mesh);return stream.ToArray();}
         var bytes=Encode(source);using var pool=new TerrainUploadBufferPool();
         LocalTerrainMesh Read(byte[] data){using var stream=new MemoryStream(data);using var incoming=new TerrainReadStream(stream);using var reader=new BinaryReader(incoming);return TerrainMeshWire.ReadMesh(reader,pool);}
         var first=Read(bytes);var second=Read(bytes);
+        Check(first.QuadDiagonals.SequenceEqual(source.QuadDiagonals)&&!ReferenceEquals(first.QuadDiagonals,second.QuadDiagonals),"Terrain transport retains each tile's immutable diagonal mask");
         Check(!ReferenceEquals(first.Positions,second.Positions),"Concurrent leases aliased positions");
         var ground=first.GroundCover;var mid=first.MidCover;var forest=first.ForestCover;
         Check(Encode(first).SequenceEqual(bytes)&&Encode(second).SequenceEqual(bytes),"Pooled transport changed payload bits");
