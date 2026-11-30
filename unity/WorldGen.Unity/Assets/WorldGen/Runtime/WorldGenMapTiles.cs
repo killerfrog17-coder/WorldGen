@@ -11,7 +11,7 @@ public sealed partial class WorldGenRuntime
     GeographicMapTiles geographicTiles;World geographicWorld;double geographicScale;
     Material geographicRiverMaterial;GameObject geographicRiverRoot;
     readonly Dictionary<GeographicMapKey,GameObject> geographicRiverObjects=new Dictionary<GeographicMapKey,GameObject>();
-    Texture2DArray geographicFields,geographicColors;Texture2D geographicFieldUpload,geographicColorUpload,geographicElevationLut;
+    Texture2DArray geographicFields,geographicColors,geographicWater;Texture2D geographicFieldUpload,geographicColorUpload,geographicWaterUpload,geographicElevationLut;
     Texture2D geographicPages;readonly GeographicMapLookup geographicLookup=new GeographicMapLookup();
     readonly Dictionary<GeographicMapKey,int> geographicSlots=new Dictionary<GeographicMapKey,int>();
     readonly Dictionary<GeographicMapKey,double> geographicUsed=new Dictionary<GeographicMapKey,double>();
@@ -28,9 +28,11 @@ public sealed partial class WorldGenRuntime
             int side=GeographicMapTile.Side;
             geographicFields=new Texture2DArray(side,side,MapGpuSlots,TextureFormat.RGBAHalf,false,true){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
             geographicColors=new Texture2DArray(side,side,MapGpuSlots,TextureFormat.RGBA32,false,true){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
-            geographicFields.Apply(false,true);geographicColors.Apply(false,true);
+            geographicWater=new Texture2DArray(GeographicMapTile.WaterSide,GeographicMapTile.WaterSide,MapGpuSlots,TextureFormat.RFloat,false,true){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+            geographicFields.Apply(false,true);geographicColors.Apply(false,true);geographicWater.Apply(false,true);
             geographicFieldUpload=new Texture2D(side,side,TextureFormat.RGBAHalf,false,true);
             geographicColorUpload=new Texture2D(side,side,TextureFormat.RGBA32,false,true);
+            geographicWaterUpload=new Texture2D(GeographicMapTile.WaterSide,GeographicMapTile.WaterSide,TextureFormat.RFloat,false,true);
             geographicPages=new Texture2D(GeographicMapLookup.Side,GeographicMapLookup.Side,TextureFormat.RGBA32,false,true){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
             geographicElevationLut=new Texture2D(256,1,TextureFormat.RGBA32,false,true){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
             var elevationColors=new Color[256];for(int i=0;i<256;i++){var v=GlobeView.Elevation(Math.Max(0,(int)(i/255d*22000-11000)));var c=new Color((float)v.X,(float)v.Y,(float)v.Z);elevationColors[i]=QualitySettings.activeColorSpace==ColorSpace.Linear?c.linear:c;}
@@ -80,6 +82,7 @@ public sealed partial class WorldGenRuntime
             var pixels=new Color[tile.Fields.Length/4];for(int i=0;i<pixels.Length;i++)pixels[i]=new Color(tile.Fields[i*4],tile.Fields[i*4+1],tile.Fields[i*4+2],tile.Fields[i*4+3]);
             geographicFieldUpload.SetPixels(pixels);geographicFieldUpload.Apply(false,false);geographicColorUpload.LoadRawTextureData(tile.Colors);geographicColorUpload.Apply(false,false);
             Graphics.CopyTexture(geographicFieldUpload,0,0,geographicFields,slot,0);Graphics.CopyTexture(geographicColorUpload,0,0,geographicColors,slot,0);
+            geographicWaterUpload.SetPixelData(tile.Water,0);geographicWaterUpload.Apply(false,false);Graphics.CopyTexture(geographicWaterUpload,0,0,geographicWater,slot,0);
             geographicSlots[tile.Key]=slot;BuildGeographicRivers(tile,slot);geographicUploads++;uploads++;
         }
         foreach(var pair in geographicSlots)
@@ -108,6 +111,7 @@ public sealed partial class WorldGenRuntime
         {
             if(material==null)continue;material.SetTexture("_MapFields",geographicFields);material.SetTexture("_MapColors",geographicColors);
             material.SetTexture("_MapElevationLut",geographicElevationLut);
+            material.SetTexture("_MapWater",geographicWater);
             material.SetTexture("_MapPages",geographicPages);
             material.SetVector("_MapPageOrigin",new Vector4((float)(geographicLookup.X/(double)geographicLookup.Columns),(float)(geographicLookup.Y/(double)geographicLookup.Rows),geographicLookup.Columns,geographicLookup.Rows));
             material.SetVector("_MapPageSize",new Vector4(geographicLookup.Width,geographicLookup.Height,0,0));
@@ -161,7 +165,7 @@ public sealed partial class WorldGenRuntime
         foreach(var material in new[]{surfaceMaterial,naturalMaterial,smallFeatureMaterial,riverMaterial,borderMaterial})if(material!=null)material.SetFloat("_MapDetailCount",0);
         foreach(var key in geographicRiverObjects.Keys.ToArray())RemoveGeographicRivers(key);if(geographicRiverRoot!=null)Destroy(geographicRiverRoot);if(geographicRiverMaterial!=null)Destroy(geographicRiverMaterial);
         geographicTiles?.Dispose();geographicTiles=null;geographicWorld=null;geographicSlots.Clear();geographicUsed.Clear();geographicWanted=Array.Empty<GeographicMapKey>();geographicLastLongitude=float.NaN;
-        foreach(var t in new Texture[]{geographicFields,geographicColors,geographicFieldUpload,geographicColorUpload,geographicElevationLut,geographicPages})if(t!=null)Destroy(t);
-        geographicFields=geographicColors=null;geographicFieldUpload=geographicColorUpload=null;
+        foreach(var t in new Texture[]{geographicFields,geographicColors,geographicWater,geographicFieldUpload,geographicColorUpload,geographicWaterUpload,geographicElevationLut,geographicPages})if(t!=null)Destroy(t);
+        geographicFields=geographicColors=geographicWater=null;geographicFieldUpload=geographicColorUpload=geographicWaterUpload=null;
     }
 }

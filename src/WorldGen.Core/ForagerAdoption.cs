@@ -99,7 +99,13 @@ namespace WorldGen.Core
                     if(c.FirstKnownYear[k]<0)c.FirstKnownYear[k]=(int)year;if(invented)(inventions??(inventions=new List<int>())).Add(k);
                 }
                 var knowing=next?.Knowledge[k]??old.Knowledge[k];if(knowing.To<=0)continue;
-                double practicalTarget=D.Clamp(materials*2.5),useTarget=D.Clamp(demand*(.65+.7*culture.TechniquePreference[k])*materials);
+                // Access already expresses the share of communities able to
+                // obtain the required inputs. Multiplying routine use by the
+                // same raw opportunity again made even equipped farming
+                // communities permanently behave like occasional foragers.
+                // Project bounds use by actual access; local food output is
+                // still limited separately by cultivable land and climate.
+                double practicalTarget=D.Clamp(materials*2.5),useTarget=Math.Min(practicalTarget,D.Clamp(demand*(.65+.7*culture.TechniquePreference[k])));
                 // Replan only at the end, or when the environment moves the
                 // target substantially. Always anchor at today's value.
                 if(old.Access[k].To==0||year>=old.Access[k].End&&Math.Abs(old.Access[k].To-practicalTarget)>.12)

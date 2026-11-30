@@ -59,7 +59,7 @@ namespace WorldGen.Core
             if(group.Band.People<=600||group.Camp.StreetLayout!=null)return;
             if(prepareCity==null)throw new InvalidOperationException("A city terrain layout factory is required before publishing local houses.");
             var layout=prepareCity(group.Band,group.Camp,acceptedAnchor);
-            if(group.Band.HouseholdSlotCount>layout.Parcels.Length)throw new CityStreetCapacityException("City population requires "+group.Band.HouseholdSlotCount+" frontage slots; accepted local streets provide "+layout.Parcels.Length+".");
+            if(!layout.LocalTerrainAdmission&&group.Band.HouseholdSlotCount>layout.Parcels.Length)throw new CityStreetCapacityException("City population requires "+group.Band.HouseholdSlotCount+" frontage slots; accepted local streets provide "+layout.Parcels.Length+".");
             group.Camp.StreetLayout=layout;
             group.Camp.LocalAnchor=acceptedAnchor;
             group.Camp.SettlementRadiusM=group.Camp.StreetLayout.Radius(group.Band.HouseholdSlotCount);
@@ -120,9 +120,8 @@ namespace WorldGen.Core
         public ForagerBandSample ResidentsNear(HumanGroupSituation group,HumanLifeClock clock,V observer,double radiusM=220,V? groundedAnchor=null)
         {
             if(group.Band.People<=600)return Residents(group);
-            if(!groundedAnchor.HasValue)return Residents(group);
-            PrepareCityLayout(group,groundedAnchor.Value);
-            V anchor=groundedAnchor??group.Camp.Position,east=V.Cross(new V(0,0,1),anchor).Unit;
+            PrepareCityLayout(group,groundedAnchor??(group.Camp.LocalAnchor.Length>.5?group.Camp.LocalAnchor:group.Camp.Position));
+            V anchor=group.Camp.LocalAnchor.Length>.5?group.Camp.LocalAnchor:groundedAnchor??group.Camp.Position;V east=V.Cross(new V(0,0,1),anchor).Unit;
             if(east.Length<.1)east=new V(0,1,0);var north=V.Cross(anchor,east).Unit;
             double metres=world.Recipe.RadiusKm*1000*clock.HorizontalScale;V delta=observer-anchor;
             double Dot(V a,V b)=>a.X*b.X+a.Y*b.Y+a.Z*b.Z;
@@ -132,7 +131,7 @@ namespace WorldGen.Core
             var layout=group.Camp.StreetLayout;var selected=new List<int>();
             foreach(int court in HumanCampLayout.HouseholdSlotsNear(group.Band,group.Camp,world.Recipe.Seed,offset,radiusM).Select(layout.CourtForSlot).Distinct().OrderBy(c=>(layout.CourtPosition(c)-offset).Length).ThenBy(c=>c))
             {
-                var families=layout.CourtSlots(court).Where(i=>i<group.Band.HouseholdSlotCount).ToArray();if(selected.Count+families.Length>48)continue;selected.AddRange(families);if(selected.Count==48)break;
+                var families=layout.CourtSlots(court).Where(i=>i<group.Band.HouseholdSlotCount&&layout.SupportsSlot(i)).ToArray();if(selected.Count+families.Length>48)continue;selected.AddRange(families);if(selected.Count==48)break;
             }
             var slots=selected.OrderBy(slot=>slot).ToArray();
             plans.TryGetValue(group.Band.Id,out var plan);

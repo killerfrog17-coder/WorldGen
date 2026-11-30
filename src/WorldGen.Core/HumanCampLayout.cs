@@ -20,9 +20,9 @@ namespace WorldGen.Core
             return Streets(site).Parcel(slot).Offset;
         }
         // The prepared spatial index visits nearby permanent frontage addresses.
-        public static IEnumerable<int> HouseholdSlotsNear(ForagerBandSample people,HumanCampSite site,int seed,V observerOffset,double radiusM)
+        public static IEnumerable<int> HouseholdSlotsNear(ForagerBandSample people,HumanCampSite site,int seed,V observerOffset,double radiusM,bool validateGround=true)
         {
-            return Streets(site).SlotsNear(observerOffset,radiusM,SlotCount(people));
+            return Streets(site).SlotsNear(observerOffset,radiusM,SlotCount(people),validateGround);
         }
         public static double SettlementRadius(ForagerBandSample people,HumanCampSite site,int seed)
         {

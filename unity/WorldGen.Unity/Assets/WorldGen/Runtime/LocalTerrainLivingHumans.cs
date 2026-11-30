@@ -97,15 +97,16 @@ public sealed partial class LocalTerrainExplorer
                 try{residents=livingPlanner.ResidentsNear(group,clock,observer,220,anchors.TryGetValue(group.Band.Id,out var anchor)?anchor:(V?)null);}
                 catch(CityStreetAdmissionException rejected)
                 {
-                    if(group.Band.People<=600||!anchors.TryGetValue(group.Band.Id,out var rejectedAnchor))throw;
+                    if(group.Band.People<=600)throw;var rejectedAnchor=anchors.TryGetValue(group.Band.Id,out var knownAnchor)?knownAnchor:group.Camp.Position;
                     if(rejected is UrbanCityRecommendationException recommended)packet.CityRecommendations[group.Band.Id]=(recommended.Anchor,recommended.Layout);
-                    else if(rejected is CityStreetCapacityException)packet.CityCapacityFailures[group.Band.Id]=rejected.Message;
+                    else if(rejected is CityStreetCapacityException||rejected.Message.StartsWith("No supported initial city neighbourhood"))packet.CityCapacityFailures[group.Band.Id]=rejected.Message;
                     else packet.RejectedCityAnchors[group.Band.Id]=(rejectedAnchor,rejected.Message);continue;
                 }
                 ForagerCulture localCulture=null;
                 if(localCommunities.TryGetValue(group.Band.Id,out var community)){residents=NpcCommunityRules.WithJoined(residents,community);localCulture=NpcCommunityRules.Culture(state.Foragers.Cultures[residents.Culture],community);group.WatchPolicy=community.Watch;}
                 packet.Residents[group.Band.Id]=residents;
                 if(group.Band.People>600&&(group.Camp.StreetLayout==null||naturalScatter==null))continue;
+                if(group.Band.People>600&&group.Camp.LocalAnchor.Length>.5)anchors[group.Band.Id]=group.Camp.LocalAnchor;
                 if(group.Band.People>600&&anchors.TryGetValue(group.Band.Id,out var centre)&&(!residentPages.TryGetValue(group.Band.Id,out var before)||!ReferenceEquals(before,residents)))
                 {
                     var objects=HumanCampLayout.Create(group,residents,centre,planetRadius,sourceWorld.Recipe.Seed,campSeconds);packet.UrbanProjections[group.Band.Id]=objects;
@@ -229,7 +230,7 @@ public sealed partial class LocalTerrainExplorer
             if(packet.CityRecommendations.TryGetValue(id,out var recommendation))
             {
                 if(group.CampLoaded||LivingState.Camps.Any(c=>c.Site==situation.Camp.Id))throw new InvalidOperationException("An established city's deterministic public centre changed.");
-                group.Situation=situation;group.Anchor=recommendation.Anchor;group.CityRecommendedAnchor=recommendation.Anchor;group.CityRecommendedLayout=recommendation.Layout;group.Grounded=false;group.UrbanPageReady=false;group.Activities=null;group.SiteSurvey=null;group.SiteSurveyRadius=200;group.GroundRejectReason="validating prepared component public centre";livingQueryAt=0;
+                group.Situation=situation;group.Anchor=recommendation.Anchor;group.CityRecommendedAnchor=null;group.CityRecommendedLayout=null;situation.Camp.LocalAnchor=recommendation.Anchor;situation.Camp.StreetLayout=recommendation.Layout;situation.Camp.SettlementRadiusM=recommendation.Layout.Radius(situation.Band.HouseholdSlotCount);group.Grounded=true;group.UrbanPageReady=false;group.Activities=null;group.SiteSurvey=null;group.GroundRejectReason="supported initial neighbourhood; individual houses validate locally";livingQueryAt=0;
                 Debug.Log("City prepared public centre: "+situation.Band.Name+" frontages="+recommendation.Layout.Parcels.Length+" metadataOffset="+recommendation.Layout.CentreOffset.Length.ToString("0.0")+"m.");continue;
             }
             if(packet.RejectedCityAnchors.TryGetValue(id,out var rejected)&&group.Grounded&&HumanDistance(group.Anchor,rejected.Anchor)<.01)
@@ -297,6 +298,8 @@ public sealed partial class LocalTerrainExplorer
     {
         var memory=LivingState.Camps.FirstOrDefault(c=>c.Site==group.Situation.Camp.Id);
         if(memory!=null){anchor=memory.Position;group.GroundRejectReason="accepted saved site";return true;}
+        if(group.Situation.Band.People>600&&group.Situation.Camp.StreetLayout?.LocalTerrainAdmission==true)
+        {anchor=group.Situation.Camp.LocalAnchor.Length>.5?group.Situation.Camp.LocalAnchor:group.Situation.Camp.Position;group.GroundRejectReason="fixed city anchor; actual house footings validate individually";return true;}
         anchor=default;bool recommended=group.CityRecommendedAnchor.HasValue;var at=group.CityRecommendedAnchor??group.Situation.Camp.Position;TerrainHandoff.Coordinates(frame,at,out double cx,out double cz);
         if(group.SiteSurvey==null||group.SiteSurvey.ProjectionFrame!=frame){group.GroundRejectReason="awaiting current-chart solid survey";return false;}
         if(group.FarmCandidate.HasValue)

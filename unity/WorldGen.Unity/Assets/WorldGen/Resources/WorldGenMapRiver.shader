@@ -28,6 +28,7 @@ Shader "WorldGen/GeographicRiver"
                 float2 address=float2(frac((i.location.x*90+_MapLongitude+180)/360),(1-i.location.y)*.5);
                 float2 uv=((address-_MapRects[tile].xy)/_MapRects[tile].zw*64+1.5)/67;
                 float4 geography=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv,_TileSlot,0);
+                geography.g=mapWater(address,tile);
                 if(geography.b>.5&&geography.g>0)discard;
                 float alpha=1-smoothstep(1-max(.08,fwidth(i.edge)),1,abs(i.edge));clip(alpha-.005);
                 float3 color=float3(.055,.27,.39);if(_Linear>.5)color=pow(color,2.2);return half4(color,alpha);

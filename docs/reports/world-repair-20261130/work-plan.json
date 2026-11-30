@@ -1,0 +1,24 @@
+{
+  "status": "In progress; no replacement build delivered yet",
+  "date": "2026-11-30",
+  "priority": "Player-visible correctness and useful implementation; focused checks, early visual review, no repeated unchanged suites",
+  "acceptance": [
+    "Simulation and gameplay maps share continuous geographic coasts, lakes and rivers. Zoom/pan retains completed detail, has no visible tile rectangles and prioritizes the current viewport. Cached requested detail renders within five seconds; inspect actual images rather than treating data checks as art approval.",
+    "An ordinary history-generated city exists at its published marker/visit coordinates. Initial neighbourhood admission does not require fitting every global household or relocating the city kilometres away.",
+    "Natural regional history progresses through later technologies with multiple plausible settlements and political entities. Measure era/adoption/settlement/polity trends on seeded worlds and repair actual bottlenecks, without universal calendar forcing or global individual-tribe simulation.",
+    "After these failures are repaired, improve physically playable medieval cities and significant people; preserve finite item ownership, fitted clothing and supported construction.",
+    "One tested inactive-slot build, normal shortcut verified, concise final screenshot PDF; preserve owner applications and run review windows hidden."
+  ],
+  "observed_causes": {
+    "map": "64 height/water intervals are planned as if tiles supplied 256 display pixels. Request re-sorts fine-first visible keys into coarse-first order, so ancestor builds delay requested local detail. Need separate shoreline precision from broad relief/material sampling.",
+    "city": "Whole-population terrain fitting can reject the town or select a centre about 12km from metadata. The old visual harness followed that recommendation explicitly while ordinary marker/visit entry did not.",
+    "history": "Investigation ongoing: later invention priors and stacked practical-production/residence/city/polity gates may suppress progression. No calibrated history claim yet."
+  },
+  "owners": {
+    "root": "Map presentation/rendering, integration, all Unity builds/native reviews, build selection, final evidence/report",
+    "history_progression_repair": "Bounded Core regional progression/settlement/polity mechanism repair and focused natural-history diagnosis",
+    "city_presence_repair": "Fixed-anchor deterministic local city streets/admission; coordinate shared human code with history agent"
+  },
+  "baseline": "Git f40caf97; selected/running-protected B FULLc205b51e + ScriptsOnlyae66bf22. Repository AGENTS checkpoint predates actual delivered runtime; do not restore its old commits or overwrite selected B.",
+  "limits": "Full medieval completion and required performance are objectives, not current claims. Historical blocked cleanup and owner files remain untouched."
+}

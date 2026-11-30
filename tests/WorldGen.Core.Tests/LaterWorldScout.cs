@@ -4,6 +4,35 @@ using WorldGen.Serialization;
 
 static class LaterWorldScout
 {
+    public static void Progression(string output,int seed,int detail,int end)
+    {
+        Directory.CreateDirectory(output);var recipe=new Recipe{Seed=seed};WorldPresets.Apply("Continents",recipe);recipe.Detail=detail;
+        var watch=System.Diagnostics.Stopwatch.StartNew();var world=new WorldPipeline().Generate(recipe);var history=new Prehistory(world);
+        var state=history.StartForagers(history.PrepareForagers());world.Prehistory=state;
+        File.WriteAllBytes(Path.Combine(output,"initial.world"),WorldFile.Write(world));
+        var summaries=new List<object>();
+        foreach(int year in new[]{0,50000,100000,150000,190000,200000,210000,230000,250000,300000,400000,500000,700000}.Where(y=>y<=end).Append(end).Distinct().OrderBy(y=>y))
+        {
+            if(year>state.Years)history.AdvanceRegionalExclusive(state,year*SimulationTime.Year-state.Foragers.Seconds);
+            history.ValidateForagers(state);var f=state.Foragers;
+            var rows=f.Cohorts.Where(c=>ForagerDemography.Present(f,c)>=1).Select(raw=>
+            {
+                var c=ForagerAdoption.Project(f,raw);var d=f.Districts[c.District];var culture=f.Cultures[c.Culture];var e=ForagerBiota.Apply(ForagerEcology.At(seed,d,year,world.ElevationM[d.Cell]),f.Biota[d.Id]);
+                var production=ForagerProduction.Evaluate(d,e,c);double target=Prehistory.SettledCommunityTarget(seed,d,c,culture),population=ForagerDemography.Present(f,raw);int count=history.ForagerBandCount(state,c);
+                int capital=culture.Residence==ForagerResidence.SettledVillage?Prehistory.SettledCommunityPeople(seed,c.Id,population,count,0,target):0;
+                var site=new ForagerPoliticalSite(((long)(c.Id+1)<<32)|1u,c.Id,capital,"audit");
+                return new{c.District,population,stage=ForagerDevelopment.Classify(c).ToString(),residence=culture.Residence.ToString(),c.FoodSecurity,c.Connectivity,d.Productivity,d.AreaKm2,production.Cultivation,production.Herding,permanent=ForagerDevelopment.CanMaintainPermanentBase(d,e,c),target,count,capital,administration=ForagerPolities.Administration(c),eligible=ForagerPolities.Eligible(f,c.District,site),canFound=ForagerPolities.CanFound(f,c.District,site),known=c.Knowledge,use=c.Use};
+            }).ToArray();
+            var summary=new{year,seed,detail,cap=f.DevelopmentCap.ToString(),elapsed=watch.Elapsed.TotalSeconds,population=rows.Sum(r=>r.population),regions=rows.Length,
+                stages=rows.GroupBy(r=>r.stage).ToDictionary(g=>g.Key,g=>g.Count()),residences=rows.GroupBy(r=>r.residence).ToDictionary(g=>g.Key,g=>g.Count()),
+                settledPeople=rows.Where(r=>r.residence==ForagerResidence.SettledVillage.ToString()).Sum(r=>r.population),cityRegions=rows.Count(r=>r.capital>600),eligible=rows.Count(r=>r.eligible),canFound=rows.Count(r=>r.canFound),states=f.Polities.Count(p=>p.EndedYear<0),f.StatesEnded,f.RulerSuccessions,
+                methods=Enumerable.Range(0,ForagerTechnology.Count).Select(k=>new{k,ForagerTechnology.All[k].Name,known=rows.Count(r=>r.known[k]>.01),practiced=rows.Count(r=>r.use[k]>.25),max=rows.Select(r=>r.use[k]).DefaultIfEmpty(0).Max()})};
+            summaries.Add(summary);File.WriteAllText(Path.Combine(output,"summary.json"),JsonSerializer.Serialize(summaries,new JsonSerializerOptions{WriteIndented=true}));
+            File.WriteAllText(Path.Combine(output,"year-"+year+".json"),JsonSerializer.Serialize(rows));
+            Console.WriteLine("Year "+year+": "+rows.Length+" occupied, "+summary.population.ToString("0")+" people, "+summary.cityRegions+" city regions, "+summary.states+" states; "+watch.Elapsed.TotalSeconds.ToString("0.0")+"s");
+        }
+        world.Prehistory=state;File.WriteAllBytes(Path.Combine(output,"final.world"),WorldFile.Write(world));
+    }
     public static void Run(string input,string output)
     {
         Directory.CreateDirectory(output);var world=WorldFile.ReadFile(input);var state=world.Prehistory;var f=state.Foragers;var history=new Prehistory(world);var life=new HumanLocalLife(world,history);

@@ -74,7 +74,11 @@ namespace WorldGen.Core
             double support=.5*D.Clamp(d.Productivity/900d)+.25*D.Clamp(c.FoodSecurity)+.25*managed;
             double tradition=Rng.Value(seed,"settled-community-size",c.Id);
             var stage=ForagerDevelopment.Classify(c);
-            if(stage>=ForagerDevelopmentStage.BronzeAge&&managed>.45&&support>.55&&c.FoodSecurity>.7&&c.Connectivity>.15)
+            // Residence was admitted from actual farm calories and reliable
+            // stored food. Do not demand high wild-forager biomass or multiply
+            // farming opportunity into another .45 threshold here: productive
+            // irrigated/dryland farming centres need neither.
+            if(culture.Residence==ForagerResidence.SettledVillage&&stage>=ForagerDevelopmentStage.BronzeAge&&managed>.1&&c.FoodSecurity>.7&&c.Connectivity>.15)
                 return (stage==ForagerDevelopmentStage.Medieval?12000:stage==ForagerDevelopmentStage.IronAge?6000:2500)*(.75+.5*tradition)*(.65+.35*support);
             double typical=D.Clamp((35+165*managed*support+25*c.Connectivity*culture.ChildcareCooperation)*(.8+.4*tradition),35,250);
             if(managed>.55&&support>.65&&c.Connectivity>.3&&Rng.Value(seed,"settled-major-community",c.Id)>.965)typical=300+50*tradition;

@@ -312,8 +312,8 @@ namespace WorldGen.Core
             c.PrestigeCompetition=Change(7,c.PrestigeCompetition,.25+.25*people.Connectivity,donor?.PrestigeCompetition??c.PrestigeCompetition);
             for(int k=0;k<5;k++)c.FoodPreference[k]=Change(8+k,c.FoodPreference[k],D.Clamp(.25+people.Diet[k]*1.5),donor?.FoodPreference[k]??c.FoodPreference[k]);
             for(int k=0;k<ForagerTechnology.Count;k++)c.TechniquePreference[k]=Change(13+k,c.TechniquePreference[k],.25+.5*ForagerTechnology.Demand(d,e,people,k),donor?.TechniquePreference[k]??c.TechniquePreference[k]);
-            var production=ForagerProduction.Evaluate(d,e,people);
-            var desired=production.Cultivation+production.Herding*ForagerProduction.Use(people,ForagerDevelopment.BreedingStock)>.45&&ForagerDevelopment.CanMaintainPermanentBase(d,e,people)?ForagerResidence.SettledVillage:
+            var livelihood=ForagerEcology.Livelihood(d,e,f.Lineages[people.Lineage],people,c,f.Resources[d.Id],true);
+            var desired=ForagerDevelopment.FarmingResidence(e,people,livelihood)?ForagerResidence.SettledVillage:
                 people.Diet[3]+people.Diet[4]>.48&&d.Seasonality[3]<.6?ForagerResidence.AquaticResidence:d.Seasonality[0]>.55||people.Use[32]>.35?ForagerResidence.CollectorCamps:people.Use[23]+people.Use[28]>.9?ForagerResidence.SeasonalBaseCamps:ForagerResidence.ResidentialMobility;
             if(c.Residence!=desired&&Rng.Value(World.Recipe.Seed,"forager-residence-change",c.Id^year)<1-Math.Exp(-elapsed/1800d))c.Residence=desired;
         }

@@ -9,7 +9,7 @@ namespace WorldGen.Presentation
         public static void WriteGeographicTile(BinaryWriter w,GeographicMapTile tile)
         {
             w.Write(tile.Key.Level);w.Write(tile.Key.X);w.Write(tile.Key.Y);w.Write(tile.SpacingM);w.Write(tile.Seconds);
-            foreach(float field in tile.Fields)w.Write(field);w.Write(tile.Colors);w.Write(tile.Rivers.Length);foreach(float river in tile.Rivers)w.Write(river);
+            foreach(float field in tile.Fields)w.Write(field);w.Write(tile.Colors);foreach(float water in tile.Water)w.Write(water);w.Write(tile.Rivers.Length);foreach(float river in tile.Rivers)w.Write(river);
         }
         public static GeographicMapTile ReadGeographicTile(BinaryReader r,GeographicMapKey expected)
         {
@@ -17,6 +17,7 @@ namespace WorldGen.Presentation
             int length=GeographicMapTile.Side*GeographicMapTile.Side*4;
             var tile=new GeographicMapTile{Key=key,SpacingM=r.ReadDouble(),Seconds=r.ReadDouble(),Fields=new float[length]};
             for(int i=0;i<length;i++)tile.Fields[i]=r.ReadSingle();tile.Colors=r.ReadBytes(length);if(tile.Colors.Length!=length)throw new EndOfStreamException();
+            tile.Water=new float[GeographicMapTile.WaterSide*GeographicMapTile.WaterSide];for(int i=0;i<tile.Water.Length;i++)tile.Water[i]=r.ReadSingle();
             int count=r.ReadInt32();if(count<0||count>5120||count%5!=0)throw new InvalidDataException("Invalid geographic river payload.");
             tile.Rivers=new float[count];for(int i=0;i<count;i++)tile.Rivers[i]=r.ReadSingle();return tile;
         }

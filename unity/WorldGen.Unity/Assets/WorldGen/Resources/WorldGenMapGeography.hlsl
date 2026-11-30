@@ -1,6 +1,7 @@
 #ifndef WORLDGEN_MAP_GEOGRAPHY
 #define WORLDGEN_MAP_GEOGRAPHY
             TEXTURE2D_ARRAY(_MapFields);SAMPLER(sampler_MapFields);TEXTURE2D_ARRAY(_MapColors);SAMPLER(sampler_MapColors);
+            TEXTURE2D_ARRAY(_MapWater);SAMPLER(sampler_MapWater);
             TEXTURE2D(_MapElevationLut);SAMPLER(sampler_MapElevationLut);
             TEXTURE2D(_MapPages);SAMPLER(sampler_MapPages);
             float4 _MapRects[96],_MapInfo[96],_MapPageOrigin,_MapPageSize;
@@ -19,6 +20,8 @@
             int mapTileAt(float2 location){return mapPageAt(location).x;}
             float2 mapUV(float2 address,int slot)
             {return ((address-_MapRects[slot].xy)/_MapRects[slot].zw*64+1.5)/67;}
+            float mapWater(float2 address,int slot)
+            {float2 uv=((address-_MapRects[slot].xy)/_MapRects[slot].zw*256+1.5)/259;return SAMPLE_TEXTURE2D_ARRAY_LOD(_MapWater,sampler_MapWater,uv,slot,0).r;}
             float mapEdgeWeight(int slot,float2 address)
             {
                 float2 uv=(address-_MapRects[slot].xy)/_MapRects[slot].zw;int edges=(int)_MapInfo[slot].z;
@@ -34,8 +37,9 @@
                 data=0;int2 page=mapPageAt(location);if(page.x<0)return false;
                 float2 address=mapAddress(location);
                 data=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,mapUV(address,page.x),page.x,0);
+                data.g=mapWater(address,page.x);
                 float blend=mapEdgeWeight(page.x,address);
-                if(page.y>=0&&blend<1)data=lerp(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,mapUV(address,page.y),page.y,0),data,blend);
+                if(page.y>=0&&blend<1){float4 parent=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,mapUV(address,page.y),page.y,0);parent.g=mapWater(address,page.y);data=lerp(parent,data,blend);}
                 return true;
             }
             bool mapDetail(float2 location,out float4 data,out float3 satellite,out float shade,out float coast)
@@ -43,6 +47,7 @@
                 data=0;satellite=0;shade=1;coast=0;int2 page=mapPageAt(location);if(page.x<0)return false;
                 int slot=page.x;float2 address=mapAddress(location),uv=mapUV(address,slot);float4 rect=_MapRects[slot];
                 data=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv,slot,0);
+                data.g=mapWater(address,slot);
                 satellite=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapColors,sampler_MapColors,uv,slot,0).rgb;
                 float spacing=max(1,_MapInfo[slot].y);
                 float dx=(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv+float2(1.0/67,0),slot,0).r-SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv-float2(1.0/67,0),slot,0).r)*16384/(2*spacing);
@@ -51,7 +56,7 @@
                 if(page.y>=0&&blend<1)
                 {
                     float2 parentUV=mapUV(address,page.y);
-                    data=lerp(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV,page.y,0),data,blend);
+                    float4 parent=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV,page.y,0);parent.g=mapWater(address,page.y);data=lerp(parent,data,blend);
                     satellite=lerp(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapColors,sampler_MapColors,parentUV,page.y,0).rgb,satellite,blend);
                     float parentSpacing=max(1,_MapInfo[page.y].y);
                     float parentDx=(SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV+float2(1.0/67,0),page.y,0).r-SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,parentUV-float2(1.0/67,0),page.y,0).r)*16384/(2*parentSpacing);
@@ -60,9 +65,9 @@
                 }
                 if(_MapDetailStyle<.5&&_MapDetailWater<.5)
                 {
-                    float2 pixel=_MapPixelWorld*float2(.25,.5)/rect.zw*64/67;
-                    float east=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv+float2(pixel.x,0),slot,0).g;
-                    float south=SAMPLE_TEXTURE2D_ARRAY_LOD(_MapFields,sampler_MapFields,uv+float2(0,pixel.y),slot,0).g;
+                    float2 pixel=_MapPixelWorld*float2(.25,.5);
+                    float east=mapWater(address+float2(pixel.x,0),slot);
+                    float south=mapWater(address+float2(0,pixel.y),slot);
                     coast=max(abs(step(0,data.g)-step(0,east)),abs(step(0,data.g)-step(0,south)));
                 }
                 float latitude=location.y*1.570796327;

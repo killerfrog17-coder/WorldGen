@@ -27,7 +27,11 @@ namespace WorldGen.Presentation
     public sealed class GeographicMapTile
     {
         public const int Intervals=64,Side=Intervals+3;
+        // Relief and broad materials do not need the same resolution as a
+        // shoreline. Refine only wet/dry crossings to one display-pixel scale.
+        public const int WaterIntervals=Intervals*4,WaterSide=WaterIntervals+3;
         public GeographicMapKey Key;public float[] Fields=Array.Empty<float>();public byte[] Colors=Array.Empty<byte>();
+        public float[] Water=Array.Empty<float>();
         public float[] Rivers=Array.Empty<float>();
         public double Seconds,SpacingM;public bool FromDisk;
     }
@@ -36,7 +40,7 @@ namespace WorldGen.Presentation
     // jobs; no work queue continuing across the planet after the map is closed.
     public sealed class GeographicMapTiles : IDisposable
     {
-        const int Version=6,Magic=0x57474d54,MemoryLimit=160;
+        const int Version=7,Magic=0x57474d54,MemoryLimit=160;
         public const long DiskBudgetBytes=32L*1024*1024;
         readonly World world;readonly Task<LocalTerrain> terrainTask;readonly string directory,root;
         readonly Func<GeographicMapKey,CancellationToken,GeographicMapTile>? tileBuilder;
@@ -90,7 +94,10 @@ namespace WorldGen.Presentation
                 {
                     if(busy[lane]||lifetime.IsCancellationRequested)continue;
                     GeographicMapKey selected=default;bool found=false;
-                    foreach(var key in keys.OrderBy(k=>k.Level))
+                    // Plan already orders the requested viewport before its
+                    // ancestors. A cold chain of parents must not hold up the
+                    // coast the player is actually looking at.
+                    foreach(var key in keys)
                     {
                         if(ready.ContainsKey(key)){lru.Remove(key);lru.AddLast(key);continue;}
                         if(pending.Contains(key))continue;
@@ -147,9 +154,15 @@ namespace WorldGen.Presentation
                 token.ThrowIfCancellationRequested();double u=key.West+(x-1d)/n*key.Width,v=key.North+(y-1d)/n*key.Height;
                 double latitude=Math.Max(-89.999999,Math.Min(89.999999,90-v*180));var p=TerrainMapViewport.FromDegrees(latitude,u*360-180);
                 var s=cursor.Sample(p,footprint,fineChannels:false);
-                int at=(y*side+x)*4;double depth=s.WaterKind==LocalWaterKind.None||s.WaterKind==LocalWaterKind.River?-Math.Max(1,Math.Abs(s.ElevationM)):Math.Min(s.WaterMaskM,s.WaterSurfaceM-s.ElevationM);
+                int at=(y*side+x)*4;double depth=WaterDepth(s);
                 tile.Fields[at]=(float)(s.ElevationM/16384);tile.Fields[at+1]=(float)(depth/16384);tile.Fields[at+2]=s.WaterKind==LocalWaterKind.Ocean?1:0;tile.Fields[at+3]=1;
             }
+            tile.Water=BuildWater(tile,(x,y)=>
+            {
+                double u=key.West+(x-1d)/GeographicMapTile.WaterIntervals*key.Width,v=key.North+(y-1d)/GeographicMapTile.WaterIntervals*key.Height;
+                var p=TerrainMapViewport.FromDegrees(Math.Max(-89.999999,Math.Min(89.999999,90-v*180)),u*360-180);
+                return (float)(WaterDepth(cursor.Sample(p,Math.Max(32,spacing*.45/4),fineChannels:false))/16384);
+            },token);
             // Broad material colours need a fraction of the height resolution.
             // Aligned halo samples keep adjoining tiles on the same colour grid.
             const int step=4,colorSide=GeographicMapTile.Intervals/step+3;
@@ -175,6 +188,35 @@ namespace WorldGen.Presentation
             if(!macro)tile.Rivers=GeographicMapRivers.Build(world,terrain,key,spacing,token);
             tile.Seconds=watch.Elapsed.TotalSeconds;return tile;
         }
+        static double WaterDepth(LocalTerrainSample s)=>s.WaterKind==LocalWaterKind.None||s.WaterKind==LocalWaterKind.River
+            ?-Math.Max(1,Math.Abs(s.ElevationM)):Math.Min(s.WaterMaskM,s.WaterSurfaceM-s.ElevationM);
+        // The inexpensive interior is interpolated. Only cells crossed by a
+        // real shoreline invoke the canonical terrain evaluator at finer roots.
+        // All addresses (including the halo) are shared by neighbouring tiles.
+        internal static float[] BuildWater(GeographicMapTile tile,Func<int,int,float> sample,CancellationToken token)
+        {
+            int side=GeographicMapTile.Side,waterSide=GeographicMapTile.WaterSide;
+            var water=new float[waterSide*waterSide];var exact=new bool[water.Length];
+            for(int y=0;y<waterSide;y++)for(int x=0;x<waterSide;x++)
+            {
+                double px=(x-1d)/4+1,py=(y-1d)/4+1;int ix=(int)px,iy=(int)py;float tx=(float)(px-ix),ty=(float)(py-iy);
+                int a=(iy*side+ix)*4+1,b=a+4,c=a+side*4,d=c+4;
+                water[y*waterSide+x]=(tile.Fields[a]*(1-tx)+tile.Fields[b]*tx)*(1-ty)+(tile.Fields[c]*(1-tx)+tile.Fields[d]*tx)*ty;
+                exact[y*waterSide+x]=(x-1)%4==0&&(y-1)%4==0;
+            }
+            for(int y=0;y<side-1;y++)for(int x=0;x<side-1;x++)
+            {
+                int a=(y*side+x)*4+1,b=a+4,c=a+side*4,d=c+4;
+                float min=Math.Min(Math.Min(tile.Fields[a],tile.Fields[b]),Math.Min(tile.Fields[c],tile.Fields[d]));
+                float max=Math.Max(Math.Max(tile.Fields[a],tile.Fields[b]),Math.Max(tile.Fields[c],tile.Fields[d]));
+                if(min>0||max<0)continue;
+                token.ThrowIfCancellationRequested();
+                for(int iy=Math.Max(0,(y-1)*4+1);iy<=Math.Min(waterSide-1,y*4+1);iy++)
+                    for(int ix=Math.Max(0,(x-1)*4+1);ix<=Math.Min(waterSide-1,x*4+1);ix++)
+                    {int at=iy*waterSide+ix;if(exact[at])continue;water[at]=sample(ix,iy);exact[at]=true;}
+            }
+            return water;
+        }
         string FileFor(GeographicMapKey key)=>Path.Combine(directory,key+".maptile");
         GeographicMapTile? Read(GeographicMapKey key)
         {
@@ -183,7 +225,9 @@ namespace WorldGen.Presentation
                 using var file=File.OpenRead(FileFor(key));using var zip=new GZipStream(file,CompressionMode.Decompress);using var r=new BinaryReader(zip);
                 if(r.ReadInt32()!=Magic||r.ReadInt32()!=Version||r.ReadInt32()!=key.Level||r.ReadInt32()!=key.X||r.ReadInt32()!=key.Y)return null;
                 int length=GeographicMapTile.Side*GeographicMapTile.Side*4;var t=new GeographicMapTile{Key=key,SpacingM=r.ReadDouble(),Fields=new float[length],Colors=new byte[length],FromDisk=true};
-                for(int i=0;i<length;i++)t.Fields[i]=r.ReadSingle();t.Colors=r.ReadBytes(length);if(t.Colors.Length!=length)return null;int riverLength=r.ReadInt32();if(riverLength<0||riverLength>5120||riverLength%5!=0)return null;t.Rivers=new float[riverLength];for(int i=0;i<riverLength;i++)t.Rivers[i]=r.ReadSingle();return t;
+                for(int i=0;i<length;i++)t.Fields[i]=r.ReadSingle();t.Colors=r.ReadBytes(length);if(t.Colors.Length!=length)return null;
+                t.Water=new float[GeographicMapTile.WaterSide*GeographicMapTile.WaterSide];for(int i=0;i<t.Water.Length;i++)t.Water[i]=r.ReadSingle();
+                int riverLength=r.ReadInt32();if(riverLength<0||riverLength>5120||riverLength%5!=0)return null;t.Rivers=new float[riverLength];for(int i=0;i<riverLength;i++)t.Rivers[i]=r.ReadSingle();return t;
             }
             catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}
         }
@@ -195,7 +239,7 @@ namespace WorldGen.Presentation
                 Directory.CreateDirectory(directory);string target=FileFor(tile.Key);if(File.Exists(target))return;
                 temporary=target+"."+Guid.NewGuid().ToString("N")+".tmp";
                 using(var file=File.Create(temporary))using(var zip=new GZipStream(file,CompressionLevel.Fastest))using(var w=new BinaryWriter(zip))
-                {w.Write(Magic);w.Write(Version);w.Write(tile.Key.Level);w.Write(tile.Key.X);w.Write(tile.Key.Y);w.Write(tile.SpacingM);foreach(float f in tile.Fields)w.Write(f);w.Write(tile.Colors);w.Write(tile.Rivers.Length);foreach(float f in tile.Rivers)w.Write(f);}
+                {w.Write(Magic);w.Write(Version);w.Write(tile.Key.Level);w.Write(tile.Key.X);w.Write(tile.Key.Y);w.Write(tile.SpacingM);foreach(float f in tile.Fields)w.Write(f);w.Write(tile.Colors);foreach(float f in tile.Water)w.Write(f);w.Write(tile.Rivers.Length);foreach(float f in tile.Rivers)w.Write(f);}
                 File.Move(temporary,target);temporary="";
                 var files=new DirectoryInfo(root).EnumerateFiles("*.maptile",SearchOption.AllDirectories).OrderBy(f=>f.LastWriteTimeUtc).ToArray();long bytes=files.Sum(f=>f.Length);
                 foreach(var old in files){if(bytes<=DiskBudgetBytes)break;long size=old.Length;try{old.Delete();bytes-=size;}catch(IOException){}}

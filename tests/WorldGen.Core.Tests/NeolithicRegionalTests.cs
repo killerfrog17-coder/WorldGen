@@ -23,6 +23,10 @@ static class NeolithicRegionalTests
         var farming=ForagerEcology.Livelihood(d,e,lineage,c,culture,null);
         check(farming.CultivationShare>0&&farming.HerdingShare>0&&farming.CultivationShare+farming.HerdingShare<1&&Math.Abs(farming.Diet.Sum()-1)<1e-9,"Net managed food shares remain bounded alongside retained wild-food activity.");
         check(farming.Capacity>wild.Capacity&&ForagerProduction.Evaluate(d,e,c).LaborFraction>0,"Suitable practiced production adds capacity while consuming labor rather than multiplying all wild resources.");
+        check(ForagerDevelopment.FarmingResidence(e,c,farming),"Actual cultivated diet and secure stores support settled farming without a second opportunity-score threshold.");
+        var pastoral=c.Copy();pastoral.Use[ForagerDevelopment.Cultivation]=0;var pasture=ForagerEcology.Livelihood(d,e,lineage,pastoral,culture,null);
+        check(!ForagerDevelopment.FarmingResidence(e,pastoral,pasture),"Managed herds alone do not turn mobile pastoralists into sedentary crop villages.");
+        check(!ForagerDevelopment.FarmingResidence(Environment(water:0),c,farming)&&!ForagerDevelopment.FarmingResidence(Environment(ice:1),c,farming),"Stored farm knowledge cannot admit permanent residence without water or through ice cover.");
         check(ForagerProduction.CropOpportunity(d,Environment(0))==0&&ForagerProduction.CropOpportunity(d,Environment(water:0))==0&&ForagerProduction.CropOpportunity(d,Environment(ice:1))==0,"Cold, waterless and ice-covered regions do not gain farming from knowledge alone.");
         check(ForagerProduction.CropOpportunity(d,Environment(drought:1))<ForagerProduction.CropOpportunity(d,e),"Drought changes seasonal farming opportunity.");
         var barren=d.Copy();barren.CropSuitability=new double[6];barren.HerdOpportunity=0;barren.NativeCopper=barren.CopperOre=0;
@@ -50,6 +54,12 @@ static class NeolithicRegionalTests
         check(growing.Use[ForagerDevelopment.Cultivation]>.3&&growing.Knowledge.Skip(54).All(x=>x==0),"Neolithic adoption is reachable through prerequisites and contacts without leaking copper beyond its cap.");
         var copper=State(ForagerDevelopmentStage.CopperAge);var skilled=ContactAdvance(copper);
         check(skilled.Use[ForagerDevelopment.CopperCasting]>.15&&skilled.Use[ForagerDevelopment.CopperSmelting]>.15&&skilled.Knowledge.Skip(58).All(x=>x==0),"Supported copper reduction/casting remain reachable without leaking later crafts beyond an explicit Copper cap.");
+        double clay=d.Clay;d.Clay=.1;
+        var moderate=State(ForagerDevelopmentStage.CopperAge);var ordinaryCopper=ContactAdvance(moderate);
+        check(ordinaryCopper.Use[ForagerDevelopment.CopperSmelting]>.5&&ordinaryCopper.Use[ForagerDevelopment.CopperSmelting]<=ForagerAdoption.Access(ordinaryCopper,ForagerDevelopment.CopperSmelting),"Finite local input access bounds practiced communities once, without applying material scarcity twice.");
+        d.Clay=0;var absent=State(ForagerDevelopmentStage.CopperAge);var noClay=ContactAdvance(absent);
+        check(noClay.Use[ForagerDevelopment.CopperSmelting]==0&&ForagerAdoption.Access(noClay,ForagerDevelopment.CopperSmelting)==0,"Knowledge and demand cannot create reduction practice when refractory clay access is absent.");
+        d.Clay=clay;
         var restored=WorldJson.Read<ForagerState>(WorldJson.Write(copper));
         check(restored.DevelopmentCap==ForagerDevelopmentStage.CopperAge&&restored.Districts[0].CropSuitability[0]==d.CropSuitability[0]&&restored.Copy().DevelopmentCap==restored.DevelopmentCap,"Current JSON and copies retain the cap and material opportunities.");
         check(StateHash.Compute(neo)!=StateHash.Compute(copper),"Development caps and later adoption affect authoritative state hashes.");

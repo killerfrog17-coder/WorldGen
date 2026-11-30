@@ -39,6 +39,11 @@ namespace WorldGen.Core
         public readonly int[] ComponentCapacities;
         public readonly int TerrainProbeCount;
         readonly double[] prefixRadius;
+        Func<double,double,CityStreetGround> localGround;
+        Func<CityStreetParcel,BuildingFootprint> localFootprint;
+        readonly Dictionary<int,bool> supportedSlots=new Dictionary<int,bool>(),supportedRoads=new Dictionary<int,bool>();
+        readonly object localSupportLock=new object();
+        public bool LocalTerrainAdmission=>localGround!=null;
         readonly Dictionary<int,int[]> courts;
         readonly Dictionary<(int,int),List<int>> parcelIndex=new Dictionary<(int,int),List<int>>(),roadIndex=new Dictionary<(int,int),List<int>>();
         const double BucketM=64;
@@ -96,10 +101,67 @@ namespace WorldGen.Core
         public int CourtForSlot(int slot)=>(int)(Parcel(slot).SourceId/6);
         public int[] CourtSlots(int court)=>courts[court];
         public V CourtPosition(int court)=>Parcels[courts[court].OrderBy(i=>Parcels[i].SourceId).First()].Court;
-        public IEnumerable<int> SlotsNear(V observer,double radius,int count)
-        {foreach(int id in Query(parcelIndex,observer,radius))if(id<count&&(Parcels[id].Offset-observer).Length<=radius)yield return id;}
+        public IEnumerable<int> SlotsNear(V observer,double radius,int count,bool validateGround=true)
+        {foreach(int id in Query(parcelIndex,observer,radius).Where(id=>id<count&&(Parcels[id].Offset-observer).Length<=radius).OrderBy(id=>(Parcels[id].Offset-observer).Length).ThenBy(id=>id))if(!validateGround||SupportsSlot(id))yield return id;}
         public IEnumerable<CityStreetRoad> RoadsNear(V observer,double radius,int count)
         {foreach(int id in Query(roadIndex,observer,radius))if(Roads[id].FirstSlot<count&&SegmentDistance(observer,Roads[id].A,Roads[id].B)<=radius)yield return Roads[id];}
+        // The street graph is an address skeleton, not a global household
+        // census. Validate only the actually requested frontages against the
+        // canonical ground. Invalid lots remain empty; they do not relocate
+        // the city, renumber neighbouring addresses or spawn homeless actors.
+        public bool SupportsSlot(int slot)
+        {
+            if(localGround==null)return true;
+            lock(localSupportLock)if(supportedSlots.TryGetValue(slot,out bool found))return found;
+            var p=Parcel(slot);bool fits=SupportsRoad(p.Road);var footprint=localFootprint?.Invoke(p)??BuildingFootprint.Rectangle(p.WidthM,p.DepthM);
+            double angle=p.Heading*Math.PI/180,cos=Math.Cos(angle),sin=Math.Sin(angle);var middle=localGround(p.Offset.X,p.Offset.Z);
+            fits&=middle.Available&&middle.WaterDepthM<-.2;
+            double minX=footprint.Vertices.Min(v=>v.X),maxX=footprint.Vertices.Max(v=>v.X),minZ=footprint.Vertices.Min(v=>v.Z),maxZ=footprint.Vertices.Max(v=>v.Z);
+            for(int x=0;x<3&&fits;x++)for(int z=0;z<3;z++)
+            {
+                double px=minX+(maxX-minX)*x*.5,pz=minZ+(maxZ-minZ)*z*.5;var at=localGround(p.Offset.X+px*cos+pz*sin,p.Offset.Z+pz*cos-px*sin);
+                if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-middle.ElevationM)>1.8){fits=false;break;}
+            }
+            lock(localSupportLock)supportedSlots[slot]=fits;return fits;
+        }
+        public bool SupportsRoad(int road)
+        {
+            if(localGround==null)return true;
+            lock(localSupportLock)if(supportedRoads.TryGetValue(road,out bool found))return found;
+            var r=Roads[road];var delta=r.B-r.A;var right=new V(delta.Z,0,-delta.X)*(r.WidthM*.5/r.LengthM);bool valid=true;double previous=0;
+            for(int i=0;i<=8;i++)
+            {
+                var p=r.A+delta*(i/8d);var at=localGround(p.X,p.Z);var left=localGround(p.X-right.X,p.Z-right.Z);var edge=localGround(p.X+right.X,p.Z+right.Z);
+                if(!at.Available||!left.Available||!edge.Available||at.WaterDepthM>=-.2||left.WaterDepthM>=-.2||edge.WaterDepthM>=-.2||Math.Abs(edge.ElevationM-left.ElevationM)>r.WidthM*PedestrianGrade||i>0&&Math.Abs(at.ElevationM-previous)>r.LengthM/8*PedestrianGrade){valid=false;break;}
+                previous=at.ElevationM;
+            }
+            lock(localSupportLock)supportedRoads[road]=valid;return valid;
+        }
+        public CityStreetLayout WithLocalTerrain(Func<double,double,CityStreetGround> ground,Func<CityStreetParcel,BuildingFootprint> footprint=null)
+            =>new CityStreetLayout(Parcels,Roads,CentreOffset,ComponentCapacities,TerrainProbeCount){localGround=ground,localFootprint=footprint};
+        public CityStreetLayout WithCentreOffset(V offset)
+            =>new CityStreetLayout(Parcels,Roads,offset,ComponentCapacities,TerrainProbeCount);
+        // Select an initial supported neighbourhood once, independently of the
+        // current population and observer. A whole city's eventual terrain
+        // capacity must never gate its first visible street.
+        public static CityStreetLayout PrepareNeighbourhood(int seed,long site,Func<double,double,CityStreetGround> ground,CancellationToken token=default,Func<CityStreetParcel,BuildingFootprint> occupiedFootprint=null)
+        {
+            var basis=Prepare(seed,site,(x,z)=>new CityStreetGround(100),token,48,occupiedFootprint);
+            var candidates=new List<V>{new V()};
+            for(int i=1;i<=48;i++){double angle=i*2.399963229728653,distance=i<=24?Math.Sqrt(i)*90:Math.Sqrt(i-24)*420;candidates.Add(new V(Math.Sin(angle)*distance,0,Math.Cos(angle)*distance));}
+            int best=0,probes=0;
+            foreach(var offset in candidates)
+            {
+                token.ThrowIfCancellationRequested();CityStreetGround Probe(double x,double z){token.ThrowIfCancellationRequested();probes++;return ground(x+offset.X,z+offset.Z);}
+                var center=Probe(0,0);if(!center.Available||center.WaterDepthM>=-.2)continue;bool square=true;
+                for(int x=-1;x<=1&&square;x++)for(int z=-1;z<=1;z++){var at=Probe(x*11,z*11);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-center.ElevationM)>2.7){square=false;break;}}
+                if(!square)continue;
+                var candidate=new CityStreetLayout(basis.Parcels,basis.Roads,offset,basis.ComponentCapacities,0){localGround=Probe,localFootprint=occupiedFootprint};int supported=0;
+                foreach(var parcel in basis.Parcels.Take(48))if(candidate.SupportsSlot(parcel.Slot)&&++supported>=12)return new CityStreetLayout(basis.Parcels,basis.Roads,offset,basis.ComponentCapacities,probes){localGround=Probe,localFootprint=occupiedFootprint};
+                best=Math.Max(best,supported);
+            }
+            throw new CityStreetAdmissionException("No supported initial city neighbourhood in the bounded founding search; best="+best+" terrainProbes="+probes+".");
+        }
         public CityStreetLayout WithGeographicFrame(V planningOrigin,V publicOrigin,double playedRadius)
         {
             V East(V at){var e=V.Cross(new V(0,0,1),at).Unit;return e.Length<.1?new V(0,1,0):e;}

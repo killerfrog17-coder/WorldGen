@@ -70,32 +70,38 @@ public sealed partial class LocalTerrainExplorer
     static V UrbanOffset(V anchor,V point,double radius)
     {
         V east=V.Cross(new V(0,0,1),anchor).Unit;if(east.Length<.1)east=new V(0,1,0);V north=V.Cross(anchor,east).Unit,delta=point-anchor;
-        return new V((delta.X*east.X+delta.Y*east.Y+delta.Z*east.Z)*radius,0,(delta.X*north.X+delta.Y*north.Y+delta.Z*north.Z)*radius);
+        double x=V.Dot(point,east),z=V.Dot(point,north),length=Math.Sqrt(x*x+z*z);if(length<1e-14)return new V();double scale=Math.Atan2(length,V.Dot(point,anchor))*radius/length;return new V(x*scale,0,z*scale);
     }
     CityStreetLayout PrepareNativeCityStreets(ForagerBandSample people,HumanCampSite site,V anchor)
     {
-        var timer=Stopwatch.StartNew();double radius=terrain.RadiusM*HorizontalScale;V origin=site.Position;
+        double radius=terrain.RadiusM*HorizontalScale;V origin=site.Position;
         lock(cityStreetLayouts)if(cityStreetLayouts.TryGetValue(site.Id,out var cached)&&HumanLocalLife.Angle(cached.Origin,origin)*radius<.01)
         {cached.Used=Stopwatch.GetTimestamp();if(HumanLocalLife.Angle(cached.Anchor,anchor)*radius<.01)return cached.Layout;throw new UrbanCityRecommendationException(cached.Anchor,cached.Layout);}
-        var patch=terrain.Patch(origin,((CityStreetLayout.RegionHalfExtentM+CityStreetLayout.HalfExtentM)*Math.Sqrt(2)+40)/HorizontalScale);double setupMs=timer.Elapsed.TotalMilliseconds;var token=cancellation.Token;var natural=scatter;var occupiedEnvelope=BuildingFootprint.Rectangle(8,10);var cellDistrict=sourceWorld.Prehistory.Foragers.CellDistrict;
-        var layout=CityStreetLayout.PrepareRegional(sourceWorld.Recipe.Seed,site.Id,(x,z)=>
+        var timer=Stopwatch.StartNew();var token=cancellation.Token;
+        // A bounded founding-neighbourhood survey, not a census of all future
+        // houses. Local parcels and roads retain their canonical admission.
+        var patch=terrain.Patch(origin,6500/HorizontalScale);var occupied=BuildingFootprint.Rectangle(8,10);
+        CityStreetGround Ground(LocalTerrain.LocalTerrainPatch at,V point)
         {
-            token.ThrowIfCancellationRequested();var point=UrbanPoint(origin,new V(x,0,z),radius);bool available=cellDistrict[terrain.NearestCell(point)]==people.District;
-            if(!available)return new CityStreetGround(0,available:false);var geometry=patch.Geometry(point);
+            token.ThrowIfCancellationRequested();var geometry=at.Geometry(point);
             double depth=double.IsNaN(geometry.WaterSurfaceM)||geometry.WaterMaskM<0?-1000:geometry.WaterSurfaceM-geometry.ElevationM;
-            return new CityStreetGround(geometry.ElevationM,depth,available);
-        },token,people.HouseholdSlotCount,p=>occupiedEnvelope,offset=>
+            return new CityStreetGround(geometry.ElevationM,depth);
+        }
+        CityStreetLayout layout;V selected;
+        if(site.LocalAnchor.Length>.5)
         {
-            var point=UrbanPoint(origin,offset,radius);var solids=natural.SettlementSolids(point,32,token);
-            foreach(var solid in solids)
-            {
-                if(solid.Kind==ScatterKind.GeneratedTree)continue;var at=UrbanOffset(point,solid.Position,radius);double spread=SolidTree(solid.Kind)?solid.WidthM*.035:solid.WidthM*.6;
-                if(Math.Abs(at.X)<11+spread+.35&&Math.Abs(at.Z)<11+spread+.35)return false;
-            }
-            return true;
-        },site.LocalAnchor.Length>.5?(Func<V,bool>)(offset=>HumanLocalLife.Angle(UrbanPoint(origin,offset,radius),anchor)*radius<.01):null);
-        var selected=UrbanPoint(origin,layout.CentreOffset,radius);layout=layout.WithGeographicFrame(origin,selected,radius);
-        UnityEngine.Debug.Log("City regional terrain prepared: "+people.Name+" region="+people.District+" slots="+layout.Parcels.Length+" roads="+layout.Roads.Count(r=>r.Kind==CityStreetKind.Road)+" paths="+layout.Roads.Count(r=>r.Kind==CityStreetKind.PedestrianPath)+" probes="+layout.TerrainProbeCount+" patchSetupMs="+setupMs.ToString("0.0")+" wallMs="+timer.Elapsed.TotalMilliseconds.ToString("0.0")+" metadataOffsetM="+layout.CentreOffset.Length.ToString("0.0")+".");
+            selected=site.LocalAnchor;
+            layout=CityStreetLayout.Prepare(sourceWorld.Recipe.Seed,site.Id,(x,z)=>new CityStreetGround(100),token,48,p=>occupied).WithCentreOffset(UrbanOffset(origin,selected,radius)).WithGeographicFrame(origin,selected,radius);
+        }
+        else
+        {
+            layout=CityStreetLayout.PrepareNeighbourhood(sourceWorld.Recipe.Seed,site.Id,(x,z)=>Ground(patch,UrbanPoint(origin,new V(x,0,z),radius)),token,p=>occupied);
+            selected=UrbanPoint(origin,layout.CentreOffset,radius);
+            layout=layout.WithGeographicFrame(origin,selected,radius);
+        }
+        var localPatch=terrain.Patch(selected,3000/HorizontalScale);
+        layout=layout.WithLocalTerrain((x,z)=>Ground(localPatch,UrbanPoint(selected,new V(x,0,z),radius)),p=>occupied);
+        UnityEngine.Debug.Log("City initial neighbourhood prepared: "+people.Name+" potentialAddresses="+layout.Parcels.Length+" foundingSurveyMs="+timer.Elapsed.TotalMilliseconds.ToString("0.0")+" metadataOffsetM="+(HumanLocalLife.Angle(origin,selected)*radius).ToString("0.0")+". Remaining lots validate locally on demand.");
         lock(cityStreetLayouts)
         {
             cityStreetLayouts[site.Id]=new StreetCache{Origin=origin,Anchor=selected,Layout=layout,Used=Stopwatch.GetTimestamp()};
@@ -168,7 +174,7 @@ public sealed partial class LocalTerrainExplorer
             source.SurveyCentre=centre;
             // A local circle at the nearest city edge also works when viewing a
             // whole small city from a hill; giant cities never enumerate all lots.
-            foreach(int slot in HumanCampLayout.HouseholdSlotsNear(source.People,source.Site,seed,centre,Math.Min(range,750)))
+            foreach(int slot in HumanCampLayout.HouseholdSlotsNear(source.People,source.Site,seed,centre,Math.Min(range,750),false))
             {
                 var at=HumanCampLayout.HouseholdSlotOffset(source.People,slot,source.Site,seed);double distance=(at-offset).Length;
                 if(distance>range)continue;
@@ -221,6 +227,7 @@ public sealed partial class LocalTerrainExplorer
         for(int i=start;i<Math.Min(packet.Next,candidates.Length);i++)
         {
             token.ThrowIfCancellationRequested();var c=candidates[i];var source=c.Source;packet.Tried.Add((source.People.Id,c.Slot));
+            if(!source.Site.StreetLayout.SupportsSlot(c.Slot))continue;
             var patch=source.Patch;
             var plan=c.Plan;V position=UrbanPoint(source.Anchor,c.Offset,radius);var middle=patch.Geometry(position);
             if(middle.Underwater)continue;

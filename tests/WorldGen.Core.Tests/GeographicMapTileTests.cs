@@ -46,18 +46,20 @@ static class GeographicMapTileTests
         }
         using var first=new GeographicMapTiles(w,terrain,directory);var cold=Finish(first);
         Check(cold.All(t=>t.Fields.All(float.IsFinite)&&t.Colors.Length==GeographicMapTile.Side*GeographicMapTile.Side*4),"Canonical geographic tiles produce finite height/water and colour grids");
+        Check(cold.All(t=>t.Water.Length==GeographicMapTile.WaterSide*GeographicMapTile.WaterSide&&t.Water.All(float.IsFinite)),"Adaptive shoreline detail has its own finite 256-interval field rather than enlarging the relief/material grid");
         Check(cold.All(t=>t.Fields.Where((_,i)=>i%4==3).All(v=>v==1)),"Regional tiles use actual local height/water sampling rather than macro source previews");
         using(var stream=new MemoryStream())
         {
             using(var writer=new BinaryWriter(stream,System.Text.Encoding.UTF8,true))TerrainMapWire.WriteGeographicTile(writer,cold[0]);stream.Position=0;
             using var reader=new BinaryReader(stream);var transported=TerrainMapWire.ReadGeographicTile(reader,cold[0].Key);
-            Check(transported.Fields.SequenceEqual(cold[0].Fields)&&transported.Colors.SequenceEqual(cold[0].Colors)&&transported.Rivers.SequenceEqual(cold[0].Rivers),"Terrain worker transport retains exact cached map fields, colours and river geometry");
+            Check(transported.Fields.SequenceEqual(cold[0].Fields)&&transported.Colors.SequenceEqual(cold[0].Colors)&&transported.Water.SequenceEqual(cold[0].Water)&&transported.Rivers.SequenceEqual(cold[0].Rivers),"Terrain worker transport retains exact cached map fields, adaptive shores, colours and river geometry");
         }
         int n=GeographicMapTile.Intervals,side=GeographicMapTile.Side;
         Check(Enumerable.Range(1,n+1).All(y=>Math.Abs(cold[0].Fields[(y*side+n+1)*4]-cold[1].Fields[(y*side+1)*4])<1e-6),"Neighbouring tiles agree at their shared geographic edge");
+        Check(Enumerable.Range(1,GeographicMapTile.WaterIntervals+1).All(y=>Math.Abs(cold[0].Water[y*GeographicMapTile.WaterSide+GeographicMapTile.WaterIntervals+1]-cold[1].Water[y*GeographicMapTile.WaterSide+1])<1e-6),"Fine shoreline samples agree across neighbouring tile edges including adaptively refined crossings");
         using var second=new GeographicMapTiles(w,terrain,directory);var warm=Finish(second);
         Check(second.Built==0&&second.DiskHits==wanted.Length,"A new map session reuses persistent tiles without terrain evaluation");
-        Check(cold.Zip(warm,(x,y)=>x.Fields.SequenceEqual(y.Fields)&&x.Colors.SequenceEqual(y.Colors)&&x.Rivers.SequenceEqual(y.Rivers)).All(x=>x),"Disk cache reproduces identical geography, colour and canonical river data");
+        Check(cold.Zip(warm,(x,y)=>x.Fields.SequenceEqual(y.Fields)&&x.Colors.SequenceEqual(y.Colors)&&x.Water.SequenceEqual(y.Water)&&x.Rivers.SequenceEqual(y.Rivers)).All(x=>x),"Disk cache reproduces identical geography, adaptive shores, colour and canonical river data");
         var unresolved=new TaskCompletionSource<LocalTerrain>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var withoutSampler=new GeographicMapTiles(w,unresolved.Task,.1,directory);
         var withMisses=new[]{new GeographicMapKey(18,0,0),new GeographicMapKey(18,1,0)}.Concat(wanted).ToArray();
@@ -70,7 +72,7 @@ static class GeographicMapTileTests
             Thread.Sleep(10);
         }while(cachedClock.Elapsed.TotalSeconds<5);
         Check(!unresolved.Task.IsCompleted&&cachedOnly.Length==wanted.Length&&withoutSampler.Built==0&&withoutSampler.DiskHits==wanted.Length,"Cached tiles publish within five seconds while the terrain sampler remains unresolved, skipping leading disk misses");
-        Check(cold.All(x=>cachedOnly.Any(y=>x.Key.Equals(y.Key)&&x.SpacingM==y.SpacingM&&x.Fields.SequenceEqual(y.Fields)&&x.Colors.SequenceEqual(y.Colors)&&x.Rivers.SequenceEqual(y.Rivers))),"Unresolved-sampler cache reads retain the exact geographic, colour and river payload");
+        Check(cold.All(x=>cachedOnly.Any(y=>x.Key.Equals(y.Key)&&x.SpacingM==y.SpacingM&&x.Fields.SequenceEqual(y.Fields)&&x.Colors.SequenceEqual(y.Colors)&&x.Water.SequenceEqual(y.Water)&&x.Rivers.SequenceEqual(y.Rivers))),"Unresolved-sampler cache reads retain the exact geographic, adaptive shoreline, colour and river payload");
         var channel=terrain.Hydrology.Channels.OrderByDescending(c=>c.WidthM).First();TerrainMapViewport.Degrees(terrain.Amplification.RiverPoint(channel.From,.5),out double rlat,out double rlon);
         foreach(var point in new[]{p,terrain.Amplification.RiverPoint(channel.From,.5)})
         {

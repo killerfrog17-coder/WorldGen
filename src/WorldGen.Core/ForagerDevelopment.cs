@@ -70,5 +70,15 @@ namespace WorldGen.Core
         }
         public static bool CanMaintainPermanentBase(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c)
             =>c.FoodSecurity>.65&&Math.Max(Use(c,23),Use(c,32))>.3&&ResidencePotential(d,e,c)>=.5;
+        public static bool FarmingResidence(ForagerEnvironment e,ForagerCohort c,ForagerLivelihood life)
+        {
+            // A practice share is a fraction of communities, not the fraction
+            // of each household's calories. Use the existing food ledger to
+            // distinguish farmers from mobile herders and occasional sowing.
+            // Climatic opportunity already limits that ledger's actual yield.
+            bool farmDiet=life.CultivationShare>=.35||life.CultivationShare>=.2&&life.CultivationShare+life.HerdingShare>=.6;
+            return farmDiet&&Use(c,Cultivation)>=.2&&Math.Max(Use(c,23),Use(c,32))>.3&&
+                c.FoodSecurity>.7&&life.WinterSecurity>.5&&e.Water>.25&&e.IceCover<.3;
+        }
     }
 }
