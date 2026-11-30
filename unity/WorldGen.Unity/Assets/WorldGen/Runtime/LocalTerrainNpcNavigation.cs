@@ -72,17 +72,20 @@ public sealed partial class LocalTerrainExplorer
             actor.Motor.Y=ExcavatedGround(actor.Motor.X,actor.Motor.Z,VisibleGround(actor.Motor.X,actor.Motor.Z,feet))+TerrainMotion.EyeHeightM;
         }
     }
-    void SteerLivingScatter(HumanActor actor,double targetX,double targetZ)
+    bool SteerLivingScatter(HumanActor actor,double targetX,double targetZ)
     {
-        double a=actor.TargetYaw*Math.PI/180,fx=Math.Sin(a),fz=Math.Cos(a);
+        double dxGoal=targetX-actor.Motor.X,dzGoal=targetZ-actor.Motor.Z,distance=Math.Sqrt(dxGoal*dxGoal+dzGoal*dzGoal);
+        if(distance<.001)return false;
+        double fx=dxGoal/distance,fz=dzGoal/distance;float goalYaw=(float)(Math.Atan2(fx,fz)*180/Math.PI);
         foreach(var solid in actor.NearbySolids)
         {
             double feet=actor.Motor.Y-TerrainMotion.EyeHeightM;if(feet>=solid.Y+solid.Height+.05||feet+1.2<solid.Y)continue;
             double dx=solid.X-actor.Motor.X,dz=solid.Z-actor.Motor.Z,along=dx*fx+dz*fz,cross=dx*fz-dz*fx;
-            if(along<-.15||along>1.6+solid.Radius||Math.Abs(cross)>solid.Radius+.35)continue;
+            if(along<-.15||along>Math.Min(1.6,distance)+solid.Radius||Math.Abs(cross)>solid.Radius+.35)continue;
             double side=Math.Abs(cross)>.05?-Math.Sign(cross):((HumanHash(actor.ResidentId)&1)==0?1:-1);
-            actor.AvoidYaw=actor.TargetYaw+(float)(side*65);actor.AvoidUntil=actor.SimulationAge+.65;return;
+            actor.AvoidYaw=goalYaw+(float)(side*65);actor.AvoidUntil=actor.SimulationAge+.65;return true;
         }
+        return false;
     }
     CampObject LivingHouse(HumanActor actor)
     {
@@ -153,13 +156,17 @@ public sealed partial class LocalTerrainExplorer
         else actor.AvoidYaw=actor.Yaw+55;
         actor.AvoidUntil=actor.SimulationAge+.9;
     }
+    void LivingBodyCapsule(HumanActor actor,double x,double y,double z,out Vector3 bottom,out Vector3 top,out float radius)
+    {
+        float height=(actor.AgeModel?.EyeHeight??actor.Definition.EyeHeight)*actor.Root.transform.localScale.y+.1f;
+        if(actor.NpcCrawling)height=Math.Min(height,.76f*actor.AgeMotionRatio*actor.Root.transform.localScale.y);else if(actor.NpcCrouching)height=Math.Min(height,1.27f);radius=Math.Max(.1f,Math.Min(.24f,height*.15f));
+        var feet=new Vector3((float)(x-originX),(float)(y-TerrainMotion.EyeHeightM),(float)(z-originZ));
+        bottom=transform.TransformPoint(feet+Vector3.up*(radius+.08f));top=transform.TransformPoint(feet+Vector3.up*Math.Max(radius+.08f,height-radius));
+    }
     void ResolveLivingSolidContact(HumanActor actor,double oldX,double oldY,double oldZ)
     {
         var motor=actor.Motor;var delta=new Vector3((float)(motor.X-oldX),0,(float)(motor.Z-oldZ));float distance=delta.magnitude;if(distance<.00001f)return;
-        float height=(actor.AgeModel?.EyeHeight??actor.Definition.EyeHeight)*actor.Root.transform.localScale.y+.1f;
-        if(actor.NpcCrawling)height=Math.Min(height,.76f*actor.AgeMotionRatio*actor.Root.transform.localScale.y);else if(actor.NpcCrouching)height=Math.Min(height,1.27f);float radius=Math.Max(.1f,Math.Min(.24f,height*.15f));
-        var feet=new Vector3((float)(oldX-originX),(float)(oldY-TerrainMotion.EyeHeightM),(float)(oldZ-originZ));
-        Vector3 bottom=transform.TransformPoint(feet+Vector3.up*(radius+.08f)),top=transform.TransformPoint(feet+Vector3.up*Math.Max(radius+.08f,height-radius));
+        LivingBodyCapsule(actor,oldX,oldY,oldZ,out var bottom,out var top,out float radius);
         Vector3 direction=transform.TransformDirection(delta/distance);
         if(!Physics.CapsuleCast(bottom,top,radius,direction,out var hit,distance+.015f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))return;
         float allowed=Mathf.Clamp(hit.distance-.015f,0,distance);Vector3 travel=direction*allowed;

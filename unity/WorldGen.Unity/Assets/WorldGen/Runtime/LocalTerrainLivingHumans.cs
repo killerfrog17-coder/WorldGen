@@ -655,6 +655,35 @@ public sealed partial class LocalTerrainExplorer
             double playerRange=Math.Sqrt(Math.Pow(actor.Motor.X-motion.X,2)+Math.Pow(actor.Motor.Z-motion.Z,2));
             if(!alarm&&PlayerRules.Identity?.Group!=actor.GroupId&&playerRange<12&&playerRange>2&&actor.TargetSpeed<.1&&routine.Activity!=HumanActivity.Sleep&&LivingNoticesVisitor(actor,playerRange))
                 actor.TargetYaw=(float)(Math.Atan2(motion.X-actor.Motor.X,motion.Z-actor.Motor.Z)*180/Math.PI);
+            // Test the requested route before applying last frame's avoidance.
+            // Looking along an old avoidance yaw can continually renew a turn
+            // against an unrelated wall even while the doorway route is clear.
+            bool refreshSupport=actor.SimulationAge>=actor.ObstacleAt,terrainAhead=false,solidAhead=false;
+            if(refreshSupport)
+            {
+                bool moving=actor.Speed>.05f||actor.TargetSpeed>.05f;
+                actor.ObstacleAt=actor.SimulationAge+(moving?.4:1.2);
+                double fx=distance>.001?dx/distance:0,fz=distance>.001?dz/distance:0,probe=Math.Min(1.4,distance),headProbe=Math.Min(.65,distance);
+                double px=actor.Motor.X+fx*probe,pz=actor.Motor.Z+fz*probe;
+                float clearance=Math.Min(LivingHeadroom(actor),LivingHeadroom(actor,actor.Motor.X+fx*headProbe,actor.Motor.Z+fz*headProbe));
+                float bodyHeight=(actor.AgeModel?.EyeHeight??actor.Definition.EyeHeight)*actor.Root.transform.localScale.y+.12f;
+                actor.NpcCrawling=clearance<Math.Min(bodyHeight,1.22f);actor.NpcCrouching=clearance<bodyHeight;
+                if(moving&&distance>.001)
+                {
+                    CacheLivingSolids(actor);bool scatterAhead=SteerLivingScatter(actor,tx,tz);
+                    var next=walkingPatch.Sample(frame.Position(px,pz));double floor=ExcavatedGround(actor.Motor.X,actor.Motor.Z,VisibleGround(actor.Motor.X,actor.Motor.Z,actor.Motor.Y-TerrainMotion.EyeHeightM));
+                    double nextFloor=ExcavatedGround(px,pz,VisibleGround(px,pz,double.NaN));
+                    floor+=SnowSupportOffset(actor.Motor.X,actor.Motor.Z,floor);
+                    if(!double.IsNaN(nextFloor))nextFloor+=SnowSupportOffset(px,pz,nextFloor);
+                    terrainAhead=double.IsNaN(nextFloor)||next.Underwater&&!NpcWeirWadeAllowed(actor,frame.Position(px,pz))||Math.Abs(nextFloor-floor)>.65;
+                    if(terrainAhead){actor.AvoidYaw=(float)(Math.Atan2(fx,fz)*180/Math.PI+65);actor.AvoidUntil=actor.SimulationAge+1.2;}
+                    LivingBodyCapsule(actor,actor.Motor.X,actor.Motor.Y,actor.Motor.Z,out var bottom,out var top,out float radius);
+                    var direction=transform.TransformDirection(new Vector3((float)fx,0,(float)fz));
+                    solidAhead=Physics.CapsuleCast(bottom,top,radius,direction,out var hit,(float)Math.Min(1.3,distance),1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore);
+                    if(solidAhead)AvoidNpcSolid(actor,hit.collider,hit.normal);
+                    if(!terrainAhead&&!scatterAhead&&!solidAhead)actor.AvoidUntil=0;
+                }
+            }
             if(actor.SimulationAge<actor.AvoidUntil)actor.TargetYaw=actor.AvoidYaw;
             // Turning slowdown follows the chosen avoidance heading too; using
             // the blocked goal heading can stop all lateral escape movement.
@@ -664,27 +693,7 @@ public sealed partial class LocalTerrainExplorer
             ExertionRules.Advance(actor.Exertion,ExertionProfile.Human(),dt,Math.Pow(Math.Min(1,actor.TargetSpeed/6),1.35)*(1+actor.CarriedKg/30),CurrentWeather.TemperatureC);
             actor.TargetSpeed=Math.Min(actor.TargetSpeed,6*(float)actor.Exertion.PowerScale);
             actor.Yaw=Mathf.MoveTowardsAngle(actor.Yaw,actor.TargetYaw,dt*95);actor.Speed=Mathf.MoveTowards(actor.Speed,actor.TargetSpeed,dt*1.6f);
-            bool refreshSupport=actor.SimulationAge>=actor.ObstacleAt;
-            if(refreshSupport)
-            {
-                bool moving=actor.Speed>.05f||actor.TargetSpeed>.05f;
-                actor.ObstacleAt=actor.SimulationAge+(moving?.4:1.2);double a=actor.Yaw*Math.PI/180,px=actor.Motor.X+Math.Sin(a)*1.4,pz=actor.Motor.Z+Math.Cos(a)*1.4;
-                float clearance=Math.Min(LivingHeadroom(actor),LivingHeadroom(actor,actor.Motor.X+Math.Sin(a)*.65,actor.Motor.Z+Math.Cos(a)*.65));
-                float bodyHeight=(actor.AgeModel?.EyeHeight??actor.Definition.EyeHeight)*actor.Root.transform.localScale.y+.12f;
-                actor.NpcCrawling=clearance<Math.Min(bodyHeight,1.22f);actor.NpcCrouching=clearance<bodyHeight;
-                if(moving)
-                {
-                CacheLivingSolids(actor);SteerLivingScatter(actor,tx,tz);
-                var next=walkingPatch.Sample(frame.Position(px,pz));double floor=ExcavatedGround(actor.Motor.X,actor.Motor.Z,VisibleGround(actor.Motor.X,actor.Motor.Z,actor.Motor.Y-TerrainMotion.EyeHeightM));
-                double nextFloor=ExcavatedGround(px,pz,VisibleGround(px,pz,double.NaN));
-                floor+=SnowSupportOffset(actor.Motor.X,actor.Motor.Z,floor);
-                if(!double.IsNaN(nextFloor))nextFloor+=SnowSupportOffset(px,pz,nextFloor);
-                if(double.IsNaN(nextFloor)||next.Underwater&&!NpcWeirWadeAllowed(actor,frame.Position(px,pz))||Math.Abs(nextFloor-floor)>.65){actor.Speed=0;actor.AvoidYaw=actor.Yaw+65;actor.AvoidUntil=actor.SimulationAge+1.2;}
-                var origin=transform.TransformPoint(new Vector3((float)(actor.Motor.X-originX),(float)floor+(actor.NpcCrawling?.3f:.8f),(float)(actor.Motor.Z-originZ)));
-                if(Physics.SphereCast(origin,actor.NpcCrawling?.12f:.23f,transform.TransformDirection(new Vector3((float)Math.Sin(a),0,(float)Math.Cos(a))),out var hit,1.3f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))
-                {actor.Speed=Math.Min(actor.Speed,.25f);AvoidNpcSolid(actor,hit.collider,hit.normal);}
-                }
-            }
+            if(terrainAhead)actor.Speed=0;else if(solidAhead)actor.Speed=Math.Min(actor.Speed,.25f);
             if(actor.NpcCrawling){actor.Speed=Math.Min(actor.Speed,.6f);actor.TargetSpeed=Math.Min(actor.TargetSpeed,.6f);}
             cost=LivingCost(1,cost);
             double beforeX=actor.Motor.X,beforeY=actor.Motor.Y,beforeZ=actor.Motor.Z;

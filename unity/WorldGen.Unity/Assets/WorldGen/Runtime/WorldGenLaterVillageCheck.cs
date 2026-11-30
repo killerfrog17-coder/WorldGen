@@ -140,15 +140,12 @@ public sealed partial class LocalTerrainExplorer
                     string obstruction="none";
                     if(actual!=null)
                     {
-                        float height=(actual.AgeModel?.EyeHeight??actual.Definition.EyeHeight)*actual.Root.transform.localScale.y+.1f;
-                        if(actual.NpcCrawling)height=Math.Min(height,.76f*actual.AgeMotionRatio*actual.Root.transform.localScale.y);else if(actual.NpcCrouching)height=Math.Min(height,1.27f);
-                        float radius=Math.Max(.1f,Math.Min(.24f,height*.15f));
-                        var feet=new Vector3((float)(actual.Motor.X-originX),(float)(actual.Motor.Y-TerrainMotion.EyeHeightM),(float)(actual.Motor.Z-originZ));
+                        LivingBodyCapsule(actual,actual.Motor.X,actual.Motor.Y,actual.Motor.Z,out var bottom,out var top,out float radius);
                         var toward=new Vector3((float)(actual.NavigationX-actual.Motor.X),0,(float)(actual.NavigationZ-actual.Motor.Z));
-                        if(toward.sqrMagnitude>.00001f&&Physics.CapsuleCast(transform.TransformPoint(feet+Vector3.up*(radius+.08f)),transform.TransformPoint(feet+Vector3.up*Math.Max(radius+.08f,height-radius)),radius,transform.TransformDirection(toward.normalized),out var hit,toward.magnitude+.015f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))
+                        if(toward.sqrMagnitude>.00001f&&Physics.CapsuleCast(bottom,top,radius,transform.TransformDirection(toward.normalized),out var hit,toward.magnitude+.015f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))
                             obstruction=hit.collider.name+" parent="+hit.collider.transform.parent?.name+" distance="+hit.distance+" triangle="+hit.triangleIndex+" normal="+hit.normal+" bounds="+hit.collider.bounds;
                         var routedHouse=LivingHouse(actual);
-                        obstruction+="; routedHouse="+routedHouse?.Id+" design="+routedHouse?.Blueprint?.Design+" gate="+routedHouse?.Blueprint?.GateOpen+" motorY="+actual.Motor.Y+" grounded="+actual.Motor.Grounded;
+                        obstruction+="; routedHouse="+routedHouse?.Id+" design="+routedHouse?.Blueprint?.Design+" gate="+routedHouse?.Blueprint?.GateOpen+" motorY="+actual.Motor.Y+" grounded="+actual.Motor.Grounded+" actualSpeed="+actual.Speed+" yaw="+actual.Yaw+" targetYaw="+actual.TargetYaw+" avoidYaw="+actual.AvoidYaw+" avoidUntil="+actual.AvoidUntil+" age="+actual.SimulationAge;
                         if(toward.sqrMagnitude>.00001f)
                         {
                             var direction=toward.normalized;double floor=actual.ResidentFloor(actual.Motor.X,actual.Motor.Z);
