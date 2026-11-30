@@ -54,7 +54,7 @@ public static class WorldGenPerformance
     public static bool ParallelScatter=true;
     public static bool BurstScatter=true;
     public static bool ScatterRangeCache;
-    public static bool MemoHumanInputs;
+    public static bool MemoHumanInputs=true;
     public static bool RepeatHumanOutputBinding;
     public static bool NoTerrainBufferReuse;
     public static bool ReuseTerrainMeshes;
@@ -536,12 +536,12 @@ public sealed partial class LocalTerrainExplorer
         bool old=WorldGenPerformance.MemoHumanInputs;int samples=0;float maximum=0;
         try
         {
-            foreach(int variant in new[]{0,3})
+            foreach(int variant in new[]{0,3})foreach(bool npc in outputBinding?new[]{false}:new[]{false,true})
             {
                 HumanActor reference=null,cached=null;
                 try
                 {
-                    reference=CreateHuman(variant,1);cached=CreateHuman(variant,1);
+                    reference=CreateHuman(variant,npc?2:1,natural:npc);cached=CreateHuman(variant,npc?2:1,natural:npc);
                     foreach(var actor in new[]{reference,cached})
                     {if(actor.Shared==null)throw new InvalidOperationException("Authored human motion unavailable for weight comparison");actor.Output.SetSourcePlayable(actor.Shared.Output);foreach(var renderer in actor.Root.GetComponentsInChildren<Renderer>())renderer.enabled=false;}
                     var a=reference.Root.GetComponentsInChildren<Transform>(true);var b=cached.Root.GetComponentsInChildren<Transform>(true);var roles=reference.Shared.ActionRoles.OrderBy(x=>x,StringComparer.Ordinal).ToArray();
@@ -556,7 +556,9 @@ public sealed partial class LocalTerrainExplorer
                             WorldGenPerformance.MemoHumanInputs=!outputBinding&&memo;
                             if(outputBinding){if(memo)BindHumanOutput(actor,actor.Shared.Output);else actor.Output.SetSourcePlayable(actor.Shared.Output);}
                             actor.Shared.Locomotion(speed,airborne,crouch,swim,1f/60,new Vector2(step%80<40?0:-1,1));
-                            actor.Shared.Action(role,step/60d,step%60>=12,step%36>=18,other,step/70d,step%32<16,1f/60,step%50<25,step%30<15,step%40<20);actor.Graph.Evaluate(1f/60);
+                            if(npc){actor.Shared.Routine(step%60<12?null:role,step/60d,1f/60);actor.Shared.Carry(step%48<24?"ToolReady":null,step/70d,1f/60);}
+                            else actor.Shared.Action(role,step/60d,step%60>=12,step%36>=18,other,step/70d,step%32<16,1f/60,step%50<25,step%30<15,step%40<20);
+                            actor.Graph.Evaluate(1f/60);
                         }
                         Apply(reference,false);Apply(cached,true);
                         for(int i=0;i<a.Length;i++)
@@ -564,13 +566,13 @@ public sealed partial class LocalTerrainExplorer
                             var pa=a[i].localPosition;var pb=b[i].localPosition;var qa=a[i].localRotation;var qb=b[i].localRotation;var sa=a[i].localScale;var sb=b[i].localScale;
                             float delta=Mathf.Max(Mathf.Abs(pa.x-pb.x),Mathf.Abs(pa.y-pb.y),Mathf.Abs(pa.z-pb.z),Mathf.Abs(qa.x-qb.x),Mathf.Abs(qa.y-qb.y),Mathf.Abs(qa.z-qb.z),Mathf.Abs(qa.w-qb.w),Mathf.Abs(sa.x-sb.x),Mathf.Abs(sa.y-sb.y),Mathf.Abs(sa.z-sb.z));
                             maximum=Math.Max(maximum,delta);samples++;
-                            if(delta>1e-6f)throw new InvalidOperationException("Memoized native mixer inputs changed actual authored human pose at "+variant+" / "+step+" / "+a[i].name+": "+delta);
+                            if(delta>1e-6f)throw new InvalidOperationException("Memoized native mixer inputs changed actual authored human pose at "+variant+(npc?" NPC":" player")+" / "+step+" / "+a[i].name+": "+delta);
                         }
                     }
                 }
                 finally{if(reference!=null)DestroyHuman(reference);if(cached!=null)DestroyHuman(cached);}
             }
-            return "PASS "+samples+" actual human bone-pose comparisons ("+(outputBinding?"unchanged output binding":"memoized weights")+") across two authored bodies, locomotion/swim/air/crouch and every action layer role; max component error "+maximum;
+            return "PASS "+samples+" actual human bone-pose comparisons ("+(outputBinding?"unchanged output binding":"memoized clip/layer weights including ordinary NPC routine/carry")+") across two authored bodies, locomotion/swim/air/crouch and every action layer role; max component error "+maximum;
         }
         finally{WorldGenPerformance.MemoHumanInputs=old;}
     }

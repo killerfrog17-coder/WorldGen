@@ -23,6 +23,7 @@ sealed class WorldGenSharedHumanMotion : IDisposable
     public Vector3 LocalEye=>root.InverseTransformPoint(head.TransformPoint(eyeInHead));
     double phase,clock,jumpAt;
     float bodyWeight,upperWeight,offWeight;
+    readonly float[] appliedLayerWeights={float.NaN,float.NaN,float.NaN,float.NaN};
     bool airborne,maskLeft,maskFingers,upperFingers,upperLeft;
     public string ActionRole {get;private set;}="Empty";
     public double ActionTime {get;private set;}
@@ -131,17 +132,25 @@ sealed class WorldGenSharedHumanMotion : IDisposable
         if(WorldGenPerformance.MemoHumanInputs&&track.AppliedWeights[index]==value)return;
         track.Mixer.SetInputWeight(index,value);track.AppliedWeights[index]=value;
     }
+    void SetLayerWeight(int index,float value)
+    {
+        // Reapplying an identical native weight can dirty the graph even when
+        // its pose has not changed. Continue clocks, blending and evaluation;
+        // skip only the exact repeated setter, just as for each clip track.
+        if(WorldGenPerformance.MemoHumanInputs&&appliedLayerWeights[index]==value)return;
+        Output.SetInputWeight(index,value);appliedLayerWeights[index]=value;
+    }
     public void Routine(string role,double seconds,float dt)
     {
         if(body==null||playerIdle)return;bool available=role!=null&&body.Index.ContainsKey(role);
         ActionRole=available?role:null;ActionTime=seconds;
         if(available)Pose(body,role,seconds,dt);
-        bodyWeight=Mathf.Lerp(bodyWeight,available?1:0,1-Mathf.Exp(-dt*6));Output.SetInputWeight(1,bodyWeight);
+        bodyWeight=Mathf.Lerp(bodyWeight,available?1:0,1-Mathf.Exp(-dt*6));SetLayerWeight(1,bodyWeight);
     }
     public void Carry(string role,double seconds,float dt)
     {
         if(upper==null||playerIdle)return;bool available=role!=null&&upper.Index.ContainsKey(role);if(available)Pose(upper,role,seconds,dt);
-        upperWeight=Mathf.Lerp(upperWeight,available?1:0,1-Mathf.Exp(-dt*8));Output.SetInputWeight(2,upperWeight);
+        upperWeight=Mathf.Lerp(upperWeight,available?1:0,1-Mathf.Exp(-dt*8));SetLayerWeight(2,upperWeight);
     }
     public float LocomotionWeight(string role)
     {
@@ -233,7 +242,7 @@ sealed class WorldGenSharedHumanMotion : IDisposable
         float stationary=1-Mathf.InverseLerp(.05f,.65f,MoveSpeed);
         bodyWeight=Mathf.Lerp(bodyWeight,active&&fullBody&&!airborne?stationary:0,smoothing);
         offWeight=Mathf.Lerp(offWeight,other!=null?1:0,smoothing);
-        Output.SetInputWeight(1,bodyWeight);Output.SetInputWeight(2,upperWeight);Output.SetInputWeight(3,offWeight);
+        SetLayerWeight(1,bodyWeight);SetLayerWeight(2,upperWeight);SetLayerWeight(3,offWeight);
         if(other!=null)
         {
             if(maskLeft!=otherLeft||maskFingers!=otherFingersOnly){maskLeft=otherLeft;maskFingers=otherFingersOnly;Output.SetLayerMaskFromAvatarMask(3,otherFingersOnly?(otherLeft?leftFingerMask:rightFingerMask):(otherLeft?leftMask:rightMask));}
