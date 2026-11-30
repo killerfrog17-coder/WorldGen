@@ -69,6 +69,12 @@ public sealed partial class LocalTerrainExplorer
         livingQueryAt=Time.unscaledTimeAsDouble+Math.Max(.05,2/Math.Max(1,CampTimeRate));var state=sourceWorld.Prehistory;var clock=LivingClock;var observer=Position;
         var physicalGroups=livingPeople.Values.Select(p=>p.GroupId).ToHashSet();
         var anchors=livingGroups.Values.Where(g=>g.Grounded).ToDictionary(g=>g.Situation.Band.Id,g=>g.Anchor);
+        // Snapshot references already owned by live groups or the ordinary
+        // street cache. A history publication can replace the planner's cheap
+        // situations without making an established city's graph new work.
+        var preparedCities=livingGroups.Values.Where(g=>g.Situation.Camp.StreetLayout!=null).ToDictionary(g=>g.Situation.Camp.Id,g=>(Anchor:g.Situation.Camp.LocalAnchor.Length>.5?g.Situation.Camp.LocalAnchor:g.Anchor,Layout:g.Situation.Camp.StreetLayout));
+        lock(cityStreetLayouts)foreach(var cached in cityStreetLayouts)preparedCities[cached.Key]=(cached.Value.Anchor,cached.Value.Layout);
+        long preferredCity=cityVisitWork!=null?cityVisitBand:(PlayerRules.Identity?.Group??0);
         var savedCampAnchors=LivingState.Camps.Where(c=>c.AbandonedCalendarDay<0).ToDictionary(c=>c.Site,c=>(c.Position,c.HasCityFoundingOffset,c.CityFoundingOffset));
         var residentPages=livingGroups.Values.ToDictionary(g=>g.Situation.Band.Id,g=>g.Residents);double campSeconds=Camp.SimulatedSeconds,planetRadius=frame.RadiusM;var naturalScatter=scatter;
         var blockedCities=livingGroups.Values.Where(g=>g.CityAdmissionBlocked).Select(g=>g.Situation.Band.Id).ToHashSet();
@@ -82,19 +88,42 @@ public sealed partial class LocalTerrainExplorer
             var timer=System.Diagnostics.Stopwatch.StartNew();var packet=new LivingPacket{Groups=livingPlanner.Nearby(state,clock,observer,50000,localDelays,observedNotableBand),SolarDay=clock.SolarDays,Source=state};
             foreach(var group in packet.Groups)
             {
-                if(closed)break;
-                if(blockedCities.Contains(group.Band.Id))continue;
                 // Cold saves have no LivingGroup yet. Recover the encountered
                 // city's actual anchor before metadata-distance culling and
                 // before reconstructing its fixed regional street candidate.
                 if(group.Band.People>600&&savedCampAnchors.TryGetValue(group.Camp.Id,out var savedCity))
                 {var savedAnchor=savedCity.Position;group.Camp.LocalAnchor=savedAnchor;group.Camp.HasCityFoundingOffset=savedCity.HasCityFoundingOffset;group.Camp.CityFoundingOffset=savedCity.CityFoundingOffset;group.Position=savedAnchor;group.DistanceToPlayerM=HumanLocalLife.Angle(observer,savedAnchor)*planetRadius;anchors[group.Band.Id]=savedAnchor;}
+            }
+            bool preparedNewCity=false;
+            foreach(var group in packet.Groups.OrderBy(g=>g.Band.Id==preferredCity?0:1).ThenBy(g=>g.DistanceToPlayerM).ThenBy(g=>g.Band.Id))
+            {
+                if(closed)break;
+                if(blockedCities.Contains(group.Band.Id))continue;
                 foreach(var trace in livingPlanner.RecentCamps(group,clock))
                     if(HumanLocalLife.Angle(trace.Site.Position,observer)*sourceWorld.Recipe.RadiusKm*1000*clock.HorizontalScale<900)
                     {packet.Traces.Add(trace);if(!packet.Residents.ContainsKey(group.Band.Id))packet.Residents[group.Band.Id]=livingPlanner.Residents(group);}
                 // Include the whole foraging catchment, not only the camp's
                 // centre. A party can be encountered far from its shelter.
                 if(group.DistanceToPlayerM>2400+group.Camp.SettlementRadiusM&&!physicalGroups.Contains(group.Band.Id))continue;
+                if(group.Band.People>600&&group.Camp.StreetLayout==null)
+                {
+                    if(preparedCities.TryGetValue(group.Camp.Id,out var prepared))
+                    {
+                        var acceptedAnchor=anchors.TryGetValue(group.Band.Id,out var known)?known:group.Camp.LocalAnchor.Length>.5?group.Camp.LocalAnchor:group.Camp.Position;
+                        if(HumanLocalLife.Angle(prepared.Anchor,acceptedAnchor)*planetRadius>=.01)
+                        {packet.CityRecommendations[group.Band.Id]=prepared;continue;}
+                        group.Camp.StreetLayout=prepared.Layout;group.Camp.LocalAnchor=prepared.Anchor;group.Camp.HasCityFoundingOffset=true;group.Camp.CityFoundingOffset=prepared.Layout.CentreOffset;group.Camp.SettlementRadiusM=prepared.Layout.Radius(group.Band.HouseholdSlotCount);
+                    }
+                    else
+                    {
+                        // Publish the nearest town's packet before planning
+                        // every other town in its broad catchment. Deferred
+                        // groups keep their cheap itineraries and existing
+                        // residents; subsequent queries admit their skylines.
+                        if(preparedNewCity)continue;
+                        preparedNewCity=true;
+                    }
+                }
                 ForagerBandSample residents;
                 try{residents=livingPlanner.ResidentsNear(group,clock,observer,220,anchors.TryGetValue(group.Band.Id,out var anchor)?anchor:(V?)null);}
                 catch(CityStreetAdmissionException rejected)
