@@ -132,6 +132,7 @@ public sealed partial class LocalTerrainExplorer
             yield return null;
         }
         if(!owner.AllReady||!owner.residentForestReady)throw new InvalidOperationException("Crowd gathering needs resident terrain/forest before choosing a physically clear site.");
+        File.WriteAllText(Path.Combine(output,"crowd-resident-ready.txt"),"WaitSeconds="+(180-(readyDeadline-Time.realtimeSinceStartupAsDouble))+"; "+owner.PerformanceForestState+"; residentForest="+owner.residentForestReady+"; "+owner.CheckStreamingState);
         Physics.SyncTransforms();
         var obstacles=owner.Camp.Objects.Select(c=>{TerrainHandoff.Coordinates(owner.frame,c.Position,out double x,out double z);double a=c.Heading*Math.PI/180;return(Item:c,X:x,Z:z,Cos:Math.Cos(a),Sin:Math.Sin(a));}).ToArray();
         bool Clear(double x,double z,out double floor)
@@ -160,20 +161,20 @@ public sealed partial class LocalTerrainExplorer
             return !Physics.CheckCapsule(feet+owner.transform.up*.3f,feet+owner.transform.up*1.65f,.28f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore);
         }
         Vector3[] gathering=null;int probes=0;
-        for(int ring=0;ring<=6&&gathering==null;ring++)for(int iz=-ring;iz<=ring&&gathering==null;iz++)for(int ix=-ring;ix<=ring&&gathering==null;ix++)
+        for(int ring=0;ring<=12&&gathering==null;ring++)for(int iz=-ring;iz<=ring&&gathering==null;iz++)for(int ix=-ring;ix<=ring&&gathering==null;ix++)
         {
-            if(Math.Max(Math.Abs(ix),Math.Abs(iz))!=ring||ix*ix+iz*iz>36)continue;
-            double cx=hx+ix*18,cz=hz+iz*18,low=double.PositiveInfinity,high=double.NegativeInfinity;var candidate=new Vector3[100];bool clear=true;
+            if(Math.Max(Math.Abs(ix),Math.Abs(iz))!=ring||ix*ix+iz*iz>144)continue;
+            double cx=hx+ix*9,cz=hz+iz*9,low=double.PositiveInfinity,high=double.NegativeInfinity;var candidate=new Vector3[100];bool clear=true;
             for(int j=0;j<100;j++)
             {
-                double x=cx+(j%10-4.5)*1.4,z=cz+(j/10-4.5)*1.4;probes++;
+                double x=cx+(j%10-4.5)*.9,z=cz+(j/10-4.5)*.9;probes++;
                 if(!Clear(x,z,out double y)){clear=false;break;}
                 low=Math.Min(low,y);high=Math.Max(high,y);if(high-low>1.5){clear=false;break;}
                 candidate[j]=new Vector3((float)x,(float)y,(float)z);
             }
             if(clear){gathering=candidate;hx=cx;hz=cz;}else yield return null;
         }
-        if(gathering==null)throw new InvalidOperationException("No dry, supported, physically clear14m crowd gathering was found within108m of the actual camp; probes="+probes);
+        if(gathering==null)throw new InvalidOperationException("No dry, supported, physically clear8.1m crowd gathering was found within108m of the actual camp; probes="+probes);
         foreach(var cohort in state.Foragers.Cohorts.OrderBy(c=>(state.Foragers.Districts[c.District].Center-host.Anchor).Length))
         {
             int count=history.ForagerBandCount(state,cohort);
@@ -220,7 +221,7 @@ public sealed partial class LocalTerrainExplorer
         double radius=VerifyGatheredCrowd(owner);
         owner.Capture(null);
         var skins=owner.livingPeople.Values.SelectMany(a=>a.Root.GetComponentsInChildren<SkinnedMeshRenderer>()).ToArray();
-        File.WriteAllText(Path.Combine(output,"crowd-fixture.json"),WorldJson.Write(new NpcCrowdProof{SrpBatching=UnityEngine.Rendering.GraphicsSettings.useScriptableRenderPipelineBatching,NativePropertyBlockedSkins=skins.Count(r=>r.sharedMaterial!=null&&r.sharedMaterial.shader.name=="WorldGen/Human"&&r.HasPropertyBlock()),Residents=owner.livingPeople.Count,Groups=owner.livingPeople.Values.Select(a=>a.GroupId).Distinct().Count(),CenterX=hx,CenterZ=hz,MaximumRadiusM=radius,WidthM=12.6,DepthM=12.6,Positions=owner.livingPeople.Values.OrderBy(a=>a.ResidentId).Select(a=>new NpcCrowdPosition{Id=a.ResidentId,Group=a.GroupId,X=a.Motor.X,Y=a.Motor.Y-TerrainMotion.EyeHeightM,Z=a.Motor.Z,Role=a.Routine.Role}).ToArray(),SkinnedRenderers=skins.Length,EnabledSkinnedRenderers=skins.Count(r=>r.enabled),Vertices=skins.Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),EnabledVertices=skins.Where(r=>r.enabled).Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),Scope="Controlled gathering: ALL100 distinct real sampled actors relocated once to a dry/solid-checked10x10 grid at1.4m spacing; "+probes+" site probes. Gathered local social routines replace prior targets and stale transient fetch/work claims only; normal motors, belongings, perception, safety, daily tasks and poses remain active. Natural population/camps/history unchanged; broad itinerary projection held fixed for this benchmark only.",People=owner.livingPeople.Values.Select(a=>new NpcResidentCheckRow{Id=a.ResidentId,Group=a.GroupId,Name=a.Resident.Name,Age=a.Resident.AgeYears,Activity=a.CurrentActivity.ToString()}).ToArray()}));
+        File.WriteAllText(Path.Combine(output,"crowd-fixture.json"),WorldJson.Write(new NpcCrowdProof{SrpBatching=UnityEngine.Rendering.GraphicsSettings.useScriptableRenderPipelineBatching,NativePropertyBlockedSkins=skins.Count(r=>r.sharedMaterial!=null&&r.sharedMaterial.shader.name=="WorldGen/Human"&&r.HasPropertyBlock()),Residents=owner.livingPeople.Count,Groups=owner.livingPeople.Values.Select(a=>a.GroupId).Distinct().Count(),CenterX=hx,CenterZ=hz,MaximumRadiusM=radius,WidthM=8.1,DepthM=8.1,Positions=owner.livingPeople.Values.OrderBy(a=>a.ResidentId).Select(a=>new NpcCrowdPosition{Id=a.ResidentId,Group=a.GroupId,X=a.Motor.X,Y=a.Motor.Y-TerrainMotion.EyeHeightM,Z=a.Motor.Z,Role=a.Routine.Role}).ToArray(),SkinnedRenderers=skins.Length,EnabledSkinnedRenderers=skins.Count(r=>r.enabled),Vertices=skins.Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),EnabledVertices=skins.Where(r=>r.enabled).Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),Scope="Controlled gathering: ALL100 distinct real sampled actors relocated once to a dry/solid-checked10x10 grid at0.9m spacing; "+probes+" site probes. Gathered local social routines replace prior targets and stale transient fetch/work claims only; normal motors, belongings, perception, safety, daily tasks and poses remain active. Natural population/camps/history unchanged; broad itinerary projection held fixed for this benchmark only.",People=owner.livingPeople.Values.Select(a=>new NpcResidentCheckRow{Id=a.ResidentId,Group=a.GroupId,Name=a.Resident.Name,Age=a.Resident.AgeYears,Activity=a.CurrentActivity.ToString()}).ToArray()}));
         if(!UnityEngine.Rendering.GraphicsSettings.useScriptableRenderPipelineBatching)throw new InvalidOperationException("Crowd pipeline has SRP batching disabled.");
         if(skins.Any(r=>r.sharedMaterial!=null&&r.sharedMaterial.shader.name=="WorldGen/Human"&&r.HasPropertyBlock()))throw new InvalidOperationException("Unwounded NPC native skins still carry per-renderer overrides.");
         var subject=owner.livingPeople.Values.First(a=>a.Resident.AgeYears>=18);owner.EnsureHumanDetail();
