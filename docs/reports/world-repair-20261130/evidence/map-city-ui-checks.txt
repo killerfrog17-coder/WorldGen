@@ -1,0 +1,27 @@
+PASS Saved world and retained simulation geometry are ready
+PASS Hidden map capture follows the same map camera's real completion event in the current frame
+PASS Captured frame contains actual rendered geography
+PASS Actual explorer opens without adopting an NPC
+PASS Gameplay M-map uses the retained world camera and scene immediately
+PASS First map frame contains rendered geography rather than a loading panel or empty camera
+PASS Map opening renders a resident base within 500 ms (functional/shared-PC ceiling)
+PASS Player location projects inside the actual shared gameplay map
+PASS Hidden map capture follows the same map camera's real completion event in the current frame
+PASS Captured frame contains actual rendered geography
+PASS Close map navigation uses an actual populated town from the loaded history
+PASS All visible fine geographic tiles finish publishing to the real map renderer
+PASS Hidden map capture follows the same map camera's real completion event in the current frame
+PASS Captured frame contains actual rendered geography
+PASS One zoom step out retains resident geographic tiles
+PASS Hidden map capture follows the same map camera's real completion event in the current frame
+PASS Captured frame contains actual rendered geography
+PASS The zoomed viewport retains complete geographic parent coverage
+PASS Hidden map capture follows the same map camera's real completion event in the current frame
+PASS Captured frame contains actual rendered geography
+PASS Hidden map capture follows the same map camera's real completion event in the current frame
+PASS Captured frame contains actual rendered geography
+PASS The pan measurement contains exactly one automatic or guarded explicit map-camera render per frame without duplicate renders
+PASS Hidden UI measurement is valid only when ordinary settlement IMGUI Repaint actually occurs
+PASS The real map UI draws settlement markers with society colours switched off
+PASS Close city navigation draws actual decluttered settlement names
+PASS Navigation has no runtime or shader errors

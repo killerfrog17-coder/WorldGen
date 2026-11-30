@@ -1,0 +1,18 @@
+{
+  "Source": "artifacts/history-repair-20261130/political-control/extension20k/final.world",
+  "Point": {
+    "X": 0.475503234,
+    "Y": -0.614427811,
+    "Z": 0.629583307
+  },
+  "RangeM": 6000,
+  "Pages": 1927,
+  "Records": 560281,
+  "Descriptors": 560281,
+  "PotentialChildren": 835207,
+  "FinalTrees": 835207,
+  "CandidateSha256": "3B1A7007A1936FE27ACA691268FE92AF93D689AEC940580898210DBA5F9B3AE9",
+  "ExactCpuChecks": 1635,
+  "Budget": 1048576,
+  "Seconds": 14.385289
+}

@@ -1,0 +1,88 @@
+{
+  "build": "Progress snapshot - 30 November, 12:49 CST",
+  "scope": "Work continues; screenshots and timing scopes identified below.",
+  "pages": [
+    {
+      "title": "Maps: the repaired path",
+      "subtitle": "Shared simulation/gameplay geography, persistent detail across pan and zoom.",
+      "photos": [
+        {
+          "file": "map-continuous-coast.png",
+          "caption": "Actual cached geographic rendering: continuous coast, lake and river detail."
+        },
+        {
+          "file": "map-city-ui.png",
+          "caption": "Actual game UI: settlement names and markers remain visible with society colours off."
+        }
+      ],
+      "notes": [
+        "<b>Tested:</b> requested cached coastal detail was uploaded and actually rendered in 0.73 seconds. Map detail survives camera movement instead of rebuilding the whole viewport.",
+        "<b>Still limited:</b> full-UI panning measured 17.5 ms median / 25.1 ms p95 in an instrumented shared-PC check. Political territory still uses regional ownership; natural river/ridge borders are not implemented."
+      ]
+    },
+    {
+      "title": "Towns now exist at their destinations",
+      "subtitle": "Earlier accepted playable checkpoint: ordinary history-generated town, not a hand-placed showcase.",
+      "photos": [
+        {
+          "file": "01-real-town-street.png",
+          "caption": "An ordinary town street, fitted household buildings and a resident."
+        },
+        {
+          "file": "02-real-town-skyline.png",
+          "caption": "The same occupied settlement from above; near and distant homes share the city layout."
+        }
+      ],
+      "notes": [
+        "<b>Tested:</b> normal city travel resolves to the actual occupied town. Buildings use finite materials and ground surveys; CPU floor support now covers every admitted house rather than stopping at the first 32.",
+        "<b>Still in progress:</b> the smith retrieves real tools, but routing around an L-shaped courtyard and canopy posts blocked the latest ignition check. A geometry-based route fix is awaiting integration. Architecture remains too repetitive for the final goal."
+      ]
+    },
+    {
+      "title": "History: working mechanisms, incomplete calibration",
+      "subtitle": "These maps are from an earlier measured history, before the current sapiens-only development correction.",
+      "photos": [
+        {
+          "file": "history-states.png",
+          "caption": "Actual simulated political entities, rather than an empty states layer."
+        },
+        {
+          "file": "history-technology.png",
+          "caption": "Actual regional development and adoption differences at a historical checkpoint."
+        }
+      ],
+      "notes": [
+        "<b>Implemented:</b> food/seed/herd constraints, control-weighted state revenue and real leadership changes. Natural 200k-cell runs produce different outcomes; early chronology and long-lived institutions remain uncalibrated.",
+        "<b>In progress:</b> only sapiens develop later civilization, including mixed-population regions. Other humans keep ancestral lifestyles. Significant contributors are being extended beyond the iron-working prototype."
+      ]
+    },
+    {
+      "title": "Terrain: one defect reduced, art not approved",
+      "subtitle": "Current native canyon capture after changing triangle diagonals without adding mesh density.",
+      "photos": [
+        {
+          "file": "cliff-after-triangulation.png",
+          "caption": "The large saw-tooth fins are reduced. Smooth melted forms, banding and small rim teeth remain visible."
+        }
+      ],
+      "notes": [
+        "<b>Tested:</b> the drawn terrain, walking contact and vegetation use the same triangle choice. The checked steep paths stayed above the visible surface, within 5.5 cm.",
+        "<b>Not finished:</b> this still does not look like a convincing rocky canyon. I am not treating the numerical contact checks as visual approval. Terrain-edge changes also retain measurable loading spikes."
+      ]
+    },
+    {
+      "title": "Crowds: measurable progress, target not met",
+      "subtitle": "Actual 100-person close gathering, medium vegetation, 6 km view distance, 1920 x 1080.",
+      "photos": [
+        {
+          "file": "crowd-100.png",
+          "caption": "100 distinct sampled people from two groups. Controlled assembly; not a benchmark of every job or battle."
+        }
+      ],
+      "notes": [
+        "<b>Measured:</b> parallel animation averaged 27.2 ms/frame versus 31-32 ms sequentially; checked bones matched exactly. Forest records fell 61% with identical final tree placement. Loading spikes and the 100+ FPS target remain unresolved.",
+        "<b>Scope:</b> hidden offscreen camera, shared PC/video, explicit render and GPU-readback costs included. Controlled100-person assembly, not all jobs or battles. These are not isolated gameplay FPS results."
+      ]
+    }
+  ]
+}

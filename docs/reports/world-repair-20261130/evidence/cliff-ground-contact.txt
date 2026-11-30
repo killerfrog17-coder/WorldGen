@@ -1,0 +1,1 @@
+Native terrain movement support; steps=576; steep starts=19; minimum foot/drawn-triangle clearance=0m; maximum drawn/analytic difference=0.0542318440403733m
