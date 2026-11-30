@@ -101,10 +101,12 @@ public sealed partial class LocalTerrainExplorer
         try
         {
             foreach(var actor in owner.livingPeople.Values){Compare(actor,false);Compare(actor,true);}
-            state.WorkSeconds=0;foreach(var actor in owner.livingPeople.Values){Compare(actor,false);Compare(actor,true);}
+            // This controlled incomplete-work fixture must obey the same
+            // revision contract as ordinary removal/damage/work completion.
+            state.WorkSeconds=0;shelter.Blueprint.Revision++;foreach(var actor in owner.livingPeople.Values){Compare(actor,false);Compare(actor,true);}
             host.Situation.Camp.CarryPoles=true;foreach(var actor in owner.livingPeople.Values)if(actor.GroupId==host.Residents.Id)Compare(actor,true);
         }
-        finally{state.WorkSeconds=work;host.Situation.Camp.CarryPoles=carry;}
+        finally{state.WorkSeconds=work;shelter.Blueprint.Revision++;host.Situation.Camp.CarryPoles=carry;}
         if(checks<400||construction==0||packingChoices==0)throw new InvalidOperationException("Camp selector verification lacks actual construction/portable packing choices.");
         File.WriteAllText(Path.Combine(output,"camp-selection-controls.txt"),"PASS "+checks+" exact native selections versus previous stable ordering; construction="+construction+", packing="+packingChoices+". Includes restored temporary incomplete-work and carry-poles fixtures; no material or schedule mutation retained.");
     }

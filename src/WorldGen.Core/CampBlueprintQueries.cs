@@ -27,6 +27,9 @@ namespace WorldGen.Core
         }
         static readonly ConditionalWeakTable<CampBlueprint,QueryGeometry> queryGeometry=new ConditionalWeakTable<CampBlueprint,QueryGeometry>();
         static readonly ConditionalWeakTable<CampBlueprint,QueryGeometry>.CreateValueCallback createQueryGeometry=_=>new QueryGeometry();
+        // Shared definitions follow every shape input, independently of work
+        // and supplied materials. Callers must not modify these components.
+        public static IReadOnlyList<CampComponent> ComponentDefinitions(CampBlueprint p)=>QueryComponents(p);
         static List<CampComponent> QueryComponents(CampBlueprint p)
         {
             var cached=queryGeometry.GetValue(p,createQueryGeometry);
