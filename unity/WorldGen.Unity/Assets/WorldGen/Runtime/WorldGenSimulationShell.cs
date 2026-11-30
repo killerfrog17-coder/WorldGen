@@ -15,6 +15,7 @@ public sealed partial class WorldGenRuntime
     HistoryLegendEntry[] cachedHistoryLegend=Array.Empty<HistoryLegendEntry>();
     HistoryLegendEntry[] cachedMapLabels=Array.Empty<HistoryLegendEntry>();
     int drawnSettlementMarkers,drawnSettlementLabels;
+    int settlementGuiFrame=-1,settlementRepaintFrame=-1;
     static bool SameHumanDomain(PrehistoryState a,PrehistoryState b)=>PrehistoryState.SameDomain(a,b);
     HistoryLegendEntry[] CurrentHistoryLegend()
     {
@@ -185,7 +186,7 @@ public sealed partial class WorldGenRuntime
     }
     void DrawSocietyMarks(bool interactive=true)
     {
-        bool repaint=Event.current.type==EventType.Repaint;if(repaint){drawnSettlementMarkers=0;drawnSettlementLabels=0;}
+        settlementGuiFrame=Time.frameCount;bool repaint=Event.current.type==EventType.Repaint;if(repaint){settlementRepaintFrame=Time.frameCount;drawnSettlementMarkers=0;drawnSettlementLabels=0;}
         var s=world?.Prehistory?.Society;if(s==null)return;float opacity=humanOverlayOpacity;var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=12,fontStyle=FontStyle.Normal};style.normal.textColor=new Color(.07f,.09f,.11f);GUI.color=new Color(1,1,1,opacity);
         var labelBins=new System.Collections.Generic.HashSet<long>();int labelCount=0;
         bool ReserveLabel(Rect rect,bool chosen=false)

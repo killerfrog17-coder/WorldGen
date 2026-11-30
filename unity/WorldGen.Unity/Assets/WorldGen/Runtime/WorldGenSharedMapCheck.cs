@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 using WorldGen.Core;
 using WorldGen.Presentation;
 
@@ -17,18 +18,24 @@ public sealed partial class WorldGenRuntime
         var checks=new List<string>();var receipts=new List<string>();var errors=new List<string>();
         bool hiddenReview=Environment.GetCommandLineArgs().Contains("--worldgen-review-hidden");
         Application.LogCallback record=(m,t,k)=>{if(k==LogType.Error||k==LogType.Exception)errors.Add(m);};Application.logMessageReceived+=record;
+        RenderTexture reviewTarget=null,priorReviewTarget=null;int ordinaryMapRenders=0,lastMapRenderFrame=-1;
+        Action<ScriptableRenderContext,Camera> rendered=(context,camera)=>{if(camera==cameraView){ordinaryMapRenders++;lastMapRenderFrame=Time.frameCount;}};
+        RenderPipelineManager.endCameraRendering+=rendered;
+        try
+        {
         void Check(bool ok,string text){checks.Add((ok?"PASS ":"FAIL ")+text);File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);if(!ok){File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts.Concat(new[]{SharedMapDiagnostics}));Debug.LogError(text);Application.Quit(1);throw new InvalidOperationException(text);}}
         Texture2D MapFrame()
         {
-            var target=RenderTexture.GetTemporary(1440,900,24);var previous=RenderTexture.active;var priorTarget=cameraView.targetTexture;
+            var previous=RenderTexture.active;
             var image=new Texture2D(1440,900,TextureFormat.RGB24,false);
-            try{cameraView.targetTexture=target;cameraView.Render();RenderTexture.active=target;image.ReadPixels(new Rect(0,0,1440,900),0,0);image.Apply();return image;}
-            finally{cameraView.targetTexture=priorTarget;RenderTexture.active=previous;RenderTexture.ReleaseTemporary(target);}
+            try{RenderTexture.active=reviewTarget;image.ReadPixels(new Rect(0,0,1440,900),0,0);image.Apply();return image;}
+            finally{RenderTexture.active=previous;}
         }
         IEnumerator Shot(string name)
         {
             if(hiddenReview&&terrainExplorer!=null&&!SharedWorldMapActive){terrainExplorer.Capture(Path.Combine(output,name+".png"));yield break;}
-            if(hiddenReview)yield return null;else yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            if(hiddenReview)Check(lastMapRenderFrame==Time.frameCount,"Hidden map capture follows an ordinary camera render in the current frame");
             var image=hiddenReview?MapFrame():ScreenCapture.CaptureScreenshotAsTexture();var pixels=image.GetPixels32();
             Check(pixels.Any(p=>!p.Equals(pixels[0])),"Captured frame contains actual rendered geography");
             File.WriteAllBytes(Path.Combine(output,name+".png"),image.EncodeToPNG());Destroy(image);
@@ -51,6 +58,11 @@ public sealed partial class WorldGenRuntime
         double deadline=Time.realtimeSinceStartupAsDouble+240;
         while((Busy||!worldReady||humans==null||humanStep!=null||humanPaletteJob!=null||humanPaletteReady!=null)&&error.Length==0&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         Check(worldReady&&!Busy&&humans!=null,"Saved world and retained simulation geometry are ready");
+        if(hiddenReview)
+        {
+            priorReviewTarget=cameraView.targetTexture;reviewTarget=new RenderTexture(1440,900,24){name="Hidden ordinary shared-map review"};reviewTarget.Create();cameraView.targetTexture=reviewTarget;
+            receipts.Add("Hidden review binds one persistent1440x900 target to the ordinary map camera. Camera enable/culling and UI event flow remain production-owned; no manual Camera.Render is added. PNGs contain camera geography only and exclude IMGUI pixels.");
+        }
         screen="Simulation";humanPlaying=false;simulationPaused=false;atlasOpen=false;saveDialog=false;peoplesOpen=chronicleOpen=detailsOpen=false;
         if(Environment.GetCommandLineArgs().Contains("--worldgen-history-map-review"))
         {
@@ -117,7 +129,7 @@ public sealed partial class WorldGenRuntime
         }
         Check(terrainExplorer!=null&&terrainExplorer.Ready&&terrainExplorer.InitialViewReady&&terrainExplorer.Error=="","Actual explorer opens without adopting an NPC");
         if(entryCheck){Check(errors.Count==0,"Entry has no runtime or shader errors");Application.logMessageReceived-=record;Application.Quit(0);yield break;}
-        double at=Time.realtimeSinceStartupAsDouble;terrainExplorer.OpenSharedWorldMap();if(hiddenReview)yield return null;else yield return new WaitForEndOfFrame();
+        double at=Time.realtimeSinceStartupAsDouble;terrainExplorer.OpenSharedWorldMap();yield return new WaitForEndOfFrame();
         double firstMs=(Time.realtimeSinceStartupAsDouble-at)*1000;
         Check(SharedWorldMapActive&&cameraView.enabled&&globe.activeSelf,"Gameplay M-map uses the retained world camera and scene immediately");
         var openingImage=hiddenReview?MapFrame():ScreenCapture.CaptureScreenshotAsTexture();var openingColors=new HashSet<Color32>();
@@ -141,29 +153,51 @@ public sealed partial class WorldGenRuntime
             centerLongitude=(float)(Math.Atan2(navigationPoint.Y,navigationPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(navigationPoint.Z)*2/Math.PI);mapZoom=.12f;
             if(float.TryParse(Argument("--worldgen-map-navigation-zoom",""),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float navigationZoom))mapZoom=Mathf.Clamp(navigationZoom,.0001f,1);
             yield return Detail();yield return Shot("03-coast-satellite");
+            bool cityMarkersDrawn=humanOverlayOpacity==0&&drawnSettlementMarkers>0,cityNamesDrawn=mapZoom>=.16f||drawnSettlementLabels>0;
             if(cityNavigation)
             {
-                Check(humanOverlayOpacity==0&&drawnSettlementMarkers>0,"The real map UI draws settlement markers with society colours switched off");
-                if(mapZoom<.16f)Check(drawnSettlementLabels>0,"Close city navigation draws actual decluttered settlement names");
+                receipts.Add("Settlement UI: mode="+settlementMarkerMode+" society="+(world.Prehistory.Society!=null)+" opacity="+humanOverlayOpacity+" source="+(cachedSettlementMarkers.Length==5?cachedSettlementMarkers[(int)settlementMarkerMode].Length:0)+" drawn="+drawnSettlementMarkers+" names="+drawnSettlementLabels+" guiFrame="+settlementGuiFrame+" repaintFrame="+settlementRepaintFrame+" currentFrame="+Time.frameCount);
             }
             var beforeZoom=geographicSlots.Keys.ToArray();mapZoom*=Mathf.Exp(.22f);yield return null;
             Check(beforeZoom.All(geographicSlots.ContainsKey),"One zoom step out retains resident geographic tiles");
             yield return Shot("04-one-step-out");
             int missing=0;for(int y=0;y<geographicLookup.Height;y++)for(int x=0;x<geographicLookup.Width;x++)if(geographicLookup.Pixels[(y*GeographicMapLookup.Side+x)*4]==0)missing++;
             Check(missing==0,"The zoomed viewport retains complete geographic parent coverage");
-            var target=RenderTexture.GetTemporary(1440,900,24);var barrier=new Texture2D(1,1,TextureFormat.RGB24,false);var times=new List<double>();
-            var priorTarget=cameraView.targetTexture;int priorCap=Application.targetFrameRate;Application.targetFrameRate=-1;
-            var frameIntervals=new List<double>();double previousFrame=Time.realtimeSinceStartupAsDouble;
-            for(int frame=0;frame<90;frame++)
+            var barrier=new Texture2D(1,1,TextureFormat.RGB24,false);var times=new List<double>();
+            int priorCap=Application.targetFrameRate;Application.targetFrameRate=-1;
+            var frameIntervals=new List<double>();var panFrames=new List<string>{"frame,ordinaryMapRenders,guiFrame,repaintFrame,markers,labels,barrierMs,wholeFrameMs"};
+            double previousFrame=Time.realtimeSinceStartupAsDouble;bool singleRender=true,actualGuiRepaint=false;
+            try
             {
-                centerLongitude+=.025f;yield return null;var watch=System.Diagnostics.Stopwatch.StartNew();var active=RenderTexture.active;
-                cameraView.targetTexture=target;cameraView.Render();RenderTexture.active=target;barrier.ReadPixels(new Rect(0,0,1,1),0,0,false);RenderTexture.active=active;
-                cameraView.targetTexture=priorTarget;times.Add(watch.Elapsed.TotalMilliseconds);
-                double frameEnd=Time.realtimeSinceStartupAsDouble;if(frame>2)frameIntervals.Add((frameEnd-previousFrame)*1000);previousFrame=frameEnd;
+                for(int frame=0;frame<90;frame++)
+                {
+                    int priorRenders=ordinaryMapRenders;centerLongitude+=.025f;
+                    // Standalone batch Players support this yield. Resume only
+                    // after the normal camera and actual IMGUI event pass.
+                    yield return new WaitForEndOfFrame();
+                    int renderedCount=ordinaryMapRenders-priorRenders;singleRender&=renderedCount==1&&lastMapRenderFrame==Time.frameCount;
+                    actualGuiRepaint|=settlementRepaintFrame==Time.frameCount;
+                    var watch=System.Diagnostics.Stopwatch.StartNew();var active=RenderTexture.active;
+                    try{RenderTexture.active=hiddenReview?reviewTarget:cameraView.targetTexture;barrier.ReadPixels(new Rect(0,0,1,1),0,0,false);}
+                    finally{RenderTexture.active=active;}
+                    double barrierMs=watch.Elapsed.TotalMilliseconds;times.Add(barrierMs);
+                    double frameEnd=Time.realtimeSinceStartupAsDouble,wholeMs=(frameEnd-previousFrame)*1000;
+                    if(frame>2)frameIntervals.Add(wholeMs);previousFrame=frameEnd;
+                    panFrames.Add(Time.frameCount+","+renderedCount+","+settlementGuiFrame+","+settlementRepaintFrame+","+drawnSettlementMarkers+","+drawnSettlementLabels+","+barrierMs.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+","+wholeMs.ToString("F3",System.Globalization.CultureInfo.InvariantCulture));
+                }
             }
-            Application.targetFrameRate=priorCap;Destroy(barrier);RenderTexture.ReleaseTemporary(target);times.Sort();
-            receipts.Add("Hidden actual-map render plus GPU readback during pan: median="+times[times.Count/2].ToString("F2")+"ms p95="+times[(int)(times.Count*.95)].ToString("F2")+"ms max="+times.Last().ToString("F2")+"ms. Excludes IMGUI labels; not whole-game FPS.");
-            frameIntervals.Sort();receipts.Add("Complete pan-frame intervals including normal updates/UI and the explicit capture/readback above: median="+frameIntervals[frameIntervals.Count/2].ToString("F2")+"ms p95="+frameIntervals[(int)(frameIntervals.Count*.95)].ToString("F2")+"ms max="+frameIntervals.Last().ToString("F2")+"ms; source markers="+(cachedSettlementMarkers.Length==5?cachedSettlementMarkers[(int)settlementMarkerMode].Length:0)+"; actually drawn markers="+drawnSettlementMarkers+"; names="+drawnSettlementLabels+". Hidden shared-PC instrumented check, not foreground gameplay FPS.");
+            finally{Application.targetFrameRate=priorCap;Destroy(barrier);}
+            File.WriteAllLines(Path.Combine(output,"pan-frames.csv"),panFrames);times.Sort();frameIntervals.Sort();
+            receipts.Add("Ordinary-map GPU readback barrier during pan: median="+times[times.Count/2].ToString("F2")+"ms p95="+times[(int)(times.Count*.95)].ToString("F2")+"ms max="+times.Last().ToString("F2")+"ms. This barrier does not manually render a second camera frame; camera target excludes IMGUI pixels.");
+            receipts.Add("Whole pan-frame intervals including normal updates, ordinary camera/UI event processing and one readback barrier: median="+frameIntervals[frameIntervals.Count/2].ToString("F2")+"ms p95="+frameIntervals[(int)(frameIntervals.Count*.95)].ToString("F2")+"ms max="+frameIntervals.Last().ToString("F2")+"ms; source markers="+(cachedSettlementMarkers.Length==5?cachedSettlementMarkers[(int)settlementMarkerMode].Length:0)+"; actually drawn markers="+drawnSettlementMarkers+"; names="+drawnSettlementLabels+"; single ordinary render="+singleRender+"; actual GUI Repaint="+actualGuiRepaint+"; guiFrame="+settlementGuiFrame+"; repaintFrame="+settlementRepaintFrame+"; currentFrame="+Time.frameCount+". Hidden shared-PC instrumented check, not foreground gameplay FPS.");
+            if(!singleRender||cityNavigation&&!actualGuiRepaint)File.WriteAllText(Path.Combine(output,"measurement-validity.txt"),"INVALID HIDDEN UI MEASUREMENT: ordinary map render exactly once each frame="+singleRender+"; actual settlement IMGUI Repaint observed="+actualGuiRepaint+". This result cannot establish a gameplay marker failure or valid UI performance result.");
+            Check(singleRender,"The pan measurement contains exactly one ordinary map-camera render per frame without an explicit duplicate render");
+            if(cityNavigation)
+            {
+                Check(actualGuiRepaint,"Hidden UI measurement is valid only when ordinary settlement IMGUI Repaint actually occurs");
+                Check(cityMarkersDrawn,"The real map UI draws settlement markers with society colours switched off");
+                Check(cityNamesDrawn,"Close city navigation draws actual decluttered settlement names");
+            }
             yield return Shot("05-after-pan");layer=preferredLayer=Layer.Terrain;Refresh();yield return null;yield return Shot("06-terrain-relief");
             Check(errors.Count==0,"Navigation has no runtime or shader errors");File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts);Application.logMessageReceived-=record;Application.Quit(0);yield break;
         }
@@ -199,5 +233,11 @@ public sealed partial class WorldGenRuntime
         Check(errors.Count==0,"No runtime or shader errors during map entry, layer changes, pan/zoom and reopen");
         TerrainMapViewport.Degrees(point,out double latitude,out double longitude);receipts.Add("Fixture cell "+selectedCell+" at "+latitude+","+longitude+"; world year "+world.Prehistory.Years);
         File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts);Application.logMessageReceived-=record;Application.Quit(0);
+        }
+        finally
+        {
+            RenderPipelineManager.endCameraRendering-=rendered;Application.logMessageReceived-=record;
+            if(reviewTarget!=null){if(cameraView!=null)cameraView.targetTexture=priorReviewTarget;if(RenderTexture.active==reviewTarget)RenderTexture.active=null;reviewTarget.Release();Destroy(reviewTarget);}
+        }
     }
 }

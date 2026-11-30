@@ -1,0 +1,37 @@
+{
+  "status": "Assessment only. No authority API, new simulation state or cosmetic border changes implemented. Coordinator will decide scope after current native visual/performance checks.",
+  "problem": "Current regional authority is RegionPolity[CellDistrict[cell]]. Both map adapters and local government queries inherit whole ecological districts; cosmetic border smoothing would disagree with gameplay.",
+  "proposal": {
+    "history": "Retain aggregate ecological districts, population cohorts and scheduled regional political reviews. Do not globally simulate villages, people or per-cell political events.",
+    "authority": "Sparse saved authority anchors reference stable actual settlement/band IDs. One Core Query(globePosition) returns controller and control; regional/cell owner arrays become candidate or dominance indexes rather than final point ownership.",
+    "geometry": "Compare bounded nearby anchors using nonnegative terrain-aware travel cost relative to administrative reach/control. A town anchor has zero cost at its own site and preserves its recorded allegiance until an actual transfer. Maximum reach leaves unruled countryside.",
+    "natural_features": "Canonical river crossings and ridge passes affect reach and frontier placement. The same immutable river/frontier geometry must serve ownership queries and map rendering, independent of streamed terrain LOD.",
+    "accounting": "Major centres use exact anchor allegiance. Regional rural population/area may use bounded deterministic quadrature with conserved totals and explicit approximation. Taxes/recruitment must use that ownership rather than assigning the full district to one ruler."
+  },
+  "required_changes": [
+    "Core sparse anchor/frontier records, point query and bounded local candidate lookup; founding, conquest and secession transfer actual authority anchors.",
+    "Position-aware ForagerMaps/HistoricalMapSnapshot queries shared by map fill, border extraction, hover/cards and settlement markers.",
+    "Canonical town-position authority for camp/capital layout, NPC government context, notable lookup and future jurisdiction gameplay.",
+    "Population/area/revenue integration plus ownership validation, publication/hash and current-version save/load changes."
+  ],
+  "first_slice_acceptance": {
+    "fixture": "One saved world with two genuine nearby settlements on opposite sides of a canonical river, competing supported governments and some unruled hinterland. Use their actual stable band IDs and canonical local anchors.",
+    "before_transfer": [
+      "Map fill/border, exact-position hover card, settlement marker and NPC government context agree on each town and on sampled player positions on both riverbanks.",
+      "River-aligned frontier and point ownership remain unchanged under map zoom, terrain LOD changes, stationary loading completion and cold save/reload.",
+      "Town anchors retain recorded allegiance; ocean/unreachable land and land beyond supported reach are not silently claimed."
+    ],
+    "transfer": "Apply one actual political transfer of a town/frontier anchor. All map and gameplay queries then agree on the new controller; existing town, buildings, people and cultural identities persist.",
+    "accounting": "Controlled population plus independent population equals the same finite regional total. No population or full-district tax windfall occurs merely because one anchor changes owner.",
+    "performance": "Political point queries perform bounded local lookup without terrain-streaming waits, a full-world scan, per-pixel pathfinding or generating all procedural villages. Coordinator chooses a representative measured budget before implementation."
+  },
+  "risks": [
+    "Rebuilding global distance fields on every political review.",
+    "Coast/ocean leakage or artificial claims across impassable routes.",
+    "Marker versus actual local town-anchor relocation mismatch.",
+    "LOD-dependent or merely decorative river boundaries.",
+    "Exact-looking statistics hiding approximate rural integration.",
+    "Changing rendered borders while gameplay still uses coarse district ownership."
+  ],
+  "next": "Remain frozen. No unused or half-integrated authority API; implementation scope requires coordinator decision."
+}
