@@ -124,20 +124,48 @@ namespace WorldGen.Core
             double limit=rank.urban*rank.scale*(count+rank.scale)/(count*threshold);
             return Math.Min(count,Math.Max(0,(int)Math.Ceiling((Math.Sqrt(1+4*limit)-1)*.5-rank.scale)+1));
         }
+        static long SettledRankBoundary(int seed,int cohort,int count,int i,(int people,int urban,double mean,double jitter,double scale) rank)
+        {
+            if(i==0)return 0;if(i==count)return rank.people;
+            long rural=(long)Math.Floor(rank.mean*i+rank.jitter*(Rng.Value(seed,"settled-household-boundary",unchecked(cohort*104729+i*7919))*2-1));
+            long urban=(long)Math.Floor(rank.urban*(i/(i+rank.scale))*((count+rank.scale)/count));
+            return rural+urban;
+        }
         public static int SettledCommunityPeople(int seed,int cohort,double population,int count,int ordinal,double target=0)
         {
             if(count<=0||ordinal<0||ordinal>=count)return 0;
             var rank=SettledRank(seed,cohort,population,count,target);
-            long Boundary(int i)
-            {
-                if(i==0)return 0;if(i==count)return rank.people;
-                long rural=(long)Math.Floor(rank.mean*i+rank.jitter*(Rng.Value(seed,"settled-household-boundary",unchecked(cohort*104729+i*7919))*2-1));
-                long urban=(long)Math.Floor(rank.urban*(i/(i+rank.scale))*((count+rank.scale)/count));
-                return rural+urban;
-            }
             // One stable rank distribution has no city/rural membership switch.
             // Differences of its cumulative boundaries conserve every person.
-            return (int)(Boundary(ordinal+1)-Boundary(ordinal));
+            return (int)(SettledRankBoundary(seed,cohort,count,ordinal+1,rank)-SettledRankBoundary(seed,cohort,count,ordinal,rank));
+        }
+        // Population-weighted chance that a local community supports at least
+        // two available adult specialists. The largest three ranks are exact;
+        // eight logarithmic tail bins approximate the nonlinear probability,
+        // while their population weights are exact differences of the same CDF.
+        // Use the original demographic hierarchy: administrative subdivision
+        // must not reroll fictional independent settlement populations.
+        public static double SettledCooperationShare(int seed,int cohort,double population,int count,double target,double supportedSpecialistFraction,double adultFraction)
+        {
+            if(count<=0||population<1||!double.IsFinite(population)||!double.IsFinite(target)||!double.IsFinite(supportedSpecialistFraction)||!double.IsFinite(adultFraction))return 0;
+            double available=D.Clamp(supportedSpecialistFraction)*D.Clamp(adultFraction);if(available<=0)return 0;
+            var rank=SettledRank(seed,cohort,population,count,target);if(rank.people==0)return 0;
+            double weighted=0;
+            void Add(int a,int b)
+            {
+                if(a>=b)return;long mass=SettledRankBoundary(seed,cohort,count,b,rank)-SettledRankBoundary(seed,cohort,count,a,rank);
+                double lambda=mass/(double)(b-a)*available;
+                double probability=lambda>=40?1:D.Clamp(1-Math.Exp(-lambda)*(1+lambda));
+                weighted+=mass*probability;
+            }
+            int head=Math.Min(3,count);for(int i=0;i<head;i++)Add(i,i+1);
+            if(count>head)
+            {
+                double spread=Math.Log(count/(double)head);int start=head;
+                for(int bin=1;bin<=8;bin++)
+                {int end=bin==8?count:Math.Max(start,(int)Math.Floor(head*Math.Exp(spread*bin/8)));Add(start,end);start=end;}
+            }
+            return D.Clamp(weighted/rank.people);
         }
         static int SettledHomeCapacity(double radiusKm)=>Math.Max(1,(int)Math.Floor(radiusKm*radiusKm/9)+1);
         static SmallIsland SettledHomeIsland(World world,int cell)
@@ -196,25 +224,32 @@ namespace WorldGen.Core
                 var geometry=ForagerGeometry.GetValue(s.Foragers.Districts,_=>new ForagerGeometryIndex(World,s.Foragers));
                 return Math.Min(geometry.VillageHomeSlots[d.Id],SettledCommunityCount(population,SettledCommunityTarget(World.Recipe.Seed,d,ForagerAdoption.Project(s.Foragers,c),culture)));
             }
-            // Residential communities include children, not only the adults
-            // counted in many ethnographic band-size tables. Productive,
-            // dependable resource bases support larger co-resident camps.
+            var projected=c;ForagerEnvironment environment=default;
+            if(culture.Residence!=ForagerResidence.ResidentialMobility)
+            {
+                projected=ForagerAdoption.Project(s.Foragers,c);
+                environment=ForagerEcology.At(World.Recipe.Seed,d,s.Foragers.Seconds/(double)SimulationTime.Year,World.ElevationM[d.Cell]);
+                if(d.Id<s.Foragers.Biota.Length)environment=ForagerBiota.Apply(environment,s.Foragers.Biota[d.Id]);
+            }
+            double typical=ResidentialCommunityTarget(World.Recipe.Seed,d,projected,culture,environment);
+            return population<12?0:Math.Max(1,(int)Math.Round(population/typical));
+        }
+        public static double ResidentialCommunityTarget(int seed,ForagerDistrict d,ForagerCohort projected,ForagerCulture culture,ForagerEnvironment environment)
+        {
+            // Residential communities include children as well as adults.
+            // The history review already has this same local environment.
             double typical=26+18*D.Clamp(d.Productivity/450d)+10*culture.GuestAccess;
             if(culture.Residence==ForagerResidence.AquaticResidence)typical+=14*D.Clamp(d.Coast+d.River);
             if(culture.Residence!=ForagerResidence.ResidentialMobility)
             {
-                var projected=ForagerAdoption.Project(s.Foragers,c);
-                var environment=ForagerEcology.At(World.Recipe.Seed,d,s.Foragers.Seconds/(double)SimulationTime.Year,World.ElevationM[d.Cell]);
-                if(d.Id<s.Foragers.Biota.Length)environment=ForagerBiota.Apply(environment,s.Foragers.Biota[d.Id]);
                 double support=D.Clamp((ForagerDevelopment.ResidencePotential(d,environment,projected)-.35)/.65);
-                double localTradition=Rng.Value(World.Recipe.Seed,"resident-base-aggregation",c.Id);
+                double localTradition=Rng.Value(seed,"resident-base-aggregation",projected.Id);
                 // A continuous, uncommon tail of larger co-resident bases.
                 // Regional population and procedural ordinal identities remain
                 // the same ledger; this only changes its household sampling.
                 typical+=100*support*Math.Pow(localTradition,6);
             }
-            typical*=.8+.4*Rng.Value(World.Recipe.Seed,"resident-band-size",c.Id);
-            return population<12?0:Math.Max(1,(int)Math.Round(population/typical));
+            return typical*(.8+.4*Rng.Value(seed,"resident-band-size",projected.Id));
         }
         static long ForagerBandId(int cohort,int ordinal)=>((long)(cohort+1)<<32)|(uint)(ordinal+1);
         public sealed class SettlementSite

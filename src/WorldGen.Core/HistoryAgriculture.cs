@@ -25,18 +25,26 @@ namespace WorldGen.Core
             double warm=h.WarmTenthsC/10.0,dry=h.WarmSeasonDryPermille/1000.0,moist=h.AridityMilli/1000.0;
             double season=D.Clamp(h.GrowingDays/180.0)*(1-h.PermafrostPermille/1000.0),slope=D.Clamp(1-h.ReliefM/2200.0),salt=D.Clamp(1-h.SalinityMilliPpt/2500.0);
             double water=moist;bool fresh=h.Flooding==FloodRegime.RiverSeasonal||h.Flooding==FloodRegime.RiverPersistent;
-            fresh|=freshwater>.2;if(fresh)water=Math.Max(water,.9);
+            fresh|=freshwater>.2;
+            double q=ClimateFit(crop,warm,h.ColdTenthsC/10d,water,dry,fresh);
+            return D.Q(D.Clamp(q*season*slope*salt*(.4+.6*D.Clamp(h.SoilFertilityPermille/650.0))),1000000);
+        }
+        // Crop families retain distinct thermal/moisture requirements when
+        // historical climate changes; this excludes soil/native occurrence.
+        public static double ClimateFit(int crop,double warm,double cold,double water,double dry,bool fresh)
+        {
+            if(fresh)water=Math.Max(water,.9);
             double q;
             switch(crop)
             {
-                case 0:q=D.Clamp((warm-10)/10)*D.Clamp((38-warm)/12)*D.Clamp((water-.15)/.55)*(.35+.65*Math.Max(dry,D.Clamp((h.WarmTenthsC-h.ColdTenthsC)/180.0)));break;
+                case 0:q=D.Clamp((warm-10)/10)*D.Clamp((38-warm)/12)*D.Clamp((water-.15)/.55)*(.35+.65*Math.Max(dry,D.Clamp(((warm-cold)*10)/180.0)));break;
                 case 1:q=D.Clamp((warm-16)/10)*D.Clamp((water-.12)/.55)*(.45+.55*Math.Max(dry,.25));break;
                 case 2:q=D.Clamp((warm-17)/10)*D.Clamp((water-.6)/.7)*(fresh?1:.65);break;
-                case 3:q=D.Clamp((warm-15)/10)*D.Clamp((water-.4)/.6)*D.Clamp((h.ColdTenthsC+30)/150.0);break;
-                case 4:q=D.Clamp((warm-10)/12)*D.Clamp((water-.25)/.65)*D.Clamp((h.ColdTenthsC+200)/220.0);break;
+                case 3:q=D.Clamp((warm-15)/10)*D.Clamp((water-.4)/.6)*D.Clamp((cold*10+30)/150.0);break;
+                case 4:q=D.Clamp((warm-10)/12)*D.Clamp((water-.25)/.65)*D.Clamp((cold*10+200)/220.0);break;
                 default:q=D.Clamp((warm-10)/12)*D.Clamp((water-.2)/.55)*(.5+.5*Math.Max(dry,.3));break;
             }
-            return D.Q(D.Clamp(q*season*slope*salt*(.4+.6*D.Clamp(h.SoilFertilityPermille/650.0))),1000000);
+            return q;
         }
         public static string Description(HistoricalAgriculture a)=>string.Join(", ",Enumerable.Range(0,Names.Length).Where(k=>a.AdoptedYear[k]>0).Select(k=>Names[k]+(a.SourceCulture[k]<0?" (local domestication)":" (introduced)")));
         public static double AbioticPotential(HabitatCell h,double freshwater=0)

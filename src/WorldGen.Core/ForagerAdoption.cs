@@ -91,6 +91,9 @@ namespace WorldGen.Core
             double complexity=D.Clamp((t.InnovationYears-60000)/640000d),capacity=(1-complexity)+complexity*(.25+.75*D.Clamp(symbolicPotential));
             return Math.Max(0,adults)/2500/t.InnovationYears*foundation*workingFoundation*(.2+.8*materials)*(.15+.85*demand)*capacity*specialistOpportunity;
         }
+        static bool CooperativeChain(int k)=>k==ForagerDevelopment.CopperSmelting||k==ForagerDevelopment.CopperCasting||
+            k>=ForagerDevelopment.BronzeAlloying&&k<=ForagerDevelopment.IronAgriculture||k==ForagerDevelopment.Masonry||
+            k>=ForagerDevelopment.WrittenAccounts&&k!=ForagerDevelopment.TailoredClothing&&k!=ForagerDevelopment.CropRotation;
         // Only inventions, new contact or a substantial change of practical
         // context create curves. There is no scheduled integration of percentages.
         public static ForagerAdoptionPlan Review(int seed,ForagerState f,ForagerCohort c,ForagerDistrict d,ForagerEnvironment e,ForagerCulture culture,int elapsed,double[] teachers,out List<int> inventions,ForagerMetalSupply imports=default)
@@ -105,6 +108,24 @@ namespace WorldGen.Core
             // to the same million-year scale once specialists can be supported.
             double stores=Math.Max(ForagerProduction.Use(current,23),ForagerProduction.Use(current,32));
             double specialists=D.Clamp((c.FoodSecurity-.7)/.3)*D.Clamp(livelihood.CultivationShare+livelihood.HerdingShare)*(.3+.7*stores)*(.3+.7*D.Clamp(c.Connectivity));
+            double cooperation=0;
+            if(specialists>0&&c.Population>=12)
+            {
+                // An explicit three-percent available craft-time prior, not
+                // every adult in a dispersed district acting as a colleague.
+                double supported=.03*specialists,adultShare=D.Clamp(c.Adults/c.Population);
+                if(culture.Residence==ForagerResidence.SettledVillage)
+                {
+                    double target=Prehistory.SettledCommunityTarget(seed,d,current,culture);int count=Prehistory.SettledCommunityCount(c.Population,target);
+                    cooperation=Prehistory.SettledCooperationShare(seed,c.Id,c.Population,count,target,supported,adultShare);
+                }
+                else
+                {
+                    double target=Prehistory.ResidentialCommunityTarget(seed,d,current,culture,e);
+                    int count=Math.Max(1,(int)Math.Round(c.Population/target));double available=c.Population/count*adultShare*supported;
+                    cooperation=D.Clamp(1-Math.Exp(-available)*(1+available));
+                }
+            }
             ForagerAdoptionPlan next=null;ForagerAdoptionPlan Touch()=>next??(next=new ForagerAdoptionPlan{Knowledge=(AdoptionCurve[])old.Knowledge.Clone(),Access=(AdoptionCurve[])old.Access.Clone(),Use=(AdoptionCurve[])old.Use.Clone()});inventions=null;
             for(int k=0;k<ForagerTechnology.Count;k++)
             {
@@ -115,7 +136,7 @@ namespace WorldGen.Core
                 double workingFoundation=ForagerTechnology.Prerequisites(current.Use,k);
                 if(known==0&&c.Adults>=2&&foundation>0&&workingFoundation>0&&(k<ForagerDevelopment.Cultivation||materials>.01))
                 {
-                    double specialistOpportunity=k>ForagerDevelopment.Cultivation?1+49*specialists:1;
+                    double specialistOpportunity=k>ForagerDevelopment.Cultivation?1+49*specialists*(CooperativeChain(k)?cooperation:1):1;
                     if(k==ForagerDevelopment.Cultivation)
                     {
                         // Seasonal sowing is an extension of sustained tending,

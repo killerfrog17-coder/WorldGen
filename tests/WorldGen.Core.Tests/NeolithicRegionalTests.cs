@@ -17,6 +17,10 @@ static class NeolithicRegionalTests
             check(Math.Abs((1-Math.Exp(-120*whole))-(1-survival))<1e-12,"Aggregate probability of a discovery is conserved under an administrative split for technique "+technique+".");
             check(Rate(0)==0&&Math.Abs(Rate(500)-whole/200)<whole*1e-12,"Empty regions receive no invention trials and small populations receive no artificial trial floor for technique "+technique+".");
         }
+        check(ForagerProduction.CropNetYieldFactor(0,.03,0)==1&&ForagerProduction.CropNetYieldFactor(1,.03,1)==1,"Postglacial reference crops retain their existing net-return baseline after seed reserve.");
+        double glacialCereal=ForagerProduction.CropNetYieldFactor(0,1,0),glacialMillet=ForagerProduction.CropNetYieldFactor(1,1,0);
+        check(glacialCereal>0&&glacialMillet>glacialCereal&&glacialMillet<1,"Measured crop-type response reduces glacial seed surplus more for C3 cereal than warm-season C4 grain, without a universal ice-age ban.");
+        check(ForagerProduction.CropNetYieldFactor(0,1,1)>glacialCereal,"Better seed returns buffer the seed reserve burden under poor atmospheric growing conditions.");
         var d=new ForagerDistrict{AreaKm2=1000,Productivity=700,GrowingDays=240,MeanC=18,WinterC=8,SummerC=28,Water=.8,River=.5,Canopy=.3,Wood=.8,Fiber=.8,Stone=.8,Aridity=.8,
             Food=new[]{.7,.3,.4,.3,.1},Seasonality=new[]{.6,.3,.4,.3,.2},CropSuitability=new[]{.7,.5,0,0,.3,.4},HerdOpportunity=.6,HerdTaxa=new[]{1,3},Clay=.8,NativeCopper=.6,CopperOre=.7,TinOre=.4,IronOre=.7};
         ForagerEnvironment Environment(double summer=28,double water=.8,double ice=0,double drought=0)=>new ForagerEnvironment(0,8,summer,18,ice,1,700,.3,water,.1,drought,1,(double[])d.Food.Clone(),new[]{.3,.6,.6,.6,.8});
@@ -56,6 +60,14 @@ static class NeolithicRegionalTests
         check(!ForagerDevelopment.FarmingResidence(Environment(water:0),c,farming)&&!ForagerDevelopment.FarmingResidence(Environment(ice:1),c,farming),"Stored farm knowledge cannot admit permanent residence without water or through ice cover.");
         check(ForagerProduction.CropOpportunity(d,Environment(0))==0&&ForagerProduction.CropOpportunity(d,Environment(water:0))==0&&ForagerProduction.CropOpportunity(d,Environment(ice:1))==0,"Cold, waterless and ice-covered regions do not gain farming from knowledge alone.");
         check(ForagerProduction.CropOpportunity(d,Environment(drought:1))<ForagerProduction.CropOpportunity(d,e),"Drought changes seasonal farming opportunity.");
+        var wetlandCrop=d.Copy();wetlandCrop.CropSuitability=new double[6];wetlandCrop.CropSuitability[2]=.8;
+        var warmCrop=wetlandCrop.Copy();warmCrop.CropSuitability[2]=0;warmCrop.CropSuitability[1]=.8;
+        var hardyCrop=wetlandCrop.Copy();hardyCrop.CropSuitability[2]=0;hardyCrop.CropSuitability[0]=.8;
+        check(ForagerProduction.CropOpportunity(wetlandCrop,Environment(15))==0&&ForagerProduction.CropOpportunity(warmCrop,Environment(15))==0&&ForagerProduction.CropOpportunity(hardyCrop,Environment(15))>0,"A cool summer cannot grow warm-season/wetland grain merely because the generic seven-degree threshold was met; suitable hardy grain remains possible.");
+        check(ForagerProduction.CropOpportunity(wetlandCrop,e)>0&&ForagerProduction.CropOpportunity(warmCrop,e)>0,"The same native crop families remain viable when their actual warm-season requirements are met.");
+        var riverPatch=wetlandCrop.Copy();riverPatch.Aridity=.3;riverPatch.River=.015;riverPatch.CropSuitability[2]=.05;
+        var patchClimate=new ForagerEnvironment(0,riverPatch.WinterC,riverPatch.SummerC,riverPatch.MeanC,0,1,700,.3,.8,.1,0,1,(double[])d.Food.Clone(),new[]{.3,.6,.6,.6,.8},.3);
+        check(ForagerProduction.CropOpportunity(riverPatch,patchClimate)>0,"A confirmed native wet valley remains cultivable inside a dry coarse region; mean aridity cannot erase its known local moisture patch.");
         var barren=d.Copy();barren.CropSuitability=new double[6];barren.HerdOpportunity=0;barren.NativeCopper=barren.CopperOre=0;
         check(ForagerProduction.Evaluate(barren,e,c).CropReturn==0&&ForagerProduction.Evaluate(barren,e,c).HerdReturn==0&&ForagerProduction.Materials(barren,e,ForagerDevelopment.CopperSmelting)==0,"Unsuitable land/native stocks and absent ore retain genuine regional limits.");
         check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.Neolithic,"Practiced food production and storage classify a Neolithic lifeway.");

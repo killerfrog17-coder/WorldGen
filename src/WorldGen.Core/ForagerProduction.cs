@@ -49,19 +49,40 @@ namespace WorldGen.Core
             double bog=D.Clamp((soil.Organic-.08)/.2)*D.Clamp((.45-soil.Drainage)/.4)*D.Clamp(soil.Iron*3)*ironProvince;
             ironOre=D.Clamp(Math.Max(ironProvince*ironHost*(.3+.7*D.Clamp(soil.Iron*2)),bog));
         }
-        public static double CropOpportunity(ForagerDistrict d,ForagerEnvironment e)
+        public static double CropOpportunity(ForagerDistrict d,ForagerEnvironment e)=>CropOpportunity(d,e,out _);
+        static double CropOpportunity(ForagerDistrict d,ForagerEnvironment e,out int selectedCrop)
         {
-            double fit=0;foreach(double value in d.CropSuitability)fit=Math.Max(fit,value);
-            double warmth=D.Clamp((e.SummerC-7)/13),growing=D.Clamp((d.GrowingDays+(e.MeanC-d.MeanC)*5-65)/125d);
-            // A district need not be entirely arable for some households to
-            // cultivate its suitable land; retain the raw fit for food limits.
-            return D.Clamp(fit*2.5*warmth*growing*D.Clamp(e.Water/.4)*(1-e.IceCover)*(1-.75*e.Drought));
+            selectedCrop=-1;double fit=0,dry=D.Clamp(d.Seasonality[0]);
+            for(int crop=0;crop<d.CropSuitability.Length;crop++)
+            {
+                if(d.CropSuitability[crop]<=0)continue;
+                double native=HistoricalCrops.ClimateFit(crop,d.SummerC,d.WinterC,1.3,dry,true);
+                double current=HistoricalCrops.ClimateFit(crop,e.SummerC,e.WinterC,1.3,dry,true);
+                // Native fits include real local moisture/soil patches. A dry
+                // regional mean must not erase its wet river valleys. Change
+                // thermal response here; present water/drought remains below.
+                // Cold rice cannot substitute for hardy cereals.
+                double change=native>1e-8?current/native:current>0?1:0;
+                double candidate=d.CropSuitability[crop]*change;if(candidate>fit){fit=candidate;selectedCrop=crop;}
+            }
+            double growing=D.Clamp((d.GrowingDays+(e.MeanC-d.MeanC)*5)/180d)/Math.Max(.05,D.Clamp(d.GrowingDays/180d));
+            return D.Clamp(fit*2.5*growing*D.Clamp(e.Water/.4)*(1-e.IceCover)*(1-.75*e.Drought));
+        }
+        // Relative to postglacial net yield, after retaining next sowing's
+        // seed. Experimental cereal responses support ~50% C3 versus 10-15%
+        // C4 postglacial gains; the seed ratio is an explicit game prior.
+        public static double CropNetYieldFactor(int crop,double ice,double selection)
+        {
+            if(crop<0)return 0;
+            double glacial=D.Clamp((ice-.03)/.97),response=1/(1+(crop==1?.125:.5)*glacial);
+            double seedsPerSown=3+4*D.Clamp(selection);
+            return D.Clamp((seedsPerSown*response-1)/(seedsPerSown-1));
         }
         public static double HerdOpportunity(ForagerDistrict d,ForagerEnvironment e)
             =>D.Clamp(d.HerdOpportunity*2*D.Clamp((e.Productivity-25)/350d)*D.Clamp(e.Water/.4)*(1-e.IceCover)*(1-.6*e.Drought));
         public static ForagerManagedProduction Evaluate(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c)
         {
-            double cultivation=Use(c,ForagerDevelopment.Cultivation)*CropOpportunity(d,e);
+            double cultivation=Use(c,ForagerDevelopment.Cultivation)*CropOpportunity(d,e,out int crop);
             double herding=Use(c,ForagerDevelopment.HerdManagement)*HerdOpportunity(d,e);
             double selected=.45+.55*Use(c,ForagerDevelopment.SeedSelection),breeding=.12+.88*Use(c,ForagerDevelopment.BreedingStock);
             double storage=Math.Max(Use(c,23),Use(c,32));
@@ -74,7 +95,8 @@ namespace WorldGen.Core
             // roughly .1 person/km2, indistinguishable from foraging density.
             // Land fit, practiced share, seed, storage, seasonal reliability,
             // water, disease and terrain still independently limit capacity.
-            double cropReturn=12*cultivation*selected*(.55+.45*storage)*improvements;
+            double physiology=cultivation>0?CropNetYieldFactor(crop,PaleolithicRules.Climate(0,e.Years,0).Ice,Use(c,ForagerDevelopment.SeedSelection)):0;
+            double cropReturn=12*cultivation*selected*(.55+.45*storage)*improvements*physiology;
             double herdReturn=1.6*herding*breeding*(.55+.45*storage);
             return new ForagerManagedProduction(cultivation,herding,cropReturn,herdReturn,D.Clamp(.45*cultivation+.2*herding,0,.65));
         }
@@ -152,14 +174,15 @@ namespace WorldGen.Core
         }
         public static double CultivationDemand(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c)
         {
-            double fit=CropOpportunity(d,e);if(fit<=0)return 0;
+            double fit=CropOpportunity(d,e,out int crop);if(fit<=0)return 0;
             double wild=ForagerEcology.ForagingWorkReturn(d,e,c,out double lean),stored=Math.Max(Use(c,23),Use(c,32));
             // Work returns are distinct from people supported per unit of land.
             // Early sowing need not beat diverse, reliable wild foods. Seed
             // selection/tools improve work; crowded or seasonal communities
             // may still invest in crops as an additional, storable food source.
             double tools=1+.3*Use(c,ForagerDevelopment.ArdPloughs)*Use(c,ForagerDevelopment.AnimalTraction)+.4*Use(c,ForagerDevelopment.IronAgriculture)+.3*Use(c,ForagerDevelopment.CropRotation);
-            double cropWork=.045*fit*(.55+.45*Use(c,ForagerDevelopment.SeedSelection))*(.5+.5*stored)*tools*(1-.6*e.Drought);
+            double physiology=CropNetYieldFactor(crop,PaleolithicRules.Climate(0,e.Years,0).Ice,Use(c,ForagerDevelopment.SeedSelection));
+            double cropWork=.045*fit*(.55+.45*Use(c,ForagerDevelopment.SeedSelection))*(.5+.5*stored)*tools*(1-.6*e.Drought)*physiology;
             double advantage=D.Clamp((cropWork/Math.Max(.005,wild)-.65)/.8),crowding=D.Clamp((c.ResourcePressure-.55)/.25),seasonal=D.Clamp((.8-lean)/.6);
             // Once population has grown, abundant wild food per hour does not
             // imply enough wild land for everybody. Compare the actual people
