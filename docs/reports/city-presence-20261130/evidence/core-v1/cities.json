@@ -1,0 +1,62 @@
+[
+  {
+    "Band": 21474836482,
+    "Name": "He la \u00B7 Xelim",
+    "Population": 11846,
+    "Origin": [
+      -0.949574419,
+      0.282533715,
+      0.135952652
+    ],
+    "Actual": [
+      -0.949574419,
+      0.282533715,
+      0.135952652
+    ],
+    "CorrectionM": 0,
+    "Milliseconds": 1023.3314,
+    "SupportedSlots": 48,
+    "Potential": 13563,
+    "CanonicalFoundingProbes": 454
+  },
+  {
+    "Band": 21474836483,
+    "Name": "He la \u00B7 Qyskazy",
+    "Population": 11846,
+    "Origin": [
+      -0.966257631,
+      0.21830439,
+      0.136709117
+    ],
+    "Actual": [
+      -0.966343193,
+      0.217981135,
+      0.136620122
+    ],
+    "CorrectionM": 220.45387300269408,
+    "Milliseconds": 1021.0526,
+    "SupportedSlots": 30,
+    "Potential": 13565,
+    "CanonicalFoundingProbes": 765
+  },
+  {
+    "Band": 21474836484,
+    "Name": "He la \u00B7 Lyqo",
+    "Population": 11846,
+    "Origin": [
+      -0.95352977,
+      0.229555525,
+      0.1951544
+    ],
+    "Actual": [
+      -0.95352977,
+      0.229555525,
+      0.1951544
+    ],
+    "CorrectionM": 0,
+    "Milliseconds": 916.8595,
+    "SupportedSlots": 48,
+    "Potential": 13187,
+    "CanonicalFoundingProbes": 427
+  }
+]

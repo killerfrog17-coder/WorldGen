@@ -1,0 +1,10 @@
+{
+  "status": "Core checks passed, native visual and ordinary map/command checks pending with coordinator",
+  "fixture": "artifacts/history-repair-20261130/nonmetal20k/final.world",
+  "selection": "First three major settlements sorted by descending population, then stable band ID; no population, technology or terrain enrichment",
+  "source": "City checkpoint 50ef9d21 plus current coordinator direct settled-home geography and current notable-person Core inputs",
+  "checks": 13,
+  "result": "Each 11846-person community has at least twelve supported initial frontages, including source household slot zero. Exact saved metric founding offsets preserve the same local addresses after JSON cold reconstruction. Local queries do not modify regional history.",
+  "timing": "About 0.92-1.02 seconds per first city resolution in .NET CPU checks, with 427-765 canonical founding probes. Shared PC and different fixture/runtime from the former 23-second Mono town survey; not a directly comparable native entry-time or FPS result.",
+  "limits": "Potential parcel counts are addresses, not a claim that every parcel fits the canonical ground. Actual near residents and rendered buildings validate their local frontages. Whole-city census, complete architecture/economy, and native visual quality are not established by these checks. Broad map markers use source locations until precise visible/selected city resolution; actual visits resolve before teleport."
+}
