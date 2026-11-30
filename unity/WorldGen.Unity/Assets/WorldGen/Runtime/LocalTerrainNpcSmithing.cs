@@ -6,6 +6,13 @@ using WorldGen.Presentation;
 public sealed partial class LocalTerrainExplorer
 {
     CampObject NpcSmithHearth(HumanActor actor)=>Camp.Objects.FirstOrDefault(c=>c.NpcGroup==actor.GroupId&&c.NpcHousehold==actor.Resident.Household&&c.Id.EndsWith("-smithy-hearth",StringComparison.Ordinal));
+    V NpcSmithWorkPoint(CampObject fire)
+    {
+        TerrainHandoff.Coordinates(frame,fire.Position,out double x,out double z);double heading=fire.Heading*Math.PI/180;
+        // The actual hearth owns its working side. A broad itinerary's sampled
+        // destination must not put the worker behind a fitted canopy post.
+        return frame.Position(x+Math.Sin(heading)*1.1,z+Math.Cos(heading)*1.1);
+    }
     bool NpcSmithTools(HumanActor actor)
     {
         if(actor.Belongings==null)return false;
@@ -18,7 +25,7 @@ public sealed partial class LocalTerrainExplorer
         foreach(var actor in livingPeople.Values)
             if(actor.Health>0&&actor.GroupId==fire.NpcGroup&&actor.CurrentActivity==HumanActivity.Craft&&actor.Routine?.Role=="Smithing"&&
                !actor.TaskWaiting&&!actor.FetchingGear&&actor.Threat==null&&actor.MaterialTask?.Purpose=="smithing"&&actor.MaterialTask.WorkFire==fire&&
-               actor.MaterialTask.ClaimUntil>=UnityEngine.Time.unscaledTimeAsDouble&&HumanDistance(actor.Planet,fire.Position)<2.2&&NpcSmithTools(actor))return actor;
+               actor.MaterialTask.ClaimUntil>=UnityEngine.Time.unscaledTimeAsDouble&&actor.Speed<.2&&HumanDistance(actor.Planet,actor.MaterialTask.WorkPoint)<=.5&&HumanDistance(actor.Planet,fire.Position)<1.65&&NpcSmithTools(actor))return actor;
         return null;
     }
     void WorkNpcSmithy(HumanActor actor,LivingGroup group,float dt,V target)
@@ -28,6 +35,8 @@ public sealed partial class LocalTerrainExplorer
         var bellows=fire.Copper.Gear.FirstOrDefault(p=>p.Kind==PossessionKind.LeatherBellows&&ItemUseRules.Condition(p)>0);
         if(bellows==null||!CopperCrafting.NozzleReady(CopperGear(fire,PossessionKind.FiredTuyere)))
         {actor.TaskWaiting=true;actor.TaskDetail="needs usable bellows and a fired air nozzle";return;}
+        if(HumanDistance(actor.Planet,target)>.5||actor.Speed>=.2)
+        {actor.TaskDetail="walking to the forge working side";return;}
         if(copperCareCamp==fire&&copperCareWork!=null){actor.TaskWaiting=true;actor.TaskDetail="letting the other worker use the forge";return;}
         // Settle elapsed heat before acquiring work, so arriving at an idle
         // forge never awards the unobserved interval as productive labour.

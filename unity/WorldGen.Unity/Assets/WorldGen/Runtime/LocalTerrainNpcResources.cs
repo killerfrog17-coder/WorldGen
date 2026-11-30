@@ -57,6 +57,8 @@ public sealed partial class LocalTerrainExplorer
     V LivingResourceTarget(HumanActor actor,LivingGroup group,V target)
     {
         string role=actor.Routine.Role;
+        if(role=="Smithing")
+        {var forge=NpcSmithHearth(actor);if(forge!=null)return NpcSmithWorkPoint(forge);}
         if(!role.StartsWith("Water")||group.Resources?.HasWater!=true)return target;
         var home=LivingHouse(actor)?.Position??group.Anchor;double progress=actor.Routine.Progress;
         if(role=="WaterOutbound")return HumanLocalLife.Interpolate(home,group.Resources.Water,progress);
