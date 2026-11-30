@@ -253,6 +253,18 @@ namespace WorldGen.Core
             // breeding tradition. Keeping a pastoral economy must earn its food.
             return Math.Max(dependence,D.Clamp(.04+.65*advantage+.2*crowding*fit+.15*seasonal*stores*fit));
         }
+        public static double RecordkeepingNeed(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,ForagerCulture culture)
+        {
+            if(culture==null||c.FoodSecurity<=.8)return 0;
+            bool permanent=culture.Residence==ForagerResidence.SettledVillage||
+                culture.Residence==ForagerResidence.AquaticResidence&&ForagerDevelopment.CanMaintainPermanentBase(d,e,c);
+            if(!permanent)return 0;
+            // Institutional accounts need recurrent stores and measured
+            // transactions at a supported durable base, not merely pigments.
+            // A sedentary fishery can satisfy this without cultivated crops.
+            return D.Clamp(Use(c,32)*Use(c,ForagerDevelopment.DurableDwellings)*Use(c,ForagerDevelopment.MarketExchange)*
+                D.Clamp((c.FoodSecurity-.8)/.2)*(.25+.75*D.Clamp(c.Connectivity)));
+        }
         public static double Demand(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,int k,ForagerCulture culture=null)
         {
             double pressure=D.Clamp(c.ResourcePressure),stored=Math.Max(Use(c,23),Use(c,32));
@@ -277,13 +289,14 @@ namespace WorldGen.Core
                 case ForagerDevelopment.Bellows:case ForagerDevelopment.IronOrePreparation:case ForagerDevelopment.BloomerySmelting:return D.Clamp(.2+.4*production+.4*pressure);
                 case ForagerDevelopment.IronForging:return D.Clamp(.3+.45*production+.25*connected);
                 case ForagerDevelopment.SawnBoards:case ForagerDevelopment.Joinery:case ForagerDevelopment.LimeMortar:case ForagerDevelopment.Masonry:case ForagerDevelopment.MedievalConstruction:return D.Clamp(.2+.5*production+.3*stored);
-                case ForagerDevelopment.WrittenAccounts:case ForagerDevelopment.MarketExchange:return D.Clamp(.1+.5*connected+.4*stored*production);
+                case ForagerDevelopment.WrittenAccounts:return RecordkeepingNeed(d,e,c,culture);
+                case ForagerDevelopment.MarketExchange:return D.Clamp(.1+.5*connected+.4*stored*production);
                 case ForagerDevelopment.SailingNavigation:return D.Clamp(d.Coast+d.River)*D.Clamp(.15+.5*connected+.35*stored);
                 case ForagerDevelopment.WaterMills:case ForagerDevelopment.WindMills:return D.Clamp(.1+.65*Use(c,ForagerDevelopment.Cultivation)+.25*pressure);
                 case ForagerDevelopment.CarburizedSteel:case ForagerDevelopment.QuenchedSteel:return D.Clamp(.2+.5*Use(c,ForagerDevelopment.IronForging)+.3*production);
                 case ForagerDevelopment.MailArmour:case ForagerDevelopment.PlateArmour:return D.Clamp(.05+.7*c.ConflictPressure+.25*connected);
                 case ForagerDevelopment.TailoredClothing:return D.Clamp(.3+.4*cold+.3*connected);
-                case ForagerDevelopment.ScholarlyLearning:return D.Clamp(.05+.5*connected+.45*Use(c,ForagerDevelopment.WrittenAccounts));
+                case ForagerDevelopment.ScholarlyLearning:return RecordkeepingNeed(d,e,c,culture)*Use(c,ForagerDevelopment.WrittenAccounts);
                 default:return 0;
             }
         }

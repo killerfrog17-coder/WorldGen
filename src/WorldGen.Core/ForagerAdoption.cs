@@ -145,7 +145,11 @@ namespace WorldGen.Core
                     // Cultivation already counts practicing adults, tending /
                     // processing / storage prerequisites, inputs and demand.
                     // Do not multiply those opportunities again by familiarity.
-                    double hazard=1-Math.Exp(-elapsed*InventionRate(k,c.Adults*sapiens,foundation,workingFoundation,materials,demand,symbolicPotential,specialistOpportunity));
+                    // Unlike individual exploratory crafts, these named
+                    // institutions cannot originate without a real local use.
+                    // Diffused knowledge may still be retained below.
+                    double institutionalNeed=k==ForagerDevelopment.WrittenAccounts||k==ForagerDevelopment.ScholarlyLearning?demand:1;
+                    double hazard=1-Math.Exp(-elapsed*InventionRate(k,c.Adults*sapiens,foundation,workingFoundation,materials,demand,symbolicPotential,specialistOpportunity)*institutionalNeed);
                     invented=Rng.ValueFromStreamHash(seed,InventionStreams[k],unchecked(c.Id*104729+(int)year))<hazard;
                 }
                 bool contact=teachers!=null&&teachers[k]>.001&&foundation>.01;

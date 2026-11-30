@@ -96,7 +96,7 @@ namespace WorldGen.Core
             new ForagerTechnique(73,"Mortise and tenon joinery",new[]{3,46},800000,350,320,2500,new[]{new[]{66},new[]{70}}),
             new ForagerTechnique(74,"Lime burning and mortar",new[]{55,39},1100000,400,350,2500),
             new ForagerTechnique(75,"Dressed masonry and arches",new[]{74,26},1000000,420,380,2700,new[]{new[]{66},new[]{70}}),
-            new ForagerTechnique(76,"Written accounts and measures",new[]{32,42},1300000,500,400,2400),
+            new ForagerTechnique(76,"Written accounts and measures",new[]{32,42,46,77},1300000,500,400,2400),
             new ForagerTechnique(77,"Measured market exchange",new[]{32,28},900000,350,280,2500),
             new ForagerTechnique(78,"Sailing and navigational practice",new[]{30,7,59},1400000,500,450,2200),
             new ForagerTechnique(79,"Water mills and gearing",new[]{26,73},1200000,450,420,2400),

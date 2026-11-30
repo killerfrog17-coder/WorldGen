@@ -7,6 +7,7 @@ static class NeolithicRegionalTests
     public static void Run(Action<bool,string> check)
     {
         check(ForagerTechnology.Count==89&&ForagerTechnology.ValidGraph(),"Food-production, building and metal methods retain a contiguous acyclic graph.");
+        RecordkeepingContexts(check);
         check(ForagerDevelopment.Cultivation==48&&ForagerDevelopment.CopperCasting==57&&ForagerDevelopment.Spinning==58,"Later crafts append after the unchanged Neolithic and Copper technique IDs.");
         foreach(int technique in new[]{5,ForagerDevelopment.Cultivation,ForagerDevelopment.IronForging})
         {
@@ -199,6 +200,38 @@ static class NeolithicRegionalTests
         check((Prehistory.SettledHomeOffset(42,7,3,9)-homes[9]).Length==0,"Existing village anchor slots do not reroll when the population or date changes.");
     }
 
+    static void RecordkeepingContexts(Action<bool,string> check)
+    {
+        var d=new ForagerDistrict{AreaKm2=1000,Productivity=700,GrowingDays=240,MeanC=20,WinterC=10,SummerC=28,Water=1,River=1,Coast=.5,Wood=1,Fiber=1,Stone=1,Clay=1,
+            Food=new[]{.6,.4,.4,1d,1d},Seasonality=new[]{.2,.2,.2,.2,.2},CropSuitability=new double[6],CropBufferedFraction=new double[6]};
+        var e=new ForagerEnvironment(0,10,28,20,0,1,700,.3,1,.1,0,1,(double[])d.Food.Clone(),Enumerable.Repeat(.8,5).ToArray());
+        ForagerState State()
+        {
+            var c=new ForagerCohort{FoodSecurity=1,Connectivity=.8,ResourcePressure=.8,Knowledge=Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray(),Skill=Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray(),Use=Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray(),FirstKnownYear=Enumerable.Repeat(-1,ForagerTechnology.Count).ToArray()};
+            ForagerDemography.SetPopulation(c,20000);
+            foreach(int k in new[]{ForagerDevelopment.WrittenAccounts,ForagerDevelopment.ScholarlyLearning})c.Knowledge[k]=c.Skill[k]=c.Use[k]=0;
+            foreach(int k in new[]{ForagerDevelopment.Cultivation,ForagerDevelopment.HerdManagement,ForagerDevelopment.BreedingStock})c.Use[k]=0;
+            return new ForagerState{Cohorts=new[]{c},Districts=new[]{d},PopulationAt=new long[1],SpeciesShares=new[]{1d},Lineages=new[]{new HomininLineage{PlayerSpecies=true,CulturalLearning=1,SymbolicPotential=1}},Languages=new[]{ForagerLanguages.Create(42,0,0,0)},Adoption=new[]{ForagerAdoption.Seed(c)}};
+        }
+        ForagerCulture Culture(ForagerResidence residence)=>new ForagerCulture{Residence=residence,ExchangeOpenness=.8,FoodPreference=Enumerable.Repeat(.5,5).ToArray(),TechniquePreference=Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray()};
+        ForagerAdoptionPlan Review(ForagerState f,ForagerCulture culture,double[] teachers=null)=>ForagerAdoption.Review(42,f,f.Cohorts[0],d,e,culture,1000000000,teachers,out _);
+        var mobile=State();var mobileCulture=Culture(ForagerResidence.SeasonalBaseCamps);
+        var noInstitution=Review(mobile,mobileCulture);
+        check(noInstitution.Knowledge[ForagerDevelopment.WrittenAccounts].To==0&&noInstitution.Knowledge[ForagerDevelopment.ScholarlyLearning].To==0,"Even billion-year exposure cannot invent institutional written accounts/scholarly records in mobile camps despite all physical/knowledge foundations; old demand-floor logic fails this case.");
+        mobile.Adoption[0]=Review(mobile,mobileCulture,Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray());mobile.Seconds=100000*SimulationTime.Year;
+        var remembered=ForagerAdoption.Project(mobile,mobile.Cohorts[0]);
+        check(remembered.Knowledge[ForagerDevelopment.WrittenAccounts]>.9&&remembered.Use[ForagerDevelopment.WrittenAccounts]==0,"Diffused knowledge can persist in mobile communities without fabricating a local written-accounting institution or routine practice.");
+        var settled=State();var settledCulture=Culture(ForagerResidence.SettledVillage);
+        check(Review(settled,settledCulture).Knowledge[ForagerDevelopment.WrittenAccounts].To>0,"Supported permanent stores and measured exchange give written accounts an actual local purpose.");
+        var aquatic=State();var aquaticCulture=Culture(ForagerResidence.AquaticResidence);
+        check(ForagerProduction.RecordkeepingNeed(d,e,aquatic.Cohorts[0],aquaticCulture)>0&&Review(aquatic,aquaticCulture).Knowledge[ForagerDevelopment.WrittenAccounts].To>0,"Durable year-round fisheries can support accounts without any cultivation or pastoralism prerequisite.");
+        foreach(int missing in new[]{ForagerDevelopment.DurableDwellings,ForagerDevelopment.MarketExchange,32})
+        {var lacking=State();lacking.Cohorts[0].Use[missing]=0;check(ForagerProduction.RecordkeepingNeed(d,e,lacking.Cohorts[0],settledCulture)==0,"Unpracticed institutional foundation suppresses actual accounting demand: "+ForagerTechnology.All[missing].Name+".");}
+        var hungry=State();hungry.Cohorts[0].FoodSecurity=.7;check(ForagerProduction.RecordkeepingNeed(d,e,hungry.Cohorts[0],settledCulture)==0,"Food-insecure settlements do not receive invented support for record specialists.");
+        var scholarship=State();check(ForagerTechnology.Demand(d,e,scholarship.Cohorts[0],ForagerDevelopment.ScholarlyLearning,settledCulture)==0,"Scholarly records require actual written practice rather than contact alone.");
+        scholarship.Adoption[0]=Review(scholarship,settledCulture);scholarship.Seconds=100000*SimulationTime.Year;
+        check(ForagerAdoption.Project(scholarship,scholarship.Cohorts[0]).Use[ForagerDevelopment.WrittenAccounts]>0&&Review(scholarship,settledCulture).Knowledge[ForagerDevelopment.ScholarlyLearning].To>0,"Established supported written practice can subsequently support scholarly records.");
+    }
     // Keeps accepted planet geometry/ecology; deliberately discards old regional
     // archives rather than migrating a48-tech world into a58-tech schema.
     public static void CreateFixture(string input,string output,int years=0)
