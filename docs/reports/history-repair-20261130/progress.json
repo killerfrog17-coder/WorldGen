@@ -1,5 +1,5 @@
 {
-  "status": "Current dependency-aware subsistence case passes strict natural history to 700k. Wholesale food conversion and caller-boundary coherence bugs are repaired; normal 200k calibration is next after the coordinator build.",
+  "status": "Actual fertility-driven kernel passes mechanism and temporal/save integration, and current default200k natural history to300k. A usable functional progression exists, but widespread agriculture/medieval development remains much too early and is explicitly not accepted as historical calibration.",
   "acceptance": "An unforced regional history develops genuine food production, finite towns and coexisting governments through medieval craft packages; map resolution must not multiply invention opportunities for the same practicing population. Current save/load and deterministic local people remain intact.",
   "baseline": {
     "case": "artifacts/history-repair-20261130/baseline700k",
@@ -21,7 +21,8 @@
     "Mesolithic classification requires genuine intensified plant or aquatic packages; ordinary snares, plant processing and stores alone do not create an early Mesolithic label.",
     "Cached culture summaries evaluate at canonical regional population/biota review times, rather than arbitrary caller endpoints. Biota changes and both sides of a cultural change dirty summaries. This restores exact full/split and save-resume histories without rebuilding all cultures for every clock tick.",
     "Food density is blended through population-weighted land requirements rather than adding dense crop returns to every forager diet. A small minority using cultivation cannot make almost all regional calories cultivated.",
-    "Cultivation choice compares a toolkit-adjusted wild-work proxy, seasonal shortfalls, stores, crop fit, seed selection, tools and drought. Existing people are compared with the carrying capacity available without crops, including real supported herds; this prevents treating unchanged wild patches as enough land for an enlarged farming population."
+    "Cultivation choice compares a toolkit-adjusted wild-work proxy, seasonal shortfalls, stores, crop fit, seed selection, tools and drought. Existing people are compared with the carrying capacity available without crops, including real supported herds; this prevents treating unchanged wild patches as enough land for an enlarged farming population.",
+    "Regional net growth now uses actual age-weighted fertility minus mortality and shocks, replacing the hardcoded four-percent birth/growth target. Exact analytic population integration yields the vital ledger; density regulation, finite capacity and starvation remain. This mechanism has focused checks but awaits temporal/default-world integration."
   ],
   "measured_checkpoints": {
     "lazy-offices20k": {
@@ -114,20 +115,47 @@
       "StatesEnded": 11680,
       "RulerSuccessions": 189138,
       "note": "Shared CPU functional run including read/init/reports. At100k settled regional area/population ~0.2%/0.2%, versus49%/82% before mixture correction. At150k area44%/population79%; origin/spread still too early for intended Earth-inspired history. Established farming persists; farming density about0.38 persons/km2 at700k."
+    },
+    "dependent200k_before_vital_fix": {
+      "year": 300000,
+      "seed": 73424,
+      "detail": 200000,
+      "elapsed": 77.2637257,
+      "population": 15047828.87960105,
+      "regions": 728,
+      "cityRegions": 132,
+      "states": 18,
+      "StatesEnded": 10802,
+      "RulerSuccessions": 149613,
+      "note": "Strict natural current200k functional history through300k, shared CPU including12.5s init. Stable city hierarchy and actual managed-diet specialist support. Precedes actual fertility/kernel correction. Broad distributions are in dependent200k/regional-distributions.json; widespread development still starts too early."
+    },
+    "vital200k": {
+      "year": 300000,
+      "seed": 73424,
+      "detail": 200000,
+      "elapsed": 73.7603636,
+      "population": 7250660.975142027,
+      "regions": 713,
+      "cityRegions": 72,
+      "states": 16,
+      "StatesEnded": 8638,
+      "RulerSuccessions": 123900,
+      "note": "Actual fertility/mortality kernel and exact vital integration. Strict current default200k history through300k; shared CPU including11.7s read/init/report. Final polity ages6?704years, sizes1?5districts. No population collapse. Actual fixed distributions in vital200k/regional-distributions.json."
     }
   },
-  "latest_focused_checks": "Regional food/material checks pass including split conservation, low-level cultivation mixture, rich/reliable foraging versus seasonal pressure, actual farm dependence and retained herding alternatives. Existing temporal/save integration passed after canonical-summary correction. The latest subsistence semantic changes still need their final affected integration checkpoint.",
+  "latest_focused_checks": "Existing forager mechanism case passes zero fertility, changed fertility, exact no-mortality vital ledger, finite food capacity, habitat loss/recovery and mass conservation. Existing full temporal/save integration passes after the new kernel. Default200k strict validation and actual ruler deadlines pass through300k. A Paleolithic boat fixture was corrected to withhold later sailing skill while retaining its deep-ocean prohibition assertion.",
   "limits": [
-    "The latest20k case retains first proto-cultivation87,914, but it no longer immediately makes the whole district farm. Settled area expands substantially before the intended Holocene-inspired window, so early chronology remains uncertain; normal200k geography must be assessed before further calibration.",
+    "Latest default200k: settled area/people at50k5.7%/4.6%,100k19.1%/51.0%,150k19.2%/50.0%,300k23.9%/68.4%. Proto-cultivation34,800; medieval construction124,997 and165medieval regions by150k. Origins and broad transition remain far too early for intended Earth-inspired history; the vital-rate bug fix is valid independently of chronology.",
     "The two geography fixtures use different seeds and resolutions; their date difference cannot establish resolution convergence. The controlled split check isolates the actual opportunity bug.",
     "Political ownership still covers coarse ecological districts, not continuous river-following city-state borders. Pastoral states and complete long-distance economics remain incomplete.",
     "No global individual tribes, villages, rulers archive or physical shipments ledger has been added. Current officeholders are bounded; notable careers beyond ordinary encountered-person memory remain future work.",
     "Full medieval architecture and city admission are separate coordinator/city work. These simulation results do not prove acceptable visuals or player frame times.",
-    "Current community-adoption shares are an aggregate approximation when translated to livelihood population shares; farming villages can be larger than mobile bands. Do not hide that remaining issue behind an arbitrary city-count or density floor."
+    "Current community-adoption shares are an aggregate approximation when translated to livelihood population shares; farming villages can be larger than mobile bands. Do not hide that remaining issue behind an arbitrary city-count or density floor.",
+    "The diagnostic progression helper formerly retained deferred method/polity lists, allowing later serialization to alter old checkpoint detail lists. Both lists now materialize. Scalar summaries, fixed year-N regional rows and final checkpoint data were valid; use those when assessing older cases."
   ],
   "next": [
-    "After the coordinator build/native checks release CPU, run one current200k natural case from existing planetary geography. Assess actual land/population distributions and climate constraints before proposing more changes; do not fit sparse20k ecoregions to Earth dates.",
-    "Reuse existing planetary fixtures; do not regenerate geography or globally enumerate rural villages.",
-    "Coordinate any shared test builds and source freezes with the build owner."
+    "Hold Core/runtime inputs for the coordinator FULL B build; no own processes remain.",
+    "Next defensible ecological target: actual glacial crop harvest reliability/net seed reserve and local crop/river buffering. Present rainfall variability amplitude is almost independent of global glaciation; sparse crops and diversified wild foods receive insufficiently distinct risk. Affect actual production and specialization rather than impose a global date/ice ban.",
+    "Keep invention opportunity additive over actual practicing people, preserve aggregate history, and avoid global village/person realization."
   ]
 }

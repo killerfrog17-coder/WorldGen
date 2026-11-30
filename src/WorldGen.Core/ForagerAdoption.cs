@@ -97,14 +97,14 @@ namespace WorldGen.Core
         {
             double year=f.Seconds/(double)SimulationTime.Year;var current=Project(f,c);var old=f.Adoption[c.District]??Seed(c);
             double learningCapacity=ForagerSociality.Capacity(f,c,false),symbolicPotential=ForagerSociality.Capacity(f,c,true);
-            var production=ForagerProduction.Evaluate(d,e,current);
+            var livelihood=ForagerEcology.Livelihood(d,e,f.Lineages[c.Lineage],current,culture,c.District<f.Resources.Length?f.Resources[c.District]:null,true);
             // Reliable managed food, stores and exchange can support sustained
             // specialist experiments. This changes opportunity, not a calendar
             // deadline or an entitlement to invent. Sparse forager origins keep
             // their original exposure scale; later crafts are not constrained
             // to the same million-year scale once specialists can be supported.
             double stores=Math.Max(ForagerProduction.Use(current,23),ForagerProduction.Use(current,32));
-            double specialists=D.Clamp((c.FoodSecurity-.7)/.3)*D.Clamp(production.CropReturn+production.HerdReturn)*(.3+.7*stores)*(.3+.7*D.Clamp(c.Connectivity));
+            double specialists=D.Clamp((c.FoodSecurity-.7)/.3)*D.Clamp(livelihood.CultivationShare+livelihood.HerdingShare)*(.3+.7*stores)*(.3+.7*D.Clamp(c.Connectivity));
             ForagerAdoptionPlan next=null;ForagerAdoptionPlan Touch()=>next??(next=new ForagerAdoptionPlan{Knowledge=(AdoptionCurve[])old.Knowledge.Clone(),Access=(AdoptionCurve[])old.Access.Clone(),Use=(AdoptionCurve[])old.Use.Clone()});inventions=null;
             for(int k=0;k<ForagerTechnology.Count;k++)
             {

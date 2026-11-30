@@ -42,6 +42,8 @@ namespace WorldGen.Core
         }
         static void Integrate(ForagerCohort c,double years,double absoluteYear,Span<double> result,out double births,out double deaths)
             =>RegionalProject(c,years,absoluteYear,result,out births,out deaths);
+        static double Expm1(double x)=>Math.Abs(x)<1e-5?x*(1+x*(.5+x*(1/6d+x/24))):Math.Exp(x)-1;
+        static double Log1p(double x)=>Math.Abs(x)<1e-5?x*(1+x*(-.5+x*(1/3d-x/4))):Math.Log(1+x);
         static void RegionalProject(ForagerCohort c,double years,double absoluteYear,Span<double> result,out double births,out double deaths)
         {
             if(years<0||!double.IsFinite(years))throw new ArgumentOutOfRangeException(nameof(years));
@@ -50,16 +52,24 @@ namespace WorldGen.Core
             double mortality=(c.Ages[0]*c.ChildMortality*1.55+c.Ages[1]*c.ChildMortality*.65+c.Ages[2]*c.AdultMortality+c.Ages[3]*c.AdultMortality*1.35+c.Ages[4]*c.ElderMortality)/population;
             double start=absoluteYear*SimulationTime.Year,end=(absoluteYear+years)*SimulationTime.Year;
             double shock=years>0?Math.Max(0,Math.Min(end,c.ShockEnd)-Math.Max(start,c.ShockStart))/(SimulationTime.Year*years)*c.ShockSeverity:0;
-            double growth=D.Clamp(.04-mortality-shock,-.5,.025),capacity=Math.Max(.000001,c.Capacity);
-            double next=growth>0?capacity/(1+(capacity/population-1)*Math.Exp(-growth*years)):population*Math.Exp(growth*years);
-            // A lost habitat has no logistic refuge. Retain the food/cold
-            // mortality computed by Rates rather than replacing it with a
-            // gentler twelve-percent decline that lets an icebound remnant
-            // persist for decades. This remains an analytic regional query.
-            if(c.Capacity<1)next=population*Math.Exp(-Math.Max(.12,mortality+shock)*years);
-            next=Math.Max(0,next);double mean=(population+next)*.5;
             double bornRate=(c.Ages[2]+c.Ages[3]*.18)/population*c.BirthRate;
-            births=Math.Max(Math.Max(0,next-population),mean*bornRate*years);deaths=Math.Max(0,population+births-next);
+            double growth=bornRate-mortality-shock,capacity=Math.Max(.000001,c.Capacity);
+            // A lost habitat has no logistic refuge or ongoing births. Keep
+            // its actual food/cold mortality, including the starvation floor.
+            if(c.Capacity<1){bornRate=0;growth=-Math.Max(.12,mortality+shock);}
+            double span=growth*years,next,personYears;
+            if(growth>0)
+            {
+                double ratio=capacity/population,tail=Math.Exp(-span),denominator=ratio*tail-Expm1(-span);
+                next=capacity/denominator;
+                // Integrate the same logistic population analytically. The
+                // stable small-value forms preserve second/day-sized queries;
+                // the large-time form avoids overflowing exponential growth.
+                personYears=span<500?capacity/growth*Log1p(population/capacity*Expm1(span)):
+                    capacity*(years+(Math.Log(denominator)-Math.Log(ratio))/growth);
+            }
+            else{next=population*Math.Exp(span);personYears=growth<0?population*Expm1(span)/growth:population*years;}
+            next=Math.Max(0,next);births=Math.Max(0,personYears*bornRate);deaths=Math.Max(0,population+births-next);
             for(int k=0;k<5;k++)result[k]=next*c.Ages[k]/population;
         }
         public static void Materialize(ForagerCohort c,double years,double absoluteYear)
