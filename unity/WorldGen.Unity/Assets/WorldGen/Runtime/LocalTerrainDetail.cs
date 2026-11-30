@@ -194,6 +194,11 @@ public sealed partial class LocalTerrainExplorer
     void ScheduleBackdrop(bool flightPriority=false)
     {
         if(detailBaseline)return;
+        // Complete the starting ground's canonical CPU tree chunks before
+        // distant fallback meshes compete for their worker/cache capacity.
+        // Larger starting tiles that actually need forest pages keep the
+        // existing backdrop path those pages may depend on.
+        if(!InitialViewReady&&InitialGroundUsesNearTrees)return;
         bool coveredFlight=motion.Flying&&HeightAboveGround>80&&CenterReady;
         if(((!flightPriority||!coveredFlight)&&NearTerrainPending())||!CanRequest)return;
         // Coarse background charts do not satisfy the requested-quality reveal
