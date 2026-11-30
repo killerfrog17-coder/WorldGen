@@ -32,6 +32,7 @@ static class GeographicMapTileTests
         Check(a.Intersect(pan).Count()>=a.Length*.75,"A small pan reuses fixed geographic addresses");
         Check(a.Intersect(zoom).Count()>=a.Length*.75,"A small zoom reuses the same discrete detail level");
         var seam=GeographicMapTiles.Plan(170,190,-10,10,1024);Check(seam.All(k=>k.X>=0&&k.X<2*k.Rows&&k.Y>=0&&k.Y<k.Rows),"Dateline requests wrap valid tile addresses");
+        Check(new[]{a,pan,zoom,seam}.All(plan=>plan.Contains(new GeographicMapKey(0,0,0))&&plan.Contains(new GeographicMapKey(0,1,0))),"Every viewport retains both root addresses for immediate continuous pan and zoom-out coverage");
         Check(new[]{1024,1440,1920,3840}.All(width=>{var plan=GeographicMapTiles.Plan(-30,30,-17,17,width);return plan.Count(k=>k.Level==plan[0].Level)<=32;}),"Visible fine coverage fits the publication budget from 1K through 4K views");
         var w=WorldFile.ReadPlanetaryFile(input);w.Prehistory=null;var terrain=LocalTerrainDerivationCache.Create(w,horizontalScale:.1);
         int coast=Enumerable.Range(0,w.Surface.Cells.Length).First(i=>w.ElevationM[i]>0&&w.Surface.Cells[i].Neighbors.Any(j=>w.ElevationM[j]<0));

@@ -41,7 +41,11 @@ namespace WorldGen.Presentation
                 V[]? plan=null;double[]? widths=null;
                 if(terrain.Amplification!=null)
                     try{plan=terrain.Amplification.MapRiverPlan(channel.From,out widths);steps=plan.Length-1;}
-                    catch(ArgumentOutOfRangeException){}
+                    // The legacy broad drainage index includes small reaches
+                    // that the playable river system does not admit at this
+                    // world scale. Never replace an absent physical reach with
+                    // a different broad curve merely to draw a blue line.
+                    catch(ArgumentOutOfRangeException){continue;}
                 V Point(int i)=>plan!=null?plan[i]:channel.Position(i/(double)steps);
                 V initial;
                 initial=Point(0);

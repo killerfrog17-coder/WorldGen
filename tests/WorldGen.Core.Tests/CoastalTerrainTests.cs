@@ -22,7 +22,25 @@ static class CoastalTerrainTests
             Check(Math.Abs(next-shaped)<.2,"Shore profile has no discontinuous shelves or tile jumps");
             minimum=Math.Min(minimum,shaped-h);maximum=Math.Max(maximum,shaped-h);variation+=Math.Abs(shaped-h);
         }
-        Check(variation>1000&&maximum>5&&minimum< -5,"Actual shoreline deformation produces coves and headlands");
+        // Coves/headlands belong to the inherited geographic shoreline. The
+        // former assertion rewarded arbitrary positive/negative height jitter
+        // and could pass while the coast itself was a field of tiny islands.
+        Check(CoastalTerrain.Shape(new V(27000,42000,63000),731,6,.5,20,1,.2)<6,"A depositional shore lowers its beach face without inventing a new shoreline");
+        foreach(int coastSeed in new[]{731,73424,12017})
+        {
+            int crossings=0;bool previousWet=true;
+            for(int x=-1000;x<=1000;x+=10)
+            {
+                // A continuous sloping resistant coast has no sediment bars.
+                // Its small-scale profile must not manufacture dozens of new
+                // sea crossings across the same ordinary coastal strip.
+                double h=CoastalTerrain.Shape(new V(27000+x,42000,63000),coastSeed,x*.02,.5,1000,0,1);
+                bool wet=h<0;if(wet!=previousWet)crossings++;previousWet=wet;
+            }
+            Check(crossings==1,"An ordinary resistant coastal transect has one coherent shoreline instead of noise-created islands and tidal holes");
+            for(int j=0;j<64;j++)
+                Check(CoastalTerrain.Shape(new V(17000,j*87,31000),coastSeed,.5,.5,80,.7,.5)>0,"Low dry coastal ground is not randomly flooded by decorative profile noise");
+        }
         var basalt=new GroundProfile{RockMixA=new V(0,1,0)};var limestone=new GroundProfile{RockMixB=new V(1,0,0)};
         Check(CoastalTerrain.ShoreMud(new GroundProfile{Clay=.5,Drainage=.1,Organic=.12})>.9,"Saturated clay/organic coasts retain muddy shores");
         Check(CoastalTerrain.ShoreMud(new GroundProfile{Clay=.03,Drainage=.9,Sand=.95})==0,"Well drained sandy coasts do not acquire a mud coating");

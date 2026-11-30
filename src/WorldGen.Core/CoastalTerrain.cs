@@ -48,11 +48,18 @@ namespace WorldGen.Core
             double admission=seaAdmission*(1-Smooth(55,180,Math.Abs(height)));
             double rocky=Smooth(60,650,relief)*(.25+.75*D.Clamp(hardness));
             double deposits=Deposition(metres,seed,relief,sediment,hardness);
-            double embayment=SphereNoise.Sample(metres,seed^0x71c49,1/1400d)*30
-                +SphereNoise.Sample(metres,seed^0x4b917,1/280d)*7;
-            double h=height+embayment*(1-Smooth(35,100,Math.Abs(height)));
-            double beachBand=Math.Max(0,1-Math.Abs(h)/70);
-            h/=1+12*deposits*beachBand*beachBand;
+            // The inherited terrain, inlets and river mouths define the actual
+            // coastline. Adding +/-37m of short-wave noise to every low shore
+            // turned entire flat coastal plains into speckled land/water.
+            // Vary the profile instead: it keeps the zero contour while giving
+            // adjoining beaches/headlands coherent differences in slope.
+            double profile=.28*SphereNoise.Sample(metres,seed^0x71c49,1/1400d)
+                +.07*SphereNoise.Sample(metres,seed^0x4b917,1/280d);
+            double h=height*(1+profile*(1-Smooth(35,100,Math.Abs(height))));
+            // A beach face is a narrow elevation band, not all terrain below
+            // 70m compressed into the sand material's seven-metre band.
+            double beachBand=Math.Max(0,1-Math.Abs(h)/12);
+            h/=1+3*deposits*beachBand*beachBand;
             double cliffBand=Math.Max(0,1-Math.Abs(h)/100);
             h+=h*rocky*2.4*cliffBand*cliffBand;
             // Intermittent bars on shallow depositional shelves, not a second

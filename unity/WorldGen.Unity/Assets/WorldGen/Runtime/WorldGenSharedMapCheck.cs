@@ -43,6 +43,7 @@ public sealed partial class WorldGenRuntime
             }
             Check(geographicVisible>0&&geographicTiles.Failed==0&&geographicWanted.Where(k=>k.Level==geographicWanted[0].Level).All(geographicSlots.ContainsKey),"All visible fine geographic tiles finish publishing to the real map renderer");
             receipts.Add(SharedMapDiagnostics+"; fine coverage complete in "+(Time.realtimeSinceStartupAsDouble-started).ToString("F3")+"s");
+            receipts.Add("Resident tile build times (level:seconds): "+string.Join(", ",geographicTiles.Ready().OrderBy(t=>t.Key.Level).Select(t=>t.Key.Level+":"+t.Seconds.ToString("F3")+(t.FromDisk?" cached":""))));
         }
         double deadline=Time.realtimeSinceStartupAsDouble+240;
         while((Busy||!worldReady||humans==null||humanStep!=null||humanPaletteJob!=null||humanPaletteReady!=null)&&error.Length==0&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;

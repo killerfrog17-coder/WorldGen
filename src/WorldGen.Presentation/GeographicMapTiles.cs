@@ -81,6 +81,9 @@ namespace WorldGen.Presentation
                 double cx=(west+east)*.5,cy=(south+north)*.5;
                 result.AddRange(batch.OrderBy(k=>Math.Pow(TerrainMapViewport.Wrap(k.West*360-180+k.Width*180-cx),2)+Math.Pow(90-(k.North+k.Height*.5)*180-cy,2)));
             }
+            // Two persistent hemisphere roots cover the newly exposed edge of
+            // a zoom-out immediately, including a pan across the longitude seam.
+            for(int x=0;x<2;x++){var root=new GeographicMapKey(0,x,0);if(used.Add(root))result.Add(root);}
             return result.ToArray();
         }
         public GeographicMapTile[] Ready()
@@ -94,10 +97,10 @@ namespace WorldGen.Presentation
                 {
                     if(busy[lane]||lifetime.IsCancellationRequested)continue;
                     GeographicMapKey selected=default;bool found=false;
-                    // Plan already orders the requested viewport before its
-                    // ancestors. A cold chain of parents must not hold up the
-                    // coast the player is actually looking at.
-                    foreach(var key in keys)
+                    // Retain the two root tiles as continuous zoom-out coverage,
+                    // then follow Plan's fine-first viewport order. Intermediate
+                    // ancestor chains must not delay requested local detail.
+                    foreach(var key in keys.OrderBy(k=>k.Level==0?0:1))
                     {
                         if(ready.ContainsKey(key)){lru.Remove(key);lru.AddLast(key);continue;}
                         if(pending.Contains(key))continue;
