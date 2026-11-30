@@ -32,6 +32,13 @@ static class RegionalInventorTests
         Check(life.Nearby(state,aliveClock,band.Home,1000).Any(g=>g.Band.Id==band.Id),"Ordinary nearby admission retains the living contributor's existing rural community without spawning an actor.");
         var deadClock=new HumanLifeClock((person.DeathYear+1)*SimulationTime.Year,0,60,1,.01);
         Check(!life.Nearby(state,deadClock,band.Home,1000).Any(g=>g.Band.Id==band.Id)&&life.Nearby(state,deadClock,band.Home,1000,observedNotableBand:band.Id).Any(g=>g.Band.Id==band.Id),"Existing local camp-memory provenance retains an already observed community after its contributor dies.");
+        var fullBand=engine.ForagerBand(state,c.Id,ordinal);var fullPerson=fullBand.Members.Single(p=>p.Id==person.Id);
+        var group=life.Group(state,aliveClock,c.Id,ordinal);group.LocalHour=11;group.DaylightHours=14;
+        var routine=life.Activity(group,fullBand,fullPerson,aliveClock,20,0);
+        var camp=HumanCampLayout.Create(group,fullBand,group.Camp.Position,world.Recipe.RadiusKm*1000*aliveClock.HorizontalScale,world.Recipe.Seed);
+        var ownHome=camp.Single(o=>o.NpcHousehold==person.Household&&o.Blueprint!=null);var fires=camp.Where(o=>o.Kind==CampKind.Fire).ToArray();
+        double Metres(V a,V b)=>HumanLocalLife.Angle(a,b)*world.Recipe.RadiusKm*1000*aliveClock.HorizontalScale;
+        Check(routine.Activity==HumanActivity.Craft&&routine.Role=="InventorCraft"&&Metres(routine.Destination,ownHome.Position)<2&&fires.Length>0&&fires.All(fire=>Metres(routine.Destination,fire.Position)>2),"The actual primitive-village contributor crafts at their generated household rather than in any generated campfire.");
         var copy=state.Copy();copy.Foragers.Discoveries[0].Contributor.Name="Changed copy";
         Check(discovery.Contributor.Name==ordinary.Name,"Discovery and actual contributor payloads deep-copy without mutating published identity.");
         var unqualified=baseline.Copy();var poor=unqualified.Foragers.Cohorts[c.Id];poor.Knowledge=new double[ForagerTechnology.Count];poor.Skill=new double[ForagerTechnology.Count];poor.Use=new double[ForagerTechnology.Count];unqualified.Foragers.Adoption[c.District]=ForagerAdoption.Seed(poor);

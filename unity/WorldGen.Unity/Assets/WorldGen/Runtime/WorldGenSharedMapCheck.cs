@@ -129,7 +129,16 @@ public sealed partial class WorldGenRuntime
         yield return Shot("02-gameplay-map-first-frame");
         if(Environment.GetCommandLineArgs().Contains("--worldgen-map-navigation"))
         {
-            centerLongitude=(float)(Math.Atan2(coastPoint.Y,coastPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(coastPoint.Z)*2/Math.PI);mapZoom=.12f;
+            var navigationPoint=coastPoint;
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-map-navigation-city"))
+            {
+                deadline=Time.realtimeSinceStartupAsDouble+10;
+                while((cachedSettlementMarkers.Length!=5||!cachedSettlementMarkers[1].Any(m=>m.Population>600))&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+                var city=cachedSettlementMarkers.Length==5?cachedSettlementMarkers[1].Where(m=>m.Population>600).OrderByDescending(m=>m.Population).FirstOrDefault():null;
+                Check(city?.Site!=null,"Close map navigation uses an actual populated town from the loaded history");navigationPoint=SharedSettlementPosition(city.Site);
+            }
+            centerLongitude=(float)(Math.Atan2(navigationPoint.Y,navigationPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(navigationPoint.Z)*2/Math.PI);mapZoom=.12f;
+            if(float.TryParse(Argument("--worldgen-map-navigation-zoom",""),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float navigationZoom))mapZoom=Mathf.Clamp(navigationZoom,.0001f,1);
             yield return Detail();yield return Shot("03-coast-satellite");
             var beforeZoom=geographicSlots.Keys.ToArray();mapZoom*=Mathf.Exp(.22f);yield return null;
             Check(beforeZoom.All(geographicSlots.ContainsKey),"One zoom step out retains resident geographic tiles");

@@ -245,12 +245,19 @@ public sealed partial class LocalTerrainExplorer
             Check(actor?.Health>0&&actor.Root.activeInHierarchy&&actor.ResidentId==expected.LocalPersonId&&actor.GroupId==expected.LocalBand&&actor.Resident.Name==expected.Name&&actor.Resident.BirthYear==expected.LocalPerson.BirthYear&&actor.Resident.DeathYear==expected.LocalPerson.DeathYear,"The normal physical actor has the recorded real ID, name, band and exact natural lifespan");
             Check(actor.Resident.Mother==expected.LocalPerson.Mother&&actor.Resident.Father==expected.LocalPerson.Father&&actor.Resident.Partner==expected.LocalPerson.Partner&&WorldJson.Write(actor.Phenotype)==WorldJson.Write(expected.LocalPerson.Phenotype),"The encountered contributor retains their original biological kin and actual generated body");
             Check(actor.Resident.Knowledge[ForagerDevelopment.IronForging]==1&&actor.Resident.Skills[ForagerDevelopment.IronForging]>=.65&&expected.Deeds.Any(d=>d.Kind=="helped-develop"&&d.Technology==ForagerDevelopment.IronForging),"The actual person knows their personally developed method and retains its collective-development deed");
+            Check(Camp.Objects.Where(o=>o.NpcGroup==actor.GroupId&&o.Kind==CampKind.Fire).All(fire=>HumanDistance(actor.Planet,fire.Position)>1.3),"The actual physical contributor stands safely outside the generated campfires");
             Check(group.Situation.Band.People<=600||livingPeople.Count<=96,"The contributor uses ordinary community admission and the existing city actor budget");
             var context=NpcContext(actor,new NpcEventQueue.Event{Person=actor.ResidentId,Priority=4,Words="What have you helped develop?",Trigger="A visitor asks about your own craft experience."},new[]{"player"});
             Check(context.Contains(expected.Name)&&expected.Deeds.All(d=>context.Contains(d.Text))&&context.Contains("collective development"),"The ordinary dialogue context knows this actual person's contribution without claiming they invented all preceding metalwork");
             File.WriteAllText(Path.Combine(output,"inventor-dialogue-context.txt"),context);
             livingBenchmarkFreeze=true;var focus=actor.Root.transform.localPosition+Vector3.up;
-            var camera=focus+new Vector3(2.5f,.6f,3);landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);
+            var camera=focus+new Vector3(2.5f,.6f,3);
+            // Household craft can be indoors. Choose an unobstructed nearby
+            // observer position rather than photograph through its real wall.
+            if(Physics.Linecast(transform.TransformPoint(focus),transform.TransformPoint(camera),1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))
+                for(int i=0;i<8;i++)
+                {float angle=i*Mathf.PI*.25f;var candidate=focus+new Vector3(Mathf.Cos(angle)*2.2f,.4f,Mathf.Sin(angle)*2.2f);if(!Physics.Linecast(transform.TransformPoint(focus),transform.TransformPoint(candidate),1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore)){camera=candidate;break;}}
+            landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);
             motion.Place(camera.x+originX,camera.z+originZ,CampFloor(camera.x+originX,camera.z+originZ));motion.Flying=false;UpdateCamera();
             double needed=Vector3.Distance(camera,focus)+64;until=Time.unscaledTimeAsDouble+180;
             bool ReadyForPhoto()=>InitialViewReady&&CenterReady&&(view.cullingMask&(1<<30))!=0&&(AllReady||terrainRevealRadius>=needed)&&StreamingFogDistance>=needed&&renderedStreamingFog>=needed&&landMaterial.GetFloat("_FogDistance")>=needed;

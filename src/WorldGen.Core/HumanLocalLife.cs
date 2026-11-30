@@ -315,7 +315,10 @@ namespace WorldGen.Core
             {
                 bool smith=city&&group.Camp.IronSmithy&&NpcBelongings.Smith(person,residents);
                 var yard=smith?HumanCampLayout.SmithyWorkOffset(group.Camp,seed):default;
-                var workplace=smith?Offset(activityAnchor,yard.Length/1000/clock.HorizontalScale,Math.Atan2(yard.Z,yard.X)):workCenter;
+                // The court/work centre is the actual shared hearth. Ordinary
+                // cold craft belongs at this person's supported household,
+                // reached through the existing house/door navigation.
+                var workplace=smith?Offset(activityAnchor,yard.Length/1000/clock.HorizontalScale,Math.Atan2(yard.Z,yard.X)):home;
                 WorkTrip(result,home,workplace,hour,Math.Max(wake+1.3,8),Math.Min(dusk-1,17),clock,HumanActivity.Craft,"Contributor");
                 if(result.Activity==HumanActivity.Craft)result.Role=smith?"Smithing":"InventorCraft";return result;
             }
