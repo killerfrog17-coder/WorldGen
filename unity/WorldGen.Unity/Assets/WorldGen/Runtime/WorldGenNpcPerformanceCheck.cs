@@ -239,6 +239,7 @@ public sealed partial class LocalTerrainExplorer
         }
         Destroy(posed);owner.view.transform.position=eye;subject.DetailAt=0;owner.UpdateLivingDetail(subject);
         VerifyCampPartSelection(owner,output);
+        File.WriteAllText(Path.Combine(output,"human-input-controls.txt"),owner.PerformanceVerifyHumanInputs());
         File.WriteAllText(Path.Combine(output,"human-detail-controls.txt"),"PASS original/middle/far/original restoration, unchanged source identity, and finite metre-scale baked native poses. Full native bones/weights/UVs checked during offline generation.");
         // Let the unchanged surrounding forest and actor assets finish before
         // measuring a crowd, instead of attributing initial page publication to AI.
