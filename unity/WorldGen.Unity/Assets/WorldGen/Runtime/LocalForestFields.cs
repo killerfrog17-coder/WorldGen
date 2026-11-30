@@ -170,8 +170,9 @@ public sealed partial class LocalTerrainExplorer
     }
     bool TerrainForestReady(TerrainTileKey key,bool fallback=false)
     {
+        if(!ForestNeededForReveal)return true;
         double altitude=Math.Max(0,HeightAboveGround);
-        if(!ForestNeededForReveal||TerrainLod.DistanceSquared(key,motion.X,motion.Z)+altitude*altitude>=ForestBillboardEnd*ForestBillboardEnd)return true;
+        if(TerrainLod.DistanceSquared(key,motion.X,motion.Z)+altitude*altitude>=ForestBillboardEnd*ForestBillboardEnd)return true;
         // The complete canonical near-tree chunks already draw these exact
         // roots (including their far meshes) until GPU pages assume ownership.
         // Their terrain does not also depend on a second distant representation.
