@@ -1,0 +1,11 @@
+Supported metadata neighbourhood returns before a regional whole-city survey.
+Potential address queries do not evaluate canonical terrain for distant houses.
+Only requested supported frontages are admitted and unchanged checks reuse local support.
+Address geometry is independent of query order and population size.
+Actual river footprints exclude frontages or their connecting road rather than diluting wet samples.
+Untouched regional world contains actual major settlements.
+Actual city He la · Xelim has at least twelve canonically supported frontages in its first neighbourhood.
+Saved founding anchor reconstructs the same actual street addresses for He la · Xelim.
+Actual city Xuk butmo · Gatzy has at least twelve canonically supported frontages in its first neighbourhood.
+Saved founding anchor reconstructs the same actual street addresses for Xuk butmo · Gatzy.
+Local settlement resolution does not rewrite aggregate regional history.

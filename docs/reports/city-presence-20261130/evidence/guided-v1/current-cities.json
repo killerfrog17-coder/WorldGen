@@ -1,0 +1,42 @@
+[
+  {
+    "Band": 21474836482,
+    "Name": "He la \u00B7 Xelim",
+    "Population": 11846,
+    "Origin": [
+      -0.949574419,
+      0.282533715,
+      0.135952652
+    ],
+    "Actual": [
+      -0.949574419,
+      0.282533715,
+      0.135952652
+    ],
+    "CorrectionM": 0,
+    "Milliseconds": 896.0649,
+    "SupportedSlots": 48,
+    "Potential": 13563,
+    "CanonicalFoundingProbes": 436
+  },
+  {
+    "Band": 201863462951,
+    "Name": "Xuk butmo \u00B7 Gatzy",
+    "Population": 6304,
+    "Origin": [
+      -0.857398502,
+      -0.034267691,
+      0.513510987
+    ],
+    "Actual": [
+      -0.857277064,
+      -0.034426573,
+      0.513703072
+    ],
+    "CorrectionM": 176.6586805150062,
+    "Milliseconds": 1406.8523,
+    "SupportedSlots": 29,
+    "Potential": 6329,
+    "CanonicalFoundingProbes": 12089
+  }
+]

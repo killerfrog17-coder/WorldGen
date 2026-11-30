@@ -118,6 +118,8 @@ public sealed partial class LocalTerrainExplorer
             }
             double radius=Math.Max(40,group.Situation.Camp.SettlementRadiusM);var focus=At(group.Anchor,3);float distance=(float)Math.Min(240,radius*.9+30),rise=(float)Math.Min(75,radius*.3+15);
             yield return Shot("02-real-town-skyline",focus+new Vector3(distance,rise,distance*.8f),focus,radius,true);
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-npc-village-visual-only"))
+            {File.WriteAllText(Path.Combine(output,"review-scope.txt"),"Ordinary city visit, actual supported household homes, finite owned construction, native street/skyline and nine-point drawn-ground agreement only. Existing door, movement and full-session save checks are intentionally not repeated in this visual review.");yield break;}
             TerrainHandoff.Coordinates(frame,home.Position,out double homeX,out double homeZ);motion.Place(homeX,homeZ,VisibleGround(homeX,homeZ,0));
             paused=false;livingBenchmarkFreeze=false;until=Time.unscaledTimeAsDouble+120;
             while((!Camp.Objects.Any(o=>o.Id==home.Id)||!campVisuals.TryGetValue(home.Id,out var returned)||returned.Root==null||!returned.Root.activeInHierarchy)&&Time.unscaledTimeAsDouble<until)yield return null;

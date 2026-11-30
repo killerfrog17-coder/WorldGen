@@ -1,0 +1,22 @@
+[
+  {
+    "Band": 201863462951,
+    "Name": "Xuk butmo \u00B7 Gatzy",
+    "Population": 6304,
+    "Origin": [
+      -0.855980662,
+      -0.027701275,
+      0.51626519
+    ],
+    "Actual": [
+      -0.85616902,
+      -0.027363794,
+      0.515970767
+    ],
+    "CorrectionM": 309.53952388164294,
+    "Milliseconds": 1226.6952,
+    "SupportedSlots": 36,
+    "Potential": 6479,
+    "CanonicalFoundingProbes": 10373
+  }
+]

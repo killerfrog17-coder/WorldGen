@@ -6,7 +6,18 @@ using WorldGen.Presentation;
 
 static class CityNeighbourhoodTests
 {
-    public static void Run(string input,string output)
+    public static void Diagnose(string input,string output,V origin)
+    {
+        Directory.CreateDirectory(output);var world=WorldFile.ReadFile(input);var terrain=LocalTerrainDerivationCache.Create(world,horizontalScale:.1,deferRiverFitting:true);var frame=new LocalTerrainFrame(origin,terrain.RadiusM,0,.1);var patch=terrain.Patch(origin,14000/.1);var rows=new List<object>();int cell=terrain.NearestCell(origin);
+        foreach(double radius in new[]{0d,90,180,360,720,1440,2880,5760,11520})for(int j=0;j<(radius==0?1:16);j++)
+        {
+            double angle=j*Math.PI/8,x=Math.Cos(angle)*radius,z=Math.Sin(angle)*radius;var point=frame.Position(x,z);var middle=patch.Geometry(point);double spread=0;bool dry=!middle.Underwater;
+            for(int ix=-1;ix<=1;ix++)for(int iz=-1;iz<=1;iz++){var g=patch.Geometry(frame.Position(x+ix*11,z+iz*11));spread=Math.Max(spread,Math.Abs(g.ElevationM-middle.ElevationM));dry&=!g.Underwater&&(double.IsNaN(g.WaterSurfaceM)||g.WaterMaskM<0||g.WaterSurfaceM<g.ElevationM-.2);}
+            rows.Add(new{x,z,radius,elevation=middle.ElevationM,water=double.IsNaN(middle.WaterSurfaceM)?(double?)null:middle.WaterSurfaceM,mask=middle.WaterMaskM,kind=middle.WaterKind.ToString(),dry,spread,usable=dry&&spread<=2.7});
+        }
+        File.WriteAllText(Path.Combine(output,"ground.json"),JsonSerializer.Serialize(new{cell,coarseElevation=world.ElevationM[cell],biome=world.Ecology.Habitat[cell].Biome.ToString(),rows},new JsonSerializerOptions{WriteIndented=true}));Console.WriteLine("Ground diagnostic written for exact failed native city.");
+    }
+    public static void Run(string input,string output,string targets=null,V? originOverride=null,long? bandOverride=null)
     {
         Directory.CreateDirectory(output);var checks=new List<string>();
         void Check(bool ok,string message){if(!ok)throw new Exception(message);checks.Add(message);}
@@ -22,21 +33,21 @@ static class CityNeighbourhoodTests
         Check(potential.Any(i=>!wet.SupportsSlot(i)),"Actual river footprints exclude frontages or their connecting road rather than diluting wet samples.");
 
         var world=WorldFile.ReadFile(input);var history=new Prehistory(world);var state=world.Prehistory;string hash=state.ComputeHash();
-        var sites=history.ForagerSettlementSites(state).Where(s=>s.Population>600).OrderByDescending(s=>s.Population).ThenBy(s=>s.Band).Take(3).ToArray();
+        var sites=history.ForagerSettlementSites(state,true).Where(s=>s.Population>600&&(!bandOverride.HasValue||s.Band==bandOverride.Value)&&(targets==null||targets.Split('|').Any(t=>s.Name.EndsWith(t,StringComparison.Ordinal)))).OrderByDescending(s=>s.Population).ThenBy(s=>s.Band).Take(3).ToArray();
         Check(sites.Length>0,"Untouched regional world contains actual major settlements.");
         var terrain=LocalTerrainDerivationCache.Create(world,horizontalScale:.1,deferRiverFitting:true);var results=new List<object>();
         foreach(var site in sites)
         {
             var clock=new HumanLifeClock(SimulationTime.Seconds(state),0,60,1,.1);var life=new HumanLocalLife(world,history);var group=life.Group(state,clock,site.Cohort,site.Ordinal);
-            var timer=Stopwatch.StartNew();var city=CityStreetLayout.PrepareOnPlanet(terrain,group.Camp.Id,group.Camp.Position,.1);double milliseconds=timer.Elapsed.TotalMilliseconds;
+            Console.WriteLine("Resolving "+site.Name+" band="+site.Band+" site="+site.Position.X+","+site.Position.Y+","+site.Position.Z+" home="+group.Band.Home.X+","+group.Band.Home.Y+","+group.Band.Home.Z+" camp="+group.Camp.Position.X+","+group.Camp.Position.Y+","+group.Camp.Position.Z);var sourceOrigin=originOverride??group.Camp.Position;var timer=Stopwatch.StartNew();var city=CityStreetLayout.PrepareOnPlanet(terrain,group.Camp.Id,sourceOrigin,.1);double milliseconds=timer.Elapsed.TotalMilliseconds;
             var slots=city.Layout.SlotsNear(new V(),220,group.Band.HouseholdSlotCount).Take(48).ToArray();
             Check(slots.Length>=12,"Actual city "+site.Name+" has at least twelve canonically supported frontages in its first neighbourhood.");
             var memory=new HumanCampMemory{Site=group.Camp.Id,Group=site.Band,Position=city.Position,HasCityFoundingOffset=true,CityFoundingOffset=city.Layout.CentreOffset};
             var restored=WorldJson.Read<HumanCampMemory>(WorldJson.Write(memory));
-            var cold=CityStreetLayout.PrepareOnPlanet(terrain,group.Camp.Id,group.Camp.Position,.1,savedAnchor:restored.Position,savedOffset:restored.CityFoundingOffset);
-            double largest=slots.Max(i=>(city.Layout.Parcel(i).Offset-cold.Layout.Parcel(i).Offset).Length);Console.WriteLine(site.Name+" correction="+(HumanLocalLife.Angle(group.Camp.Position,city.Position)*terrain.RadiusM*.1)+"m prepare="+milliseconds+"ms coldError="+largest+" probes="+city.Layout.TerrainProbeCount);
+            var cold=CityStreetLayout.PrepareOnPlanet(terrain,group.Camp.Id,sourceOrigin,.1,savedAnchor:restored.Position,savedOffset:restored.CityFoundingOffset);
+            double largest=slots.Max(i=>(city.Layout.Parcel(i).Offset-cold.Layout.Parcel(i).Offset).Length);Console.WriteLine(site.Name+" correction="+(HumanLocalLife.Angle(sourceOrigin,city.Position)*terrain.RadiusM*.1)+"m prepare="+milliseconds+"ms coldError="+largest+" probes="+city.Layout.TerrainProbeCount);
             Check(slots.All(i=>(city.Layout.Parcel(i).Offset-cold.Layout.Parcel(i).Offset).Length<1e-7&&city.Layout.Parcel(i).SourceId==cold.Layout.Parcel(i).SourceId),"Saved founding anchor reconstructs the same actual street addresses for "+site.Name+".");
-            results.Add(new{site.Band,site.Name,site.Population,Origin=new[]{group.Camp.Position.X,group.Camp.Position.Y,group.Camp.Position.Z},Actual=new[]{city.Position.X,city.Position.Y,city.Position.Z},CorrectionM=HumanLocalLife.Angle(group.Camp.Position,city.Position)*terrain.RadiusM*.1,Milliseconds=milliseconds,SupportedSlots=slots.Length,Potential=city.Layout.Parcels.Length,CanonicalFoundingProbes=city.Layout.TerrainProbeCount});
+            results.Add(new{site.Band,site.Name,site.Population,Origin=new[]{sourceOrigin.X,sourceOrigin.Y,sourceOrigin.Z},Actual=new[]{city.Position.X,city.Position.Y,city.Position.Z},CorrectionM=HumanLocalLife.Angle(sourceOrigin,city.Position)*terrain.RadiusM*.1,Milliseconds=milliseconds,SupportedSlots=slots.Length,Potential=city.Layout.Parcels.Length,CanonicalFoundingProbes=city.Layout.TerrainProbeCount});
         }
         Check(state.ComputeHash()==hash,"Local settlement resolution does not rewrite aggregate regional history.");
         File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);File.WriteAllText(Path.Combine(output,"cities.json"),JsonSerializer.Serialize(results,new JsonSerializerOptions{WriteIndented=true,IncludeFields=true}));

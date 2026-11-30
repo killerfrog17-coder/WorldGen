@@ -48,7 +48,7 @@ public sealed partial class LocalTerrainExplorer
     sealed class UrbanCityRecommendationException : CityStreetAdmissionException
     {
         public readonly V Anchor;public readonly CityStreetLayout Layout;
-        public UrbanCityRecommendationException(V anchor,CityStreetLayout layout):base("Prepared terrain-connected component recommends a public centre with "+layout.Parcels.Length+" safe frontages."){Anchor=anchor;Layout=layout;}
+        public UrbanCityRecommendationException(V anchor,CityStreetLayout layout):base("Prepared terrain-connected component recommends a public centre with "+layout.Parcels.Length+" potential frontage addresses."){Anchor=anchor;Layout=layout;}
     }
     readonly Dictionary<long,StreetCache> cityStreetLayouts=new Dictionary<long,StreetCache>();
     readonly Dictionary<long,Lazy<(V Anchor,CityStreetLayout Layout)>> preparingCityStreets=new Dictionary<long,Lazy<(V,CityStreetLayout)>>();
