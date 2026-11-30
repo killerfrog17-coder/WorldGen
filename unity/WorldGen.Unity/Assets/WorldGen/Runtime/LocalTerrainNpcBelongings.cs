@@ -63,7 +63,7 @@ public sealed partial class LocalTerrainExplorer
     {
         actor.GearAt=actor.SimulationAge+.5;actor.TaskWaiting=false;actor.FetchingGear=false;
         string desired=HumanEquipment.Role(actor.Resident,routine,actor.CurrentActivity,group.Residents.Techniques);actor.GearRole=desired??"";
-        if(routine.Role=="Smithing")desired=actor.GearRole="ForgeIron";
+        if(routine.Role=="Smithing")desired=actor.GearRole=NpcBelongings.SmithGear(NpcSmithHearth(actor));
         else if(routine.Activity==HumanActivity.Craft&&NpcBelongings.Spinner(actor.Resident,group.Residents))desired=actor.GearRole="SpinYarn";
         if(desired==null)
         {
@@ -87,11 +87,13 @@ public sealed partial class LocalTerrainExplorer
         NpcBelongings.Equip(stock,wanted,actor.Planet);PublishNpcGroundGoods(actor);
         bool ready=desired==null||wanted.Length>0&&wanted.All(p=>stock.Carried(p));
         if(desired=="WorkKnapping")ready=wanted.Length==2&&wanted.All(p=>p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.LeftHand);
+        if(desired=="LightForge")ready=wanted.Length==1&&wanted.All(p=>p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.LeftHand);
         if(desired=="ForgeIron")ready=wanted.Length==2&&wanted.All(p=>p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.LeftHand);
         if(desired=="SpinYarn")ready=wanted.Length==2&&wanted.All(p=>p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.LeftHand);
         if(desired=="Drink"&&(group.Resources?.HasWater!=true||HumanDistance(actor.Planet,group.Resources.Water)>2.5))ready=false;
         actor.TaskWaiting=!ready&&(routine.Activity==HumanActivity.Craft||routine.Activity==HumanActivity.PrepareFood||routine.Activity==HumanActivity.FetchWater||routine.Activity==HumanActivity.TendFire);
         actor.TaskDetail=actor.TaskWaiting?desired=="Eat"?"looking for food; no meal is available":desired=="WorkKnapping"?"needs suitable stones before knapping":desired=="Drink"?"looking for reachable drinking water":"waiting for the actual required material":NpcActivityText(actor.CurrentActivity);
+        if(desired=="LightForge")actor.TaskDetail=actor.TaskWaiting?"needs the actual fire-drill kit before lighting the forge":"preparing the fire drill and owned kindling";
         if(desired=="ForgeIron")actor.TaskDetail=actor.TaskWaiting?"needs the actual smithing hammer and tongs":"working the household smithy";
         if(desired=="SpinYarn")actor.TaskDetail=actor.TaskWaiting?"needs an actual spindle and prepared fibre before spinning":"spinning prepared plant fibres with the spindle";
         if(actor.TaskWaiting)actor.GearRole="";
@@ -101,6 +103,7 @@ public sealed partial class LocalTerrainExplorer
         var stock=actor.Belongings;if(stock==null)return null;var held=stock.AtHand(PossessionPlace.RightHand)??stock.AtHand(PossessionPlace.LeftHand);
         if(held==null)return null;
         if(actor.CurrentActivity==HumanActivity.Craft&&stock.Items.Any(p=>p.Kind==PossessionKind.Spindle&&(p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.LeftHand))&&stock.Items.Any(p=>p.Kind==PossessionKind.PreparedFibre&&(p.Place==PossessionPlace.RightHand||p.Place==PossessionPlace.LeftHand)))return "WorkTwist";
+        if(actor.CurrentActivity==HumanActivity.Craft&&held.Kind==PossessionKind.HandDrillSet)return "WorkTwist";
         if(actor.CurrentActivity==HumanActivity.Craft&&held.Kind==PossessionKind.IronHammer)return "WorkKnapping";
         if(StoneCrafting.Rock(held)&&StoneCrafting.Rock(stock.AtHand(PossessionPlace.LeftHand)))return "WorkKnapping";
         if(held.Kind==PossessionKind.WoodenSpear||held.Kind==PossessionKind.StoneTippedSpear||held.Kind==PossessionKind.BoneTippedSpear)return "SpearReady1";

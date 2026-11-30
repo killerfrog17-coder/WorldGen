@@ -1,0 +1,8 @@
+{
+  "status": "Focused natural inventory/phase check passes; actual worker ignition and forged output still require the next native retry.",
+  "native_failure": "smithy-native-v2 passed actual community practice and had the real forge/canopy, but its charge remained cold for180seconds. The old receipt reported only fully eligible workers, concealing the planned worker state.",
+  "verified_blocker": "Exact natural Jebwo smith starts ordinary Craft with WorkKnapping gear: both hands hold SmallRock and the owned bulky hand-drill kit is on the household ground. ForgeIron retrieved hammer/tongs only, while WorkNpcSmithy required forging hands before ignition and then required a carried ignition kit.",
+  "repair": "Use the same ownership-aware gear retrieval and ordinary150-second fire-making phase first. A cold forge requests its existing drill kit and actual tinder/kindling. Once live fire lights the charge, switch to the actual hammer/tongs; live embers/fire bypass the kit phase. Missing kit/materials remain unavailable. No items, stock or work are injected.",
+  "focused_receipt": "Current harvest200k natural Jebwo PASS30 confirms exact metadata parity, ordinary ground-kit initial state, transfer/holding of that same owned kit with unchanged item count, real finite kindling, switch to forging gear after live fire, and zero free metal. This is not native acceptance or FPS evidence.",
+  "readiness_receipt": "Existing SmithProof now reports planned source person and role, actual admitted actor/role/activity/task/health, waiting/fetching, actual hands and owned/world gear, distances/navigation, material purpose/work and stopped/frozen state instead of hiding ineligible actors."
+}

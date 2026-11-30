@@ -5,6 +5,7 @@ using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
+    CampObject NpcSmithHearth(HumanActor actor)=>Camp.Objects.FirstOrDefault(c=>c.NpcGroup==actor.GroupId&&c.NpcHousehold==actor.Resident.Household&&c.Id.EndsWith("-smithy-hearth",StringComparison.Ordinal));
     bool NpcSmithTools(HumanActor actor)
     {
         if(actor.Belongings==null)return false;
@@ -22,9 +23,8 @@ public sealed partial class LocalTerrainExplorer
     }
     void WorkNpcSmithy(HumanActor actor,LivingGroup group,float dt,V target)
     {
-        var fire=Camp.Objects.FirstOrDefault(c=>c.NpcGroup==actor.GroupId&&c.NpcHousehold==actor.Resident.Household&&c.Id.EndsWith("-smithy-hearth",StringComparison.Ordinal));
+        var fire=NpcSmithHearth(actor);
         if(fire?.Copper?.Lined!=true){actor.TaskWaiting=true;actor.TaskDetail="waiting for the actual household forge to be ready";return;}
-        if(!NpcSmithTools(actor)){actor.TaskWaiting=true;actor.TaskDetail="needs the actual usable hammer and tongs";return;}
         var bellows=fire.Copper.Gear.FirstOrDefault(p=>p.Kind==PossessionKind.LeatherBellows&&ItemUseRules.Condition(p)>0);
         if(bellows==null||!CopperCrafting.NozzleReady(CopperGear(fire,PossessionKind.FiredTuyere)))
         {actor.TaskWaiting=true;actor.TaskDetail="needs usable bellows and a fired air nozzle";return;}
@@ -43,15 +43,19 @@ public sealed partial class LocalTerrainExplorer
         {
             if(!fire.Burning&&fire.EmberSeconds<=0)
             {
-                if(!NpcMaterialUse.HasIgnitionKit(actor.Belongings)||CampRules.IgniteReason(fire,true).Length>0)
-                {actor.TaskWaiting=true;actor.TaskDetail="needs an actual fire kit, tinder and kindling to light the forge";return;}
+                var right=actor.Belongings.AtHand(PossessionPlace.RightHand);var left=actor.Belongings.AtHand(PossessionPlace.LeftHand);
+                var kit=right?.Kind==PossessionKind.HandDrillSet?right:left?.Kind==PossessionKind.HandDrillSet?left:null;
+                if(kit==null||ItemUseRules.Condition(kit)<=0||CampRules.IgniteReason(fire,true).Length>0)
+                {actor.TaskWaiting=true;actor.TaskDetail="needs the actual held fire kit, tinder and kindling to light the forge";return;}
                 task.Work+=NpcWorkSeconds(dt);actor.TaskDetail="lighting the forge kindling with the fire drill";
                 if(task.Work<150)return;
                 CampRules.Ignite(fire,true);InvalidateCampVisual(fire);
             }
             if(!CopperWorking.Ignite(hearth,fire.Burning||fire.EmberSeconds>0))return;
-            task.Work=0;NpcMemoryFor(actor.ResidentId).Did(NpcDeedKind.LitFire,fire.Id,"the household forge",PlayerRules.SolarDays);
+            task.Work=0;actor.GearAt=0;NpcMemoryFor(actor.ResidentId).Did(NpcDeedKind.LitFire,fire.Id,"the household forge",PlayerRules.SolarDays);
+            actor.TaskDetail="the forge is lit; preparing the actual hammer and tongs";return;
         }
+        if(!NpcSmithTools(actor)){actor.TaskWaiting=true;actor.TaskDetail="needs the actual usable hammer and tongs for hot work";return;}
         LaterMetallurgy.BeginForge(hearth,PossessionKind.IronNails);hearth.AirRate=.9;
         hearth.AirUntilCampSeconds=Camp.SimulatedSeconds+NpcWorkSeconds(dt)*1.5+.5;
         var product=LaterMetallurgy.TakeForge(hearth,target);

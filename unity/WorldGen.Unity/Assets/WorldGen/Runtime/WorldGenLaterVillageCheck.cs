@@ -129,7 +129,20 @@ public sealed partial class LocalTerrainExplorer
                     smithActor=forge==null?null:NpcSmithAt(forge);
                     return forge?.Copper?.Burning==true&&cover!=null&&house!=null&&smithActor!=null&&campVisuals.TryGetValue(cover.Id,out var visual)&&visual.Root!=null&&visual.Root.activeInHierarchy&&campVisuals.TryGetValue(forge.Id,out var fireVisual)&&fireVisual.Root!=null&&fireVisual.Root.activeInHierarchy;
                 }
-                string SmithProof()=>"forge="+(forge!=null)+" cover="+(cover!=null)+" actor="+smithActor?.ResidentId+" role="+smithActor?.Routine?.Role+" task="+smithActor?.TaskDetail+" temp="+forge?.Copper?.TemperatureC+" burning="+forge?.Copper?.Burning+" charcoal="+forge?.Copper?.CharcoalKg+" iron="+forge?.Copper?.Later?.IronKg+" forged="+forge?.Copper?.Later?.IronRecoveredKg+" work="+forge?.Copper?.Later?.ForgeSeconds;
+                string SmithProof()
+                {
+                    var planned=group.Residents.Members.FirstOrDefault(p=>NpcBelongings.Smith(p,group.Residents));
+                    var plannedRoutine=planned==null?null:group.Activities?.FirstOrDefault(a=>a.Person==planned.Id);
+                    HumanActor actual=null;if(planned!=null)livingPeople.TryGetValue(planned.Id,out actual);
+                    string Hand(PossessionPlace place){var item=actual?.Belongings?.AtHand(place);return item==null?"empty":item.Kind+"/"+item.Id;}
+                    string tools=actual?.Belongings==null?"none":string.Join(",",actual.Belongings.Items.Where(p=>p.Kind==PossessionKind.IronHammer||p.Kind==PossessionKind.IronTongs||p.Kind==PossessionKind.HandDrillSet).Select(p=>p.Kind+":"+p.Place+":"+p.Id));
+                    string worldTools=planned==null?"none":string.Join(",",Inventory.Items.Where(p=>p.OwnerPerson==planned.Id&&(p.Kind==PossessionKind.IronHammer||p.Kind==PossessionKind.IronTongs||p.Kind==PossessionKind.HandDrillSet)).Select(p=>p.Kind+":"+HumanDistance(NpcWorldItemPosition(p),actual?.Planet??Position).ToString("F2")+":"+p.Id));
+                    return "forge="+(forge!=null)+" cover="+(cover!=null)+" eligibleWorker="+smithActor?.ResidentId+" temp="+forge?.Copper?.TemperatureC+" burning="+forge?.Copper?.Burning+" charcoal="+forge?.Copper?.CharcoalKg+" iron="+forge?.Copper?.Later?.IronKg+" forged="+forge?.Copper?.Later?.IronRecoveredKg+" forgeWork="+forge?.Copper?.Later?.ForgeSeconds+
+                        "\nplanned="+planned?.Id+" name="+planned?.Name+" plannedRole="+plannedRoutine?.Role+" admitted="+(actual!=null)+" actorCount="+livingPeople.Count+" actualRole="+actual?.Routine?.Role+" activity="+actual?.CurrentActivity+" task="+actual?.TaskDetail+" health="+actual?.Health+
+                        "\nwaiting="+actual?.TaskWaiting+" fetchingGear="+actual?.FetchingGear+" gearRole="+actual?.GearRole+" hands="+Hand(PossessionPlace.RightHand)+" | "+Hand(PossessionPlace.LeftHand)+" ownedTools="+tools+" worldTools="+worldTools+
+                        "\nforgeDistance="+(actual==null||forge==null?double.NaN:HumanDistance(actual.Planet,forge.Position))+" routineDistance="+(actual?.Routine==null?double.NaN:HumanDistance(actual.Planet,LivingPosition(group,actual.Routine.Position)))+" navigation="+actual?.Motor.X+","+actual?.Motor.Z+" -> "+actual?.NavigationX+","+actual?.NavigationZ+" speed="+actual?.TargetSpeed+
+                        "\nmaterial="+actual?.MaterialTask?.Purpose+" materialWork="+actual?.MaterialTask?.Work+" threat="+actual?.Threat?.Response+" paused="+paused+" frozen="+livingBenchmarkFreeze+" campSeconds="+Camp.SimulatedSeconds;
+                }
                 while(!ShopReady()&&Time.unscaledTimeAsDouble<until)
                 {if(Time.unscaledTimeAsDouble>=status){status=Time.unscaledTimeAsDouble+4;File.WriteAllText(Path.Combine(output,"smithy-readiness.txt"),SmithProof());}yield return null;}
                 File.WriteAllText(Path.Combine(output,"smithy-readiness.txt"),SmithProof());Check(ShopReady(),"A real scheduled adult reaches the owned forge and lights its actual finite charcoal charge with real held tools");

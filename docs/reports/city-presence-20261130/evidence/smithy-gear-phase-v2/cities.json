@@ -1,0 +1,22 @@
+[
+  {
+    "Band": 154618822657,
+    "Name": "Pyn wimjur \u00B7 Jebwo",
+    "Population": 6811,
+    "Origin": [
+      -0.20252184,
+      -0.712197632,
+      -0.672130522
+    ],
+    "Actual": [
+      -0.20252184,
+      -0.712197632,
+      -0.672130522
+    ],
+    "CorrectionM": 0,
+    "Milliseconds": 411.1236,
+    "SupportedSlots": 48,
+    "Potential": 11703,
+    "CanonicalFoundingProbes": 385
+  }
+]

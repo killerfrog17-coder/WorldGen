@@ -1,0 +1,30 @@
+Supported metadata neighbourhood returns before a regional whole-city survey.
+Potential address queries do not evaluate canonical terrain for distant houses.
+Only requested supported frontages are admitted and unchanged checks reuse local support.
+Address geometry is independent of query order and population size.
+The city core supplies at least eighty supported street frontages within150m rather than a sparse subdivision.
+House centres face the lane rather than sitting in the middle of long rear gardens.
+Every occupied frontage has a finite access route rooted at the public centre.
+The civic building has an actual tall aisled structure and a real door, not a scaled dwelling shell.
+The current saved civic plan retains its structural form.
+Actual river footprints exclude frontages or their connecting road rather than diluting wet samples.
+Untouched regional world contains actual major settlements.
+Actual city Pyn wimjur · Jebwo has at least twelve canonically supported frontages in its first neighbourhood.
+Saved founding anchor reconstructs the same actual street addresses for Pyn wimjur · Jebwo.
+The lightweight ordinary Nearby community retains exact knowledge/practice/winter gates and smithy eligibility without generating households.
+The ordinary actual city supplies a real adult travelling to its household smithy for daytime work.
+Actual natural smithy retains dry canonical1.8m footing at-1,-1
+Actual natural smithy retains dry canonical1.8m footing at-1,0
+Actual natural smithy retains dry canonical1.8m footing at-1,1
+Actual natural smithy retains dry canonical1.8m footing at0,-1
+Actual natural smithy retains dry canonical1.8m footing at0,0
+Actual natural smithy retains dry canonical1.8m footing at0,1
+Actual natural smithy retains dry canonical1.8m footing at1,-1
+Actual natural smithy retains dry canonical1.8m footing at1,0
+Actual natural smithy retains dry canonical1.8m footing at1,1
+A cold forge requests the real ignition kit phase rather than requiring forging hands first.
+Ignition retrieves and holds the same owned ground kit without creating or refilling an item.
+The household supplied actual tinder and kindling for the ordinary fire-making phase.
+Existing live fire switches to actual hammer/tongs work without demanding the kit again or producing free metal.
+An unavailable ignition kit remains unavailable instead of being fabricated for the task.
+Local settlement resolution does not rewrite aggregate regional history.
