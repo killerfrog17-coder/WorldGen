@@ -25,8 +25,9 @@ namespace WorldGen.Core
         public bool CivicHall,RulingHouseHall;
         public double WidthM=2,DepthM=2;public List<CampPartState> Parts=new List<CampPartState>();
         [System.Runtime.Serialization.OptionalField] public double[] FloorHeights;
+        public double[] EntranceGroundHeights;
         public BuildingFootprint Footprint;public int LayoutSeed,DoorEdge=-1;
-        public CampBlueprint Copy(){var p=(CampBlueprint)MemberwiseClone();p.Parts=Parts.Select(s=>s.Copy()).ToList();p.FloorHeights=FloorHeights==null?null:(double[])FloorHeights.Clone();p.Footprint=Footprint?.Copy();return p;}
+        public CampBlueprint Copy(){var p=(CampBlueprint)MemberwiseClone();p.Parts=Parts.Select(s=>s.Copy()).ToList();p.FloorHeights=FloorHeights==null?null:(double[])FloorHeights.Clone();p.EntranceGroundHeights=EntranceGroundHeights==null?null:(double[])EntranceGroundHeights.Clone();p.Footprint=Footprint?.Copy();return p;}
     }
     public sealed class CampComponent
     {
@@ -287,6 +288,7 @@ namespace WorldGen.Core
             var l=Limits(p.Design);if(!double.IsFinite(p.WidthM)||!double.IsFinite(p.DepthM)||p.WidthM<l.minW||p.WidthM>l.maxW||p.DepthM<l.minD||p.DepthM>l.maxD||p.Design==CampDesign.BrushHut&&p.DepthM!=p.WidthM)throw new ArgumentException("Invalid construction dimensions.");
             if(Round(p.Design)&&p.DepthM!=p.WidthM)throw new ArgumentException("Invalid round construction footprint.");
             if(p.FloorHeights!=null&&(p.FloorHeights.Length!=9||p.FloorHeights.Any(f=>!double.IsFinite(f)||Math.Abs(f)>2)))throw new ArgumentException("Invalid construction footing survey.");
+            if(p.EntranceGroundHeights!=null&&(!PermanentDwellings.Design(p.Design)||p.EntranceGroundHeights.Length!=2||p.EntranceGroundHeights.Any(f=>!double.IsFinite(f))))throw new ArgumentException("Invalid exterior entrance ground survey.");
             var defs=Components(p).ToDictionary(d=>d.Key);var keys=new HashSet<string>();
             foreach(var s in p.Parts)
             {if(s==null||!keys.Add(s.Key)||!defs.TryGetValue(s.Key,out var d)||s.Materials==null||!double.IsFinite(s.Weathering)||s.Weathering<0||s.Weathering>1||!double.IsFinite(s.WorkSeconds)||s.WorkSeconds<0||s.WorkSeconds>d.Seconds+.001||s.Materials.Any(i=>!Suitable(p,d,i))||d.Kg==0&&s.Materials.Count>1||d.Kg>0&&s.Materials.Sum(i=>i.MassKg)>d.Kg*(d.Kind==CampPartKind.Cover?2.5:1)+.001)throw new ArgumentException("Invalid construction contribution.");}

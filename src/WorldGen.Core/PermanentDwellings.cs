@@ -24,10 +24,8 @@ namespace WorldGen.Core
             double area=p.Footprint.Area;
             if(p.BuildingEra>0)
             {
-                var vertices=p.Footprint.Vertices;int edge=EntranceEdge(p);
-                // The same projected area rate as floor preparation, including
-                // the real1.8m entry ramp beyond the occupied floor polygon.
-                area+=Math.Min(1.05,(vertices[(edge+1)%vertices.Length]-vertices[edge]).Length*.8)*1.8;
+                RampCorners(p,out var a,out var b,out var c,out var d);
+                area+=(V.Cross(b-a,c-a).Length+V.Cross(c-a,d-a).Length)*.5;
             }
             return Math.Max(600,area*(Excavation(p)>0?1500:300));
         }
@@ -49,13 +47,19 @@ namespace WorldGen.Core
             var vertices=p.Footprint.Vertices;int e=EntranceEdge(p);var along=(vertices[(e+1)%vertices.Length]-vertices[e]).Unit;var middle=Entrance(p);
             var outward=new V(along.Z,0,-along.X);return p.Footprint.Contains(middle.X+outward.X*.05,middle.Z+outward.Z*.05)?outward*-1:outward;
         }
+        static void RampCorners(CampBlueprint p,out V a,out V b,out V c,out V d)
+        {
+            var vertices=p.Footprint.Vertices;int e=EntranceEdge(p);var first=vertices[e];var last=vertices[(e+1)%vertices.Length];var along=(last-first).Unit;var middle=(first+last)*.5;
+            var outward=EntranceOutward(p);
+            double half=Math.Min(1.05,(last-first).Length*.8)*.5;var inner=middle-outward*(p.BuildingEra>0?0:.12);var outer=middle+outward*1.8;
+            V At(V v,int end)=>new V(v.X,end<0?Floor(p):p.EntranceGroundHeights!=null?p.EntranceGroundHeights[end]:GroundAt(p,v.X,v.Z)+.02,v.Z);
+            a=At(inner-along*half,-1);b=At(outer-along*half,0);c=At(outer+along*half,1);d=At(inner+along*half,-1);
+        }
+        public static (V Left,V Right) EntranceRampOuter(CampBlueprint p)
+        {RampCorners(p,out _,out var left,out var right,out _);return(left,right);}
         public static V[] EntranceRamp(CampBlueprint p)
         {
-            var vertices=p.Footprint.Vertices;int e=EntranceEdge(p);var a=vertices[e];var b=vertices[(e+1)%vertices.Length];var along=(b-a).Unit;var middle=(a+b)*.5;
-            var outward=EntranceOutward(p);
-            double half=Math.Min(1.05,(b-a).Length*.8)*.5;var inner=middle-outward*(p.BuildingEra>0?0:.12);var outer=middle+outward*1.8;
-            V At(V v,bool top)=>new V(v.X,top?GroundAt(p,v.X,v.Z)+.02:Floor(p),v.Z);
-            var ramp=new[]{At(inner-along*half,false),At(outer-along*half,true),At(outer+along*half,true),At(inner+along*half,false)};
+            RampCorners(p,out var a,out var b,out var c,out var d);var ramp=new[]{a,b,c,d};
             if(V.Cross(ramp[1]-ramp[0],ramp[2]-ramp[0]).Y<0)Array.Reverse(ramp);return ramp;
         }
         public static double Roof(CampBlueprint p,V at)

@@ -10,13 +10,13 @@ public sealed partial class LocalTerrainExplorer
     sealed class NpcCampTask {public string Object="",Part="";public double Work,ChooseAt;public bool Packing,NoWork;}
     int npcCampPacked,npcCampSupplied,npcCampWorked;
     readonly Queue<CampObject> npcInitialSupplyQueue=new Queue<CampObject>();
-    sealed class NpcCampDefinition {public CampBlueprint Plan;public double Width,Depth,Height;public double[] Floor;public CampComponent[] Parts;public int CompleteRevision=-1;public bool Complete;}
+    sealed class NpcCampDefinition {public CampBlueprint Plan;public double Width,Depth,Height,EntranceLeft,EntranceRight;public bool HasEntrance;public double[] Floor;public CampComponent[] Parts;public int CompleteRevision=-1;public bool Complete;}
     readonly Dictionary<string,NpcCampDefinition> npcCampGeometry=new Dictionary<string,NpcCampDefinition>();
     CampComponent[] NpcCampParts(CampObject shelter)
     {
         var p=shelter.Blueprint;
-        if(!npcCampGeometry.TryGetValue(shelter.Id,out var cached)||cached.Plan!=p||cached.Width!=p.WidthM||cached.Depth!=p.DepthM||cached.Height!=p.ScreenHeightM||cached.Floor!=p.FloorHeights)
-            npcCampGeometry[shelter.Id]=cached=new NpcCampDefinition{Plan=p,Width=p.WidthM,Depth=p.DepthM,Height=p.ScreenHeightM,Floor=p.FloorHeights,Parts=CampBlueprints.Components(p).ToArray()};
+        if(!npcCampGeometry.TryGetValue(shelter.Id,out var cached)||cached.Plan!=p||cached.Width!=p.WidthM||cached.Depth!=p.DepthM||cached.Height!=p.ScreenHeightM||cached.Floor!=p.FloorHeights||cached.HasEntrance!=(p.EntranceGroundHeights!=null)||p.EntranceGroundHeights!=null&&(cached.EntranceLeft!=p.EntranceGroundHeights[0]||cached.EntranceRight!=p.EntranceGroundHeights[1]))
+            npcCampGeometry[shelter.Id]=cached=new NpcCampDefinition{Plan=p,Width=p.WidthM,Depth=p.DepthM,Height=p.ScreenHeightM,Floor=p.FloorHeights,HasEntrance=p.EntranceGroundHeights!=null,EntranceLeft=p.EntranceGroundHeights?[0]??0,EntranceRight=p.EntranceGroundHeights?[1]??0,Parts=CampBlueprints.Components(p).ToArray()};
         return cached.Parts;
     }
     bool NpcCampComplete(CampObject shelter)

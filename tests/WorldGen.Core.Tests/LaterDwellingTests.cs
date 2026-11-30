@@ -98,7 +98,7 @@ static class LaterDwellingTests
         }
         var smithDoor=plans[1].Copy();smithDoor.BuildingEra=3;smithDoor.GateOpen=true;
         Check(DoorwayObstructions(smithDoor).Length==0,"The actual generated L-plan smith household has a clear open-door body corridor.");
-        var raised=smithDoor.Copy();raised.Parts.Clear();var raisedHouse=new CampObject{Id="raised-smith-house",Kind=CampKind.Blueprint,Position=new V(1,0,0),Blueprint=raised};
+        var raised=smithDoor.Copy();raised.Parts.Clear();raised.EntranceGroundHeights=new[]{-.35,-.1};var raisedHouse=new CampObject{Id="raised-smith-house",Kind=CampKind.Blueprint,Position=new V(1,0,0),Blueprint=raised};
         HumanCampLayout.FitShelter(raisedHouse,new[]{-.5,-.3,-.1,-.2,0d,.2,.1,.3,.5});
         var raisedParts=CampBlueprints.Components(raised);var earth=raisedParts.Single(c=>c.Key=="house-earth");var ramp=PermanentDwellings.EntranceRamp(raised);
         foreach(var point in ramp)Check(earth.Points.Any(v=>(v-point).Length<1e-9),"The later entry ramp is actual worked earth geometry used by rendering and collision.");
@@ -113,6 +113,17 @@ static class LaterDwellingTests
             if(u< -1e-8||v< -1e-8||w< -1e-8)return false;height=u*a.Y+v*b.Y+w*c.Y;return true;
         }
         var entryRaised=PermanentDwellings.Entrance(raised);var outwardRaised=PermanentDwellings.EntranceOutward(raised);
+        var outside=PermanentDwellings.EntranceRampOuter(raised);
+        Check(outside.Left.Y==-.35&&outside.Right.Y==-.1&&Math.Abs(PermanentDwellings.GroundAt(raised,outside.Left.X,outside.Left.Z)-outside.Left.Y)>.1,"Ramp endpoints use independently surveyed exterior terrain rather than clamping the indoor footing grid or adding a2cm step.");
+        foreach(double along in new[]{0d,.25,.5,.75,1d})
+        {
+            var boundary=outside.Left+(outside.Right-outside.Left)*along;double actualGround=-.35+(.35-.1)*along;
+            bool found=TriangleHeight(ramp[0],ramp[1],ramp[2],boundary,out double height)||TriangleHeight(ramp[0],ramp[2],ramp[3],boundary,out height);
+            Check(found&&Math.Abs(height-actualGround)<1e-9,"The full outer ramp edge meets the actual exterior ground plane without a height jump.");
+            var inside=boundary-outwardRaised*.00001;
+            found=TriangleHeight(ramp[0],ramp[1],ramp[2],inside,out height)||TriangleHeight(ramp[0],ramp[2],ramp[3],inside,out height);
+            Check(found&&Math.Abs(height-actualGround)<.00002,"Supported motion remains continuous immediately inside the actual exterior ramp boundary.");
+        }
         foreach(double distance in new[]{-.06,0d,.03,.45,.9,1.4,1.8})
         {
             var point=entryRaised+outwardRaised*distance;double expected;
@@ -124,6 +135,21 @@ static class LaterDwellingTests
                 if(TriangleHeight(q[i],q[i+2],q[i+3],point,out y))drawn=Math.Max(drawn,y);
             }
             Check(double.IsFinite(drawn)&&Math.Abs(drawn-expected)<1e-8,"Analytic support matches the top actual earth triangle continuously through the later ramp/floor join.");
+        }
+        var savedRaised=WorldJson.Read<CampObject>(WorldJson.Write(raisedHouse));CampBlueprints.Validate(savedRaised);
+        Check(savedRaised.Blueprint.EntranceGroundHeights.SequenceEqual(raised.EntranceGroundHeights)&&WorldJson.Write(PermanentDwellings.EntranceRamp(savedRaised.Blueprint))==WorldJson.Write(ramp),"Current saved construction retains the exact surveyed ramp/collision shape.");
+        var copiedRaised=raised.Copy();copiedRaised.EntranceGroundHeights[0]-=.2;
+        Check(raised.EntranceGroundHeights[0]==-.35&&!ReferenceEquals(copiedRaised.EntranceGroundHeights,raised.EntranceGroundHeights),"Copied buildings own their exterior survey independently.");
+        Check(CampBlueprints.Complete(raised),"Actual completed earthwork warms the component query cache.");
+        raised.EntranceGroundHeights[0]-=1;
+        Check(!CampBlueprints.Complete(raised)&&CampBlueprints.Stage(raised)==0,"In-place exterior survey changes invalidate cached geometry/work requirements without a revision bump.");
+        raised.EntranceGroundHeights[0]=-.35;
+        Check(CampBlueprints.Complete(raised),"Restoring the same surveyed shape restores completion with the same finite work/materials.");
+        foreach(var invalid in new[]{new[]{0d},new[]{double.NaN,0d}})
+        {
+            var bad=raisedHouse.Copy();bad.Blueprint.EntranceGroundHeights=invalid;bool rejected=false;
+            try{CampBlueprints.Validate(bad);}catch(ArgumentException){rejected=true;}
+            Check(rejected,"Malformed or nonfinite exterior survey cannot enter a saved physical building.");
         }
         var polity=new ForagerPolity{Id=0,CapitalBand=people.Id,Government="Ruling house"};
         var f=new ForagerState{RegionPolity=new[]{0},Polities=new[]{polity}};

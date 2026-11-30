@@ -94,7 +94,8 @@ public sealed partial class LocalTerrainExplorer
         }
         blueprintPoint.y=(float)BlueprintPlacementFloor(blueprintPoint.x+originX,blueprintPoint.z+originZ);
         blueprintValid=BlueprintSite(p,blueprintPoint,blueprintYaw,out blueprintReason);
-        string key=p.Design+"/"+p.Cover+"/"+p.Store+"/"+p.WidthM+"/"+p.DepthM+"/"+p.ScreenHeightM+"/"+string.Join(",",p.FloorHeights??Array.Empty<double>());
+        if(!blueprintValid&&blueprintReason=="Entrance terrain is still loading."){if(blueprintGhost!=null)blueprintGhost.SetActive(false);return;}
+        string key=p.Design+"/"+p.Cover+"/"+p.Store+"/"+p.WidthM+"/"+p.DepthM+"/"+p.ScreenHeightM+"/"+string.Join(",",p.FloorHeights??Array.Empty<double>())+"/"+string.Join(",",p.EntranceGroundHeights??Array.Empty<double>());
         if(key!=blueprintGhostKey||blueprintGhost==null)
         {
             DestroyBlueprintGhost();blueprintGhostKey=key;blueprintGhost=new GameObject("Camp blueprint preview");blueprintGhost.transform.SetParent(transform,false);blueprintGhost.layer=30;
@@ -118,6 +119,11 @@ public sealed partial class LocalTerrainExplorer
         if(p.Footprint!=null)foreach(var corner in p.Footprint.Vertices)
         {var v=center+rot*PlanVector(corner);var water=SampleMotionWater(v.x+originX,v.z+originZ);float ground=(float)CampFloor(v.x+originX,v.z+originZ);if(double.IsFinite(water.Surface)&&water.Surface>ground-PermanentDwellings.Excavation(p)+.01){reason="The walls and floor must remain above water.";return false;}low=Math.Min(low,ground);high=Math.Max(high,ground);}
         if(p.Footprint!=null&&float.IsFinite(high))for(int i=0;i<9;i++)p.FloorHeights[i]=Math.Min(p.FloorHeights[i],high-center.y);
+        if(PermanentDwellings.Design(p.Design))
+        {
+            if(!TrySurveyEntranceGround(p,center.x+originX,center.z+originZ,center.y,yaw*Math.PI/180,out var entrance)){reason="Entrance terrain is still loading.";return false;}
+            p.EntranceGroundHeights=entrance;
+        }
         if(high-low>1){reason="Choose flatter ground or a smaller footprint.";return false;}
         if(CampBlueprints.Components(p).Any(c=>c.Kg==0&&c.LengthM>4.5)){reason="These supports need longer poles. Choose flatter ground or a smaller footprint.";return false;}
         float h=(float)CampBlueprints.Height(p);

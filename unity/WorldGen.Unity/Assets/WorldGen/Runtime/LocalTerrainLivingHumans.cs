@@ -421,12 +421,12 @@ public sealed partial class LocalTerrainExplorer
         // Once encountered, its actual per-component exposure is retained.
         if(memory==null&&newStock&&group.Situation.PermanentBase)
             foreach(var obj in objects)obj.WeatheredThroughCalendarDay=Math.Max(obj.WeatheredThroughCalendarDay,LivingClock.CalendarDay-7-53*Rng.Value(sourceWorld.Recipe.Seed,"occupied-camp-maintenance",unchecked((int)obj.NpcHousehold^(int)obj.NpcSite)));
-        foreach(var obj in objects)if(obj.Blueprint!=null&&obj.Blueprint.FloorHeights==null)SurveyLivingShelter(obj,!newStock);
+        foreach(var obj in objects)if(ShelterSurveyMissing(obj.Blueprint)&&!SurveyLivingShelter(obj,!newStock))return;
         if(!PrepareUnobservedNpcCamp(group,ref objects))return;
+        foreach(var obj in objects)if(ShelterSurveyMissing(obj.Blueprint)&&!SurveyLivingShelter(obj,!newStock))return;
         foreach(var obj in objects)
         {
             if(Camp.Objects.Any(c=>c.Id==obj.Id))continue;
-            if(obj.Blueprint!=null&&obj.Blueprint.FloorHeights==null)SurveyLivingShelter(obj,!newStock);
             WeatherNpcCampObject(group,obj);
             CatchUpNpcHearth(obj);obj.LastSimulatedSeconds=Camp.SimulatedSeconds;Camp.Objects.Add(obj);
             if(newStock&&existing.Length==0&&memory==null&&group.Situation.Phase==HumanCampPhase.SettingUp&&obj.Blueprint!=null)obj.NpcNeedsInitialStock=true;
@@ -458,9 +458,9 @@ public sealed partial class LocalTerrainExplorer
             var obj=saved.TryGetValue(source.Id,out var stored)?stored.Copy():source;bool suitable=true;
             UpdateUrbanHouseholdOwner(obj,source.NpcHousehold);
             if(obj.Blueprint!=null&&!UrbanHouseGroundReady(obj,out suitable)){if(obj.NpcHousehold!=0)pendingHouseholds.Add(obj.NpcHousehold);continue;}
+            if(!suitable){group.UrbanObjectIds.Add(obj.Id);if(obj.NpcHousehold!=0)rejectedHouseholds.Add(obj.NpcHousehold);continue;}
+            if(ShelterSurveyMissing(obj.Blueprint)&&!SurveyLivingShelter(obj,saved.ContainsKey(obj.Id))){if(obj.NpcHousehold!=0)pendingHouseholds.Add(obj.NpcHousehold);continue;}
             group.UrbanObjectIds.Add(obj.Id);
-            if(!suitable){if(obj.NpcHousehold!=0)rejectedHouseholds.Add(obj.NpcHousehold);continue;}
-            if(obj.Blueprint!=null&&obj.Blueprint.FloorHeights==null)SurveyLivingShelter(obj,saved.ContainsKey(obj.Id));
             WeatherNpcCampObject(group,obj);CatchUpNpcHearth(obj);obj.LastSimulatedSeconds=Camp.SimulatedSeconds;Camp.Objects.Add(obj);
         }
         group.CampLoaded=true;group.CampPageDirty=group.UrbanObjectIds.Count<projected.Length;
@@ -487,6 +487,17 @@ public sealed partial class LocalTerrainExplorer
             if(sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM-.15||Math.Abs(sample.ElevationM-middle.ElevationM)>1.8){suitable=false;return true;}
             if(Math.Abs(floor-center)>1.8)return false;
         }
+        if(PermanentDwellings.Design(plan.Design))
+        {
+            var outer=PermanentDwellings.EntranceRampOuter(plan);
+            bool Ready(V corner)
+            {
+                double px=x+corner.X*Math.Cos(yaw)+corner.Z*Math.Sin(yaw),pz=z+corner.Z*Math.Cos(yaw)-corner.X*Math.Sin(yaw);
+                double ground=VisibleGround(px,pz,double.NaN);if(!double.IsFinite(ground))return false;
+                var point=frame.Position(px,pz);return Math.Abs(ground-frame.SurfaceY(point,walkingPatch.Sample(point).ElevationM))<=.35;
+            }
+            if(!Ready(outer.Left)||!Ready(outer.Right))return false;
+        }
         return true;
     }
     void UpdateLivingCampConstruction(LivingGroup group)
@@ -494,14 +505,30 @@ public sealed partial class LocalTerrainExplorer
         // Existing parts are changed only by a worker at the actual structure.
         // Progress on the broad itinerary is not a source of free materials.
     }
-    void SurveyLivingShelter(CampObject obj,bool preserveMaterials=false)
+    static bool ShelterSurveyMissing(CampBlueprint plan)=>plan!=null&&(plan.FloorHeights==null||PermanentDwellings.Design(plan.Design)&&plan.EntranceGroundHeights==null);
+    bool TrySurveyEntranceGround(CampBlueprint plan,double x,double z,double floor,double yaw,out double[] heights)
     {
-        var plan=obj.Blueprint;double completion=plan.Parts.Sum(p=>p.WorkSeconds)/Math.Max(1,CampBlueprints.Components(plan).Sum(c=>c.Seconds));
-        TerrainHandoff.Coordinates(frame,obj.Position,out double x,out double z);double floor=VisibleGround(x,z,0);var heights=new double[9];
+        heights=null;if(!double.IsFinite(floor))return false;
+        var outer=PermanentDwellings.EntranceRampOuter(plan);double cos=Math.Cos(yaw),sin=Math.Sin(yaw);
+        double At(V point)=>VisibleGround(x+point.X*cos+point.Z*sin,z+point.Z*cos-point.X*sin,double.NaN);
+        double left=At(outer.Left),right=At(outer.Right);if(!double.IsFinite(left)||!double.IsFinite(right))return false;
+        heights=new[]{left-floor,right-floor};return true;
+    }
+    bool SurveyLivingShelter(CampObject obj,bool preserveMaterials=false)
+    {
+        var plan=obj.Blueprint;
+        TerrainHandoff.Coordinates(frame,obj.Position,out double x,out double z);double floor=VisibleGround(x,z,double.NaN);if(!double.IsFinite(floor))return false;
+        var heights=new double[9];double[] entrance=null;
         double yaw=obj.Heading*Math.PI/180;
         for(int i=0;i<3;i++)for(int j=0;j<3;j++)
-        {double east=(i-1)*plan.WidthM*.5,north=(j-1)*plan.DepthM*.5;heights[i*3+j]=Math.Max(-1.9,Math.Min(1.9,VisibleGround(x+east*Math.Cos(yaw)+north*Math.Sin(yaw),z+north*Math.Cos(yaw)-east*Math.Sin(yaw),floor)-floor));}
+        {double east=(i-1)*plan.WidthM*.5,north=(j-1)*plan.DepthM*.5,ground=VisibleGround(x+east*Math.Cos(yaw)+north*Math.Sin(yaw),z+north*Math.Cos(yaw)-east*Math.Sin(yaw),double.NaN);if(!double.IsFinite(ground))return false;heights[i*3+j]=Math.Max(-1.9,Math.Min(1.9,ground-floor));}
+        if(PermanentDwellings.Design(plan.Design)&&!TrySurveyEntranceGround(plan,x,z,floor,yaw,out entrance))return false;
+        // No blueprint, material or work mutation occurs until every required
+        // indoor/exterior sample is resident. Missing ground is normal paging.
+        double completion=plan.Parts.Sum(p=>p.WorkSeconds)/Math.Max(1,CampBlueprints.Components(plan).Sum(c=>c.Seconds));
+        if(entrance!=null)plan.EntranceGroundHeights=entrance;
         if(preserveMaterials)plan.FloorHeights=heights;else HumanCampLayout.FitShelter(obj,heights,completion);
+        plan.Revision++;return true;
     }
     void UnloadLivingCamp(LivingGroup group,bool abandoned=false)
     {
@@ -532,13 +559,14 @@ public sealed partial class LocalTerrainExplorer
         else if(group.Residents!=null)
         {
             var past=new HumanGroupSituation{Band=group.Situation.Band,Camp=group.Situation.Camp,Phase=HumanCampPhase.Occupied,LocalHour=12};
-            foreach(var obj in HumanCampLayout.Create(past,group.Residents,group.Anchor,frame.RadiusM,sourceWorld.Recipe.Seed,Camp.SimulatedSeconds))
+            var objects=HumanCampLayout.Create(past,group.Residents,group.Anchor,frame.RadiusM,sourceWorld.Recipe.Seed,Camp.SimulatedSeconds);
+            foreach(var obj in objects)if(obj.Blueprint!=null&&!SurveyLivingShelter(obj,true))return;
+            foreach(var obj in objects)
             {
                 obj.WeatheredThroughCalendarDay=Math.Max(0,group.Situation.DepartureDay);
                 if(obj.Blueprint!=null)
                 {
                     while(NpcCampWork.NextPacking(obj.Blueprint,NpcCarryCampPoles(group),NpcTakeCampCover(group)) is CampComponent taken)NpcCampWork.Remove(obj,taken.Key);
-                    SurveyLivingShelter(obj,true);
                 }
                 if(obj.Kind==CampKind.Fire){obj.Burning=false;obj.EmberSeconds=0;obj.Materials.RemoveAll(CampRules.Fuel);obj.AshKg=.12*Math.Max(.15,1-group.TraceAge/60);}
                 if(!Camp.Objects.Any(c=>c.Id==obj.Id))Camp.Objects.Add(obj);

@@ -14,16 +14,15 @@ namespace WorldGen.Core
         {
             public int Version,BuildingEra;public CampDesign Design;public CampCover Cover;public CampStore Store;
             public CampWall Wall;public bool FlatRoof,RoofEntry,GateOpen,CivicHall,RulingHouseHall;
-            public double Width,Depth,Height;public double[] Floor;public List<CampComponent> Parts;public BuildingFootprint Footprint;public int DoorEdge;public bool StoneFootings;
+            public double Width,Depth,Height;public double[] Floor,EntranceGround;public List<CampComponent> Parts;public BuildingFootprint Footprint;public int DoorEdge;public bool StoneFootings;
+            static bool Same(double[] a,double[] b)
+            {if(a==null||b==null)return a==b;if(a.Length!=b.Length)return false;for(int i=0;i<a.Length;i++)if(!a[i].Equals(b[i]))return false;return true;}
             public bool Matches(CampBlueprint p)
             {
                 if(Parts==null||Version!=p.Version||BuildingEra!=p.BuildingEra||CivicHall!=p.CivicHall||RulingHouseHall!=p.RulingHouseHall||Design!=p.Design||Cover!=p.Cover||Store!=p.Store||Wall!=p.Wall||FlatRoof!=p.FlatRoof||RoofEntry!=p.RoofEntry||GateOpen!=p.GateOpen||StoneFootings!=p.StoneFootings||!Width.Equals(p.WidthM)||!Depth.Equals(p.DepthM)||!Height.Equals(p.ScreenHeightM))return false;
                 if(DoorEdge!=p.DoorEdge||(Footprint==null)!=(p.Footprint==null))return false;
                 if(Footprint!=null){if(Footprint.Vertices.Length!=p.Footprint.Vertices.Length)return false;for(int i=0;i<Footprint.Vertices.Length;i++)if(!Footprint.Vertices[i].Equals(p.Footprint.Vertices[i]))return false;}
-                if(Floor==null||p.FloorHeights==null)return Floor==p.FloorHeights;
-                if(Floor.Length!=p.FloorHeights.Length)return false;
-                for(int i=0;i<Floor.Length;i++)if(!Floor[i].Equals(p.FloorHeights[i]))return false;
-                return true;
+                return Same(Floor,p.FloorHeights)&&Same(EntranceGround,p.EntranceGroundHeights);
             }
         }
         static readonly ConditionalWeakTable<CampBlueprint,QueryGeometry> queryGeometry=new ConditionalWeakTable<CampBlueprint,QueryGeometry>();
@@ -38,6 +37,7 @@ namespace WorldGen.Core
                     cached.Parts=Components(p);cached.Version=p.Version;cached.BuildingEra=p.BuildingEra;cached.CivicHall=p.CivicHall;cached.RulingHouseHall=p.RulingHouseHall;cached.Design=p.Design;cached.Cover=p.Cover;cached.Store=p.Store;
                     cached.Wall=p.Wall;cached.FlatRoof=p.FlatRoof;cached.RoofEntry=p.RoofEntry;cached.GateOpen=p.GateOpen;
                     cached.Width=p.WidthM;cached.Depth=p.DepthM;cached.Height=p.ScreenHeightM;cached.Floor=p.FloorHeights==null?null:(double[])p.FloorHeights.Clone();
+                    cached.EntranceGround=p.EntranceGroundHeights==null?null:(double[])p.EntranceGroundHeights.Clone();
                     cached.Footprint=p.Footprint?.Copy();cached.DoorEdge=p.DoorEdge;
                     cached.StoneFootings=p.StoneFootings;
                 }
