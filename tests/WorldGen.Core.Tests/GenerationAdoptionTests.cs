@@ -4,6 +4,50 @@ using WorldGen.Serialization;
 using System.Text.Json;
 static class GenerationAdoptionTests
 {
+    public static void LoadWorker(string executable,string input,string output)
+    {
+        Directory.CreateDirectory(output);var checks=new List<string>();var timings=new Dictionary<string,double>();
+        void Check(bool ok,string message){if(!ok)throw new Exception(message);checks.Add(message);}
+        try
+        {
+        string Planet(World w)=>StateHash.Compute(w);string History(World w)=>w.Prehistory==null?"":StateHash.Compute(w.Prehistory);
+        var timer=System.Diagnostics.Stopwatch.StartNew();var original=WorldFile.ReadFile(input);timings["baselineRead"]=timer.Elapsed.TotalSeconds;
+        string planet=Planet(original),history=History(original),savedHistory=original.Prehistory?.Hash;
+        var play=new PlaySession{HasPlayer=true,PlayerPosition=new V(1,2,3).Unit,Heading=123.5,Pitch=-12,Mode=GameMode.Creative};play.Settings.HorizontalScale=.1;
+        var library=new WorldLibrary(Path.Combine(output,"library"));var entry=library.SaveNamed(null,"Worker current save",original,play);original=null;
+        string workerSnapshot=null;timer.Restart();World callbackWorld=null;
+        var loaded=WorldGenerationProcess.Load(executable,input,null,default,(w,path)=>{callbackWorld=w;workerSnapshot=path;});timings["workerFullLoad"]=timer.Elapsed.TotalSeconds;
+        Check(Planet(loaded)==planet&&History(loaded)==history&&loaded.Prehistory?.Hash==savedHistory,"Direct worker load preserves exact full planet and historical state fingerprints. Expected "+planet+" / "+history+" / "+savedHistory+"; actual "+Planet(loaded)+" / "+History(loaded)+" / "+loaded.Prehistory?.Hash);
+        Check(ReferenceEquals(callbackWorld,loaded)&&File.Exists(workerSnapshot),"Completion returns one decoded World and its existing owned snapshot, without recapturing.");
+        callbackWorld=null;loaded=null;var snapshot=RegionalWire.ReadWorldSnapshot(workerSnapshot);
+        if(snapshot.Prehistory!=null){snapshot.Prehistory.Hash=null;Check(snapshot.Prehistory.ComputeHash()==savedHistory,"Rebuilding intentionally nonserialized runtime history fingerprints preserves the verified saved state.");}
+        Check(Planet(snapshot)==planet&&History(snapshot)==history,"The existing runtime snapshot preserves the same complete authoritative planet/history for downstream workers.");snapshot=null;
+        string slotSnapshot=null;timer.Restart();loaded=WorldGenerationProcess.Load(executable,entry.SnapshotPath,null,default,(w,path)=>slotSnapshot=path);timings["workerSlotLoad"]=timer.Elapsed.TotalSeconds;
+        Check(Planet(loaded)==planet&&History(loaded)==history,"Real library reference resolves its original shared base and saved history through WorldFile.ReadFile.");
+        var restoredPlay=WorldLibrary.ReadPlaySession(entry.SnapshotPath);
+        Check(restoredPlay.HasPlayer&&restoredPlay.PlayerPosition.X==play.PlayerPosition.X&&restoredPlay.Heading==play.Heading&&restoredPlay.Pitch==play.Pitch&&restoredPlay.Settings.HorizontalScale==play.Settings.HorizontalScale,"Current saved player state remains paired with the same loaded slot.");
+        string corrupt=Path.Combine(output,"corrupt.world"),priorHash=loaded.Stages.Last().Hash;loaded.Stages.Last().Hash=new string('0',64);
+        try{File.WriteAllBytes(corrupt,WorldFile.Write(loaded));}finally{loaded.Stages.Last().Hash=priorHash;}
+        bool rejected=false;try{WorldGenerationProcess.Load(executable,corrupt,null,default);}catch(InvalidDataException e){rejected=e.Message.Contains("integrity hash");}
+        Check(rejected,"A validly encoded world with corrupted terrain fingerprint is rejected by worker integrity validation.");
+        using(var cancellation=new CancellationTokenSource())
+        {
+            bool began=false,cancelled=false;
+            try{WorldGenerationProcess.Load(executable,entry.SnapshotPath,p=>{began=true;cancellation.Cancel();},cancellation.Token);}catch(OperationCanceledException){cancelled=true;}
+            Check(began&&cancelled,"Cancelling an in-progress worker load reports cancellation and terminates only its owned worker.");
+        }
+        using(var cancellation=new CancellationTokenSource())
+        {
+            cancellation.Cancel();bool cancelled=false;try{WorldGenerationProcess.Load(executable,input,null,cancellation.Token);}catch(OperationCanceledException){cancelled=true;}
+            Check(cancelled,"Already-cancelled loads stop before starting a worker.");
+        }
+        WorldGenerationProcess.CleanupGeneratedSnapshots();
+        Check(!File.Exists(workerSnapshot)&&!File.Exists(slotSnapshot)&&File.Exists(input)&&File.Exists(entry.SnapshotPath),"Owned runtime snapshots are disposable; original world and actual save remain intact.");
+        File.WriteAllText(Path.Combine(output,"receipt.json"),JsonSerializer.Serialize(new{scope="CoreCLR worker protocol/current-save integrity and cancellation; not native Mono timing",planet,history,checks,timings},new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine("PASS "+checks.Count+" world-load worker checks");
+        }
+        finally{WorldGenerationProcess.CleanupGeneratedSnapshots();}
+    }
     public static void WireBits()
     {
         var random=new Random(73421);var curves=new List<AdoptionCurve>{null,AdoptionCurve.Fixed(0),AdoptionCurve.Fixed(1),AdoptionCurve.Fixed(.3333333333333),AdoptionCurve.Fixed(BitConverter.Int64BitsToDouble(long.MinValue))};

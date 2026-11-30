@@ -257,13 +257,18 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
             uploadedChunks = 0;
             pendingRoot = reusePendingGeometry?null:new GameObject("Preparing world"); if(pendingRoot!=null)pendingRoot.SetActive(false);
             pieces = new BlockingCollection<UploadPiece>(2); var queue = pieces; error = ""; percent = 0; progress = snapshotPath != null ? "Loading world snapshot" : generate ? "Starting generation" : "Preparing view";
+            string loadWorker=Path.GetFullPath(Path.Combine(Application.dataPath,"../TerrainWorker/WorldGen.Cli.exe"));
             job = Task.Run(() =>
             {
                 try
                 {
                     var elapsed = Stopwatch.StartNew();
+                    string loadedWorkerSnapshot=null;
                     var result = snapshotPath != null ? Path.GetExtension(snapshotPath).Equals(".runtime",StringComparison.OrdinalIgnoreCase)?RegionalWire.ReadWorldSnapshot(snapshotPath):Path.GetExtension(snapshotPath).Equals(".world", StringComparison.OrdinalIgnoreCase)
-                        ? WorldFile.ReadFile(snapshotPath, token,stage=>progress=stage) : WorldJson.ReadWorld(File.ReadAllText(snapshotPath))
+                        ? File.Exists(loadWorker)&&!Environment.GetCommandLineArgs().Contains("--worldgen-generation-inprocess")
+                            ?WorldGenerationProcess.Load(loadWorker,snapshotPath,p=>progress=p.Stage,token,(loaded,path)=>loadedWorkerSnapshot=path)
+                            :WorldFile.ReadFile(snapshotPath,token,stage=>progress=stage)
+                        : WorldJson.ReadWorld(File.ReadAllText(snapshotPath))
                         : generate ? new WorldPipeline().Generate(snapshot, p => { progress = p.Stage; percent = p.Percent * 80 / 100; if (uiCheck) Debug.Log("WORLDGEN UI STAGE " + p.Stage + " " + elapsed.ElapsedMilliseconds + "ms"); }, token) : existing;
                     token.ThrowIfCancellationRequested();
                     if(snapshotPath!=null||generate)WorldMeridian.For(result,token);
@@ -272,7 +277,7 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
                         // Share the already decoded world with both workers.
                         // Reopening a compressed save in every worker used to
                         // delay their first local jobs by several seconds.
-                        terrainSnapshotWorld=result;terrainSnapshotPath=Path.GetExtension(snapshotPath).Equals(".runtime",StringComparison.OrdinalIgnoreCase)?Path.GetFullPath(snapshotPath):WorldGenerationProcess.CaptureWorkerSnapshot(result,token);
+                        terrainSnapshotWorld=result;terrainSnapshotPath=loadedWorkerSnapshot??(Path.GetExtension(snapshotPath).Equals(".runtime",StringComparison.OrdinalIgnoreCase)?Path.GetFullPath(snapshotPath):WorldGenerationProcess.CaptureWorkerSnapshot(result,token));
                     }
                     else if(!ReferenceEquals(result,terrainSnapshotWorld)){terrainSnapshotWorld=null;terrainSnapshotPath=null;}
                     int index = 0, total = DisplayCache.ExpectedChunkCount(result);
