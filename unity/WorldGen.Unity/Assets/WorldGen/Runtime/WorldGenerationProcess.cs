@@ -29,6 +29,12 @@ public static class WorldGenerationProcess
         string[] paths;lock(snapshotGate){paths=new string[generatedSnapshots.Count];generatedSnapshots.CopyTo(paths);}
         foreach(string path in paths)DeleteGeneratedSnapshot(path);
     }
+    public static string CaptureWorkerSnapshot(World world,CancellationToken token)
+    {
+        string path=NewGeneratedSnapshot();
+        try{token.ThrowIfCancellationRequested();RegionalWire.WriteWorldSnapshot(path,world);token.ThrowIfCancellationRequested();return path;}
+        catch{DeleteGeneratedSnapshot(path);throw;}
+    }
     public static World Generate(string executable,Recipe recipe,Action<GenerationProgress> progress,Action<World> preview,Action<GenerationStageTiming> timing,CancellationToken token,Action<World,string> snapshotReady=null)
     {
         string snapshotPath=NewGeneratedSnapshot();bool completed=false;

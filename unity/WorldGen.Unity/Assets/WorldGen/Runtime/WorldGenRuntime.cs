@@ -267,7 +267,13 @@ public sealed partial class WorldGenRuntime : MonoBehaviour
                         : generate ? new WorldPipeline().Generate(snapshot, p => { progress = p.Stage; percent = p.Percent * 80 / 100; if (uiCheck) Debug.Log("WORLDGEN UI STAGE " + p.Stage + " " + elapsed.ElapsedMilliseconds + "ms"); }, token) : existing;
                     token.ThrowIfCancellationRequested();
                     if(snapshotPath!=null||generate)WorldMeridian.For(result,token);
-                    if(snapshotPath!=null&&(Path.GetExtension(snapshotPath).Equals(".world",StringComparison.OrdinalIgnoreCase)||Path.GetExtension(snapshotPath).Equals(".runtime",StringComparison.OrdinalIgnoreCase))){terrainSnapshotWorld=result;terrainSnapshotPath=Path.GetFullPath(snapshotPath);}
+                    if(snapshotPath!=null&&(Path.GetExtension(snapshotPath).Equals(".world",StringComparison.OrdinalIgnoreCase)||Path.GetExtension(snapshotPath).Equals(".runtime",StringComparison.OrdinalIgnoreCase)))
+                    {
+                        // Share the already decoded world with both workers.
+                        // Reopening a compressed save in every worker used to
+                        // delay their first local jobs by several seconds.
+                        terrainSnapshotWorld=result;terrainSnapshotPath=Path.GetExtension(snapshotPath).Equals(".runtime",StringComparison.OrdinalIgnoreCase)?Path.GetFullPath(snapshotPath):WorldGenerationProcess.CaptureWorkerSnapshot(result,token);
+                    }
                     else if(!ReferenceEquals(result,terrainSnapshotWorld)){terrainSnapshotWorld=null;terrainSnapshotPath=null;}
                     int index = 0, total = DisplayCache.ExpectedChunkCount(result);
                     pendingPalettes = BuildPalettes(result, options.Layer, linear, token);

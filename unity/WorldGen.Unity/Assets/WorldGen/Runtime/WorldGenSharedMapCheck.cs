@@ -132,6 +132,7 @@ public sealed partial class WorldGenRuntime
             var navigationPoint=coastPoint;bool cityNavigation=Environment.GetCommandLineArgs().Contains("--worldgen-map-navigation-city");
             if(cityNavigation)
             {
+                settlementMarkerMode=SettlementMarkerMode.All;
                 deadline=Time.realtimeSinceStartupAsDouble+10;
                 while((cachedSettlementMarkers.Length!=5||!cachedSettlementMarkers[1].Any(m=>m.Population>600))&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
                 var city=cachedSettlementMarkers.Length==5?cachedSettlementMarkers[1].Where(m=>m.Population>600).OrderByDescending(m=>m.Population).FirstOrDefault():null;

@@ -605,7 +605,9 @@ public sealed partial class LocalTerrainExplorer : MonoBehaviour
             double setup=captureWatch.Elapsed.TotalMilliseconds;
             DrawScatter();DrawGroundCover();double drawn=captureWatch.Elapsed.TotalMilliseconds;
             view.Render();double rendered=captureWatch.Elapsed.TotalMilliseconds;
-            RenderTexture.active=target;texture.ReadPixels(new Rect(0,0,1280,800),0,0);texture.Apply();var pixels=texture.GetPixels32();LastCapturePixels=pixels;
+            // ReadPixels already fills the CPU image. This capture is never
+            // sampled by the GPU, so do not upload it back with Apply.
+            RenderTexture.active=target;texture.ReadPixels(new Rect(0,0,1280,800),0,0,false);var pixels=texture.GetPixels32();LastCapturePixels=pixels;
             var first=pixels[0];if(!pixels.Any(p=>p.r!=first.r||p.g!=first.g||p.b!=first.b))throw new InvalidOperationException("Terrain capture is blank.");
             LastCaptureTiming="setup="+setup.ToString("F1")+" draw="+(drawn-setup).ToString("F1")+" render="+(rendered-drawn).ToString("F1")+" readback="+(captureWatch.Elapsed.TotalMilliseconds-rendered).ToString("F1")+"ms";
             if(path!=null)File.WriteAllBytes(path,texture.EncodeToPNG());
