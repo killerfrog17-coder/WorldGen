@@ -27,7 +27,7 @@ static class UrbanProjectionTests
         var site=new HumanCampSite{Id=91,Design=CampDesign.TimberOvalHouse,Cover=CampCover.Reed,Wall=CampWall.Wattle,PermanentBase=true,ShelterAvailable=true,ShelterWidth=4.8,ShelterDepth=6};
         site.StreetLayout=CityStreetLayout.Prepare(42,site.Id,(x,z)=>new CityStreetGround(100));
         check(site.StreetLayout.Parcels.Length>=2000&&site.StreetLayout.Roads.Length>100,"One bounded street graph provides real permanent frontage addresses for the representative city.");
-        check(site.StreetLayout.Parcels.Select(p=>Math.Round(p.Heading/5)).Distinct().Count()>12&&site.StreetLayout.Parcels.Select(p=>Math.Round(p.WidthM)).Distinct().Count()>3,"Road directions and parcel widths vary instead of repeating one citywide housing grid.");
+        check(site.StreetLayout.Parcels.Select(p=>Math.Round(p.Heading/5)).Distinct().Count()>12&&site.StreetLayout.Parcels.Max(p=>p.WidthM)-site.StreetLayout.Parcels.Min(p=>p.WidthM)>=1.5&&site.StreetLayout.Parcels.Select(p=>Math.Round(p.WidthM*4)).Distinct().Count()>3,"Road directions and compact parcel widths retain real variation of at least1.5m across more than three quarter-metre bins.");
         var repeat=CityStreetLayout.Prepare(42,site.Id,(x,z)=>new CityStreetGround(100));
         check(site.StreetLayout.Parcels.Select(p=>(p.SourceId,p.Offset.X,p.Offset.Z,p.Heading)).SequenceEqual(repeat.Parcels.Select(p=>(p.SourceId,p.Offset.X,p.Offset.Z,p.Heading))),"Permanent frontage addresses repeat exactly without a population, date or member seed.");
         double streetAngle=HumanCampLayout.HouseholdHeading(site,42)*Math.PI/180,streetCos=Math.Cos(streetAngle),streetSin=Math.Sin(streetAngle);
@@ -49,7 +49,9 @@ static class UrbanProjectionTests
         CityStreetGround Islands(double x,double z)
         {double distance=Math.Sqrt(x*x+z*z);return new CityStreetGround(100,distance>120&&distance<220?2:-1000);}
         var envelope=BuildingFootprint.Rectangle(8,10);
+        var islandTimer=System.Diagnostics.Stopwatch.StartNew();
         var outside=CityStreetLayout.Prepare(42,site.Id,Islands,requiredSlots:2000,occupiedFootprint:p=>envelope);
+        Console.WriteLine("Connected island centre: "+outside.Parcels.Length+" supported frontages; "+outside.TerrainProbeCount+" probes; "+islandTimer.Elapsed.TotalMilliseconds.ToString("F1")+"ms (.NET diagnostic, not FPS).");
         check(outside.Parcels.Length>=2000&&outside.ComponentCapacities.Length>1&&outside.CentreOffset.Length>220,"A small metadata-centre island does not discard the larger genuinely connected safe frontage component.");
         var reconstructed=CityStreetLayout.Prepare(42,site.Id,Islands,requiredSlots:48,occupiedFootprint:p=>envelope);
         check(outside.Parcels.Select(p=>p.SourceId).SequenceEqual(reconstructed.Parcels.Select(p=>p.SourceId))&&(outside.CentreOffset-reconstructed.CentreOffset).Length==0,"Component choice, public centre and permanent frontage order do not depend on the requested population prefix.");

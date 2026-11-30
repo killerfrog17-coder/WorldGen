@@ -410,7 +410,7 @@ namespace WorldGen.Core
                     bool clear=true;
                     foreach(int road in Query(roadBuckets,point,32))
                     {var other=edges[road];if(other==e)continue;if(corners.Concat(new[]{point}).Any(p=>SegmentDistance(p,other.A.P,other.B.P)<other.Width*.5+2)){clear=false;break;}}
-                    if(!clear)continue;var court=e.A.P+(e.B.P-e.A.P)*t+normal*(side*(e.Width*.5+1.2));
+                    if(!clear)continue;var court=e.A.P+(e.B.P-e.A.P)*t;
                     parcel.Court=court;parcel.Corners=corners;proposals.Add(parcel);
                 }
             }
@@ -427,7 +427,11 @@ namespace WorldGen.Core
             foreach(var component in components)
             {
                 if(!preferNearOrigin&&component.Count()<chosen.Length)break;var members=nodes.Where(n=>Find(n.Index)==component.Key).ToArray();var centre=preferNearOrigin?new V():new V(members.Average(n=>n.P.X),0,members.Average(n=>n.P.Z));
-                foreach(var n in members.OrderBy(n=>(n.P-centre).Length).ThenBy(n=>n.Id).Take(preferNearOrigin?64:16))
+                // Failed water-edge squares do not consume the supported-
+                // square shortlist. The already bounded graph is the scan
+                // limit; ordinary flat centres still stop after sixteen.
+                int supportedCandidates=0;
+                foreach(var n in members.OrderBy(n=>(n.P-centre).Length).ThenBy(n=>n.Id))
                 {
                     var middle=controls.Probe(n.P);if(!middle.Available||middle.WaterDepthM>=-.2)continue;bool valid=true;
                     for(int x=-1;!canonicalPublicCentre&&x<=1&&valid;x++)for(int z=-1;z<=1;z++)
@@ -441,6 +445,7 @@ namespace WorldGen.Core
                     var available=component.Where(p=>(p.Offset-n.P).Length>=24).ToArray();double centrality=(n.P-centre).Length;
                     if(preferNearOrigin?available.Length>=Math.Max(12,requiredSlots)&&(centrality<chosenCentrality||centrality==chosenCentrality&&(publicCentre==null||n.Id<publicCentre.Id)):available.Length>chosen.Length||available.Length==chosen.Length&&(centrality<chosenCentrality||centrality==chosenCentrality&&(publicCentre==null||n.Id<publicCentre.Id)))
                     {chosen=available;publicCentre=n;chosenComponent=component.Key;chosenCentrality=centrality;}
+                    if(++supportedCandidates>=(preferNearOrigin?64:16))break;
                 }
             }
             if(publicCentre==null||chosen.Length<Math.Max(12,requiredSlots))

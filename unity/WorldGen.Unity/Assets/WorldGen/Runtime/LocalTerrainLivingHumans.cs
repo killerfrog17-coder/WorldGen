@@ -469,13 +469,20 @@ public sealed partial class LocalTerrainExplorer
     {
         suitable=true;var plan=obj.Blueprint;TerrainHandoff.Coordinates(frame,obj.Position,out double x,out double z);
         double center=VisibleGround(x,z,double.NaN);if(double.IsNaN(center))return false;
+        var middle=walkingPatch.Sample(obj.Position);double canonicalCenter=frame.SurfaceY(obj.Position,middle.ElevationM);
+        if(Math.Abs(center-canonicalCenter)>.35)return false;
         double yaw=obj.Heading*Math.PI/180;
         for(int i=0;i<3;i++)for(int j=0;j<3;j++)
         {
             double east=(i-1)*plan.WidthM*.5,north=(j-1)*plan.DepthM*.5,px=x+east*Math.Cos(yaw)+north*Math.Sin(yaw),pz=z+north*Math.Cos(yaw)-east*Math.Sin(yaw);
             double floor=VisibleGround(px,pz,double.NaN);if(double.IsNaN(floor))return false;
-            var sample=walkingPatch.Sample(frame.Position(px,pz));
-            if(sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM-.15||Math.Abs(floor-center)>1.8){suitable=false;return true;}
+            var point=frame.Position(px,pz);var sample=walkingPatch.Sample(point);
+            // A coarse drawn patch is still pending, even when its apparent
+            // slope is usable. Do not cache a civic/home floor survey that will
+            // float after that patch refines to its actual canonical surface.
+            if(Math.Abs(floor-frame.SurfaceY(point,sample.ElevationM))>.35)return false;
+            if(sample.Underwater||!double.IsNaN(sample.WaterSurfaceM)&&sample.WaterSurfaceM>sample.ElevationM-.15||Math.Abs(sample.ElevationM-middle.ElevationM)>1.8){suitable=false;return true;}
+            if(Math.Abs(floor-center)>1.8)return false;
         }
         return true;
     }
@@ -545,7 +552,11 @@ public sealed partial class LocalTerrainExplorer
         if(memory==null){memory=new HumanCampMemory{Site=group.Situation.Camp.Id,Group=group.Situation.Band.Id,Position=group.Anchor};state.Camps.Add(memory);}
         memory.LastSolarDay=PlayerRules.SolarDays;
         if(group.Situation.Band.People>600&&group.Situation.Camp.StreetLayout?.LocalTerrainAdmission==true){memory.HasCityFoundingOffset=true;memory.CityFoundingOffset=group.Situation.Camp.StreetLayout.CentreOffset;}
-        var visible=Camp.Objects.Where(c=>c.NpcSite==memory.Site&&c.NpcGroup==memory.Group).Select(c=>c.Copy());
+        // These are the same mutable local objects, not a historical snapshot.
+        // Retain them when their render page unloads; copying every house and
+        // material after each NPC contribution creates town-sized allocations.
+        // Actual save/session copies and unobserved-work jobs detach explicitly.
+        var visible=Camp.Objects.Where(c=>c.NpcSite==memory.Site&&c.NpcGroup==memory.Group);
         if(group.Situation.Band.People>600)
         {
             var current=visible.ToArray();var currentIds=current.Select(o=>o.Id).ToHashSet();

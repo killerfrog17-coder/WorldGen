@@ -61,6 +61,18 @@ public sealed partial class LocalTerrainExplorer
         CampObject[] Homes()=>Camp.Objects.Where(c=>c.NpcGroup==band&&c.NpcSite==site&&c.NpcHousehold!=0&&c.Blueprint?.BuildingEra>0&&PermanentDwellings.Design(c.Blueprint.Design)&&CampBlueprints.Complete(c.Blueprint)).ToArray();
         Vector3 At(V point,float height=0){TerrainHandoff.Coordinates(frame,point,out double x,out double z);return new Vector3((float)(x-originX),(float)VisibleGround(x,z,0)+height,(float)(z-originZ));}
         Vector3 HouseAt(CampObject house,V point)=>BlueprintOrigin(house)+Quaternion.Euler(0,(float)house.Heading,0)*new Vector3((float)point.X,(float)point.Y,(float)point.Z);
+        void CheckDrawnSurvey(CampObject building,string label)
+        {
+            var surveyed=building.Blueprint;
+            Check(surveyed?.FloorHeights?.Length==9&&surveyed.FloorHeights.All(double.IsFinite),label+" has an actual finite nine-point footing survey");
+            TerrainHandoff.Coordinates(frame,building.Position,out double x,out double z);double angle=building.Heading*Math.PI/180,baseY=VisibleGround(x,z,double.NaN);
+            for(int i=0;i<3;i++)for(int j=0;j<3;j++)
+            {
+                double east=(i-1)*surveyed.WidthM*.5,north=(j-1)*surveyed.DepthM*.5,px=x+east*Math.Cos(angle)+north*Math.Sin(angle),pz=z+north*Math.Cos(angle)-east*Math.Sin(angle);double drawn=VisibleGround(px,pz,double.NaN);
+                var point=frame.Position(px,pz);var actual=walkingPatch.Sample(point);
+                Check(double.IsFinite(drawn)&&Math.Abs(baseY+surveyed.FloorHeights[i*3+j]-drawn)<.35&&Math.Abs(drawn-frame.SurfaceY(point,actual.ElevationM))<=.35,label+" footing agrees with actual drawn and canonical terrain at survey "+i+","+j);
+            }
+        }
         string UrbanProof(){var p=UrbanBandRendering(band);return "prepared="+p.Prepared+" admitted="+p.Admitted+" submitted="+p.Submitted+" complete="+p.Complete+"; "+UrbanRenderingDebug;}
         IEnumerator Shot(string name,Vector3 camera,Vector3 focus,double subjectRadius=0,bool requireFar=false)
         {
@@ -108,20 +120,20 @@ public sealed partial class LocalTerrainExplorer
             var plan=home.Blueprint;var door=PermanentDwellings.Entrance(plan);var outward=PermanentDwellings.EntranceOutward(plan);var eyeDoor=door+new V(0,1.7,0);
             // Emit a representative ordinary street view before further checks
             // and exports, after the ordinary street-neighbourhood reveal.
-            yield return Shot("01-real-town-street",HouseAt(home,eyeDoor+outward*8),HouseAt(home,door-outward*3+new V(0,1.4,0)),Math.Min(180,group.Situation.Camp.SettlementRadiusM),true);
+            var streetAlong=new V(outward.Z,0,-outward.X);
+            yield return Shot("01-real-town-street",HouseAt(home,eyeDoor+outward*1.6),HouseAt(home,eyeDoor+outward*1.6+streetAlong*12),Math.Min(180,group.Situation.Camp.SettlementRadiusM),true);
             Camp.Validate();Check(true,"The native town's owned camp validates with complete finite construction parts");
             Check(homes.All(h=>h.Blueprint.FloorHeights?.Length==9&&h.Blueprint.FloorHeights.All(double.IsFinite)&&h.Blueprint.Footprint!=null&&h.OwnedMaterials().Any()&&h.OwnedMaterials().All(p=>p.MassKg>0&&p.OwnerGroup==band&&p.OwnerHousehold==h.NpcHousehold)),"Actual homes retain finite surveyed footings, polygon plans and household-owned construction materials");
             Check(livingPeople.Count>0&&livingPeople.Count<=96&&livingPeople.Values.All(a=>a.ResidentId>0&&a.Resident!=null&&a.Resident.Id==a.ResidentId&&a.Routine!=null),"Physical town residents retain actual named identities and schedules within the 96-actor budget");
-            TerrainHandoff.Coordinates(frame,home.Position,out double hx,out double hz);double yaw=home.Heading*Math.PI/180,baseY=VisibleGround(hx,hz,double.NaN);
-            for(int i=0;i<3;i++)for(int j=0;j<3;j++)
-            {
-                double east=(i-1)*plan.WidthM*.5,north=(j-1)*plan.DepthM*.5,x=hx+east*Math.Cos(yaw)+north*Math.Sin(yaw),z=hz+north*Math.Cos(yaw)-east*Math.Sin(yaw);double drawn=VisibleGround(x,z,double.NaN);
-                Check(double.IsFinite(drawn)&&Math.Abs(baseY+plan.FloorHeights[i*3+j]-drawn)<.35,"Representative household footing agrees with actual drawn terrain at survey "+i+","+j);
-            }
+            CheckDrawnSurvey(home,"Representative household");
+            var hall=Camp.Objects.FirstOrDefault(c=>c.NpcGroup==band&&c.NpcSite==site&&c.Blueprint?.CivicHall==true&&CampBlueprints.Complete(c.Blueprint)&&campVisuals.TryGetValue(c.Id,out var visual)&&visual.Root!=null&&visual.Root.activeInHierarchy);
+            Check(hall!=null,"The actual communal civic hall has a complete material-backed blueprint and an active native visual");
+            CheckDrawnSurvey(hall,"Public hall");
+            yield return Shot("03-public-hall-court",HouseAt(hall,new V(12,4.2,12)),HouseAt(hall,new V(0,3,0)));
             double radius=Math.Max(40,group.Situation.Camp.SettlementRadiusM);var focus=At(group.Anchor,3);float distance=(float)Math.Min(240,radius*.9+30),rise=(float)Math.Min(75,radius*.3+15);
             yield return Shot("02-real-town-skyline",focus+new Vector3(distance,rise,distance*.8f),focus,radius,true);
             if(Environment.GetCommandLineArgs().Contains("--worldgen-npc-village-visual-only"))
-            {File.WriteAllText(Path.Combine(output,"review-scope.txt"),"Ordinary city visit, actual supported household homes, finite owned construction, native street/skyline and nine-point drawn-ground agreement only. Existing door, movement and full-session save checks are intentionally not repeated in this visual review.");yield break;}
+            {File.WriteAllText(Path.Combine(output,"review-scope.txt"),"Ordinary city visit, actual supported household homes, finite owned construction, native street/skyline/public hall and nine-point drawn/canonical-ground agreement only. Existing door, movement and full-session save checks are intentionally not repeated in this visual review.");yield break;}
             TerrainHandoff.Coordinates(frame,home.Position,out double homeX,out double homeZ);motion.Place(homeX,homeZ,VisibleGround(homeX,homeZ,0));
             paused=false;livingBenchmarkFreeze=false;until=Time.unscaledTimeAsDouble+120;
             while((!Camp.Objects.Any(o=>o.Id==home.Id)||!campVisuals.TryGetValue(home.Id,out var returned)||returned.Root==null||!returned.Root.activeInHierarchy)&&Time.unscaledTimeAsDouble<until)yield return null;
@@ -190,6 +202,16 @@ public sealed partial class LocalTerrainExplorer
     {
         void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("NATIVE RULER "+why);report.Add("PASS "+why);Debug.Log("NATIVE RULER PASS "+why);}
         long band=group.Situation.Band.Id;var before=sourceWorld.Prehistory;
+        StoreLivingCamp(group);
+        var liveObjects=Camp.Objects.Where(o=>o.NpcGroup==band&&o.NpcSite==group.Situation.Camp.Id).ToArray();
+        var liveMemory=LivingState.Camps.Single(c=>c.Site==group.Situation.Camp.Id);
+        Check(liveObjects.Length>0&&liveObjects.All(o=>ReferenceEquals(liveMemory.Objects.Single(m=>m.Id==o.Id),o)),"Active camp memory retains the same actual local objects rather than cloning every house after an NPC action");
+        long controlAllocation=GC.GetAllocatedBytesForCurrentThread();var allocationProbe=new byte[1024];bool allocationSupported=GC.GetAllocatedBytesForCurrentThread()>controlAllocation;GC.KeepAlive(allocationProbe);
+        long allocationBefore=GC.GetAllocatedBytesForCurrentThread();for(int i=0;i<5;i++)StoreLivingCamp(group);long liveAllocation=GC.GetAllocatedBytesForCurrentThread()-allocationBefore;
+        allocationBefore=GC.GetAllocatedBytesForCurrentThread();for(int i=0;i<5;i++)foreach(var obj in liveObjects)GC.KeepAlive(obj.Copy());long formerAllocation=GC.GetAllocatedBytesForCurrentThread()-allocationBefore;
+        File.WriteAllText(Path.Combine(output,"camp-memory-allocation.txt"),"objects="+liveObjects.Length+"; allocation counter supported="+allocationSupported+"; five current captures="+liveAllocation+" bytes; five former deep-object copies="+formerAllocation+" bytes; allocation comparison only, not FPS");
+        if(allocationSupported)Check(liveAllocation<formerAllocation/4,"Routine camp capture allocates less than a quarter of the former whole-house/material cloning path");
+        else report.Add("NOT MEASURED Per-thread allocation counter unavailable; no byte or FPS claim");
         var office=ForagerNotablePeople.AtBand(before.Foragers,band,LivingClock.Years);
         Check(office!=null,"The visited natural town is the capital of a living, actually bound current officeholder");
         int polityId=office.State;long serial=before.Foragers.Polities[polityId].Serial,id=office.LocalPersonId;
@@ -203,9 +225,23 @@ public sealed partial class LocalTerrainExplorer
         File.WriteAllText(Path.Combine(output,"ruler-admission.txt"),"person="+id+" name="+office.Name+" actual="+(actor!=null)+" physicalCount="+livingPeople.Count+" sourceResident="+group.Residents.Members.Any(p=>p.Id==id)+" plannedRole="+group.Activities.FirstOrDefault(a=>a.Person==id)?.Role+" actualRole="+actor?.Routine?.Role+" civicDistance="+(actor==null?double.NaN:HumanDistance(actor.Planet,group.Anchor)));
         Check(actor?.Health>0&&actor.Root.activeInHierarchy&&actor.ResidentId==id&&actor.Resident.Id==id&&actor.Resident.Name==office.Name&&actor.Resident.Female==office.LocalPerson.Female&&actor.Resident.BirthYear==office.LocalPerson.BirthYear&&actor.Resident.DeathYear==office.LocalPerson.DeathYear,"The ordinary physical actor has the government's exact immutable person ID, name, sex and lifespan");
         Check(livingPeople.Count<=96&&actor.Routine.Role=="CouncilBusiness"&&HumanDistance(actor.Planet,group.Anchor)<30&&HumanDistance(actor.Planet,Position)<240,"The actual ruler reaches daytime public business near the real civic centre within the ordinary 96-actor budget");
-        livingBenchmarkFreeze=true;paused=true;
+        livingBenchmarkFreeze=true;paused=false;
         var focus=actor.Root.transform.localPosition+Vector3.up;
-        landscapeReviewCamera=focus+new Vector3(4,1.5f,6);landscapeReviewRotation=Quaternion.LookRotation(focus-landscapeReviewCamera.Value,Vector3.up);UpdateCamera();
+        var camera=focus+new Vector3(4,1.5f,6);
+        landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);
+        // The ruler is already naturally admitted at public business. Move only
+        // the observer to this nearby photo position, as in the town Shot path,
+        // and let ordinary coverage/fog reveal catch up before the actual draw.
+        motion.Place(camera.x+originX,camera.z+originZ,CampFloor(camera.x+originX,camera.z+originZ));motion.Flying=false;UpdateCamera();
+        double needed=Vector3.Distance(camera,focus)+64,statusAt=0;until=Time.unscaledTimeAsDouble+180;
+        bool ReadyForPhoto()=>InitialViewReady&&CenterReady&&(view.cullingMask&(1<<30))!=0&&(AllReady||terrainRevealRadius>=needed)&&StreamingFogDistance>=needed&&renderedStreamingFog>=needed&&landMaterial.GetFloat("_FogDistance")>=needed;
+        while(!ReadyForPhoto()&&Time.unscaledTimeAsDouble<until)
+        {
+            if(Time.unscaledTimeAsDouble>=statusAt){statusAt=Time.unscaledTimeAsDouble+4;File.WriteAllText(Path.Combine(output,"ruler-photo-readiness.txt"),"needed="+needed+" centre="+CenterReady+" initial="+InitialViewReady+" terrain="+terrainRevealRadius+" streamingFog="+StreamingFogDistance+" renderedFog="+renderedStreamingFog+" materialFog="+landMaterial.GetFloat("_FogDistance"));}
+            yield return null;
+        }
+        Check(ReadyForPhoto(),"Ordinary visible terrain and rendered/material fog extend beyond the actual camera-to-ruler distance and photo margin");
+        paused=true;UpdateCamera();
         Capture(Path.Combine(output,"ruler-before-death.png"));
         double naturalDeath=office.LocalPerson.DeathYear;
         DamageHuman(actor,10000,null,Vector3.forward,0,PlayerPropertyKey);
@@ -221,6 +257,7 @@ public sealed partial class LocalTerrainExplorer
         var engine=new Prehistory(sourceWorld);var residents=engine.ForagerBand(after,group.Situation.Band.Cohort,(int)(uint)band-1,new[]{0},diedYear);
         Check(residents.Members.All(p=>p.Id!=id)&&residents.Members.Any(p=>p.Id==successor.Officeholder.LocalPersonId),"Ordinary deterministic household reconstruction excludes the dead ruler and includes the exact successor");
         CaptureLivingHumans();StoreLivingCamp(group);var packet=PlayerRules.Copy();StorePlayer(packet);packet.Validate();
+        Check(liveObjects.All(o=>!ReferenceEquals(packet.Humans.Camps.Single(c=>c.Site==group.Situation.Camp.Id).Objects.Single(m=>m.Id==o.Id),o)&&!ReferenceEquals(packet.Camp.Objects.Single(m=>m.Id==o.Id),o)),"The actual save capture still detaches local objects from the running camp");
         long successorId=successor.Officeholder.LocalPersonId;
         var saved=Task.Run(()=>
         {
