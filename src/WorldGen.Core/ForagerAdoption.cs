@@ -137,15 +137,6 @@ namespace WorldGen.Core
                 if(known==0&&c.Adults>=2&&foundation>0&&workingFoundation>0&&(k<ForagerDevelopment.Cultivation||materials>.01))
                 {
                     double specialistOpportunity=k>ForagerDevelopment.Cultivation?1+49*specialists*(CooperativeChain(k)?cooperation:1):1;
-                    if(k==ForagerDevelopment.Cultivation)
-                    {
-                        // Seasonal sowing is an extension of sustained tending,
-                        // seed processing and stores, not an unrelated miracle.
-                        // Prior familiarity alone cannot supply experience:
-                        // actual prerequisite practice remains in the hazard.
-                        int since=c.FirstKnownYear[ForagerDevelopment.WildPlantTending];double experience=since<0?0:1-Math.Exp(-Math.Max(0,year-since)/3000);
-                        specialistOpportunity=1+99*experience*D.Clamp((workingFoundation-.1)/.5)*D.Clamp(c.ResourcePressure);
-                    }
                     double hazard=1-Math.Exp(-elapsed*InventionRate(k,c.Adults,foundation,workingFoundation,materials,demand,symbolicPotential,specialistOpportunity));
                     invented=Rng.ValueFromStreamHash(seed,InventionStreams[k],unchecked(c.Id*104729+(int)year))<hazard;
                 }
