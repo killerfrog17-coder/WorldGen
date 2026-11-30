@@ -147,16 +147,21 @@ namespace WorldGen.Core
             void Migration(ForagerCohort c,int year,int elapsed)
             {
                 if(c.Adults<18||c.Population<45)return;var projected=ForagerAdoption.Project(f,c);var d=f.Districts[c.District];var a=Environment(c.District);var culture=f.Cultures[c.Culture];ForagerPassage best=null;double score=0,number=0;
+                double urgency=D.Clamp((.9-c.FoodSecurity)/.7),crowding=D.Clamp(c.Population/Math.Max(1,c.Capacity));
+                double foundingChance=(1-Math.Exp(-elapsed/240d))*(.15+.7*crowding+.9*urgency)*(.08+.6*culture.ExchangeOpenness);
+                double visitingChance=(1-Math.Exp(-elapsed/120d))*(.15+.7*crowding+.9*urgency)*(.08+.6*culture.ExchangeOpenness);
                 foreach(var group in RegionalPaths(f.Districts)[c.District])
                 {
                     var b=Environment(group[0].To);var pass=group.FirstOrDefault(p=>ForagerPassages.Open(engine.World.Recipe.Seed,p,d,a,b,projected,true));if(pass==null)continue;
                     var target=f.Districts[pass.To];var receiver=Read(pass.To);double present=receiver==null?0:ForagerDemography.Present(f,receiver);
-                    var life=ForagerEcology.Livelihood(target,b,f.Lineages[c.Lineage],projected,culture,f.Resources[pass.To],true);if(life.Capacity<80||life.WinterSecurity<.08)continue;
                     double cost=ForagerPassages.TravelCostKm(pass,a,b);bool founding=present<1;if(founding&&c.FrontierKm<Math.Min(d.RadiusKm,cost*.35))continue;
-                    double room=life.Capacity-present*.85;if(room<18)continue;double urgency=D.Clamp((.9-c.FoodSecurity)/.7),crowding=D.Clamp(c.Population/Math.Max(1,c.Capacity));
-                    double chance=(1-Math.Exp(-elapsed/(founding?240:120d)))*(.15+.7*crowding+.9*urgency)*(.08+.6*culture.ExchangeOpenness);
+                    double chance=founding?foundingChance:visitingChance;
                     if(ForagerPassages.WaterCrossing(pass,a.Years))chance*=ForagerPassages.SeaVoyageChance(pass,projected);
+                    // This keyed trial has no mutable RNG stream. Rejected
+                    // routes never need the pure crop/winter/diet assessment.
                     if(Rng.Value(engine.World.Recipe.Seed,"regional-dispersal",unchecked(c.Id*104729+pass.To*193+year))>=chance)continue;
+                    var life=ForagerEcology.Livelihood(target,b,f.Lineages[c.Lineage],projected,culture,f.Resources[pass.To],true);if(life.Capacity<80||life.WinterSecurity<.08)continue;
+                    double room=life.Capacity-present*.85;if(room<18)continue;
                     double n=Math.Min(c.Population*.12,room*.3);if(founding&&n<18||n<1)continue;
                     double value=Math.Log(1+room)/(1+cost/300);if(value>score){score=value;best=pass;number=n;}
                 }

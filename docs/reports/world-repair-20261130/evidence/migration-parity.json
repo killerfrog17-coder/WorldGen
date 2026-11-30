@@ -1,0 +1,10 @@
+{
+  "case": "existing --forager-temporal-only, seed73421/detail5000; exact full/split budgets/current save/rollback",
+  "beforeHash": "9d30e320f5cd427eb1110584308a2e0be66dacac12e4a03d5758575c533b249c",
+  "beforeCoreDllSha256": "378b602abaeddef4389dd4ce3a67126e5f2bb4fd0d3d2cd4a1deeaf19eebd191",
+  "note": "Ancestry semantic hook held until migration parity. Unused helper/audit source is not part of the old DLL.",
+  "afterHash": "9d30e320f5cd427eb1110584308a2e0be66dacac12e4a03d5758575c533b249c",
+  "afterCoreDllSha256": "c12669a569d3ebe0e09e97dca56a2f5b402d39a53c350bb93aea4e4f7b8a932d",
+  "exactParity": true,
+  "focusedTemporalSaveChecks": "PASS before and after"
+}
