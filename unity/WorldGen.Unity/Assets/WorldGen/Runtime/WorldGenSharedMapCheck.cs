@@ -129,8 +129,8 @@ public sealed partial class WorldGenRuntime
         yield return Shot("02-gameplay-map-first-frame");
         if(Environment.GetCommandLineArgs().Contains("--worldgen-map-navigation"))
         {
-            var navigationPoint=coastPoint;
-            if(Environment.GetCommandLineArgs().Contains("--worldgen-map-navigation-city"))
+            var navigationPoint=coastPoint;bool cityNavigation=Environment.GetCommandLineArgs().Contains("--worldgen-map-navigation-city");
+            if(cityNavigation)
             {
                 deadline=Time.realtimeSinceStartupAsDouble+10;
                 while((cachedSettlementMarkers.Length!=5||!cachedSettlementMarkers[1].Any(m=>m.Population>600))&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
@@ -140,6 +140,11 @@ public sealed partial class WorldGenRuntime
             centerLongitude=(float)(Math.Atan2(navigationPoint.Y,navigationPoint.X)*180/Math.PI);mapPan.y=(float)(Math.Asin(navigationPoint.Z)*2/Math.PI);mapZoom=.12f;
             if(float.TryParse(Argument("--worldgen-map-navigation-zoom",""),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float navigationZoom))mapZoom=Mathf.Clamp(navigationZoom,.0001f,1);
             yield return Detail();yield return Shot("03-coast-satellite");
+            if(cityNavigation)
+            {
+                Check(humanOverlayOpacity==0&&drawnSettlementMarkers>0,"The real map UI draws settlement markers with society colours switched off");
+                if(mapZoom<.16f)Check(drawnSettlementLabels>0,"Close city navigation draws actual decluttered settlement names");
+            }
             var beforeZoom=geographicSlots.Keys.ToArray();mapZoom*=Mathf.Exp(.22f);yield return null;
             Check(beforeZoom.All(geographicSlots.ContainsKey),"One zoom step out retains resident geographic tiles");
             yield return Shot("04-one-step-out");
@@ -157,7 +162,7 @@ public sealed partial class WorldGenRuntime
             }
             Application.targetFrameRate=priorCap;Destroy(barrier);RenderTexture.ReleaseTemporary(target);times.Sort();
             receipts.Add("Hidden actual-map render plus GPU readback during pan: median="+times[times.Count/2].ToString("F2")+"ms p95="+times[(int)(times.Count*.95)].ToString("F2")+"ms max="+times.Last().ToString("F2")+"ms. Excludes IMGUI labels; not whole-game FPS.");
-            frameIntervals.Sort();receipts.Add("Complete pan-frame intervals including normal updates/UI and the explicit capture/readback above: median="+frameIntervals[frameIntervals.Count/2].ToString("F2")+"ms p95="+frameIntervals[(int)(frameIntervals.Count*.95)].ToString("F2")+"ms max="+frameIntervals.Last().ToString("F2")+"ms; markers="+(cachedSettlementMarkers.Length==5?cachedSettlementMarkers[(int)settlementMarkerMode].Length:0)+". Hidden shared-PC instrumented check, not foreground gameplay FPS.");
+            frameIntervals.Sort();receipts.Add("Complete pan-frame intervals including normal updates/UI and the explicit capture/readback above: median="+frameIntervals[frameIntervals.Count/2].ToString("F2")+"ms p95="+frameIntervals[(int)(frameIntervals.Count*.95)].ToString("F2")+"ms max="+frameIntervals.Last().ToString("F2")+"ms; source markers="+(cachedSettlementMarkers.Length==5?cachedSettlementMarkers[(int)settlementMarkerMode].Length:0)+"; actually drawn markers="+drawnSettlementMarkers+"; names="+drawnSettlementLabels+". Hidden shared-PC instrumented check, not foreground gameplay FPS.");
             yield return Shot("05-after-pan");layer=preferredLayer=Layer.Terrain;Refresh();yield return null;yield return Shot("06-terrain-relief");
             Check(errors.Count==0,"Navigation has no runtime or shader errors");File.WriteAllLines(Path.Combine(output,"receipt.txt"),receipts);Application.logMessageReceived-=record;Application.Quit(0);yield break;
         }

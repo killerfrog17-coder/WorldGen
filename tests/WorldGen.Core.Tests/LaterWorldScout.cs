@@ -56,6 +56,69 @@ static class LaterWorldScout
             note="Shared CPU functional test harness; observer overhead included. Maximum is a checkpoint's process-batch duration, not a worst individual event or frame.",
             stages=metrics.OrderBy(p=>p.Key).Select(p=>new{stage=p.Key,items=p.Value.items,milliseconds=p.Value.milliseconds,maximumBatchMilliseconds=p.Value.maximumBatch,batches=p.Value.batches}).ToArray()},new JsonSerializerOptions{WriteIndented=true}));
     }
+    public static void Politics(string input,string output)
+    {
+        var world=WorldFile.ReadFile(input);var state=world.Prehistory;var f=state.Foragers;
+        var active=f.Polities.Where(p=>p.EndedYear<0).Select(p=>new{p.Serial,p.Name,p.FoundedYear,age=state.Years-p.FoundedYear,p.Successions,p.Dynasty,p.Conquests,
+            scale=ForagerPolities.Scale(f,p),districts=p.Districts.Length,areaKm2=p.Districts.Sum(d=>f.Districts[d].AreaKm2),population=ForagerPolities.Population(f,p),p.Administration,p.Cohesion,p.Legitimacy,p.Exhaustion,p.Treasury,
+            reachKm=ForagerPolities.ReachKm(f,p),maxRouteCost=p.Districts.Select(d=>f.RegionPolityCost[d]).DefaultIfEmpty(0).Max()}).ToArray();
+        var ended=f.Polities.Where(p=>p.EndedYear>=0).Select(p=>new{p.Serial,p.FoundedYear,p.EndedYear,lifetime=p.EndedYear-p.FoundedYear,p.Successions,p.Dynasty,p.Conquests,districts=p.Districts.Length,areaKm2=p.Districts.Sum(d=>f.Districts[d].AreaKm2)}).ToArray();
+        string Reason(ForagerEvent e)=>e.Text.Contains("contested transfer")?"contested-office-fracture":e.Text.Contains("Food, fiscal")?"food-fiscal-administrative":e.Text.Contains("No occupied administrative")?"no-capital":e.Text.Contains("conquered")?"conquered":e.Text.Contains("last administered")?"last-district-lost":"other";
+        var collapses=f.Events.Where(e=>e.Kind==ForagerEventKind.StateCollapse).ToArray();
+        File.WriteAllText(output,JsonSerializer.Serialize(new{scope="Read-only existing saved history; retained ended polities are a recent bounded sample, not all historical governments. Ended subject populations were not recorded. Current states are right-censored.",year=state.Years,f.StatesEnded,f.RulerSuccessions,totalPopulation=f.Cohorts.Sum(c=>ForagerDemography.Present(f,c)),f.Districts.Length,
+            retainedPolities=f.Polities.Length,active,ended,journal=new{events=f.Events.Length,firstYear=f.Events.Select(e=>e.Seconds/(double)SimulationTime.Year).DefaultIfEmpty(0).Min(),lastYear=f.Events.Select(e=>e.Seconds/(double)SimulationTime.Year).DefaultIfEmpty(0).Max(),kinds=f.Events.GroupBy(e=>e.Kind).ToDictionary(g=>g.Key.ToString(),g=>g.Count()),collapseReasons=collapses.GroupBy(Reason).ToDictionary(g=>g.Key,g=>g.Count()),samples=collapses.Take(12).Select(e=>new{year=e.Seconds/(double)SimulationTime.Year,e.Text}).ToArray()}},new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine("Political audit active="+active.Length+" retained-ended="+ended.Length+" all-ended="+f.StatesEnded+" successions="+f.RulerSuccessions);
+    }
+    public static void Geography(string input,string output)
+    {
+        var world=WorldFile.ReadFile(input);var state=world.Prehistory;var f=state.Foragers;var history=new Prehistory(world);double year=state.Years;
+        var live=f.Cohorts.Where(c=>ForagerDemography.Present(f,c)>=1).ToArray();var occupied=live.Select(c=>c.District).ToHashSet();
+        var reference=live.OrderByDescending(c=>ForagerDemography.Present(f,c)).First();var probe=ForagerAdoption.Project(f,reference);var culture=f.Cultures[reference.Culture];
+        var environments=f.Districts.Select(d=>ForagerBiota.Apply(ForagerEcology.At(world.Recipe.Seed,d,year,world.ElevationM[d.Cell]),f.Biota[d.Id])).ToArray();
+        var potential=f.Districts.Select(d=>ForagerEcology.Livelihood(d,environments[d.Id],f.Lineages[reference.Lineage],probe,culture,f.Resources[d.Id],true)).ToArray();
+        var suitable=potential.Select(p=>p.Capacity>=80&&p.WinterSecurity>=.08).ToArray();var seen=new bool[suitable.Length];var components=new List<object>();
+        for(int start=0;start<seen.Length;start++)
+        {
+            if(seen[start]||!suitable[start])continue;var queue=new Queue<int>();var members=new List<int>();queue.Enqueue(start);seen[start]=true;
+            while(queue.Count>0)
+            {
+                int at=queue.Dequeue();members.Add(at);var d=f.Districts[at];
+                foreach(var p in d.Passages)
+                {
+                    if(seen[p.To]||!suitable[p.To]||!ForagerPassages.Open(world.Recipe.Seed,p,d,environments[at],environments[p.To],probe,true))continue;
+                    seen[p.To]=true;queue.Enqueue(p.To);
+                }
+            }
+            components.Add(new{regions=members.Count,areaKm2=members.Sum(i=>f.Districts[i].AreaKm2),occupied=members.Count(occupied.Contains),ids=members.Take(20).ToArray()});
+        }
+        var rejected=new Dictionary<string,int>();var frontier=new List<object>();var closedWater=new List<object>();void Count(string reason){rejected.TryGetValue(reason,out int n);rejected[reason]=n+1;}
+        foreach(var source in live)
+        {
+            var c=ForagerAdoption.Project(f,source);var d=f.Districts[c.District];var e=environments[d.Id];
+            foreach(var paths in d.Passages.GroupBy(p=>p.To).Where(g=>!occupied.Contains(g.Key)))
+            {
+                var pass=paths.FirstOrDefault(p=>ForagerPassages.Open(world.Recipe.Seed,p,d,e,environments[p.To],c,true));
+                if(pass==null)
+                {
+                    Count(paths.Any(p=>p.Sea)?"closed-water-route":"closed-land-route");
+                    if(paths.Any(p=>p.Sea)&&closedWater.Count<30)closedWater.Add(new{source=c.District,target=paths.Key,minimumWaterM=paths.Where(p=>p.Sea).Min(p=>p.WaterDistanceM>0?p.WaterDistanceM:p.DistanceM),boatAccess=ForagerAdoption.Access(c,30),dugoutAccess=ForagerAdoption.Access(c,45),navigationAccess=ForagerAdoption.Access(c,78)});
+                    continue;
+                }
+                if(c.Adults<18||c.Population<45){Count("source-too-small");continue;}
+                double cost=ForagerPassages.TravelCostKm(pass,e,environments[pass.To]);
+                if(c.FrontierKm<Math.Min(d.RadiusKm,cost*.35)){Count("frontier-distance");continue;}
+                var target=f.Districts[pass.To];var life=ForagerEcology.Livelihood(target,environments[pass.To],f.Lineages[c.Lineage],c,f.Cultures[c.Culture],f.Resources[pass.To],true);
+                string reason=life.Capacity<80?"food-capacity-under80":life.WinterSecurity<.08?"winter-security-under08":"potential-ready-before-keyed-trial";Count(reason);
+                if(frontier.Count<20)frontier.Add(new{source=c.District,target=target.Id,reason,cost,c.FrontierKm,target.AreaKm2,life.Capacity,life.WinterSecurity,target.SummerC,target.WinterC});
+            }
+        }
+        var tech=new[]{23,25,26,27,28,32,44,45,46,47,48,49,50,51}.Select(k=>new{k,ForagerTechnology.All[k].Name,known=live.Count(c=>ForagerAdoption.Project(f,c).Knowledge[k]>.01),
+            meanUse=live.Sum(c=>ForagerAdoption.Project(f,c).Use[k]*ForagerDemography.Present(f,c))/live.Sum(c=>ForagerDemography.Present(f,c)),
+            meanDemand=live.Sum(c=>ForagerTechnology.Demand(f.Districts[c.District],environments[c.District],ForagerAdoption.Project(f,c),k,f.Cultures[c.Culture])*ForagerDemography.Present(f,c))/live.Sum(c=>ForagerDemography.Present(f,c))}).ToArray();
+        File.WriteAllText(output,JsonSerializer.Serialize(new{scope="Read-only current-world geography and actual migration admission; components use the largest actual resident's current toolkit, not a claim of all-lineage equivalence",recipe=JsonSerializer.Deserialize<JsonElement>(WorldJson.Write(world.Recipe)),actualCellCount=world.Surface.Cells.Length,year,totalDistricts=f.Districts.Length,totalDistrictArea=f.Districts.Sum(d=>d.AreaKm2),occupied=occupied.Count,occupiedArea=f.Districts.Where(d=>occupied.Contains(d.Id)).Sum(d=>d.AreaKm2),
+            reference=reference.Id,referenceLineage=f.Lineages[reference.Lineage].Name,hospitableRegions=suitable.Count(x=>x),hospitableArea=f.Districts.Where(d=>suitable[d.Id]).Sum(d=>d.AreaKm2),components,rejected,frontier,closedWater,tech},new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine("Geography actual cells="+world.Surface.Cells.Length+" districts="+f.Districts.Length+" occupied="+occupied.Count+" hospitable="+suitable.Count(x=>x));
+    }
     public static void Run(string input,string output)
     {
         Directory.CreateDirectory(output);var world=WorldFile.ReadFile(input);var state=world.Prehistory;var f=state.Foragers;var history=new Prehistory(world);var life=new HumanLocalLife(world,history);

@@ -1,5 +1,5 @@
 {
-  "status": "Pastoral net-support correction compiles and passes focused capture/breeding/winter/mobile/keeper/wild-alternative checks. No rate, stage or schema change. New natural history not yet run; preceding no-boost200k result is retained as the measured baseline.",
+  "status": "Two independent actual200k histories with pastoral net support completed strict validation; coefficients unchanged. Seed73422 remains foraging on an almost fully occupied isolated warm component, while73426 develops crop-led cities too early for intended Earth-inspired chronology. Diagnostics establish topology, ecological demand and actual food contributions. Broad realism is not accepted.",
   "acceptance": "An unforced regional history develops genuine food production, finite towns and coexisting governments through medieval craft packages; map resolution must not multiply invention opportunities for the same practicing population. Current save/load and deterministic local people remain intact.",
   "baseline": {
     "case": "artifacts/history-repair-20261130/baseline700k",
@@ -175,6 +175,38 @@
       "StatesEnded": 6160,
       "RulerSuccessions": 87853,
       "note": "Same actual planet and food/community/contact mechanisms as harvest200k; only redundant cultivation familiarity boost removed. ExplicitRelease assembly hashes in compiled-inputs.json. Integrated exact live-inventor checkpoint captured at actualfirstIron200016, Qunes9178382742004271676; main state hash unchanged. No settled regions/cities/states through150k. Strict current-case validation passes."
+    },
+    "pastoral200k73422": {
+      "year": 300000,
+      "seed": 73422,
+      "detail": 200000,
+      "actualCellCount": 200000,
+      "population": 176929.57593393858,
+      "regions": 83,
+      "cityRegions": 0,
+      "states": 0,
+      "StatesEnded": 0,
+      "RulerSuccessions": 0,
+      "advanceSeconds": 3.813441100000003,
+      "totalSeconds": 17.7465063,
+      "readOrGenerationSeconds": 0.5167479,
+      "note": "ExplicitRelease assembly hashes/configuration in compiled-inputs.json; current initial/final.world, actual distributions and read-only geography.json retained. Independent map, not a same-seed causal timing comparison."
+    },
+    "pastoral200k73426": {
+      "year": 300000,
+      "seed": 73426,
+      "detail": 200000,
+      "actualCellCount": 200000,
+      "population": 70991047.94547403,
+      "regions": 1034,
+      "cityRegions": 392,
+      "states": 26,
+      "StatesEnded": 12999,
+      "RulerSuccessions": 184439,
+      "advanceSeconds": 105.78949390000001,
+      "totalSeconds": 155.5254097,
+      "readOrGenerationSeconds": 10.7728756,
+      "note": "ExplicitRelease assembly hashes/configuration in compiled-inputs.json; current initial/final.world, actual distributions and read-only geography.json retained. Independent map, not a same-seed causal timing comparison."
     }
   },
   "latest_focused_checks": "ExplicitRelease build complete. Current food/crop/husbandry78 and affected mechanism57 pass. New contrasts prove containment without breeding gives zero renewable herd return, keeper work reduces gross food, seasonal pasture supports mobile herders without farming, stored fodder buffers fixed bases, absent water/ice prevents food, and rich reliable wild food competes with herding.",
@@ -191,9 +223,9 @@
     "Community-size conversion reuses existing procedural means and treats practice prevalence as communities; it is a bounded aggregate approximation, not a census of individual transitions. Current food risk is not a full crop-genetics/carbon-cycle model; seed ratio, glacial dry-regime amplification and mean/dry weighting are explicit priors awaiting broad calibration."
   ],
   "next": [
-    "Coordinator native checks/build checkpoint; no heavy child history run until CPU release.",
-    "Cross-map current200k validation: reuse genuine73422 runtime via existing codec (small scout loader branch required), then one actual200k73426 if no independent fixture exists; no separate20k case or rate tuning.",
-    "Assess actual husbandry food shares and regional adoption on these maps, retaining crop-origin/no-boost baseline and reporting residual uncertainty."
+    "Coordinator chooses whether to adjust ancestral origin/component selection or address ocean navigation/dugout recognition; no forced colonization or calendar gates. No more child timelines or coefficients before that decision.",
+    "Crop-led early73426 transition remains calibration uncertainty: cultivation97004,selection116121,forging138582,medievalbuildings146651. Do not claim one good73424 chronology generalized.",
+    "Current source at compiling checkpoint; no jobs. Only diagnostic CLI helper added since last integrated runtime build, using actual existing world snapshots and canonical admission functions."
   ],
   "pending_harvest_design": {
     "data": "One6-value CropBufferedFraction array on immutable districts, weighted by existing native crop support and actual habitat flood/shallow-groundwater coverage. One query-only MeanWater scalar averages fast local160-year variation while retaining slower province/drought/monsoon regime.",
@@ -209,6 +241,26 @@
     "proposal": "Review renewable reproductive output and real keeper/feed support before changing invention rates or stage labels. Preserve mobile pastoral niches; no universal crop-first gate or individual global herd simulation.",
     "cross_map_plan": "Reuse actual200k seed73422 fresh-entry-v2-default/generated.runtime via existing RegionalWire.ReadWorldSnapshot, not ReadPlanetaryFile (different magic); propose one actual200k73426 planetary generation only if no independent fixture exists. No jobs started.",
     "correction": "Removed12percent breeding-free renewable output. Actual breeding practice multiplies seasonal grazing/fodder survival and net keeper-time support. Mobile cultures retain access to complementary pasture, fixed cultures retain some movement; stored gathered fodder buffers lean grazing without crop prerequisites. Herd demand now compares net work and finite no-herd alternative with wild/crop food. Existing reproductive/capture knowledge graph and all invention rates/stage labels remain unchanged.",
-    "priors": "Seasonal access.8mobile/.3fixed, keeper-time.2+.25seasonalshortfall, comparative work.045 and demand weights are explicit bounded aggregate priors. This is not a detailed species-specific herd demography or universal crop-first hypothesis."
+    "priors": "Seasonal access.8mobile/.3fixed, keeper-time.2+.25seasonalshortfall, comparative work.045 and demand weights are explicit bounded aggregate priors. This is not a detailed species-specific herd demography or universal crop-first hypothesis.",
+    "outcome": "On73426 at150k global food is78.27percent crops and0.656percent herds; at300k83.32percent crops/0.280percent herds. Early cities are genuinely crop-led, not the eliminated breeding-free herd yield. On73422 no breeding or renewable herd calories occur by300k."
+  },
+  "origin_diagnosis": {
+    "seed": 73422,
+    "actualCells": 200000,
+    "districts": 1740,
+    "occupied": 83,
+    "hospitableUsingActualLargestResidentToolkit": 1279,
+    "totalDistrictAreaKm2": 109542340.966,
+    "occupiedComponentRegions": 86,
+    "occupiedComponentPeopleRegions": 83,
+    "occupiedComponentAreaKm2": 4608027.294,
+    "closedOutgoingSeaDistancesM": [
+      456355,
+      879002
+    ],
+    "source": "pastoral200k73422/geography.json",
+    "mechanism": "Best warm/productive local mosaic origin chooses a4.61Mkm2 component. All initial hominin lineages are restricted to the ancestrally connected component; two lineages arise. Other large hospitable components are empty. Real outward routes require456?879km water crossings, exceeding120km ordinaryboat limit; navigation is unknown. Local expansion nearly fills reachable hospitable land. Rich tropical wild food supports low preservation/storage demand and low cultivation hazard, independently of the ocean barrier.",
+    "recipeDifference": "73422 has6continents/interconnectedness47/land.29/microplates142;73424 has2continents/interconnectedness1/land.31/microplates95. Same physicalradius6371km andactual200k cells; same ecological profile. These are distinct preset draws, not a controlled one-variable seed test.",
+    "noFixYet": "No origin, passage, technology-rate or climate coefficient changes following these findings."
   }
 }

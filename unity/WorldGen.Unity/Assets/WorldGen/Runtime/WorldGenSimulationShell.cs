@@ -14,6 +14,7 @@ public sealed partial class WorldGenRuntime
     PrehistoryState legendState;Prehistory legendEngine;HistoryOverlay legendOverlay;string legendSort;
     HistoryLegendEntry[] cachedHistoryLegend=Array.Empty<HistoryLegendEntry>();
     HistoryLegendEntry[] cachedMapLabels=Array.Empty<HistoryLegendEntry>();
+    int drawnSettlementMarkers,drawnSettlementLabels;
     static bool SameHumanDomain(PrehistoryState a,PrehistoryState b)=>PrehistoryState.SameDomain(a,b);
     HistoryLegendEntry[] CurrentHistoryLegend()
     {
@@ -184,7 +185,8 @@ public sealed partial class WorldGenRuntime
     }
     void DrawSocietyMarks(bool interactive=true)
     {
-        var s=world?.Prehistory?.Society;if(s==null||interactive&&humanOverlayOpacity<=0)return;float opacity=interactive?humanOverlayOpacity:1;var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=12,fontStyle=FontStyle.Normal};style.normal.textColor=new Color(.07f,.09f,.11f);GUI.color=new Color(1,1,1,opacity);
+        bool repaint=Event.current.type==EventType.Repaint;if(repaint){drawnSettlementMarkers=0;drawnSettlementLabels=0;}
+        var s=world?.Prehistory?.Society;if(s==null)return;float opacity=humanOverlayOpacity;var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=12,fontStyle=FontStyle.Normal};style.normal.textColor=new Color(.07f,.09f,.11f);GUI.color=new Color(1,1,1,opacity);
         var labelBins=new System.Collections.Generic.HashSet<long>();int labelCount=0;
         bool ReserveLabel(Rect rect,bool chosen=false)
         {
@@ -197,9 +199,12 @@ public sealed partial class WorldGenRuntime
             for(int y=top;y<=bottom;y++)for(int x=left;x<=right;x++)labelBins.Add(((long)x<<32)|(uint)y);
             labelCount++;return true;
         }
-        foreach(var c in (interactive||humanOverlayOpacity>0?cachedMapLabels:Array.Empty<HistoryLegendEntry>()).Take(80))if(SocietyPosition(c.LabelCell>=0?c.LabelCell:c.Cell,out var p)){string name=c.LabelName.Length>0?c.LabelName:c.Name;float width=style.CalcSize(new GUIContent(name)).x+8;var r=new Rect(p.x-width/2,p.y-11,width,22);if(!ReserveLabel(r))continue;var shadow=new Rect(r.x+1,r.y+1,r.width,r.height);style.normal.textColor=Color.white;GUI.Label(shadow,name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(r,name,style);}
+        foreach(var c in (humanOverlayOpacity>0?cachedMapLabels:Array.Empty<HistoryLegendEntry>()).Take(80))if(SocietyPosition(c.LabelCell>=0?c.LabelCell:c.Cell,out var p)){string name=c.LabelName.Length>0?c.LabelName:c.Name;float width=style.CalcSize(new GUIContent(name)).x+8;var r=new Rect(p.x-width/2,p.y-11,width,22);if(!ReserveLabel(r))continue;var shadow=new Rect(r.x+1,r.y+1,r.width,r.height);style.normal.textColor=Color.white;GUI.Label(shadow,name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(r,name,style);}
         if(cachedSettlementMarkers.Length==5&&settlementMarkerMode!=SettlementMarkerMode.Off)
         {
+            // Settlement visibility has its own control. Switching the society
+            // colour overlay off must not hide towns, names or their buttons.
+            opacity=1;
             settlementPixels.Clear();
             if(settlementDot==null){settlementDot=new Texture2D(16,16,TextureFormat.RGBA32,false);var pixels=new Color[256];for(int y=0;y<16;y++)for(int x=0;x<16;x++){float distance=Vector2.Distance(new Vector2(x+.5f,y+.5f),new Vector2(8,8));pixels[y*16+x]=new Color(1,1,1,Mathf.Clamp01(7.5f-distance));}settlementDot.SetPixels(pixels);settlementDot.Apply(false,true);}
             foreach(var t in cachedSettlementMarkers[(int)settlementMarkerMode])
@@ -211,11 +216,13 @@ public sealed partial class WorldGenRuntime
                 bool chosen=interactive&&t.Site!=null&&selectedSettlement?.Site?.Band==t.Site.Band;
                 long pixel=((long)(int)(p.x/12)<<32)|(uint)(int)(p.y/12);
                 if(!settlementPixels.Add(pixel)&&!chosen)continue;
+                if(repaint)drawnSettlementMarkers++;
                 float radius=t.Capital||chosen?4:t.City?3:2;GUI.color=new Color(.07f,.12f,.16f,opacity);GUI.DrawTexture(new Rect(p.x-radius-1,p.y-radius-1,2*radius+2,2*radius+2),settlementDot);
                 GUI.color=t.Capital||chosen?new Color(1,.84f,.39f,opacity):new Color(.95f,.95f,.91f,opacity);GUI.DrawTexture(new Rect(p.x-radius,p.y-radius,2*radius,2*radius),settlementDot);
                 if(interactive&&t.Site!=null&&GUI.Button(new Rect(p.x-6,p.y-6,12,12),new GUIContent("",t.Name+" · "+t.Population.ToString("N0")+" people"),GUIStyle.none))SelectMapSettlement(t);
                 bool names=chosen||(VisibleProjection==Projection.Map?mapZoom<(t.Capital?.32f:.16f):globeDistance<(t.Capital?1.9f:1.55f));if(!names)continue;
                 string name=t.Label.Length>0?t.Label:t.Name;float width=style.CalcSize(new GUIContent(name)).x+8;var label=new Rect(p.x-width/2,p.y+radius+2,width,18);if(!ReserveLabel(label,chosen))continue;
+                if(repaint)drawnSettlementLabels++;
                 GUI.color=new Color(1,1,1,opacity);style.normal.textColor=Color.white;GUI.Label(new Rect(label.x+1,label.y+1,label.width,label.height),name,style);style.normal.textColor=new Color(.07f,.09f,.11f);GUI.Label(label,name,style);
             }
         }
