@@ -128,8 +128,7 @@ namespace WorldGen.Core
             int child=(gy-bottom)*ForestPlantingSide+gx-left;if(!block.Mask.Contains(child))return false;
             uint h=PlantingHash(key.Face,gx,gy,seed);PlantingOffset(h,out float ox,out float oy);
             float u=(gx-left+ox)/ForestPlantingSide,v=(gy-bottom+oy)/ForestPlantingSide;
-            float probability=(block.P00+(block.P10-block.P00)*u)*(1-v)+(block.P01+(block.P11-block.P01)*u)*v;
-            if(PlantingUnit(h^0x27d4eb2du)>=probability)return false;
+            if(PlantingRejected(h,u,v,block.P00,block.P10,block.P01,block.P11))return false;
             var prototype=block.Trees[block.Species[child]];
             PlantingDimensions(h,prototype.Variant,out float height,out float width,out float yaw,out float tint);
             var at=ForestPosition(key.Face,gx+ox,gy+oy);
@@ -151,6 +150,11 @@ namespace WorldGen.Core
         public static uint PlantingMix(uint x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;return x^(x>>16);}
         public static uint PlantingHash(int face,int x,int y,int worldSeed)=>PlantingMix(unchecked((uint)x*73856093u^(uint)y*19349663u^(uint)face*83492791u^(uint)worldSeed));
         public static float PlantingUnit(uint x)=>(PlantingMix(x)&0xffffffu)/16777216f;
+        static bool PlantingRejected(uint h,float u,float v,float p00,float p10,float p01,float p11)
+        {
+            float probability=(p00+(p10-p00)*u)*(1-v)+(p01+(p11-p01)*u)*v;
+            return PlantingUnit(h^0x27d4eb2du)>=probability;
+        }
         public static void PlantingOffset(uint h,out float x,out float y)
         {x=.08f+.84f*PlantingUnit(h^0x68bc21ebu);y=.08f+.84f*PlantingUnit(h^0x02e5be93u);}
         public static void PlantingDimensions(uint h,int variant,out float height,out float width,out float yaw,out float tint)
@@ -215,6 +219,10 @@ namespace WorldGen.Core
                         if(left+x>=TreeLatticeCount||bottom+y>=TreeLatticeCount)continue;
                         uint h=PlantingHash(face,left+x,bottom+y,seed);PlantingOffset(h,out float ox,out float oy);
                         double u=(x+ox)/ForestPlantingSide,v=(y+oy)/ForestPlantingSide;
+                        // The final immutable float gate already rejects this
+                        // child in both local and GPU placement. Do not prepare
+                        // species/water work or retain a GPU record for it.
+                        if(PlantingRejected(h,(float)u,(float)v,block.P00,block.P10,block.P01,block.P11))continue;
                         // Species are selected at each stable world-space tree, not
                         // once for the square scheduling block. Nearby habitat
                         // weights vary continuously; the hash only selects among

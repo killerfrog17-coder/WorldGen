@@ -74,6 +74,7 @@ static class ForestPlacementTests
                         int gx=block.CellX+cx,gy=block.CellY+cy;uint h=LocalScatter.PlantingHash(key.Face,gx,gy,recipe.Seed);
                         LocalScatter.PlantingOffset(h,out float ox,out float oy);float u=(cx+ox)/LocalScatter.ForestPlantingSide,v=(cy+oy)/LocalScatter.ForestPlantingSide;
                         float probability=(block.P00+(block.P10-block.P00)*u)*(1-v)+(block.P01+(block.P11-block.P01)*u)*v;
+                        Check(!block.AllowedMask.Contains(cy*LocalScatter.ForestPlantingSide+cx)||LocalScatter.PlantingUnit(h^0x27d4eb2du)<probability,"Every retained species-mask bit is an actual immutable accepted tree, never a rejected potential child");
                         bool admitted=block.AllowedMask.Contains(cy*LocalScatter.ForestPlantingSide+cx)&&LocalScatter.PlantingUnit(h^0x27d4eb2du)<probability;
                         int x=gx-key.X*LocalScatter.TreeCandidateSide,y=gy-key.Y*LocalScatter.TreeCandidateSide;
                         bool actual=independent.TryTreeCandidate(key,x,y,candidatePatch,out var tree);

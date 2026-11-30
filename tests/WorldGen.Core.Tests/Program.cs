@@ -255,7 +255,7 @@ if(args.Contains("--terrain-handoff-only")){int n=0;LocalTerrainTests.Handoffs((
 if(args.Contains("--sound-file-index")){WildlifeSoundFileIndexTests.Run();return;}
 if(args.Contains("--tree-rendering-lod-only")){TreeRenderingLodTests.Run();return;}
 if(args.Contains("--sun-shadow-budget-only")){SunShadowBudgetTests.Run();return;}
-if(args.Contains("--forest-budget-world")){ForestBudgetTests.Run(args[1],args.Length>2?double.Parse(args[2],System.Globalization.CultureInfo.InvariantCulture):60000);return;}
+if(args.Contains("--forest-budget-world")){double range=args.Length>2?double.Parse(args[2],System.Globalization.CultureInfo.InvariantCulture):60000;if(args.Length>6)ForestBudgetTests.AtPoint(args[1],range,new V(double.Parse(args[3],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[4],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[5],System.Globalization.CultureInfo.InvariantCulture)),args[6],args.Length>7?args[7]:null);else ForestBudgetTests.Run(args[1],range);return;}
 if(args.Contains("--forest-placement-only")){ForestPlacementTests.Run();return;}
 if(args.Contains("--terrain-audit")){TerrainAuditTests.Run(args[1]);return;}
 if(args.Contains("--vegetation-quality-only")){VegetationQualityTests.Run();return;}
