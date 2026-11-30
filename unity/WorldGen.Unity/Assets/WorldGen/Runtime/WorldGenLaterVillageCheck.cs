@@ -143,9 +143,21 @@ public sealed partial class LocalTerrainExplorer
                         LivingBodyCapsule(actual,actual.Motor.X,actual.Motor.Y,actual.Motor.Z,out var bottom,out var top,out float radius);
                         var toward=new Vector3((float)(actual.NavigationX-actual.Motor.X),0,(float)(actual.NavigationZ-actual.Motor.Z));
                         if(toward.sqrMagnitude>.00001f&&Physics.CapsuleCast(bottom,top,radius,transform.TransformDirection(toward.normalized),out var hit,toward.magnitude+.015f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))
+                        {
                             obstruction=hit.collider.name+" parent="+hit.collider.transform.parent?.name+" distance="+hit.distance+" triangle="+hit.triangleIndex+" normal="+hit.normal+" bounds="+hit.collider.bounds;
+                            if(hit.collider is MeshCollider meshCollider&&hit.triangleIndex>=0)
+                            {
+                                var mesh=meshCollider.sharedMesh;var indices=mesh.triangles;var vertices=mesh.vertices;int triangle=hit.triangleIndex*3;
+                                if(triangle+2<indices.Length)for(int corner=0;corner<3;corner++)obstruction+=" vertex"+corner+"="+transform.InverseTransformPoint(meshCollider.transform.TransformPoint(vertices[indices[triangle+corner]]));
+                            }
+                        }
                         var routedHouse=LivingHouse(actual);
                         obstruction+="; routedHouse="+routedHouse?.Id+" design="+routedHouse?.Blueprint?.Design+" gate="+routedHouse?.Blueprint?.GateOpen+" motorY="+actual.Motor.Y+" grounded="+actual.Motor.Grounded+" actualSpeed="+actual.Speed+" yaw="+actual.Yaw+" targetYaw="+actual.TargetYaw+" avoidYaw="+actual.AvoidYaw+" avoidUntil="+actual.AvoidUntil+" age="+actual.SimulationAge;
+                        if(routedHouse?.Blueprint?.Footprint!=null)
+                        {
+                            TerrainHandoff.Coordinates(frame,routedHouse.Position,out double houseX,out double houseZ);
+                            obstruction+=" houseCentre="+houseX+","+houseZ+" houseHeading="+routedHouse.Heading+" houseFloor="+(CampFloor(houseX,houseZ)+PermanentDwellings.Floor(routedHouse.Blueprint))+" supportRegistered="+excavations.Any(e=>ReferenceEquals(e.Source,routedHouse))+" supportCount="+excavations.Count+" bodyBottom="+transform.InverseTransformPoint(bottom)+" bodyTop="+transform.InverseTransformPoint(top)+" bodyRadius="+radius;
+                        }
                         if(toward.sqrMagnitude>.00001f)
                         {
                             var direction=toward.normalized;double floor=actual.ResidentFloor(actual.Motor.X,actual.Motor.Z);
