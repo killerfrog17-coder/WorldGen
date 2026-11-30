@@ -73,12 +73,13 @@ static class NpcCampWorkTests
         foreach(var start in new[]{new V(-5,0,-7),new V(5,0,-7),new V(-5,0,0),new V(5,0,0)})
         {
             double x=start.X,z=start.Z;int steps=0;
-            while(NpcShelterRouting.ApproachDoor(x,z,0,5,0,1,3.5,5,out double nx,out double nz)&&steps++<12)
+            while(!(Math.Abs(x)<3.5&&Math.Abs(z)<5)&&steps++<12)
             {
-                for(int k=1;k<=30;k++){double t=k/30d,px=x+(nx-x)*t,pz=z+(nz-z)*t;Check(Math.Abs(px)>=3.5||Math.Abs(pz)>=5,"An incoming door route never crosses a solid house wall");}
+                NpcShelterRouting.EntranceWaypoint(x,z,0,5,0,1,3.5,5,out double nx,out double nz);
+                for(int k=1;k<=30;k++){double t=k/30d,px=x+(nx-x)*t,pz=z+(nz-z)*t;Check(Math.Abs(px)>=3.5||Math.Abs(pz)>=5||Math.Abs(px)<.22,"An incoming door route crosses the wall only through the real portal centre");}
                 x=nx;z=nz;
             }
-            Check(steps<12&&Math.Abs(x)<.3&&z>=5,"Rear and side approaches reach the real entrance without a wall or waypoint loop");
+            Check(steps<12&&Math.Abs(x)<.22&&z<5,"Rear and side approaches cross the entrance before resuming an offset indoor task");
         }
         for(int i=0;i<100;i++)NpcShelterRouting.OutsideWaypoint(-4,0,4,0,1.5,1.8,out _,out _);
         long beforeRouting=GC.GetAllocatedBytesForCurrentThread();for(int i=0;i<20000;i++)NpcShelterRouting.OutsideWaypoint(-4,0,4,0,1.5,1.8,out _,out _);long routingBytes=GC.GetAllocatedBytesForCurrentThread()-beforeRouting;

@@ -149,6 +149,12 @@ public sealed partial class LocalTerrainExplorer
                             obstruction=hit.collider.name+" parent="+hit.collider.transform.parent?.name+" distance="+hit.distance+" triangle="+hit.triangleIndex+" normal="+hit.normal+" bounds="+hit.collider.bounds;
                         var routedHouse=LivingHouse(actual);
                         obstruction+="; routedHouse="+routedHouse?.Id+" design="+routedHouse?.Blueprint?.Design+" gate="+routedHouse?.Blueprint?.GateOpen+" motorY="+actual.Motor.Y+" grounded="+actual.Motor.Grounded;
+                        if(toward.sqrMagnitude>.00001f)
+                        {
+                            var direction=toward.normalized;double floor=actual.ResidentFloor(actual.Motor.X,actual.Motor.Z);
+                            obstruction+=" floor="+floor+" gradeToGoal="+(actual.ResidentFloor(actual.Motor.X+direction.x*.1,actual.Motor.Z+direction.z*.1)-floor)/.1;
+                        }
+                        obstruction+=" scatterContacts="+string.Join("|",actual.NearbySolids.Where(s=>Math.Pow(actual.Motor.X-s.X,2)+Math.Pow(actual.Motor.Z-s.Z,2)<Math.Pow(s.Radius+.25,2)).Select(s=>s.X+","+s.Z+",r="+s.Radius));
                     }
                     return "forge="+(forge!=null)+" cover="+(cover!=null)+" eligibleWorker="+smithActor?.ResidentId+" temp="+forge?.Copper?.TemperatureC+" burning="+forge?.Copper?.Burning+" charcoal="+forge?.Copper?.CharcoalKg+" iron="+forge?.Copper?.Later?.IronKg+" forged="+forge?.Copper?.Later?.IronRecoveredKg+" forgeWork="+forge?.Copper?.Later?.ForgeSeconds+
                         "\nplanned="+planned?.Id+" name="+planned?.Name+" plannedRole="+plannedRoutine?.Role+" admitted="+(actual!=null)+" actorCount="+livingPeople.Count+" actualRole="+actual?.Routine?.Role+" activity="+actual?.CurrentActivity+" task="+actual?.TaskDetail+" health="+actual?.Health+

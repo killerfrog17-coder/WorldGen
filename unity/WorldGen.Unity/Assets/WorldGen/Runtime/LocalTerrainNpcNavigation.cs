@@ -117,7 +117,7 @@ public sealed partial class LocalTerrainExplorer
             var entry=PermanentDwellings.Entrance(plan);var outward=PermanentDwellings.EntranceOutward(plan);
             double lx=(actor.Motor.X-cx)*Math.Cos(a)-(actor.Motor.Z-cz)*Math.Sin(a),lz=(actor.Motor.X-cx)*Math.Sin(a)+(actor.Motor.Z-cz)*Math.Cos(a);
             double ex=entry.X+outward.X*2.1,ez=entry.Z+outward.Z*2.1;
-            if(!from&&!NpcShelterRouting.ApproachDoor(lx,lz,entry.X,entry.Z,outward.X,outward.Z,plan.WidthM*.5+.05,plan.DepthM*.5+.05,out ex,out ez))return false;
+            if(!from)NpcShelterRouting.EntranceWaypoint(lx,lz,entry.X,entry.Z,outward.X,outward.Z,plan.WidthM*.5+.05,plan.DepthM*.5+.05,out ex,out ez);
             x=cx+ex*Math.Cos(a)+ez*Math.Sin(a);z=cz+ez*Math.Cos(a)-ex*Math.Sin(a);return true;
         }
         double entrySide=plan.Design==CampDesign.LeanTo?-1:1;
@@ -127,7 +127,7 @@ public sealed partial class LocalTerrainExplorer
         // back to an exterior waypoint here creates a stop/turn oscillation.
         if(!from)
         {
-            if(!NpcShelterRouting.ApproachDoor(actorX,actorZ,0,plan.DepthM*.5*entrySide,0,entrySide,plan.WidthM*.5+.05,plan.DepthM*.5+.05,out double wx,out double wz))return false;
+            NpcShelterRouting.EntranceWaypoint(actorX,actorZ,0,plan.DepthM*.5*entrySide,0,entrySide,plan.WidthM*.5+.05,plan.DepthM*.5+.05,out double wx,out double wz);
             doorX=cx+wx*Math.Cos(a)+wz*Math.Sin(a);doorZ=cz+wz*Math.Cos(a)-wx*Math.Sin(a);
         }
         x=doorX;z=doorZ;return true;
