@@ -1,0 +1,11 @@
+{
+  "status": "Focused regional contact ancestry and current-version persistence checks passed",
+  "scope": "Existing regional culture reviews exchange ancestry across bounded adjacent contacts. No global person simulation, species-victory multiplier or saved contact ledger was added.",
+  "ownership": "Each pair is reviewed by its lower cohort ID. Both populations are privately materialized at the same event time; elapsed contact is capped by the existence of both cohorts.",
+  "conservation": "Equal absolute ancestry flows preserve every population-weighted lineage component and all inherited appearance channels. Species membership, plurality labels and population totals are not rewritten by interbreeding. Existing contact compatibility, marriage mobility and hostility govern the rate.",
+  "checks": 8,
+  "evidence": "artifacts/history-repair-20261130/contact-ancestry-v1/checks.txt",
+  "integration": "A 1001-year slice on existing 20k world geography shows genetic ancestry diverging from migration-only species membership. Split calls with a normal cold world save/resume produce the same complete history hash and leave the published input immutable.",
+  "audit": "Lineage receipts now separately report speciesPopulation/speciesRegions, geneticAncestryPopulation/geneticAncestryRegions and primaryRegionPopulation/primaryRegions.",
+  "limits": "This is a bounded aggregate intergenerational model. Existing living people and saved phenotypes are not regenerated. A new long natural timeline is required before attributing any population or technology trend to this change."
+}

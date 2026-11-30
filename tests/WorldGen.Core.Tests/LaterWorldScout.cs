@@ -31,8 +31,9 @@ static class LaterWorldScout
             }).ToArray();
             var summary=new{year,seed,detail,cap=f.DevelopmentCap.ToString(),elapsed=watch.Elapsed.TotalSeconds,population=rows.Sum(r=>r.population),regions=rows.Length,glacialIce=PaleolithicRules.Climate(seed,year,0).Ice,
                 lineages=Enumerable.Range(0,f.Lineages.Length).Select(k=>new{k,f.Lineages[k].Name,f.Lineages[k].ScientificName,f.Lineages[k].PlayerSpecies,
-                    ancestryPopulation=rows.Sum(r=>r.population*f.SpeciesShare(f.Cohorts[r.Id],k)),ancestryRegions=rows.Count(r=>r.population*f.SpeciesShare(f.Cohorts[r.Id],k)>=1),
-                    primaryPopulation=rows.Where(r=>r.Lineage==k).Sum(r=>r.population),primaryRegions=rows.Count(r=>r.Lineage==k)}).ToArray(),
+                    speciesPopulation=rows.Sum(r=>r.population*f.SpeciesShare(f.Cohorts[r.Id],k)),speciesRegions=rows.Count(r=>r.population*f.SpeciesShare(f.Cohorts[r.Id],k)>=1),
+                    geneticAncestryPopulation=rows.Sum(r=>r.population*f.Cohorts[r.Id].Admixture[k]),geneticAncestryRegions=rows.Count(r=>r.population*f.Cohorts[r.Id].Admixture[k]>=1),
+                    primaryRegionPopulation=rows.Where(r=>r.Lineage==k).Sum(r=>r.population),primaryRegions=rows.Count(r=>r.Lineage==k)}).ToArray(),
                 stages=rows.GroupBy(r=>r.stage).ToDictionary(g=>g.Key,g=>g.Count()),residences=rows.GroupBy(r=>r.residence).ToDictionary(g=>g.Key,g=>g.Count()),
                 settledPeople=rows.Where(r=>r.residence==ForagerResidence.SettledVillage.ToString()).Sum(r=>r.population),cityRegions=rows.Count(r=>r.capital>600),eligible=rows.Count(r=>r.eligible),canFound=rows.Count(r=>r.canFound),states=f.Polities.Count(p=>p.EndedYear<0),f.StatesEnded,f.RulerSuccessions,
                 polities=f.Polities.Where(p=>p.EndedYear<0).Select(p=>new{p.Serial,p.Name,p.FoundedYear,age=year-p.FoundedYear,districts=p.Districts.Length,p.Conquests,p.Dynasty,p.Successions,p.Administration,p.Cohesion}).ToArray(),

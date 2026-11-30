@@ -52,7 +52,7 @@ namespace WorldGen.Core
             readonly Prehistory engine;readonly PrehistoryState state;readonly ForagerState f;readonly CancellationToken token;
             readonly HashSet<int> people=new HashSet<int>(),resources=new HashSet<int>(),cultures=new HashSet<int>(),languages=new HashSet<int>(),beliefs=new HashSet<int>();
             readonly HashSet<int> biota=new HashSet<int>(),families=new HashSet<int>(),adoption=new HashSet<int>(),polities=new HashSet<int>(),summaries=new HashSet<int>();readonly bool exclusive;bool remappedFamilies;readonly int oldPolities,oldSummaries;
-            readonly ForagerEnvironment[] climate;readonly int[] climateEpoch;long now;
+            readonly ForagerEnvironment[] climate;readonly int[] climateEpoch;double[,] ancestryCompatibility;long now;
             public RegionalEventWork(Prehistory engine,PrehistoryState state,CancellationToken token,bool exclusive=false)
             {this.engine=engine;this.state=state;this.f=state.Foragers;this.token=token;this.exclusive=exclusive;oldPolities=f.Polities.Length;oldSummaries=state.Society.Cultures.Length;climate=new ForagerEnvironment[f.Districts.Length];climateEpoch=Enumerable.Repeat(int.MinValue,climate.Length).ToArray();}
             ForagerCohort Read(int region){int id=f.RegionResidents[region];return id<0?null:f.Cohorts[id];}
@@ -144,6 +144,23 @@ namespace WorldGen.Core
                 ForagerBeliefs.Change(engine.World.Recipe.Seed,f.Beliefs[id],f.Districts[c.District],year,elapsed,c.Isolation,peer.relation?.Strength??0,peer.people==null?null:f.Beliefs[peer.people.Belief]);
                 c.Traditions=ForagerAffiliations.Regional(ForagerAffiliations.Approach(c.Traditions,ForagerAffiliations.Single(id),1-Math.Exp(-elapsed/3000d),c.Population));ForagerAffiliations.Refresh(c);
             }
+            void Culture(ForagerCohort c,int year,int elapsed)
+            {
+                if(cultures.Add(c.Culture)&&!exclusive)f.Cultures[c.Culture]=f.Cultures[c.Culture].Copy();
+                var contacts=Neighbours(c);var peer=contacts.OrderByDescending(x=>x.relation.Strength).FirstOrDefault();
+                // The lower cohort ID owns each neighbouring pair's contact
+                // review. Both private populations share this exact event time;
+                // no planet-wide exchange pass or per-person ledger is needed.
+                foreach(var contact in contacts.OrderBy(x=>x.people.Id))
+                {
+                    if(c.Id>=contact.people.Id)continue;
+                    int together=Math.Min(elapsed,Math.Max(0,year-Math.Max(c.FoundedYear,contact.people.FoundedYear)));if(together<=0)continue;
+                    Materialize(contact.people.District);var other=Write(contact.people.District);if(other==null||other.Population<1)continue;
+                    ancestryCompatibility??=ForagerAncestry.Compatibility(f);
+                    ForagerAncestry.ExchangeContact(f,c,other,ancestryCompatibility,together,contact.relation);
+                }
+                engine.ChangeForagerCulture(f,ForagerAdoption.Project(f,c),Environment(c.District),year,elapsed,peer.people==null?null:f.Cultures[peer.people.Culture],peer.relation?.Strength??0);
+            }
             void Migration(ForagerCohort c,int year,int elapsed)
             {
                 if(c.Adults<18||c.Population<45)return;var projected=ForagerAdoption.Project(f,c);var d=f.Districts[c.District];var a=Environment(c.District);var culture=f.Cultures[c.Culture];ForagerPassage best=null;double score=0,number=0;
@@ -222,7 +239,7 @@ namespace WorldGen.Core
                             case 2:Migration(c,year,elapsed);Rates(region,0);break;
                             case 3:Language(c,year,elapsed);break;
                             case 4:Tradition(c,year,elapsed);break;
-                            case 6:if(cultures.Add(c.Culture)&&!exclusive)f.Cultures[c.Culture]=f.Cultures[c.Culture].Copy();var peer=Neighbours(c).OrderByDescending(x=>x.relation.Strength).FirstOrDefault();engine.ChangeForagerCulture(f,ForagerAdoption.Project(f,c),Environment(region),year,elapsed,peer.people==null?null:f.Cultures[peer.people.Culture],peer.relation?.Strength??0);break;
+                            case 6:Culture(c,year,elapsed);break;
                         }
                     }
                     if(!stalePolitical)f.ProcessAt[slot]=now;if(item.Process!=7)engine.ScheduleRegional(f,region,item.Process,now,item.Ticket+1);

@@ -1,6 +1,7 @@
 using WorldGen.Core;
 using WorldGen.Serialization;
 using WorldGen.Presentation;
+if(args.Contains("--regional-ancestry")){RegionalAncestryTests.Run(args[1],args[2]);return;}
 if(args.Contains("--settlement-hierarchy")){SettlementHierarchyTests.Run(args[1],args[2]);return;}
 if(args.Contains("--current-notable-fixture")){RegionalNotableDeathTests.ResealFixture(args[1],args[2]);return;}
 if(args.Contains("--regional-notable-death")){RegionalNotableDeathTests.Run(args[1],args[2]);return;}
