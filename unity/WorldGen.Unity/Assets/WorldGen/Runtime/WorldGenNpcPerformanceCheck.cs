@@ -24,11 +24,20 @@ public sealed partial class LocalTerrainExplorer
         public double[] MeanMainThreadTraceMs;public NpcSlowFrame[] SlowFrames;public int Gen0Collections,Gen1Collections,Gen2Collections;
         public long ScatterAppendAllocatedBytes,ScatterBuilds;public int ArtModelsStart,ArtModelsEnd;
         public bool ResidentForestReadyStart,ResidentForestReadyEnd;public int ForestPagesStart,ForestPagesEnd,ForestRootsStart,ForestRootsEnd;
-        public double MaximumCameraErrorM,MaximumCameraAngleError,MaximumScatterEyeDeltaM;
+        public double MaximumCameraErrorM,MaximumCameraAngleError,MaximumScatterEyeDeltaM,CrowdRadiusBeforeM;
     }
     public sealed class NpcSlowFrame
     {public double AtSeconds,FrameMs,NpcMs;public double[] MainThreadTraceMs;public int Gen0,Gen1,Gen2;public long MainAllocatedBytes,ManagedFrameEnd;public int ScatterObjects,TreeInstances,Batches,ForestPages;public bool ResidentForestReady;}
-    public sealed class NpcCrowdProof {public int Residents,Groups,SkinnedRenderers,EnabledSkinnedRenderers,NativePropertyBlockedSkins;public bool SrpBatching;public long Vertices,EnabledVertices;public string Scope;public NpcResidentCheckRow[] People;}
+    public sealed class NpcCrowdProof {public int Residents,Groups,SkinnedRenderers,EnabledSkinnedRenderers,NativePropertyBlockedSkins;public bool SrpBatching;public long Vertices,EnabledVertices;public double CenterX,CenterZ,MaximumRadiusM,WidthM,DepthM;public string Scope;public NpcResidentCheckRow[] People;public NpcCrowdPosition[] Positions;}
+    public sealed class NpcCrowdPosition {public long Id,Group;public double X,Y,Z;public string Role;}
+    static double VerifyGatheredCrowd(LocalTerrainExplorer owner)
+    {
+        if(!owner.npcCrowdFocus.HasValue||owner.livingPeople.Count!=100||owner.livingPeople.Values.Any(a=>a.Health<=0))throw new InvalidOperationException("Crowd benchmark requires100 actual living actors.");
+        var center=owner.npcCrowdFocus.Value;double x=center.x+owner.originX,z=center.z+owner.originZ;
+        double radius=owner.livingPeople.Values.Max(a=>Math.Sqrt(Math.Pow(a.Motor.X-x,2)+Math.Pow(a.Motor.Z-z,2)));
+        if(radius>11)throw new InvalidOperationException("Controlled crowd dispersed before measurement: actual radius="+radius.ToString("F3")+"m.");
+        return radius;
+    }
     sealed class NpcRenderProof:IDisposable
     {
         readonly Camera expected;public int ExpectedRenders,UnexpectedRenders;public bool Measuring;public string UnexpectedName="";
@@ -80,7 +89,53 @@ public sealed partial class LocalTerrainExplorer
         foreach(var g in owner.livingGroups.Values)g.Activities=g.Activities?.Where(a=>owner.livingPeople.ContainsKey(a.Person)).ToArray();
         TerrainHandoff.Coordinates(owner.frame,host.Anchor,out double hx,out double hz);
         var world=owner.sourceWorld;var history=new Prehistory(world);var state=world.Prehistory;
-        var groups=new List<LivingGroup>();groups.Add(host);
+        // Initialize the actual URP pipeline before inspecting its batching flag.
+        owner.Capture(null);
+        double readyDeadline=Time.realtimeSinceStartupAsDouble+180;
+        while((!owner.AllReady||!owner.residentForestReady||owner.installingScatter!=null)&&Time.realtimeSinceStartupAsDouble<readyDeadline)yield return null;
+        if(!owner.AllReady||!owner.residentForestReady)throw new InvalidOperationException("Crowd gathering needs resident terrain/forest before choosing a physically clear site.");
+        Physics.SyncTransforms();
+        var obstacles=owner.Camp.Objects.Select(c=>{TerrainHandoff.Coordinates(owner.frame,c.Position,out double x,out double z);double a=c.Heading*Math.PI/180;return(Item:c,X:x,Z:z,Cos:Math.Cos(a),Sin:Math.Sin(a));}).ToArray();
+        bool Clear(double x,double z,out double floor)
+        {
+            floor=double.NaN;
+            foreach(var obstacle in obstacles)
+            {
+                double dx=x-obstacle.X,dz=z-obstacle.Z;var item=obstacle.Item;
+                if(Math.Abs(dx)>40||Math.Abs(dz)>40)continue;
+                double lx=dx*obstacle.Cos-dz*obstacle.Sin,lz=dx*obstacle.Sin+dz*obstacle.Cos;
+                var plan=item.Blueprint;
+                if(plan?.Footprint!=null)
+                {
+                    var point=new V(lx,0,lz);
+                    if(plan.Footprint.Contains(lx,lz)||(plan.Footprint.ClosestBoundaryPoint(point)-point).Length<.75)return false;
+                }
+                else
+                {
+                    double w=plan?.WidthM??Math.Max(.8,item.ClearedWidthM),d=plan?.DepthM??Math.Max(.8,item.ClearedDepthM),margin=item.Kind==CampKind.Fire?2.5:.65;
+                    if(Math.Abs(lx)<w*.5+margin&&Math.Abs(lz)<d*.5+margin)return false;
+                }
+            }
+            double bare=owner.VisibleGround(x,z,double.NaN);if(!double.IsFinite(bare)||owner.walkingPatch.Sample(owner.frame.Position(x,z)).Underwater)return false;
+            floor=owner.ExcavatedGround(x,z,bare);
+            var feet=owner.transform.TransformPoint(new Vector3((float)(x-owner.originX),(float)floor,(float)(z-owner.originZ)));
+            return !Physics.CheckCapsule(feet+owner.transform.up*.3f,feet+owner.transform.up*1.65f,.28f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore);
+        }
+        Vector3[] gathering=null;int probes=0;
+        for(int ring=0;ring<=6&&gathering==null;ring++)for(int iz=-ring;iz<=ring&&gathering==null;iz++)for(int ix=-ring;ix<=ring&&gathering==null;ix++)
+        {
+            if(Math.Max(Math.Abs(ix),Math.Abs(iz))!=ring||ix*ix+iz*iz>36)continue;
+            double cx=hx+ix*18,cz=hz+iz*18,low=double.PositiveInfinity,high=double.NegativeInfinity;var candidate=new Vector3[100];bool clear=true;
+            for(int j=0;j<100;j++)
+            {
+                double x=cx+(j%10-4.5)*1.4,z=cz+(j/10-4.5)*1.4;probes++;
+                if(!Clear(x,z,out double y)){clear=false;break;}
+                low=Math.Min(low,y);high=Math.Max(high,y);if(high-low>1.5){clear=false;break;}
+                candidate[j]=new Vector3((float)x,(float)y,(float)z);
+            }
+            if(clear){gathering=candidate;hx=cx;hz=cz;}else yield return null;
+        }
+        if(gathering==null)throw new InvalidOperationException("No dry, supported, physically clear14m crowd gathering was found within108m of the actual camp; probes="+probes);
         foreach(var cohort in state.Foragers.Cohorts.OrderBy(c=>(state.Foragers.Districts[c.District].Center-host.Anchor).Length))
         {
             int count=history.ForagerBandCount(state,cohort);
@@ -90,12 +145,12 @@ public sealed partial class LocalTerrainExplorer
                 var site=new HumanCampSite{Id=band.Id,Position=host.Anchor,Cell=host.Situation.Camp.Cell,ShelterAvailable=false};
                 var situation=new HumanGroupSituation{Band=band,Camp=site,Position=host.Anchor,Phase=HumanCampPhase.Occupied,LocalHour=12,DepartureDay=owner.LivingClock.CalendarDay+1000,ArrivalDay=owner.LivingClock.CalendarDay,PermanentBase=true};
                 var group=new LivingGroup{Situation=situation,Residents=band,Anchor=host.Anchor,Grounded=true,CampLoaded=true,Resources=host.Resources??new NpcResourceSites(),PlannedSolarDay=owner.PlayerRules.SolarDays};
-                owner.livingGroups.Add(band.Id,group);groups.Add(group);var activities=new List<HumanActivitySample>();
+                owner.livingGroups.Add(band.Id,group);var activities=new List<HumanActivitySample>();
                 foreach(var person in band.Members.Where(p=>p.AgeYears>=16))
                 {
                     if(owner.livingPeople.Count>=100)break;
-                    int index=owner.livingPeople.Count;double x=hx+(index%10-4.5)*2,z=hz+(index/10-4.5)*2;
-                    var point=owner.frame.Position(x,z);var activity=new HumanActivitySample{Person=person.Id,Group=band.Id,Activity=index%4==0?HumanActivity.Watch:index%4==1?HumanActivity.Craft:HumanActivity.Socialise,Position=point,Destination=point,Role="CrowdGathering"};
+                    int index=owner.livingPeople.Count;double x=gathering[index].x,z=gathering[index].z;
+                    var point=owner.frame.Position(x,z);var activity=new HumanActivitySample{Person=person.Id,Group=band.Id,Activity=HumanActivity.Socialise,Position=point,Destination=point,Role="CrowdGathering"};
                     if(owner.CreateLivingHuman(group,person,activity,point,null))activities.Add(activity);
                     yield return null;
                 }
@@ -105,9 +160,29 @@ public sealed partial class LocalTerrainExplorer
         }
         owner.livingOrdered=owner.livingGroups.Values.OrderBy(g=>g.Situation.DistanceToPlayerM).ToArray();
         if(owner.livingPeople.Count!=100||owner.livingPeople.Keys.Distinct().Count()!=100)throw new InvalidOperationException("Crowd benchmark requires exactly 100 distinct real residents.");
+        int gathered=0;
+        foreach(var actor in owner.livingPeople.Values.OrderBy(a=>a.ResidentId))
+        {
+            var slot=gathering[gathered++];var group=owner.livingGroups[actor.GroupId];var point=owner.frame.Position(slot.x,slot.z);
+            var routinePoint=group.Situation.Band.People>600&&group.Situation.Camp.LocalAnchor.Length>.5?point:!group.Grounded?point:(point-group.Anchor+group.Situation.Camp.Position).Unit;
+            bool carried=actor.Routine?.Activity==HumanActivity.Carried;
+            var activity=new HumanActivitySample{Person=actor.ResidentId,Group=actor.GroupId,Activity=carried?HumanActivity.Carried:HumanActivity.Socialise,Partner=carried?actor.Routine.Partner:0,Position=routinePoint,Destination=routinePoint,Role="CrowdGathering"};
+            actor.Routine=activity;actor.CurrentActivity=activity.Activity;actor.Planet=point;actor.Motor.Place(slot.x,slot.z,slot.y);
+            actor.Root.transform.localPosition=new Vector3((float)(slot.x-owner.originX),slot.y,(float)(slot.z-owner.originZ));
+            actor.Speed=actor.TargetSpeed=0;actor.Yaw=actor.TargetYaw=(float)(Math.Atan2(hx-slot.x,hz-slot.z)*180/Math.PI);actor.Root.transform.localRotation=Quaternion.Euler(0,actor.Yaw,0);
+            actor.CampTask=null;actor.MaterialTask=null;actor.FetchingGear=actor.TaskWaiting=false;actor.GearAt=actor.AvoidUntil=0;actor.HasSafeGoal=false;actor.NpcWallCollider=null;actor.NpcWallUntil=0;actor.NearbySolids.Clear();owner.npcPlans.Remove(actor.ResidentId);
+            if(owner.HumanDistance(owner.LivingPosition(group,routinePoint),point)>.02)throw new InvalidOperationException("Crowd gathered routine does not map to its actual local target.");
+        }
+        foreach(var pair in owner.livingGroups)
+        {
+            var group=pair.Value;group.Activities=owner.livingPeople.Values.Where(a=>a.GroupId==pair.Key).Select(a=>a.Routine).ToArray();group.PlannedSolarDay=owner.PlayerRules.SolarDays;
+            group.TenderDuty=null;group.TendUntil=0;
+        }
         owner.npcCrowdFocus=new Vector3((float)(hx-owner.originX),(float)owner.VisibleGround(hx,hz,0)+1,(float)(hz-owner.originZ));
+        double radius=VerifyGatheredCrowd(owner);
+        owner.Capture(null);
         var skins=owner.livingPeople.Values.SelectMany(a=>a.Root.GetComponentsInChildren<SkinnedMeshRenderer>()).ToArray();
-        File.WriteAllText(Path.Combine(output,"crowd-fixture.json"),WorldJson.Write(new NpcCrowdProof{SrpBatching=UnityEngine.Rendering.GraphicsSettings.useScriptableRenderPipelineBatching,NativePropertyBlockedSkins=skins.Count(r=>r.sharedMaterial!=null&&r.sharedMaterial.shader.name=="WorldGen/Human"&&r.HasPropertyBlock()),Residents=owner.livingPeople.Count,Groups=groups.Count,SkinnedRenderers=skins.Length,EnabledSkinnedRenderers=skins.Count(r=>r.enabled),Vertices=skins.Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),EnabledVertices=skins.Where(r=>r.enabled).Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),Scope="Controlled local gathering of distinct real sampled people; natural population/encounter density unchanged. Normal physical NPC systems active, broad itinerary projection held fixed for this benchmark only.",People=owner.livingPeople.Values.Select(a=>new NpcResidentCheckRow{Id=a.ResidentId,Group=a.GroupId,Name=a.Resident.Name,Age=a.Resident.AgeYears,Activity=a.CurrentActivity.ToString()}).ToArray()}));
+        File.WriteAllText(Path.Combine(output,"crowd-fixture.json"),WorldJson.Write(new NpcCrowdProof{SrpBatching=UnityEngine.Rendering.GraphicsSettings.useScriptableRenderPipelineBatching,NativePropertyBlockedSkins=skins.Count(r=>r.sharedMaterial!=null&&r.sharedMaterial.shader.name=="WorldGen/Human"&&r.HasPropertyBlock()),Residents=owner.livingPeople.Count,Groups=owner.livingPeople.Values.Select(a=>a.GroupId).Distinct().Count(),CenterX=hx,CenterZ=hz,MaximumRadiusM=radius,WidthM=12.6,DepthM=12.6,Positions=owner.livingPeople.Values.OrderBy(a=>a.ResidentId).Select(a=>new NpcCrowdPosition{Id=a.ResidentId,Group=a.GroupId,X=a.Motor.X,Y=a.Motor.Y-TerrainMotion.EyeHeightM,Z=a.Motor.Z,Role=a.Routine.Role}).ToArray(),SkinnedRenderers=skins.Length,EnabledSkinnedRenderers=skins.Count(r=>r.enabled),Vertices=skins.Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),EnabledVertices=skins.Where(r=>r.enabled).Sum(r=>(long)(r.sharedMesh?.vertexCount??0)),Scope="Controlled gathering: ALL100 distinct real sampled actors relocated once to a dry/solid-checked10x10 grid at1.4m spacing; "+probes+" site probes. Gathered local social routines replace prior targets and stale transient fetch/work claims only; normal motors, belongings, perception, safety, daily tasks and poses remain active. Natural population/camps/history unchanged; broad itinerary projection held fixed for this benchmark only.",People=owner.livingPeople.Values.Select(a=>new NpcResidentCheckRow{Id=a.ResidentId,Group=a.GroupId,Name=a.Resident.Name,Age=a.Resident.AgeYears,Activity=a.CurrentActivity.ToString()}).ToArray()}));
         if(!UnityEngine.Rendering.GraphicsSettings.useScriptableRenderPipelineBatching)throw new InvalidOperationException("Crowd pipeline has SRP batching disabled.");
         if(skins.Any(r=>r.sharedMaterial!=null&&r.sharedMaterial.shader.name=="WorldGen/Human"&&r.HasPropertyBlock()))throw new InvalidOperationException("Unwounded NPC native skins still carry per-renderer overrides.");
         var subject=owner.livingPeople.Values.First(a=>a.Resident.AgeYears>=18);owner.EnsureHumanDetail();
@@ -129,6 +204,7 @@ public sealed partial class LocalTerrainExplorer
         while((!owner.AllReady||!owner.residentForestReady||owner.installingScatter!=null)&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         if(!owner.AllReady||!owner.residentForestReady)throw new InvalidOperationException("Crowd benchmark surroundings not resident; no performance claim accepted.");
         double settle=Time.realtimeSinceStartupAsDouble+5;while(Time.realtimeSinceStartupAsDouble<settle)yield return null;
+        VerifyGatheredCrowd(owner);
     }
     static IEnumerator MeasureLivingHumans(LocalTerrainExplorer owner,string output)
     {
@@ -197,6 +273,7 @@ public sealed partial class LocalTerrainExplorer
             foreach(var actor in owner.livingPeople.Values){actor.Root.SetActive(mode!="no-residents");if(actor.InfantCarrier!=null)actor.InfantCarrier.SetActive(mode!="no-residents");}
             Debug.Log("NPC performance begins "+mode+" / "+owner.livingPeople.Count+" residents / "+owner.tiles.Count+" tiles; ready "+owner.AllReady);
             double warmUntil=Time.realtimeSinceStartupAsDouble+2;while(Time.realtimeSinceStartupAsDouble<warmUntil){CameraAt(0);yield return null;}
+            double crowdRadius=owner.npcCrowdFocus.HasValue?VerifyGatheredCrowd(owner):0;
             if(owner.npcCrowdFocus.HasValue&&mode=="normal")
             {
                 if(owner.livingPeople.Count!=100||owner.livingPeople.Values.Any(a=>a.Health<=0))throw new InvalidOperationException("Crowd benchmark lost a living resident before measurement.");
@@ -257,7 +334,7 @@ public sealed partial class LocalTerrainExplorer
                 MeanNpcMs=ticks.Average(),P95NpcMs=ticks[(int)(ticks.Count*.95)],P99NpcMs=ticks[(int)(ticks.Count*.99)],MaxNpcMs=ticks.Last(),MeanFrameMs=frames.Average(),P95FrameMs=frames[(int)(frames.Count*.95)],P99FrameMs=frames[(int)(frames.Count*.99)],MaxFrameMs=frames.Last(),BackgroundQueryMs=owner.livingLastMs,MeanStagesMs=stages,MeanMainThreadTraceMs=traceTotals,SlowFrames=slow?.ToArray(),Gen0Collections=GC.CollectionCount(0)-gc0,Gen1Collections=GC.CollectionCount(1)-gc1,Gen2Collections=GC.CollectionCount(2)-gc2,UnfocusedFrames=unfocused,Over10Ms=frames.Count(v=>v>10),Over1667Ms=frames.Count(v=>v>1000d/60),Width=Screen.width,Height=Screen.height,TreeQuality=TerrainVideoOptions.TreeQuality,ViewDistanceM=owner.viewDistance,Seconds=previous-start,Route=closeCrowd?"Radius10m eye-height crowd orbit; same path and duration per mode":"Radius24m elevated scenic camp orbit; same path and duration per mode"});
             var recorded=report[report.Count-1];recorded.HeapStart=heapStart;recorded.HeapEnd=UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();recorded.AutomaticPoses=owner.npcAutomaticPoses;recorded.MeanLateNpcMs=lateNpcMs/ticks.Count;recorded.GcIncremental=UnityEngine.Scripting.GarbageCollector.isIncremental;recorded.GcMode=UnityEngine.Scripting.GarbageCollector.GCMode.ToString();recorded.GcSliceNanoseconds=UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds;recorded.AllocationCounterAvailable=allocationCounterAvailable;recorded.ClockBefore=clockBridge.Before;recorded.ClockNative=clockBridge.Native;recorded.ClockAfter=clockBridge.After;recorded.ClockFrequency=clockBridge.Frequency;recorded.ManagedFrequency=System.Diagnostics.Stopwatch.Frequency;recorded.EnabledSkins=enabledSkins.Length;recorded.EnabledSkinVertices=enabledVertices;recorded.ScatterAppendAllocatedBytes=owner.scatterAppendAllocations-appendBytes;recorded.ScatterBuilds=owner.scatterAppendBuilds-appendBuilds;recorded.ArtModelsStart=artModels;recorded.ArtModelsEnd=owner.scatterArt.Count;
             recorded.ExplorationRenders=cameraProof.ExpectedRenders;recorded.UnexpectedCameraRenders=cameraProof.UnexpectedRenders;
-            recorded.MaximumCameraErrorM=maxCameraError;recorded.MaximumCameraAngleError=maxAngleError;recorded.MaximumScatterEyeDeltaM=maxCullDelta;
+            recorded.CrowdRadiusBeforeM=crowdRadius;recorded.MaximumCameraErrorM=maxCameraError;recorded.MaximumCameraAngleError=maxAngleError;recorded.MaximumScatterEyeDeltaM=maxCullDelta;
             recorded.ResidentForestReadyStart=forestReady;recorded.ResidentForestReadyEnd=owner.residentForestReady;recorded.ForestPagesStart=forestPages;recorded.ForestPagesEnd=owner.forestFields.Count;recorded.ForestRootsStart=forestRoots;recorded.ForestRootsEnd=owner.forestRootCount;
             File.WriteAllText(Path.Combine(output,"performance.json"),WorldJson.Write(report.ToArray()));
         }
