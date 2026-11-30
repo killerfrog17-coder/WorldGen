@@ -21,12 +21,12 @@ public sealed partial class LocalTerrainExplorer
     sealed class UrbanCandidate
     {public UrbanSource Source;public int Slot;public V Offset;public double Distance;public CampBlueprint Plan;}
     sealed class UrbanRoadCandidate
-    {public UrbanSource Source;public int Id;public V A,B;public double Width,Distance;public CityStreetKind Kind;}
+    {public UrbanSource Source;public int Id,SourceRoad=-1,HouseSlot=-1;public int[] ServingSlots;public V A,B;public double Width,Distance;public CityStreetKind Kind;}
     sealed class UrbanRoadPiece
-    {public long Band;public int Id;public V[] Points;public double[] Elevations;public Vector3[] DrawPoints;public bool Admitted;}
+    {public long Band;public int Id,SourceRoad,HouseSlot;public bool Occupied;public V[] Points;public double[] Elevations;public Vector3[] DrawPoints;public bool Admitted;}
     sealed class UrbanLot
     {
-        public long Band;public int Slot,Model;public V Position;public string Id;
+        public long Band;public int Slot,Model;public CityStreetLayout Layout;public V Position;public string Id;
         public double Elevation,FloorDelta,Width,Depth,Heading;public BuildingFootprint Footprint;public Matrix4x4 Local;public bool Admitted;
     }
     sealed class UrbanPacket
@@ -193,12 +193,21 @@ public sealed partial class LocalTerrainExplorer
             double x=offset.X*cos-offset.Z*sin,z=offset.Z*cos+offset.X*sin,half=source.Site.SettlementRadiusM/Math.Sqrt(2);
             x=Math.Max(-half,Math.Min(half,x));z=Math.Max(-half,Math.Min(half,z));var centre=new V(x*cos+z*sin,0,z*cos-x*sin);
             source.SurveyCentre=centre;
+            var serving=new Dictionary<int,List<int>>();
+            if(source.Site.BuildingEra>0&&offset.Length<=range)
+            {
+                candidates.Add(new UrbanCandidate{Source=source,Slot=-1,Offset=new V(),Distance=offset.Length,Plan=HumanCampLayout.CivicHallPlan(source.Site,seed)});
+                // The side court remains open to the real officeholder's
+                // normal work trip and to the rest of the community.
+                roads.Add(new UrbanRoadCandidate{Source=source,Id=int.MinValue,A=new V(8,0,-5),B=new V(8,0,5),Width=5,Distance=(new V(8,0,0)-offset).Length,Kind=CityStreetKind.PedestrianPath});
+            }
             // A local circle at the nearest city edge also works when viewing a
             // whole small city from a hill; giant cities never enumerate all lots.
             foreach(int slot in HumanCampLayout.HouseholdSlotsNear(source.People,source.Site,seed,centre,Math.Min(range,750),false))
             {
                 var at=HumanCampLayout.HouseholdSlotOffset(source.People,slot,source.Site,seed);double distance=(at-offset).Length;
                 if(distance>range)continue;
+                foreach(int r in source.Site.StreetLayout.AccessRoads(slot)){if(!serving.TryGetValue(r,out var homes))serving[r]=homes=new List<int>();homes.Add(slot);}
                 // The street frontage is reached through the actual doorway,
                 // rather than leaving untouched understory between house and
                 // lane. These use the same bounded ground-following road work,
@@ -209,17 +218,18 @@ public sealed partial class LocalTerrainExplorer
                 for(int i=0;i<approachPieces;i++)
                 {
                     var a=door+(court-door)*(i/(double)approachPieces);var b=door+(court-door)*((i+1d)/approachPieces);
-                    roads.Add(new UrbanRoadCandidate{Source=source,Id=-1-slot*16-i,A=a,B=b,Width=1.6,Distance=((a+b)*.5-offset).Length,Kind=CityStreetKind.PedestrianPath});
+                    roads.Add(new UrbanRoadCandidate{Source=source,Id=-1-slot*16-i,HouseSlot=slot,A=a,B=b,Width=1.6,Distance=((a+b)*.5-offset).Length,Kind=CityStreetKind.PedestrianPath});
                 }
             }
             foreach(var road in source.Site.StreetLayout.RoadsNear(centre,Math.Min(range,750),source.People.HouseholdSlotCount))
             {
+                int sourceRoad=Array.IndexOf(source.Site.StreetLayout.Roads,road);if(!serving.TryGetValue(sourceRoad,out var homes))continue;
                 int pieces=(int)Math.Ceiling(road.LengthM/8);
                 for(int i=0;i<pieces;i++)
                 {
                     var a=road.A+(road.B-road.A)*(i/(double)pieces);var b=road.A+(road.B-road.A)*((i+1d)/pieces);var midpoint=(a+b)*.5;double distance=(midpoint-offset).Length;
-                    if(midpoint.Length<32||distance>range)continue;
-                    roads.Add(new UrbanRoadCandidate{Source=source,Id=road.SourceId*64+i,A=a,B=b,Width=road.WidthM,Distance=distance,Kind=road.Kind});
+                    if(midpoint.Length<14||distance>range)continue;
+                    roads.Add(new UrbanRoadCandidate{Source=source,Id=road.SourceId*64+i,SourceRoad=sourceRoad,ServingSlots=homes.ToArray(),A=a,B=b,Width=road.WidthM,Distance=distance,Kind=road.Kind});
                 }
             }
         }
@@ -248,11 +258,11 @@ public sealed partial class LocalTerrainExplorer
         for(int i=start;i<Math.Min(packet.Next,candidates.Length);i++)
         {
             token.ThrowIfCancellationRequested();var c=candidates[i];var source=c.Source;packet.Tried.Add((source.People.Id,c.Slot));
-            if(!source.Site.StreetLayout.SupportsSlot(c.Slot))continue;
+            if(c.Slot>=0&&!source.Site.StreetLayout.SupportsSlot(c.Slot))continue;
             var patch=source.Patch;
             var plan=c.Plan;V position=UrbanPoint(source.Anchor,c.Offset,radius);var middle=patch.Geometry(position);
             if(middle.Underwater)continue;
-            double heading=HumanCampLayout.HouseholdSlotHeading(source.People,c.Slot,source.Site,seed),a=heading*Math.PI/180,cos=Math.Cos(a),sin=Math.Sin(a),floor=0;bool valid=true;
+            double heading=c.Slot<0?0:HumanCampLayout.HouseholdSlotHeading(source.People,c.Slot,source.Site,seed),a=heading*Math.PI/180,cos=Math.Cos(a),sin=Math.Sin(a),floor=0;bool valid=true;
             for(int x=-1;x<=1&&valid;x++)for(int z=-1;z<=1;z++)
             {
                 double east=x*plan.WidthM*.5,north=z*plan.DepthM*.5;
@@ -261,16 +271,18 @@ public sealed partial class LocalTerrainExplorer
                 floor=Math.Max(floor,Math.Min(1.9,Math.Max(-1.9,delta)));
             }
             if(!valid)continue;
-            int key=plan.BuildingEra|((int)plan.Wall<<3)|(plan.FlatRoof?64:0)|(plan.Footprint.Vertices.Length>4?128:0)|((int)plan.Cover<<8)|(plan.StoneFootings?1024:0);
+            int key=plan.BuildingEra|((int)plan.Wall<<3)|(plan.FlatRoof?64:0)|(plan.Footprint.Vertices.Length>4?128:0)|((int)plan.Cover<<8)|(plan.StoneFootings?1024:0)|(plan.CivicHall?2048:0);
             if(!packet.Models.ContainsKey(key))packet.Models.Add(key,plan);
-            packet.Lots.Add(new UrbanLot{Band=source.People.Id,Slot=c.Slot,Model=key,Position=position,Elevation=middle.ElevationM,FloorDelta=floor,Width=plan.WidthM,Depth=plan.DepthM,Heading=heading,Footprint=plan.Footprint,
-                Id="npc-"+source.People.Id.ToString("x")+"-"+source.Site.Id.ToString("x")+"-house-slot-"+c.Slot});
+            packet.Lots.Add(new UrbanLot{Band=source.People.Id,Slot=c.Slot,Model=key,Layout=source.Site.StreetLayout,Position=position,Elevation=middle.ElevationM,FloorDelta=floor,Width=plan.WidthM,Depth=plan.DepthM,Heading=heading,Footprint=plan.Footprint,
+                Id="npc-"+source.People.Id.ToString("x")+"-"+source.Site.Id.ToString("x")+(c.Slot<0?"-public-hall":"-house-slot-"+c.Slot)});
             foreach(ulong id in UrbanClearingTrees(source.Trees.Around(position,heading,plan.Footprint),position,heading,radius,plan.Footprint))packet.Clearings.Add(id);
             if(work.ElapsedMilliseconds>=4){Thread.Sleep(2);work.Restart();}
         }
         for(int i=start;i<Math.Min(packet.Next,roads.Length);i++)
         {
-            token.ThrowIfCancellationRequested();var road=roads[i];packet.TriedRoads.Add((road.Source.People.Id,road.Id));var delta=road.B-road.A;double length=delta.Length;var right=new V(delta.Z/length,0,-delta.X/length)*(road.Width*.5);
+            token.ThrowIfCancellationRequested();var road=roads[i];packet.TriedRoads.Add((road.Source.People.Id,road.Id));
+            if(road.HouseSlot>=0&&!road.Source.Site.StreetLayout.SupportsSlot(road.HouseSlot)||road.ServingSlots!=null&&!road.ServingSlots.Any(road.Source.Site.StreetLayout.SupportsSlot))continue;
+            var delta=road.B-road.A;double length=delta.Length;var right=new V(delta.Z/length,0,-delta.X/length)*(road.Width*.5);
             var offsets=new[]{road.A-right,road.B-right,road.B+right,road.A+right};var positions=new V[4];var heights=new double[4];bool valid=true;var patch=road.Source.Patch;
             for(int j=0;j<4;j++)
             {
@@ -279,7 +291,7 @@ public sealed partial class LocalTerrainExplorer
             }
             double alongGrade=road.Kind==CityStreetKind.PedestrianPath?CityStreetLayout.PedestrianGrade:.3,crossGrade=road.Kind==CityStreetKind.PedestrianPath?CityStreetLayout.PedestrianGrade:.25;
             if(!valid||heights.Max()-heights.Min()>length*alongGrade+road.Width*crossGrade)continue;
-            packet.Roads.Add(new UrbanRoadPiece{Band=road.Source.People.Id,Id=road.Id,Points=positions,Elevations=heights,DrawPoints=new Vector3[4]});
+            packet.Roads.Add(new UrbanRoadPiece{Band=road.Source.People.Id,Id=road.Id,SourceRoad=road.SourceRoad,HouseSlot=road.HouseSlot,Points=positions,Elevations=heights,DrawPoints=new Vector3[4]});
             var clearingAt=UrbanPoint(road.Source.Anchor,(road.A+road.B)*.5,radius);double clearingHeading=Math.Atan2(delta.X,delta.Z)*180/Math.PI;var clearingFootprint=BuildingFootprint.Rectangle(road.Width,length);
             foreach(ulong id in UrbanClearingTrees(road.Source.Trees.Around(clearingAt,clearingHeading,clearingFootprint),clearingAt,clearingHeading,radius,clearingFootprint))packet.Clearings.Add(id);
             if(work.ElapsedMilliseconds>=4){Thread.Sleep(2);work.Restart();}
@@ -316,7 +328,7 @@ public sealed partial class LocalTerrainExplorer
             if(ground?.Root==null||!ground.Root.activeInHierarchy){lot.Admitted=false;wearChanged|=wasAdmitted;continue;}
             double visible=VisibleGround(x,z,double.NaN),canonical=frame.SurfaceY(lot.Position,lot.Elevation);
             lot.Admitted=!double.IsNaN(visible)&&Math.Abs(visible-canonical)<1;
-            wearChanged|=wasAdmitted!=lot.Admitted;
+            wearChanged|=wasAdmitted!=lot.Admitted;urbanRoadMeshDirty|=wasAdmitted!=lot.Admitted;
             if(lot.Admitted)lot.Local=Matrix4x4.TRS(new Vector3((float)x,(float)(visible+lot.FloorDelta+.06),(float)z),Quaternion.Euler(0,(float)lot.Heading,0),new Vector3((float)lot.Width,1,(float)lot.Depth));
             if(ElapsedHumanMs(started)>=1)break;
         }
@@ -338,7 +350,11 @@ public sealed partial class LocalTerrainExplorer
     void RebuildUrbanRoadMesh()
     {
         urbanRoadVertices.Clear();urbanRoadUvs.Clear();urbanRoadTags.Clear();urbanRoadColors.Clear();urbanRoadTriangles.Clear();
-        foreach(var road in urbanRoadOrdered)if(road.Admitted)
+        var occupiedHomes=new HashSet<(long,int)>();var occupiedRoads=new HashSet<(long,int)>();
+        foreach(var lot in urbanOrdered)if(lot.Slot>=0&&lot.Admitted&&!urbanRemoved.Contains(lot.Id))
+        {occupiedHomes.Add((lot.Band,lot.Slot));foreach(int r in lot.Layout.AccessRoads(lot.Slot))occupiedRoads.Add((lot.Band,r));}
+        foreach(var road in urbanRoadOrdered)road.Occupied=road.HouseSlot>=0?occupiedHomes.Contains((road.Band,road.HouseSlot)):road.SourceRoad<0||occupiedRoads.Contains((road.Band,road.SourceRoad));
+        foreach(var road in urbanRoadOrdered)if(road.Admitted&&road.Occupied)
         {
             int at=urbanRoadVertices.Count;float width=Vector3.Distance(road.DrawPoints[0],road.DrawPoints[3]),length=Vector3.Distance(road.DrawPoints[0],road.DrawPoints[1]);
             for(int i=0;i<4;i++){urbanRoadVertices.Add(road.DrawPoints[i]);urbanRoadUvs.Add(i==0?Vector2.zero:i==1?new Vector2(0,length):i==2?new Vector2(width,length):new Vector2(width,0));urbanRoadTags.Add(new Vector2(24,0));urbanRoadColors.Add(new Color(.9f,.9f,.9f,width));}
@@ -347,10 +363,10 @@ public sealed partial class LocalTerrainExplorer
         if(urbanRoadMesh==null){urbanRoadMesh=new Mesh{name="City shared ground-following streets"};urbanRoadMesh.MarkDynamic();}
         urbanRoadMesh.Clear();urbanRoadMesh.SetVertices(urbanRoadVertices);urbanRoadMesh.SetUVs(0,urbanRoadUvs);urbanRoadMesh.SetUVs(1,urbanRoadTags);urbanRoadMesh.SetColors(urbanRoadColors);urbanRoadMesh.SetTriangles(urbanRoadTriangles,0);urbanRoadMesh.RecalculateNormals();urbanRoadMesh.RecalculateBounds();urbanRoadMeshDirty=false;
     }
-    int UrbanStreetWearCount=>urbanRoadOrdered.Count(r=>r.Admitted)+urbanOrdered.Count(l=>l.Admitted&&!urbanRemoved.Contains(l.Id));
+    int UrbanStreetWearCount=>urbanRoadOrdered.Count(r=>r.Admitted&&r.Occupied)+urbanOrdered.Count(l=>l.Admitted&&!urbanRemoved.Contains(l.Id));
     int UrbanStreetWearSignature(int signature)
     {
-        foreach(var road in urbanRoadOrdered)if(road.Admitted)signature=unchecked(signature*31+road.Id+road.Band.GetHashCode());
+        foreach(var road in urbanRoadOrdered)if(road.Admitted&&road.Occupied)signature=unchecked(signature*31+road.Id+road.Band.GetHashCode());
         foreach(var lot in urbanOrdered)if(lot.Admitted&&!urbanRemoved.Contains(lot.Id))signature=unchecked(signature*31+lot.Id.GetHashCode()+(int)Math.Round(lot.Width*100+lot.Depth*100+lot.Heading*10));return signature;
     }
     void PaintUrbanStreetWear(Action<double,double,double,double,double,double,BuildingFootprint> paint)
@@ -359,7 +375,7 @@ public sealed partial class LocalTerrainExplorer
         // must suppress the same grass/ferns/shrubs as a near CampObject.
         foreach(var lot in urbanOrdered)if(lot.Admitted&&!urbanRemoved.Contains(lot.Id))
             paint(lot.Local.m03,lot.Local.m23,lot.Width+.8,lot.Depth+.8,lot.Heading,1,lot.Footprint);
-        foreach(var road in urbanRoadOrdered)if(road.Admitted)
+        foreach(var road in urbanRoadOrdered)if(road.Admitted&&road.Occupied)
         {
             var a=road.DrawPoints[0];var b=road.DrawPoints[1];var c=road.DrawPoints[2];var d=road.DrawPoints[3];
             double x=(a.x+b.x+c.x+d.x)*.25,z=(a.z+b.z+c.z+d.z)*.25,width=Vector3.Distance(a,d),length=Vector3.Distance(a,b),heading=Math.Atan2(b.x-a.x,b.z-a.z)*180/Math.PI;

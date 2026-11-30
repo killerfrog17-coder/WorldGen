@@ -29,6 +29,16 @@ static class CityNeighbourhoodTests
         Check(local.Length==24&&again.All(v=>v)&&probes==before,"Only requested supported frontages are admitted and unchanged checks reuse local support.");
         var repeat=CityStreetLayout.PrepareNeighbourhood(42,91,(x,z)=>new CityStreetGround(100),occupiedFootprint:p=>BuildingFootprint.Rectangle(8,10));
         Check(local.All(i=>flat.Parcel(i).SourceId==repeat.Parcel(i).SourceId&&(flat.Parcel(i).Offset-repeat.Parcel(i).Offset).Length==0),"Address geometry is independent of query order and population size.");
+        var dense=flat.SlotsNear(new V(),150,10000).ToArray();
+        Check(dense.Length>=80,"The city core supplies at least eighty supported street frontages within150m rather than a sparse subdivision.");
+        Check(dense.All(i=>CityStreetLayout.SegmentDistance(flat.Parcel(i).Offset,flat.Roads[flat.Parcel(i).Road].A,flat.Roads[flat.Parcel(i).Road].B)-flat.Roads[flat.Parcel(i).Road].WidthM*.5<=5.81),"House centres face the lane rather than sitting in the middle of long rear gardens.");
+        Check(dense.All(i=>flat.AccessRoads(i).Last()>=0&&flat.Roads[flat.AccessRoads(i).Last()].AccessParent==-1),"Every occupied frontage has a finite access route rooted at the public centre.");
+        var civic=HumanCampLayout.CivicHallPlan(new HumanCampSite{Id=91,BuildingEra=3,Wall=CampWall.Daub,Cover=CampCover.Reed},42);
+        CampBlueprints.Validate(new CampObject{Kind=CampKind.Blueprint,Blueprint=civic});
+        var civicParts=CampBlueprints.Components(civic);
+        Check(civicParts.Count(p=>p.Name=="Hall arcade post")>=8&&civicParts.Any(p=>p.Key=="later-door")&&LaterDwellings.Peak(civic)>6.5,"The civic building has an actual tall aisled structure and a real door, not a scaled dwelling shell.");
+        var copiedCivic=WorldJson.Read<CampBlueprint>(WorldJson.Write(civic));
+        Check(copiedCivic.CivicHall&&CampBlueprints.Components(copiedCivic).Count==civicParts.Count,"The current saved civic plan retains its structural form.");
         var wet=flat.WithLocalTerrain((x,z)=>new CityStreetGround(100,z>10&&z<40?2:-1000),p=>BuildingFootprint.Rectangle(8,10));
         Check(potential.Any(i=>!wet.SupportsSlot(i)),"Actual river footprints exclude frontages or their connecting road rather than diluting wet samples.");
 

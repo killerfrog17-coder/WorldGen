@@ -22,6 +22,7 @@ namespace WorldGen.Core
         [System.Runtime.Serialization.OptionalField] public double ScreenHeightM;
         [System.Runtime.Serialization.OptionalField] public bool StoneFootings;
         public CampWall Wall;public bool FlatRoof,RoofEntry,GateOpen;public int BuildingEra;
+        public bool CivicHall;
         public double WidthM=2,DepthM=2;public List<CampPartState> Parts=new List<CampPartState>();
         [System.Runtime.Serialization.OptionalField] public double[] FloorHeights;
         public BuildingFootprint Footprint;public int LayoutSeed,DoorEdge=-1;
@@ -277,6 +278,7 @@ namespace WorldGen.Core
             var p=c.Blueprint;if(c.Kind!=CampKind.Blueprint){if(p!=null)throw new ArgumentException("Unexpected construction plan.");return;}
             if(p==null||(p.Version!=1&&p.Version!=2)||!double.IsFinite(p.ScreenHeightM)||p.ScreenHeightM<0||p.ScreenHeightM>2.2||!Enum.IsDefined(typeof(CampDesign),p.Design)||!Enum.IsDefined(typeof(CampCover),p.Cover)||!Enum.IsDefined(typeof(CampStore),p.Store)||p.Parts==null||p.Revision<0||c.Materials.Count>0||(c.CookingItems?.Count??0)>0)throw new ArgumentException("Invalid construction plan.");
             if(p.BuildingEra<0||p.BuildingEra>3||p.BuildingEra>0&&!PermanentDwellings.Design(p.Design))throw new ArgumentException("Invalid dwelling building tradition.");
+            if(p.CivicHall&&(p.BuildingEra<=0||p.Design!=CampDesign.FreeformHouse))throw new ArgumentException("A public hall requires a later polygonal dwelling.");
             if(p.StoneFootings&&!PermanentDwellings.Design(p.Design))throw new ArgumentException("Low stone footings require a dwelling outline.");
             if(!Enum.IsDefined(typeof(CampWall),p.Wall)||(!PermanentDwellings.Design(p.Design)&&(p.Wall!=CampWall.Wattle||p.FlatRoof||p.RoofEntry))||p.RoofEntry&&!p.FlatRoof)throw new ArgumentException("Invalid dwelling materials or roof access.");
             if(p.RoofEntry&&!NeolithicConstruction.TryHatch(p,out _))throw new ArgumentException("The roof hatch needs clear space within the actual outline.");

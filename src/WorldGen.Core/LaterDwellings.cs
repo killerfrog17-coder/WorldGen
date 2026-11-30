@@ -8,8 +8,8 @@ namespace WorldGen.Core
     // surfaces and drawn polygon contract as the earlier houses.
     public static class LaterDwellings
     {
-        public static double Eaves(CampBlueprint p)=>p.BuildingEra>=3?2.8:2.5;
-        public static double Peak(CampBlueprint p)=>Eaves(p)+(p.BuildingEra>=3?2:1.6);
+        public static double Eaves(CampBlueprint p)=>p.CivicHall?3.9:p.BuildingEra>=3?2.8:2.5;
+        public static double Peak(CampBlueprint p)=>Eaves(p)+(p.CivicHall?2.9:p.BuildingEra>=3?2:1.6);
         public static V DoorHinge(CampBlueprint p)
         {
             var v=p.Footprint.Vertices;int edge=PermanentDwellings.EntranceEdge(p);var a=v[edge];var b=v[(edge+1)%v.Length];var along=(b-a).Unit;
@@ -71,19 +71,21 @@ namespace WorldGen.Core
                 V a=outline[i],b=outline[(i+1)%outline.Length],delta=b-a;double length=delta.Length;var along=delta/length;
                 Member(At(a,Math.Min(floor-.15,PermanentDwellings.GroundAt(p,a.X,a.Z)-.12)),At(a,eaves),.18,"Mortised wall post",CampPartKind.Post);
                 Member(At(a,eaves),At(b,eaves),.17,"Wall plate");Member(At(a,floor+.16),At(b,floor+.16),.16,"Sill beam");
-                int bays=Math.Max(1,(int)Math.Ceiling(length/2.3));
+                int bays=Math.Max(1,(int)Math.Ceiling(length/(p.CivicHall?4.5:2.3)));
                 for(int j=1;j<bays;j++){var q=a+delta*(j/(double)bays);Member(At(q,floor+.1),At(q,eaves),.13,"Wall stud",CampPartKind.Post);}
                 if(p.BuildingEra>=3&&p.Wall==CampWall.Daub)
                     for(int j=0;j<bays;j++){var x=a+delta*(j/(double)bays);var y=a+delta*((j+1d)/bays);Member(At(x,floor+.24),At(y,eaves-.15),.095,"Braced timber frame");}
-                double openingWidth=i==door?1.1:length>=3.3?.75:0;
+                void Bay(V a,V b,bool entrance)
+                {
+                double openingWidth=entrance?1.1:(b-a).Length>=3.3?(p.CivicHall?1.1:.75):0;
                 if(openingWidth>0)
                 {
                     var c=(a+b)*.5;var left=c-along*(openingWidth*.5);var right=c+along*(openingWidth*.5);
-                    double sill=i==door?floor:floor+1.25,head=i==door?floor+1.95:floor+2.05;
-                    Panel(a,left,floor,eaves);Panel(right,b,floor,eaves);if(i!=door)Panel(left,right,floor,sill);
-                    Panel(left,right,head,eaves);Member(At(left,head),At(right,head),.13,i==door?"Door lintel":"Window lintel");
+                    double sill=entrance?floor:floor+(p.CivicHall?1.4:1.25),head=entrance?floor+1.95:floor+(p.CivicHall?3.1:2.05);
+                    Panel(a,left,floor,eaves);Panel(right,b,floor,eaves);if(!entrance)Panel(left,right,floor,sill);
+                    Panel(left,right,head,eaves);Member(At(left,head),At(right,head),.13,entrance?"Door lintel":"Window lintel");
                     Member(At(left,sill),At(left,head),.09,"Opening jamb");Member(At(right,sill),At(right,head),.09,"Opening jamb");
-                    if(i!=door)Member(At(left,sill),At(right,sill),.1,"Window sill");
+                    if(!entrance)Member(At(left,sill),At(right,sill),.1,"Window sill");
                     else
                     {
                         // A boarded leaf on a timber pivot; its actual face is
@@ -94,6 +96,10 @@ namespace WorldGen.Core
                     }
                 }
                 else Panel(a,b,floor,eaves);
+                }
+                if(p.CivicHall&&i!=door)
+                    for(int bay=0;bay<bays;bay++)Bay(a+delta*(bay/(double)bays),a+delta*((bay+1d)/bays),false);
+                else Bay(a,b,i==door);
                 if(!p.FlatRoof)Panel(a,b,eaves,floor+Peak(p),"Gable infill",true);
                 if(p.StoneFootings)
                     result.Add(new CampComponent{Key="later-footing-"+i,Name="Stone foundation",Kind=CampPartKind.Wall,Stage=0,Points=new[]{At(a,Math.Min(floor-.25,PermanentDwellings.GroundAt(p,a.X,a.Z)-.1)),At(b,Math.Min(floor-.25,PermanentDwellings.GroundAt(p,b.X,b.Z)-.1)),At(b,floor+.12),At(a,floor+.12)},WidthM=.4,Kg=length*.4*1800,Seconds=length*1200});
@@ -122,9 +128,28 @@ namespace WorldGen.Core
             }
             // A separated rear sleeping/store room with a real passage. The
             // outline is intersected, so a recessed plan never gets a floating wall.
-            double partition=-p.DepthM*.13;var intersections=new List<double>();
+            double partition=-p.DepthM*(p.CivicHall?.33:.13);var intersections=new List<double>();
             for(int i=0;i<outline.Length;i++){var a=outline[i];var b=outline[(i+1)%outline.Length];if((a.Z<=partition&&b.Z>partition)||(b.Z<=partition&&a.Z>partition))intersections.Add(a.X+(b.X-a.X)*(partition-a.Z)/(b.Z-a.Z));}
             intersections.Sort();for(int i=0;i+1<intersections.Count;i+=2){double a=intersections[i],b=intersections[i+1],middle=(a+b)*.5;Panel(new V(a,0,partition),new V(middle-.55,0,partition),floor,eaves-.15,"Room partition");Panel(new V(middle+.55,0,partition),new V(b,0,partition),floor,eaves-.15,"Room partition");Member(new V(middle-.55,floor+1.95,partition),new V(middle+.55,floor+1.95,partition),.11,"Inner doorway lintel");}
+            if(p.CivicHall)
+            {
+                // Two arcades support a high open central hall; the side aisles
+                // remain walkable. These are actual finite structural members.
+                double arcade=eaves+(p.FlatRoof?-.12:(Peak(p)-Eaves(p))*.42-.12);
+                for(double z=-p.DepthM*.5+2;z<p.DepthM*.5-1;z+=3.5)
+                {
+                    for(int side=-1;side<=1;side+=2)
+                    {
+                        double x=side*p.WidthM*.29;var foot=new V(x,floor,z);var top=new V(x,arcade,z);
+                        Member(foot,top,.24,"Hall arcade post",CampPartKind.Post);
+                        Member(top-new V(0,1.2,0),new V(x-side*1.2,arcade,z),.17,"Hall knee brace");
+                    }
+                    Member(new V(-p.WidthM*.29,arcade,z),new V(p.WidthM*.29,arcade,z),.23,"Hall cross beam");
+                }
+                for(int side=-1;side<=1;side+=2)
+                    Member(new V(side*p.WidthM*.29,arcade,-p.DepthM*.5+2),new V(side*p.WidthM*.29,arcade,p.DepthM*.5-1.5),.25,"Arcade plate");
+                Member(new V(-2,floor+.45,-p.DepthM*.25),new V(2,floor+.45,-p.DepthM*.25),.32,"Council bench");
+            }
             return result.OrderBy(c=>c.Stage).ToList();
         }
     }

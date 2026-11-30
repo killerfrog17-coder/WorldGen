@@ -303,7 +303,8 @@ namespace WorldGen.Core
             if(office?.LocalPersonId==person.Id&&age>=18)
             {
                 double civicBegin=Math.Max(wake+1.15,8.5),civicEnd=Math.Min(dusk-.9,16.5);
-                var seat=Offset(workCenter,.003/clock.HorizontalScale,Unit(person.Id,seed,"civic-seat")*Math.PI*2);
+                var court=HumanCampLayout.CivicMeetingOffset(group.Camp);
+                var seat=Offset(activityAnchor,court.Length/1000/clock.HorizontalScale,Math.Atan2(court.Z,court.X));
                 WorkTrip(result,home,seat,hour,civicBegin,civicEnd,clock,HumanActivity.Socialise,"Civic");
                 if(result.Activity==HumanActivity.Socialise)result.Role="CouncilBusiness";
                 return result;

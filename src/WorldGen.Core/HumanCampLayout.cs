@@ -63,12 +63,20 @@ namespace WorldGen.Core
         public static CampBlueprint ParcelPlan(CityStreetParcel parcel,HumanCampSite site,int seed)
         {
             int layoutSeed=unchecked(seed^(int)site.Id^(int)(site.Id>>32)^parcel.SourceId.GetHashCode());
-            var plan=CampBlueprints.Create(site.Design,(parcel.WidthM-2)*.55,(parcel.DepthM-3)*.5,site.Cover,layoutSeed:layoutSeed);
+            var plan=CampBlueprints.Create(site.Design,Math.Min(7,parcel.WidthM-1.6),8,site.Cover,layoutSeed:layoutSeed);
             plan.StoneFootings=site.StoneFootings;plan.Wall=site.Wall;plan.FlatRoof=site.FlatRoof;plan.RoofEntry=site.RoofEntry;plan.BuildingEra=site.BuildingEra;
             if(plan.BuildingEra>0)LaterDwellings.FitPlan(plan,5);
             else if(plan.FlatRoof)plan.Footprint=BuildingFootprint.Rectangle(plan.WidthM,plan.DepthM);
             return plan;
         }
+        public static CampBlueprint CivicHallPlan(HumanCampSite site,int seed)
+        {
+            var plan=CampBlueprints.Create(CampDesign.FreeformHouse,10,16,site.Cover,layoutSeed:unchecked(seed^(int)site.Id));
+            plan.WidthM=10;plan.DepthM=16;plan.CivicHall=true;plan.BuildingEra=Math.Max(1,site.BuildingEra);
+            plan.Wall=site.Wall;plan.FlatRoof=site.FlatRoof;plan.StoneFootings=true;plan.Footprint=BuildingFootprint.Rectangle(10,16);return plan;
+        }
+        // A public court alongside the hall, rather than the ruler's front yard.
+        public static V CivicMeetingOffset(HumanCampSite site)=>new V(8,0,0);
         static double HouseRadius(ForagerBandSample people,HumanCampSite site,int seed)
         {
             if(people.People>600||site.BuildingEra>0)return 8.5;
@@ -266,15 +274,17 @@ namespace WorldGen.Core
                     if(people.Techniques.Length>23&&people.Techniques[23])Workplace(CampDesign.DryingRack,"drying-work",workOrientation+Math.PI,2.2,.7);
                 }
             }
-            if(city&&group.Camp.BuildingEra>0&&households.Any(h=>HouseholdOffset(people,h.Key,group.Camp,seed).Length<180))
+            if(city&&group.Camp.BuildingEra>0)
             {
                 // The reserved centre is a shared assembly/work place. Its
                 // existence does not assign every culture a king or temple.
-                var hall=Object(CampKind.Blueprint,"public-hall",anchor);hall.Heading=HouseholdHeading(group.Camp,seed);
-                var plan=CampBlueprints.Create(CampDesign.FreeformHouse,8,12,CampCover.Reed,layoutSeed:unchecked(seed^(int)site));
-                plan.BuildingEra=group.Camp.BuildingEra;plan.Wall=group.Camp.Wall;plan.FlatRoof=group.Camp.FlatRoof;plan.StoneFootings=true;
-                plan.Footprint=BuildingFootprint.Rectangle(8,12);hall.Blueprint=plan;hall.ClearedWidthM=9;hall.ClearedDepthM=13;
+                var hall=Object(CampKind.Blueprint,"public-hall",anchor);hall.Heading=0;
+                var plan=CivicHallPlan(group.Camp,seed);hall.Blueprint=plan;hall.ClearedWidthM=11;hall.ClearedDepthM=17;
                 if(supplyMaterials)FillShelter(hall,completion);result.Add(hall);
+                var entrance=PermanentDwellings.Entrance(plan);var porchOffset=entrance+entrance.Unit*1.3;
+                var porch=Object(CampKind.Blueprint,"hall-entry-porch",At(porchOffset.X,porchOffset.Z));porch.Heading=0;
+                porch.Blueprint=CampBlueprints.Create(CampDesign.OpenCanopy,3.2,2.4,group.Camp.Cover,layoutSeed:unchecked(seed^(int)site));porch.ClearedWidthM=3.4;porch.ClearedDepthM=2.6;
+                if(supplyMaterials)FillShelter(porch,completion);result.Add(porch);
                 if(people.Techniques.Length>ForagerDevelopment.MarketExchange&&people.Techniques[ForagerDevelopment.MarketExchange])
                     for(int side=-1;side<=1;side+=2)
                     {

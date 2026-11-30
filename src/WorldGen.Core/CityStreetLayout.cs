@@ -24,7 +24,7 @@ namespace WorldGen.Core
     public enum CityStreetKind { Road,PedestrianPath }
     public sealed class CityStreetRoad
     {
-        public int SourceId,FirstSlot=int.MaxValue;public V A,B;public double WidthM,LengthM;public CityStreetKind Kind;
+        public int SourceId,FirstSlot=int.MaxValue,AccessParent=-1;public V A,B;public double WidthM,LengthM;public CityStreetKind Kind;
     }
     // Prepared only for an encountered city. Roads and potential street-frontage
     // addresses are deterministic geometry, never global simulated households.
@@ -113,7 +113,7 @@ namespace WorldGen.Core
         {
             if(localGround==null)return true;
             lock(localSupportLock)if(supportedSlots.TryGetValue(slot,out bool found))return found;
-            var p=Parcel(slot);bool fits=SupportsRoad(p.Road);var footprint=localFootprint?.Invoke(p)??BuildingFootprint.Rectangle(p.WidthM,p.DepthM);
+            var p=Parcel(slot);bool fits=Roads[p.Road].AccessParent!=-2&&AccessRoads(slot).All(SupportsRoad);var footprint=localFootprint?.Invoke(p)??BuildingFootprint.Rectangle(p.WidthM,p.DepthM);
             double angle=p.Heading*Math.PI/180,cos=Math.Cos(angle),sin=Math.Sin(angle);var middle=localGround(p.Offset.X,p.Offset.Z);
             fits&=middle.Available&&middle.WaterDepthM<-.2;
             double minX=footprint.Vertices.Min(v=>v.X),maxX=footprint.Vertices.Max(v=>v.X),minZ=footprint.Vertices.Min(v=>v.Z),maxZ=footprint.Vertices.Max(v=>v.Z);
@@ -139,6 +139,27 @@ namespace WorldGen.Core
                 previous=at.ElevationM;previousLeft=left.ElevationM;previousRight=edge.ElevationM;
             }
             lock(localSupportLock)supportedRoads[road]=valid;return valid;
+        }
+        // Retain only the streets serving real occupied frontages and their
+        // route to the public centre. Unoccupied expansion plots need no road.
+        public IEnumerable<int> AccessRoads(int slot)
+        {
+            int road=Parcel(slot).Road;
+            for(int guard=0;road>=0&&guard<Roads.Length;guard++)
+            {yield return road;road=Roads[road].AccessParent;}
+        }
+        static void SetAccess(CityStreetRoad[] roads,CityStreetParcel[] parcels,Func<int,bool> allowed=null)
+        {
+            var ids=new Dictionary<(double,double),int>();var nodes=new List<V>();var adjacent=new List<List<int>>();
+            int Node(V p){var key=(p.X,p.Z);if(ids.TryGetValue(key,out int id))return id;id=nodes.Count;ids.Add(key,id);nodes.Add(p);adjacent.Add(new List<int>());return id;}
+            var a=new int[roads.Length];var b=new int[roads.Length];
+            for(int i=0;i<roads.Length;i++){a[i]=Node(roads[i].A);b[i]=Node(roads[i].B);roads[i].AccessParent=-2;roads[i].FirstSlot=int.MaxValue;if(allowed==null||allowed(i)){adjacent[a[i]].Add(i);adjacent[b[i]].Add(i);}}
+            if(nodes.Count==0)return;int root=Enumerable.Range(0,nodes.Count).Where(i=>adjacent[i].Count>0).OrderBy(i=>nodes[i].Length).ThenBy(i=>i).First();
+            var depth=Enumerable.Repeat(int.MaxValue,nodes.Count).ToArray();var parent=Enumerable.Repeat(-1,nodes.Count).ToArray();var queue=new Queue<int>();depth[root]=0;queue.Enqueue(root);
+            while(queue.Count>0){int n=queue.Dequeue();foreach(int r in adjacent[n].OrderBy(i=>roads[i].SourceId)){int other=a[r]==n?b[r]:a[r];if(depth[other]!=int.MaxValue)continue;depth[other]=depth[n]+1;parent[other]=r;queue.Enqueue(other);}}
+            for(int i=0;i<roads.Length;i++)if((allowed==null||allowed(i))&&(depth[a[i]]!=int.MaxValue||depth[b[i]]!=int.MaxValue))
+            {int from=parent[a[i]]==i?b[i]:parent[b[i]]==i?a[i]:depth[a[i]]<=depth[b[i]]?a[i]:b[i];roads[i].AccessParent=parent[from];}
+            foreach(var p in parcels)for(int r=p.Road,guard=0;r>=0&&guard<roads.Length;guard++){roads[r].FirstSlot=Math.Min(roads[r].FirstSlot,p.Slot);r=roads[r].AccessParent;}
         }
         public CityStreetLayout WithLocalTerrain(Func<double,double,CityStreetGround> ground,Func<CityStreetParcel,BuildingFootprint> footprint=null)
             =>new CityStreetLayout(Parcels,Roads,CentreOffset,ComponentCapacities,TerrainProbeCount){localGround=ground,localFootprint=footprint};
@@ -175,7 +196,10 @@ namespace WorldGen.Core
             bool Square(V p)
             {
                 var middle=Probe(p.X,p.Z);if(!middle.Available||middle.WaterDepthM>=-.2)return false;
-                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){var at=Probe(p.X+x*11,p.Z+z*11);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-middle.ElevationM)>2.7)return false;}return true;
+                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){var at=Probe(p.X+x*11,p.Z+z*11);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-middle.ElevationM)>2.7)return false;}
+                // The public building has the same strict footing envelope as
+                // a house; an assembly square alone is insufficient support.
+                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){var at=Probe(p.X+x*5,p.Z+z*8);if(!at.Available||at.WaterDepthM>=-.2||Math.Abs(at.ElevationM-middle.ElevationM)>1.8)return false;}return true;
             }
             // Flat neighbourhoods keep the cheap ordinary address plan. On
             // hills, do not hunt for a lucky translation of flat roads: guide
@@ -219,7 +243,7 @@ namespace WorldGen.Core
             foreach(int n in Enumerable.Range(0,positions.Count).Where(i=>positions[i].Length<800).OrderBy(i=>(positions[i]+offset).Length).ThenBy(i=>i))
             {
                 var at=positions[n];if(!Square(at+offset))continue;int component=Find(n);
-                var nearby=admitted.SlotsNear(at,220,int.MaxValue,false).Where(i=>(guided.Parcel(i).Offset-at).Length>=42&&roadNodes.TryGetValue(guided.Parcel(i).Road,out var road)&&Find(road.A)==component&&admitted.SupportsSlot(i)).Take(12).ToArray();
+                var nearby=admitted.SlotsNear(at,220,int.MaxValue,false).Where(i=>(guided.Parcel(i).Offset-at).Length>=24&&roadNodes.TryGetValue(guided.Parcel(i).Road,out var road)&&Find(road.A)==component&&admitted.SupportsSlot(i)).Take(12).ToArray();
                 best=Math.Max(best,nearby.Length);if(nearby.Length<12)continue;centre=at;centralSlots=nearby;break;
             }
             if(!centre.HasValue)throw new CityStreetAdmissionException("Terrain-guided founding neighbourhood lacks twelve canonical connected frontages within220m; best="+best+" testedRoads="+roadNodes.Count+" terrainProbes="+probes+".");
@@ -227,9 +251,10 @@ namespace WorldGen.Core
             // Source addresses survive the canonical founding selection. A
             // civic household and its first neighbours occupy supported lots;
             // potential outlying lots are still checked only when requested.
-            var parcels=guided.Parcels.Where(p=>(p.Offset-shift).Length>=42).OrderBy(p=>first.Contains(p.SourceId)?0:1).ThenBy(p=>(p.Offset-shift).Length).ThenBy(p=>p.SourceId)
+            var parcels=guided.Parcels.Where(p=>(p.Offset-shift).Length>=24).OrderBy(p=>first.Contains(p.SourceId)?0:1).ThenBy(p=>(p.Offset-shift).Length).ThenBy(p=>p.SourceId)
                 .Select((p,i)=>new CityStreetParcel{SourceId=p.SourceId,Slot=i,Road=p.Road,Offset=p.Offset-shift,Court=p.Court-shift,Heading=p.Heading,WidthM=p.WidthM,DepthM=p.DepthM,Distance=(p.Offset-shift).Length,Along=p.Along,Corners=p.Corners.Select(q=>q-shift).ToArray()}).ToArray();
-            var roads=guided.Roads.Select(r=>new CityStreetRoad{SourceId=r.SourceId,FirstSlot=0,A=r.A-shift,B=r.B-shift,WidthM=r.WidthM,LengthM=r.LengthM,Kind=r.Kind}).ToArray();
+            var roads=guided.Roads.Select(r=>new CityStreetRoad{SourceId=r.SourceId,FirstSlot=r.FirstSlot,A=r.A-shift,B=r.B-shift,WidthM=r.WidthM,LengthM=r.LengthM,Kind=r.Kind}).ToArray();
+            SetAccess(roads,parcels,i=>SegmentDistance(new V(),guided.Roads[i].A,guided.Roads[i].B)>900||roadNodes.ContainsKey(i));
             CityStreetGround Final(double x,double z)=>Probe(x+offset.X+shift.X,z+offset.Z+shift.Z);
             return new CityStreetLayout(parcels,roads,offset+shift,guided.ComponentCapacities,probes){localGround=Final,localFootprint=occupiedFootprint};
         }
@@ -248,7 +273,7 @@ namespace WorldGen.Core
                 var at=Map(p.Offset);double angle=p.Heading*Math.PI/180;var front=Map(p.Offset+new V(Math.Sin(angle),0,Math.Cos(angle)));var direction=front-at;
                 return new CityStreetParcel{SourceId=p.SourceId,Slot=p.Slot,Road=p.Road,Offset=at,Court=Map(p.Court),Heading=Math.Atan2(direction.X,direction.Z)*180/Math.PI,WidthM=p.WidthM,DepthM=p.DepthM,Distance=p.Distance,Along=p.Along,Corners=p.Corners.Select(Map).ToArray()};
             }).ToArray();
-            var roads=Roads.Select(r=>new CityStreetRoad{SourceId=r.SourceId,FirstSlot=r.FirstSlot,A=Map(r.A),B=Map(r.B),LengthM=r.LengthM,WidthM=r.WidthM,Kind=r.Kind}).ToArray();
+            var roads=Roads.Select(r=>new CityStreetRoad{SourceId=r.SourceId,FirstSlot=r.FirstSlot,AccessParent=r.AccessParent,A=Map(r.A),B=Map(r.B),LengthM=r.LengthM,WidthM=r.WidthM,Kind=r.Kind}).ToArray();
             return new CityStreetLayout(parcels,roads,CentreOffset,ComponentCapacities,TerrainProbeCount);
         }
         public static double SegmentDistance(V p,V a,V b)
@@ -322,13 +347,13 @@ namespace WorldGen.Core
             var nodes=new List<Node>();
             for(int z=0;z<25;z++)for(int x=0;x<25;x++)
             {
-                int id=z*25+x;var p=new V((x-12)*145+(Draw("city-node-x",id)-.5)*75,0,(z-12)*145+(Draw("city-node-z",id)-.5)*75);if(x==12&&z==12)p=new V();
-                if(id!=312&&Math.Abs(p.X)<175&&Math.Abs(p.Z)<175)continue;
+                int id=z*25+x;var p=new V((x-12)*80+(Draw("city-node-x",id)-.5)*30,0,(z-12)*80+(Draw("city-node-z",id)-.5)*30);if(x==12&&z==12)p=new V();
+                if(id!=312&&Math.Abs(p.X)<250&&Math.Abs(p.Z)<250)continue;
                 if(!controls.Fits(p,PedestrianGrade))continue;nodes.Add(new Node{Id=id,Index=nodes.Count,P=p});
             }
             for(int z=0;z<13;z++)for(int x=0;x<13;x++)
             {
-                if(x==6&&z==6)continue;int id=625+z*13+x;var p=new V((x-6)*25+(Draw("city-node-x",id)-.5)*7,0,(z-6)*25+(Draw("city-node-z",id)-.5)*7);
+                if(x==6&&z==6)continue;int id=625+z*13+x;var p=new V((x-6)*36+(Draw("city-node-x",id)-.5)*7,0,(z-6)*36+(Draw("city-node-z",id)-.5)*7);
                 if(!controls.Fits(p,PedestrianGrade))continue;nodes.Add(new Node{Id=id,Index=nodes.Count,P=p});
             }
             if(nodes.Count<3)throw new CityStreetCapacityException("City planning area has fewer than three dry/slope-admitted street nodes ("+nodes.Count+").");
@@ -359,7 +384,7 @@ namespace WorldGen.Core
             // A minimum-cost street backbone is independent of the eventual
             // public centre, so relocation never changes road widths or plots.
             foreach(var e in candidates.Values.OrderBy(e=>e.Cost).ThenBy(e=>e.Id))
-            {int a=Find(e.A.Index),b=Find(e.B.Index);e.Backbone=a!=b;e.Width=e.Kind==CityStreetKind.PedestrianPath?1.6:e.Backbone?5.6:3.7;if(a!=b)parents[b]=a;}
+            {int a=Find(e.A.Index),b=Find(e.B.Index);e.Backbone=a!=b;e.Width=e.Kind==CityStreetKind.PedestrianPath?1.6:e.Backbone?4.4:3.0;if(a!=b)parents[b]=a;}
             // Spatial shortcuts may be removed only after retaining the actual
             // terrain-safe spanning forest. A shorter hypothetical link that
             // crosses a cliff cannot stand in for a real safe connection.
@@ -372,12 +397,15 @@ namespace WorldGen.Core
             var proposals=new List<CityStreetParcel>();
             foreach(var e in edges)
             {
-                var along=(e.B.P-e.A.P)/e.Length;var normal=new V(-along.Z,0,along.X);int slots=Math.Max(0,(int)Math.Floor((e.Length-12)/11));
+                var along=(e.B.P-e.A.P)/e.Length;var normal=new V(-along.Z,0,along.X);int slots=Math.Max(0,(int)Math.Floor((e.Length-12)/9.3));
                 for(int frontage=0;frontage<slots;frontage++)foreach(int side in new[]{-1,1})
                 {
-                    long id=(long)e.Id*1024+frontage*2+(side==1?1:0);int draw=unchecked((int)id^(int)(id>>32));double w=9+Draw("city-parcel-width",draw)*5,d=13+Draw("city-parcel-depth",draw)*8;
-                    double t=(6+(frontage+.5)*(e.Length-12)/Math.Max(1,slots))/e.Length,setback=e.Width*.5+d*.5+2.5+Draw("city-parcel-setback",draw)*2.5;var point=e.A.P+(e.B.P-e.A.P)*t+normal*(side*setback);
-                    var corners=new[]{point-along*w*.5-normal*d*.5,point+along*w*.5-normal*d*.5,point+along*w*.5+normal*d*.5,point-along*w*.5+normal*d*.5};
+                    long id=(long)e.Id*1024+frontage*2+(side==1?1:0);int draw=unchecked((int)id^(int)(id>>32));double w=7.4+Draw("city-parcel-width",draw)*1.6,d=(e.A.P.Length<300&&e.B.P.Length<300?10:14)+Draw("city-parcel-depth",draw)*4;
+                    // A long plot can hold a rear garden without pushing its house into
+                    // the middle of that garden. The dwelling fronts its actual lane.
+                    double t=(6+(frontage+.5)*(e.Length-12)/Math.Max(1,slots))/e.Length;var streetFront=e.A.P+(e.B.P-e.A.P)*t;
+                    var lotCentre=streetFront+normal*(side*(e.Width*.5+d*.5+.6));var point=streetFront+normal*(side*(e.Width*.5+5.8));
+                    var corners=new[]{lotCentre-along*w*.5-normal*d*.5,lotCentre+along*w*.5-normal*d*.5,lotCentre+along*w*.5+normal*d*.5,lotCentre-along*w*.5+normal*d*.5};
                     var parcel=new CityStreetParcel{SourceId=id,Road=e.Road,Offset=point,WidthM=w,DepthM=d,Heading=Math.Atan2(-side*normal.X,-side*normal.Z)*180/Math.PI+angle*180/Math.PI,Along=t};
                     bool clear=true;
                     foreach(int road in Query(roadBuckets,point,32))
@@ -410,7 +438,7 @@ namespace WorldGen.Core
                         if(!groundAt.Available||groundAt.WaterDepthM>=-.2||Math.Abs(groundAt.ElevationM-middle.ElevationM)>2.7){valid=false;break;}
                     }
                     if(!valid)continue;guideSquareCount++;if(publicCentreAvailable!=null&&!publicCentreAvailable(Rotate(n.P)))continue;actualSquareCount++;
-                    var available=component.Where(p=>(p.Offset-n.P).Length>=42).ToArray();double centrality=(n.P-centre).Length;
+                    var available=component.Where(p=>(p.Offset-n.P).Length>=24).ToArray();double centrality=(n.P-centre).Length;
                     if(preferNearOrigin?available.Length>=Math.Max(12,requiredSlots)&&(centrality<chosenCentrality||centrality==chosenCentrality&&(publicCentre==null||n.Id<publicCentre.Id)):available.Length>chosen.Length||available.Length==chosen.Length&&(centrality<chosenCentrality||centrality==chosenCentrality&&(publicCentre==null||n.Id<publicCentre.Id)))
                     {chosen=available;publicCentre=n;chosenComponent=component.Key;chosenCentrality=centrality;}
                 }
@@ -432,6 +460,7 @@ namespace WorldGen.Core
             {var p=parcels[i];p.Slot=i;roads[p.Road].FirstSlot=Math.Min(roads[p.Road].FirstSlot,i);var e=selectedEdges[p.Road];active[e.A.Index]=Math.Min(active[e.A.Index],i);active[e.B.Index]=Math.Min(active[e.B.Index],i);p.Offset=Rotate(p.Offset-publicCentre.P);p.Court=Rotate(p.Court-publicCentre.P);p.Corners=p.Corners.Select(q=>Rotate(q-publicCentre.P)).ToArray();}
             foreach(var n in nodes.OrderByDescending(n=>n.Distance))if(n.Parent!=null&&active[n.Index]<int.MaxValue)
             {var e=n.Parent;roads[e.Road].FirstSlot=Math.Min(roads[e.Road].FirstSlot,active[n.Index]);var parent=e.A==n?e.B:e.A;active[parent.Index]=Math.Min(active[parent.Index],active[n.Index]);}
+            SetAccess(roads,parcels);
             return new CityStreetLayout(parcels,roads,Rotate(publicCentre.P),capacities,controls.ProbeCount);
         }
     }

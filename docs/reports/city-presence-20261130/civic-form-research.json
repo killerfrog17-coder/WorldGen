@@ -1,0 +1,23 @@
+{
+  "observable_target": "First ordinary major city has a compact connected built centre, street-facing houses and a distinct enterable council hall, without preparing every household in the aggregate city.",
+  "sources": [
+    {
+      "url": "https://northumberlandarchives.com/learn/burgage-borough-topic/what-is-a-burgage/",
+      "finding": "Medieval burgage plots form narrow street frontages with longer rear plots; a long plot need not place its dwelling far behind the street."
+    },
+    {
+      "url": "https://historicengland.org.uk/listing/the-list/list-entry/1361405",
+      "finding": "Leicester Guildhall began as a late-medieval great hall, with timber framing and substantial foundations; a civic building should have its own structural form."
+    },
+    {
+      "url": "https://historicwinchester.co.uk/our-attractions/the-great-hall-with-westgate-museum/",
+      "finding": "Winchester provides a surviving medieval aisled-hall precedent for a high central space and structural post rows."
+    },
+    {
+      "url": "https://www.english-heritage.org.uk/learn/story-of-england/medieval/architecture/",
+      "finding": "Timber and masonry coexist in medieval buildings; keep existing regional wall/roof traditions instead of imposing one European stone form everywhere."
+    }
+  ],
+  "implementation_scope": "Reuse existing terrain-guided streets and material-backed finite construction. Tighter frontages, shallower central plots and a tall aisled public hall with a side council court. Existing canonical dry/grade/footing criteria retained; no whole-city actor census.",
+  "limits": "These references guide one bounded visual slice, not a universal medieval town plan or full representation of non-European civic architecture. Native appearance and timing remain coordinator checks."
+}
