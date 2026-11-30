@@ -47,12 +47,19 @@ namespace WorldGen.Presentation
                     // a different broad curve merely to draw a blue line.
                     catch(ArgumentOutOfRangeException){continue;}
                 V Point(int i)=>plan!=null?plan[i]:channel.Position(i/(double)steps);
+                // Keep the canonical plan but do not emit a sub-metre curve's
+                // every station on a continental map. At this footprint those
+                // points project to the same pixel and used to exhaust the
+                // segment budget on a handful of short downstream reaches.
+                int stride=Math.Max(1,(int)Math.Floor(spacing*.35/Math.Max(1,channel.LengthM/steps)));
                 V initial;
                 initial=Point(0);
                 Project(initial, out double previousU, out double previousV);
                 previousU += Math.Round(centerU - previousU);
-                for (int i = 1; i <= steps; i++)
+                int previousIndex=0;
+                while(previousIndex<steps)
                 {
+                    int startIndex=previousIndex,i=Math.Min(steps,previousIndex+stride);previousIndex=i;
                     token.ThrowIfCancellationRequested();
                     Project(Point(i), out double u, out double v);
                     u += Math.Round(previousU - u);
@@ -60,7 +67,7 @@ namespace WorldGen.Presentation
                     previousU = u; previousV = v;
                     // Clip before packing; off-tile reaches consume none of the segment budget.
                     if (!Clip(ref a, ref b, ref c, ref d, west, north, east, south)) continue;
-                    double taperedWidth = widths!=null?widths[i-1]+widths[i]:width * (channel.Headwater
+                    double taperedWidth = widths!=null?widths[startIndex]+widths[i]:width * (channel.Headwater
                         ? OrogenMorphology.Smooth(0, .3, (i - .5) / steps) : 1);
                     if (taperedWidth < minimumWidth) continue;
                     segments.Add((float)a); segments.Add((float)b);

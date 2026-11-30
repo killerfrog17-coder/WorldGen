@@ -1,9 +1,12 @@
 using WorldGen.Core;
 using WorldGen.Serialization;
 using WorldGen.Presentation;
+if(args.Contains("--regional-notable-death")){RegionalNotableDeathTests.Run(args[1],args[2]);return;}
+if(args.Contains("--city-neighbourhood-exact")){CityNeighbourhoodTests.Run(args[1],args[2],null,new V(double.Parse(args[4],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[5],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[6],System.Globalization.CultureInfo.InvariantCulture)),long.Parse(args[3]));return;}
+if(args.Contains("--city-ground-diagnostic")){CityNeighbourhoodTests.Diagnose(args[1],args[2],new V(double.Parse(args[3],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[4],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[5],System.Globalization.CultureInfo.InvariantCulture)));return;}
 if(args.Contains("--settled-addresses")){SettledAddressTests.Run(args[1],args[2]);return;}
 if(args.Contains("--regional-notables")){RegionalNotablePeopleTests.Run(args[1],args[2]);return;}
-if(args.Contains("--city-neighbourhood")){CityNeighbourhoodTests.Run(args[1],args[2]);return;}
+if(args.Contains("--city-neighbourhood")){CityNeighbourhoodTests.Run(args[1],args[2],args.Length>3?args[3]:null);return;}
 if(args.Contains("--later-progression")){LaterWorldScout.Progression(args[1],int.Parse(args[2]),int.Parse(args[3]),args.Length>4?int.Parse(args[4]):300000,args.Length>5?args[5]:null);return;}
 if(args.Contains("--regional-politics-only")){ForagerPolityTests.Run();return;}
 if(args.Contains("--later-crafting-only")){LaterCraftingTests.Run();return;}
@@ -20,7 +23,7 @@ if(args.Contains("--livestock-only")){int n=0;ManagedLivestockTests.Run((ok,why)
 if(args.Contains("--neolithic-crops-only")){NeolithicAgricultureTests.Run();return;}
 if(args.Contains("--neolithic-regional-only")){int n=0;NeolithicRegionalTests.Run((ok,why)=>{if(!ok)throw new Exception(why);n++;});Console.WriteLine("PASS "+n+" regional food-production and Copper Age checks");return;}
 if(args.Contains("--settlement-projection")){SettlementProjectionTests.Run(args[1],args[2]);return;}
-if(args.Contains("--geographic-map-tiles")){GeographicMapTileTests.Run(args[1],args[2]);return;}
+if(args.Contains("--geographic-map-tiles")){GeographicMapTileTests.Run(args[1],args[2],args.Length>3?int.Parse(args[3]):6);return;}
 if(args.Contains("--geographic-map-lookup")){GeographicMapTileTests.Lookup();return;}
 if(args.Contains("--neolithic-world")){NeolithicRegionalTests.CreateFixture(args[1],args[2],args.Length>3?int.Parse(args[3]):0);return;}
 if(args.Contains("--hunting-only")){int huntingChecks=0;HuntingEvidenceTests.Run((ok,message)=>{if(!ok)throw new Exception(message);huntingChecks++;});Console.WriteLine("PASS "+huntingChecks+" local hunting evidence checks");return;}

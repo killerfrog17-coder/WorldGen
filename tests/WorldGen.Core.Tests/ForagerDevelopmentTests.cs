@@ -27,9 +27,13 @@ static class ForagerDevelopmentTests
         c.Use[ForagerDevelopment.Microliths]=.5;
         Check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.Epipaleolithic,"Composite-tool refinement can describe an Epipaleolithic toolkit");
         c.Use[24]=.65;c.Use[23]=.7;
+        Check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.Epipaleolithic,"Ordinary snares, plant processing and stores alone do not imply a Mesolithic intensification package");
+        c.Use[ForagerDevelopment.FishWeirs]=c.Use[ForagerDevelopment.DurableDwellings]=.65;
         Check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.Mesolithic,"Complementary routinely used food crafts and preservation support Mesolithic classification");
         c.Use[24]=c.Use[ForagerDevelopment.Microliths]=0;c.Use[26]=c.Use[27]=.8;
+        c.Use[ForagerDevelopment.FishWeirs]=c.Use[ForagerDevelopment.DurableDwellings]=0;c.Use[ForagerDevelopment.WildPlantTending]=.6;
         Check(ForagerDevelopment.Classify(c)==ForagerDevelopmentStage.Mesolithic,"An inland plant-processing and hunting toolkit does not need boats or fishing to qualify");
+        c.Use[ForagerDevelopment.WildPlantTending]=0;
         Check(ForagerDevelopment.WildPlantSupport(d,e,c)==0,"Plant processing does not imply invented tending knowledge");
         var untended=c.Copy();c.Use[ForagerDevelopment.WildPlantTending]=.9;
         Check(ForagerDevelopment.WildPlantSupport(d,e,c)>0,"Practised wild-plant tending responds to productive local growing conditions");
@@ -85,6 +89,17 @@ static class ForagerDevelopmentTests
             basaltHasTin|=basaltTin>0;foundTin|=graniteTin>0;foundIron|=ironOre>0;
         }
         Check(!basaltHasTin&&foundTin&&foundIron,"Tin requires a sparse granitic or metamorphic province while broader iron-bearing hosts remain discoverable");
+        var coastal=d.Copy();coastal.Coast=1;var sailor=Community();Array.Fill(sailor.Skill,.9);sailor.Use[ForagerDevelopment.SailingNavigation]=.6;
+        var calm=new ForagerEnvironment(200000,6,26,16,0,1,700,.6,.8,.1,0,1,d.Food,new[]{.6,.6,.6,.6,.6});
+        var iceAge=new ForagerEnvironment(179000,6,26,16,0,1,700,.6,.8,.1,0,1,d.Food,new[]{.6,.6,.6,.6,.6});
+        var crossing=new ForagerPassage{Sea=true,DistanceM=500000,WaterDistanceM=500000};var earlyBoat=sailor.Copy();earlyBoat.Skill[ForagerDevelopment.SailingNavigation]=earlyBoat.Use[ForagerDevelopment.SailingNavigation]=0;
+        Check(ForagerPassages.Open(42,crossing,coastal,calm,calm,sailor)&&!ForagerPassages.Open(42,crossing,coastal,calm,calm,earlyBoat),"Practiced later navigation opens bounded longer sea routes without granting them to Paleolithic boats");
+        Check(ForagerPassages.SeaVoyageChance(crossing,sailor)>ForagerPassages.SeaVoyageChance(crossing,earlyBoat)*100,"Routine sailing changes actual regional migration opportunity instead of retaining the tiny Paleolithic crossing hazard forever");
+        crossing.DistanceM=crossing.WaterDistanceM=3000000;
+        Check(!ForagerPassages.Open(42,crossing,coastal,calm,calm,sailor),"Later sailing does not make arbitrary deep-ocean routes universally available");
+        var shelf=new ForagerPassage{Sea=true,Shelf=true,SeaFallM=100,DistanceM=80000,WaterDistanceM=80000};var landPeople=Community();
+        Check(ForagerPassages.Open(42,shelf,coastal,calm,calm,earlyBoat)&&!ForagerPassages.Open(42,shelf,coastal,calm,calm,landPeople),"A flooded former land bridge can be crossed by actual boats, but not by unequipped pedestrians");
+        Check(ForagerPassages.Open(42,shelf,coastal,iceAge,iceAge,landPeople)&&!ForagerPassages.WaterCrossing(shelf,iceAge.Years)&&ForagerPassages.WaterCrossing(shelf,calm.Years),"An actually exposed glacial shelf remains a land route; flooded shelf travel uses water-crossing costs");
         Console.WriteLine("Forager development checks PASS: "+checks);
     }
 }

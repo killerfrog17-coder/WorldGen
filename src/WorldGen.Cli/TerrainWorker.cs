@@ -28,6 +28,8 @@ static class TerrainWorker
         string profilePath=Environment.GetEnvironmentVariable("WORLDGEN_TERRAIN_PROFILE");var profileGate=new object();
         var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();
         writer.Write(TerrainMeshWire.Version);writer.Write(typeof(LocalTerrain).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion??"");writer.Write(LocalTerrain.Version);writer.Write(((IPEndPoint)listener.LocalEndpoint).Port);writer.Write("source="+sourceMs.ToString("F0")+"ms "+terrain.PreparationDiagnostics);writer.Flush();
+        int workerCapacity=TerrainDetailOptions.MaximumWorkers;
+        using var slots=new SemaphoreSlim(workerCapacity);
         // Urgent mesh/sample requests complete only their river systems. One
         // paced background lane finishes the remaining controls for later use.
         _=Task.Run(async()=>
@@ -36,7 +38,13 @@ static class TerrainWorker
             {
                 if(terrain.Amplification==null||terrain.Amplification.UsedCachedRiverDatums)return;
                 while(!terrain.Amplification.RiverControlsComplete)
-                {exit.Token.ThrowIfCancellationRequested();terrain.Amplification.StepRiverFitting(3,exit.Token);await Task.Delay(12,exit.Token);}
+                {
+                    exit.Token.ThrowIfCancellationRequested();
+                    // Planet continuation is opportunistic. Its shared terrain
+                    // locks must not compete with the map or visible chunks.
+                    if(slots.CurrentCount==workerCapacity)terrain.Amplification.StepRiverFitting(3,exit.Token);
+                    await Task.Delay(12,exit.Token);
+                }
                 LocalTerrainDerivationCache.SaveCompleted(terrain,world);
             }
             catch(OperationCanceledException){}
@@ -45,8 +53,6 @@ static class TerrainWorker
         // The player reserves capacity according to its loading-effort setting.
         // Maximum scales to the host while retaining a bounded queue and
         // leaving two logical processors for rendering and other applications.
-        int workerCapacity=TerrainDetailOptions.MaximumWorkers;
-        using var slots=new SemaphoreSlim(workerCapacity);
         using var mapGate=new SemaphoreSlim(1);
         using var maps=new ProgressiveTerrainMap(terrain,world,exit.Token);
         while(!exit.IsCancellationRequested)

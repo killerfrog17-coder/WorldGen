@@ -34,13 +34,14 @@ namespace WorldGen.Presentation
         public float[] Water=Array.Empty<float>();
         public float[] Rivers=Array.Empty<float>();
         public double Seconds,SpacingM;public bool FromDisk;
+        public double HeightSeconds,WaterSeconds,MaterialSeconds,RiverSeconds;
     }
     // Geographic samples survive camera moves, zooms, map layers and entry into
     // gameplay. Only missing fixed world addresses are evaluated. Two bounded
     // jobs; no work queue continuing across the planet after the map is closed.
     public sealed class GeographicMapTiles : IDisposable
     {
-        const int Version=7,Magic=0x57474d54,MemoryLimit=160;
+        const int Version=8,Magic=0x57474d54,MemoryLimit=160;
         public const long DiskBudgetBytes=32L*1024*1024;
         readonly World world;readonly Task<LocalTerrain> terrainTask;readonly string directory,root;
         readonly Func<GeographicMapKey,CancellationToken,GeographicMapTile>? tileBuilder;
@@ -50,6 +51,7 @@ namespace WorldGen.Presentation
         readonly LocalTerrain.MapHeightCursor[] cursors;readonly bool[] busy;
         public int Built {get;private set;}public int DiskHits {get;private set;}public int Failed {get;private set;}
         public string LastError {get;private set;}="";
+        public string BuildPath=>tileBuilder==null?"in-process":"terrain-worker";
         public GeographicMapTiles(World world,LocalTerrain terrain,string? cacheRoot=null)
             :this(world,Task.FromResult(terrain),terrain.HorizontalScale,cacheRoot){}
         public GeographicMapTiles(World world,Task<LocalTerrain> terrainTask,double horizontalScale,string? cacheRoot=null,Func<GeographicMapKey,CancellationToken,GeographicMapTile>? tileBuilder=null)
@@ -150,7 +152,6 @@ namespace WorldGen.Presentation
             // height cursor stops at the map footprint; no metre-scale demand
             // is introduced by rendering the whole planet.
             var materialScratch=new List<int>();
-            bool macro=spacing>Math.Sqrt(4*Math.PI/world.Surface.Cells.Length)*radius*.65;
             double footprint=Math.Max(32,spacing*.45);
             for(int y=0;y<side;y++)for(int x=0;x<side;x++)
             {
@@ -160,12 +161,14 @@ namespace WorldGen.Presentation
                 int at=(y*side+x)*4;double depth=WaterDepth(s);
                 tile.Fields[at]=(float)(s.ElevationM/16384);tile.Fields[at+1]=(float)(depth/16384);tile.Fields[at+2]=s.WaterKind==LocalWaterKind.Ocean?1:0;tile.Fields[at+3]=1;
             }
+            tile.HeightSeconds=watch.Elapsed.TotalSeconds;
             tile.Water=BuildWater(tile,(x,y)=>
             {
                 double u=key.West+(x-1d)/GeographicMapTile.WaterIntervals*key.Width,v=key.North+(y-1d)/GeographicMapTile.WaterIntervals*key.Height;
                 var p=TerrainMapViewport.FromDegrees(Math.Max(-89.999999,Math.Min(89.999999,90-v*180)),u*360-180);
                 return (float)(WaterDepth(cursor.Sample(p,Math.Max(32,spacing*.45/4),fineChannels:false))/16384);
             },token);
+            tile.WaterSeconds=watch.Elapsed.TotalSeconds-tile.HeightSeconds;
             // Broad material colours need a fraction of the height resolution.
             // Aligned halo samples keep adjoining tiles on the same colour grid.
             const int step=4,colorSide=GeographicMapTile.Intervals/step+3;
@@ -188,8 +191,22 @@ namespace WorldGen.Presentation
                 int a=(iy*colorSide+ix)*4,b=a+4,c=a+colorSide*4,d=c+4,at=(y*side+x)*4;
                 for(int channel=0;channel<4;channel++)tile.Colors[at+channel]=(byte)Math.Round((colors[a+channel]*(1-tx)+colors[b+channel]*tx)*(1-ty)+(colors[c+channel]*(1-tx)+colors[d+channel]*tx)*ty);
             }
-            if(!macro)tile.Rivers=GeographicMapRivers.Build(world,terrain,key,spacing,token);
+            tile.MaterialSeconds=watch.Elapsed.TotalSeconds-tile.HeightSeconds-tile.WaterSeconds;
+            tile.Rivers=GeographicMapRivers.Build(world,terrain,key,spacing,token);
+            tile.RiverSeconds=watch.Elapsed.TotalSeconds-tile.HeightSeconds-tile.WaterSeconds-tile.MaterialSeconds;
             tile.Seconds=watch.Elapsed.TotalSeconds;return tile;
+        }
+        public static byte[] LandPalette(LocalTerrain terrain,int cells,CancellationToken token)
+        {
+            var result=new byte[((cells+2047)/2048)*2048*4];
+            for(int i=0;i<cells;i++)
+            {
+                if((i&4095)==0)token.ThrowIfCancellationRequested();var p=terrain.Profile(i);
+                double cover=D.Clamp(p.Cover.Coverage/.45),forest=D.Clamp(p.Forest.Coverage*.8);
+                var color=p.Ground.SoilColor*(1-cover)+p.Cover.Color*(cover*.9);color=color*(1-forest)+p.Forest.Color*forest;
+                int at=i*4;result[at]=(byte)(255*D.Clamp(color.X));result[at+1]=(byte)(255*D.Clamp(color.Y));result[at+2]=(byte)(255*D.Clamp(color.Z));result[at+3]=255;
+            }
+            return result;
         }
         static double WaterDepth(LocalTerrainSample s)=>s.WaterKind==LocalWaterKind.None||s.WaterKind==LocalWaterKind.River
             ?-Math.Max(1,Math.Abs(s.ElevationM)):Math.Min(s.WaterMaskM,s.WaterSurfaceM-s.ElevationM);

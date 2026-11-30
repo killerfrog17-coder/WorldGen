@@ -33,6 +33,10 @@ static class SettledAddressTests
         Check(local.All(s=>nearby[2].Any(m=>m.Site.Band==s.Band)),"Close map projection includes the same local village addresses");
         Check(nearby[2].Select(m=>m.Site.Band).Distinct().Count()==nearby[2].Length,"Overview/local marker merge does not duplicate major settlements");
         Check(state.ComputeHash()==hash&&state.Society.Settlements.Length==0,"Spatial queries add no authoritative village/person ledger or history mutations");
+        var reordered=state.Copy();reordered.Foragers.Districts=f.Districts.Select(d=>d.Copy()).ToArray();
+        foreach(var district in reordered.Foragers.Districts)Array.Reverse(district.Cells);
+        var sameHome=engine.ForagerBand(reordered,cohort.Id,count-1);
+        Check(sameHome.Id==last.Id&&Km(sameHome.Home,last.Home)<.00001,"Equivalent district cell order after loading cannot reseed or move a settlement address; km="+Km(sameHome.Home,last.Home)+" original="+last.Home.X+","+last.Home.Y+","+last.Home.Z+" reordered="+sameHome.Home.X+","+sameHome.Home.Y+","+sameHome.Home.Z);
         ForagerDemography.SetPopulation(cohort,1200000);
         var later=engine.ForagerBand(state,cohort.Id,count-1);
         Check(later.Id==last.Id&&Km(later.Home,last.Home)<.00001,"Population growth admits new addresses without moving or renaming existing ones");

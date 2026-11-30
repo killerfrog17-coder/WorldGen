@@ -77,9 +77,10 @@ namespace WorldGen.Core
                 int accession=p.NextSuccessionYear;p.Successions++;f.RulerSuccessions++;p.RulerSince=accession;
                 bool dynasty=p.Government!="Council"&&Draw(seed,"regional-dynasty-change",p,accession)<.08+.3*(1-p.Legitimacy);
                 if(dynasty){p.Dynasty++;p.Legitimacy=D.Clamp(p.Legitimacy-.06);emit?.Invoke(ForagerEventKind.DynastyChange,p.Name+" receives a new ruling house; its state institutions continue.");}
-                p.Ruler=p.Government=="Council"?"Council of "+p.Name:RulerName(f,p,seed);
+                p.Ruler=p.Government=="Council"?"Council of "+p.Name:onAccession==null?RulerName(f,p,seed):"";
                 p.NextSuccessionYear=accession+18+(int)(37*Draw(seed,"regional-reign-length",p,accession,p.Successions));
                 onAccession?.Invoke(p,p.RulerSince);
+                if(p.Ruler.Length==0)p.Ruler=RulerName(f,p,seed);
                 if(!dynasty)emit?.Invoke(ForagerEventKind.RulerSuccession,p.Name+" appoints a new "+(p.Government=="Council"?"council":"ruler")+" while the state continues.");
             }
         }
@@ -115,9 +116,10 @@ namespace WorldGen.Core
                 if(id>=limit)id=f.Polities.Where(p=>p.EndedYear>=0).OrderBy(p=>p.EndedYear).ThenBy(p=>p.Serial).Select(p=>p.Id).DefaultIfEmpty(-1).First();
                 if(id<0)return null;var c=ForagerAdoption.Project(f,Resident(f,region));long serial=f.NextPolitySerial++;
                 var p=new ForagerPolity{Id=id,Serial=serial,PredecessorSerial=predecessor,Culture=c.Culture,CapitalDistrict=region,CapitalCohort=site.Cohort,CapitalBand=site.Band,CapitalName=site.Name,FoundedYear=year,LastReviewYear=year,RulerSince=year,NextSuccessionYear=year+18+(int)(37*Rng.Value(seed,"regional-first-reign",unchecked((int)serial))),Administration=Administration(c),Cohesion=.68,Legitimacy=.6,Treasury=ForagerDemography.Present(f,c)*.015,Districts=new[]{region},Name=CountryName(f,c,serial,seed)};
-                p.Government=Rng.Value(seed,"regional-government",unchecked((int)serial^region))<f.Cultures[c.Culture].FoodSharing*.55?"Council":"Ruling house";p.Ruler=p.Government=="Council"?"Council of "+p.Name:RulerName(f,p,seed);
+                p.Government=Rng.Value(seed,"regional-government",unchecked((int)serial^region))<f.Cultures[c.Culture].FoodSharing*.55?"Council":"Ruling house";p.Ruler=p.Government=="Council"?"Council of "+p.Name:onAccession==null?RulerName(f,p,seed):"";
                 if(id==f.Polities.Length)f.Polities=f.Polities.Concat(new[]{p}).ToArray();else f.Polities[id]=p;written.Add(id);changed?.Invoke(id);
                 onAccession?.Invoke(p,year);
+                if(p.Ruler.Length==0)p.Ruler=RulerName(f,p,seed);
                 f.RegionPolity[region]=id;f.RegionControl[region]=.8;f.RegionPolityCost[region]=0;f.PoliticalDue[region]=0;
                 Event(region,predecessor>0?ForagerEventKind.StateSecession:ForagerEventKind.StateFounded,p.Name+" establishes sustained government at "+site.Name+". Surrounding rural households remain part of the same regional population.");schedule?.Invoke(region);return p;
             }

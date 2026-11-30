@@ -28,12 +28,16 @@ namespace WorldGen.Core
     [Serializable] public sealed class HumanPersonMemory
     {
         public long Person,Group;public double Health=100,SolarDays;public bool Dead;public V Position;public BleedingState Bleeding;
+        [System.Runtime.Serialization.OptionalField] public ForagerPersonRecord OfficeholderDeath;
+        [System.Runtime.Serialization.OptionalField] public long OfficeholderDeathSeconds,OfficeholderPolitySerial;
+        [System.Runtime.Serialization.OptionalField] public int OfficeholderPolity;
+        [System.Runtime.Serialization.OptionalField] public bool OfficeholderDeathApplied;
         [System.Runtime.Serialization.OptionalField] public long Caregiver;
         [System.Runtime.Serialization.OptionalField] public PlayerInventory Inventory;
         [System.Runtime.Serialization.OptionalField] public PlayerSurvival Nutrition;
         [System.Runtime.Serialization.OptionalField] public double NextMealSolarDay;
         public HumanPhenotype Phenotype;public HumanGrooming Grooming;
-        public HumanPersonMemory Copy(){var p=(HumanPersonMemory)MemberwiseClone();p.Bleeding=Bleeding?.Copy();p.Inventory=Inventory?.Copy();p.Nutrition=Nutrition?.Copy();p.Phenotype=Phenotype?.Copy();p.Grooming=Grooming?.Copy();return p;}
+        public HumanPersonMemory Copy(){var p=(HumanPersonMemory)MemberwiseClone();p.Bleeding=Bleeding?.Copy();p.Inventory=Inventory?.Copy();p.Nutrition=Nutrition?.Copy();p.Phenotype=Phenotype?.Copy();p.Grooming=Grooming?.Copy();p.OfficeholderDeath=OfficeholderDeath?.Copy();return p;}
     }
     [Serializable] public sealed class HumanCampMemory
     {

@@ -121,11 +121,14 @@ public sealed partial class WorldGenRuntime
         var scene = SceneManager.CreateScene("Local terrain preview");
         var root = new GameObject("Terrain explorer"); SceneManager.MoveGameObjectToScene(root, scene);
         terrainExplorer = root.AddComponent<LocalTerrainExplorer>();
+        var deathWorld=world;
+        terrainExplorer.OfficeholderDeathReported+=memory=>QueueOfficeholderDeath(deathWorld,memory);
         terrainExplorer.Initialize(localTerrainTask, entryPoint, () =>
         {
             terrainExplorer = null; terrainReturnFrame = Time.frameCount; cameraView.enabled = true; humanClockSample=Time.realtimeSinceStartupAsDouble;humanPlayback.Reset();humanPlaying = false;
             if (globe != null) globe.SetActive(true); terrainUnloading=SceneManager.UnloadSceneAsync(scene);
         },world,play,DrawPlayPause,terrainMeshProcess,ReturnFromPlay,humans);
+        foreach(var memory in play.Humans.People)if(memory.OfficeholderDeath!=null&&!memory.OfficeholderDeathApplied)QueueOfficeholderDeath(deathWorld,memory);
         terrainExplorer.RequireInitialCoverage();
         terrainExplorer.ConfigureStartingStars(localStartingStars,localStartingStarSeed,localStartingStarEnvironment);
         terrainExplorer.ConfigureSharedWorldMap(SetSharedMapVisible);

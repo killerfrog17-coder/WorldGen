@@ -23,10 +23,11 @@ public int Id,BirthYear,RecordedYear,DeathYear=-1,ExpectedDeathYear,OriginCell,C
         // is retained globally; ordinary local memory owns encountered people.
         // The long identity belongs to an actual sampled household member.
         public long LocalBand,LocalPersonId;
-        public int LocalHouseholdSlot=-1,LocalCohort=-1;
+        public int LocalHouseholdSlot=-1,LocalCohort=-1,LocalLineage=-1;
+        public double[] LocalAppearance=Array.Empty<double>();
         public ForagerPersonSample LocalPerson;
         public ForagerPersonRecord[] LocalFamily=Array.Empty<ForagerPersonRecord>();
-        public HistoricalNotablePerson Copy(){var p=(HistoricalNotablePerson)MemberwiseClone();p.Skills=(int[])Skills.Clone();p.Children=(int[])Children.Clone();p.Deeds=Deeds.Select(d=>d.Copy()).ToArray();p.LocalPerson=LocalPerson?.Copy();p.LocalFamily=LocalFamily.Select(r=>r.Copy()).ToArray();return p;}
+        public HistoricalNotablePerson Copy(){var p=(HistoricalNotablePerson)MemberwiseClone();p.Skills=(int[])Skills.Clone();p.Children=(int[])Children.Clone();p.Deeds=Deeds.Select(d=>d.Copy()).ToArray();p.LocalPerson=LocalPerson?.Copy();p.LocalFamily=LocalFamily.Select(r=>r.Copy()).ToArray();p.LocalAppearance=(double[])LocalAppearance.Clone();return p;}
     }
     [Serializable] public sealed class HistoricalNotableHistory
     {

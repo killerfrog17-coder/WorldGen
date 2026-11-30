@@ -37,9 +37,11 @@ namespace WorldGen.Core
             double plants=Math.Max(Use(c,WildPlantTending),Math.Min(Use(c,26),Use(c,27)));
             double storage=Math.Max(Use(c,23),Use(c,32));
             int breadth=(hunting>=.25?1:0)+(aquatic>=.25?1:0)+(plants>=.25?1:0);
-            if(breadth>=2&&storage>=.3&&Math.Max(hunting,Math.Max(aquatic,plants))>=.5)return ForagerDevelopmentStage.Mesolithic;
+            bool plantIntensification=Use(c,WildPlantTending)>=.25&&Math.Min(Use(c,26),Use(c,27))>=.35;
+            bool aquaticIntensification=(Use(c,FishWeirs)>=.25||Use(c,Dugouts)>=.35)&&Math.Min(aquatic,Use(c,DurableDwellings))>=.25;
+            if(breadth>=2&&storage>=.3&&Math.Max(hunting,Math.Max(aquatic,plants))>=.5&&(plantIntensification||aquaticIntensification))return ForagerDevelopmentStage.Mesolithic;
             if(breadth>=2||Use(c,Microliths)>=.25)return ForagerDevelopmentStage.Epipaleolithic;
-            return Use(c,17)+Use(c,21)+Use(c,22)>1?ForagerDevelopmentStage.LatePaleolithic:ForagerDevelopmentStage.MiddlePaleolithic;
+            return Math.Max(Use(c,17),Math.Max(Use(c,21),Use(c,22)))>=.3?ForagerDevelopmentStage.LatePaleolithic:ForagerDevelopmentStage.MiddlePaleolithic;
         }
         public static string Name(ForagerDevelopmentStage stage)
             =>stage==ForagerDevelopmentStage.Medieval?"Medieval craft and farming communities":stage==ForagerDevelopmentStage.IronAge?"Iron Age food-producing communities":stage==ForagerDevelopmentStage.BronzeAge?"Bronze Age food-producing communities":stage==ForagerDevelopmentStage.CopperAge?"Copper Age food-producing communities":stage==ForagerDevelopmentStage.Neolithic?"Neolithic food-producing communities":stage==ForagerDevelopmentStage.Mesolithic?"Mesolithic forager lifeways":stage==ForagerDevelopmentStage.Epipaleolithic?"Epipaleolithic traditions":stage==ForagerDevelopmentStage.LatePaleolithic?"Late Paleolithic traditions":"Middle Paleolithic traditions";

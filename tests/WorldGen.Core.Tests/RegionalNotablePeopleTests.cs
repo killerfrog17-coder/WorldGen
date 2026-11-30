@@ -27,14 +27,16 @@ static class RegionalNotablePeopleTests
         Check(office!=null&&actual.ContainsKey(office.LocalPersonId),"Officeholder is an actual deterministically sampled adult, not an additional invented resident");
         var original=actual[office.LocalPersonId];
         Check(office.Name==original.Name&&office.LocalPerson.Name==original.Name&&office.LocalPerson.Female==original.Female&&office.LocalPerson.BirthYear==original.BirthYear&&office.LocalPerson.DeathYear==original.DeathYear,"Name, sex and exact life dates match the original resident");
-        Check(office.LocalPerson.Household==original.Household&&office.LocalPerson.Mother==original.Mother&&office.LocalPerson.Father==original.Father&&StateHash.Compute(office.LocalPerson.Phenotype)==StateHash.Compute(original.Phenotype),"Household, kin and native body lineage match the original person");
+        Check(office.LocalPerson.Household==original.Household&&office.LocalPerson.Mother==original.Mother&&office.LocalPerson.Father==original.Father&&office.LocalPerson.Phenotype==null&&office.LocalPerson.Skills.Length==0&&office.LocalAppearance.SequenceEqual(f.Cohorts[polity.CapitalCohort].Appearance),"Global office stores exact household identity and ancestral means without generating a body or skills");
         Check(polity.Ruler==original.Name&&polity.NextSuccessionYear==Math.Min(year+50,(int)Math.Ceiling(original.DeathYear)),"Regional ruler name and succession respect the real person's lifespan");
         ForagerNotablePeople.Validate(polity);
+        string unobserved=StateHash.Compute(office);int unobservedSuccession=polity.NextSuccessionYear;
         var local=engine.ForagerBand(state,polity.CapitalCohort,ordinal,new[]{0},year+.25).Members.Single(p=>p.Id==office.LocalPersonId);
         Check(local.Name==original.Name&&local.AgeYears==year+.25-original.BirthYear&&local.Role.Contains(polity.Name)&&StateHash.Compute(local.Phenotype)==StateHash.Compute(original.Phenotype),"Ordinary local household query retains the same named, aging, clothed-body identity and public role");
+        Check(StateHash.Compute(office)==unobserved&&polity.NextSuccessionYear==unobservedSuccession&&office.LocalPerson.Phenotype==null,"Encountering the real person changes no published identity, lifespan, next succession or global body payload");
         Check(ForagerNotablePeople.AtBand(f,polity.CapitalBand,original.DeathYear)==null&&ForagerNotablePeople.PersonAt(office,original.DeathYear)==null,"A deceased officeholder cannot be generated as a living public figure");
-        var detached=polity.Copy();detached.Officeholder.LocalPerson.Appearance[0]+=.01;detached.Officeholder.LocalFamily[0].BirthYear-=1;
-        Check(detached.Officeholder.LocalPerson.Appearance[0]!=office.LocalPerson.Appearance[0]&&detached.Officeholder.LocalFamily[0].BirthYear!=office.LocalFamily[0].BirthYear,"Polity copies detach the real person, body arrays and family records");
+        var detached=polity.Copy();detached.Officeholder.LocalAppearance[0]+=.01;detached.Officeholder.LocalFamily[0].BirthYear-=1;
+        Check(detached.Officeholder.LocalAppearance[0]!=office.LocalAppearance[0]&&detached.Officeholder.LocalFamily[0].BirthYear!=office.LocalFamily[0].BirthYear,"Polity copies detach the real person, ancestral means and birth records");
         var decoded=WorldJson.Read<ForagerPolity>(WorldJson.Write(polity));
         Check(StateHash.Compute(decoded)==StateHash.Compute(polity),"Current JSON retains exact officeholder identity, family and body");
         using(var data=new MemoryStream())
@@ -48,6 +50,14 @@ static class RegionalNotablePeopleTests
         var council=polity.Copy();council.Government="Council";council.Ruler="Council of "+council.Name;council.NextSuccessionYear=year+25;
         engine.RegisterRegionalOfficeholder(state,council,year);
         Check(council.Ruler=="Council of "+council.Name&&council.Officeholder.Name!=council.Ruler&&council.Officeholder.LocalPerson.Role.StartsWith("Council convenor"),"A council has a real named convenor without turning its collective title into a human name");
+        var childLives=new List<double>();var adultLives=new List<double>();bool inverse=true;
+        for(long id=1;id<=128;id++)foreach(bool adult in new[]{false,true})
+        {
+            double life=ForagerLifeHistory.Lifetime(73422,id,adult);double probability=Rng.Value(73422,"individual-lifetime",unchecked((int)id^(int)(id>>32)))*(adult?ForagerLifeHistory.Survival(18):1);
+            inverse&=life>=(adult?18:0)&&life<=100&&Math.Abs(ForagerLifeHistory.Survival(life)-probability)<1e-7;
+            (adult?adultLives:childLives).Add(life);
+        }
+        Check(inverse&&childLives.Count(v=>v<5)>15&&childLives.Count(v=>v<5)<80&&adultLives.Average()>35&&adultLives.Average()<75,"Shared analytical life table retains infant mortality, adult conditioning and consistent inverse probabilities");
         var watch=Stopwatch.StartNew();
         for(int i=0;i<100;i++){polity.Successions++;polity.NextSuccessionYear=year+50;engine.RegisterRegionalOfficeholder(state,polity,year);}
         watch.Stop();double per=watch.Elapsed.TotalMilliseconds/100;

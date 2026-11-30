@@ -34,6 +34,7 @@ public sealed partial class LocalTerrainExplorer
         {
             DropNpcPossessions(actor);
             ClearNpcProps(actor);
+            CaptureLivingPerson(actor);
             DestroyInventoryVisual(actor.InfantCarrier);actor.InfantCarrier=null;
             actor.Graph.Stop();actor.Animator.enabled=false;actor.Ragdoll=gameObject.AddComponent<WorldGenHumanRagdoll>();
             var movement=new Vector3(Mathf.Sin(actor.Yaw*Mathf.Deg2Rad),0,Mathf.Cos(actor.Yaw*Mathf.Deg2Rad))*actor.Speed;

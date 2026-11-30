@@ -25,7 +25,7 @@ static class GeographicMapTileTests
         if(pages.Width>GeographicMapLookup.Side||pages.Height>GeographicMapLookup.Side)throw new Exception("Page lookup exceeds bounded viewport texture");
         Console.WriteLine("PASS full parent coverage, retained zoom detail, dateline wrap and bounded direct map lookup");
     }
-    public static void Run(string input,string output)
+    public static void Run(string input,string output,int requestedLevel=6)
     {
         Directory.CreateDirectory(output);var checks=new List<string>();void Check(bool ok,string text){if(!ok)throw new Exception(text);checks.Add("PASS "+text);}
         var a=GeographicMapTiles.Plan(-45,45,-20,20,1024);var pan=GeographicMapTiles.Plan(-44,46,-20,20,1024);var zoom=GeographicMapTiles.Plan(-44.5,44.5,-20,20,1024);
@@ -36,7 +36,7 @@ static class GeographicMapTileTests
         Check(new[]{1024,1440,1920,3840}.All(width=>{var plan=GeographicMapTiles.Plan(-30,30,-17,17,width);return plan.Count(k=>k.Level==plan[0].Level)<=32;}),"Visible fine coverage fits the publication budget from 1K through 4K views");
         var w=WorldFile.ReadPlanetaryFile(input);w.Prehistory=null;var terrain=LocalTerrainDerivationCache.Create(w,horizontalScale:.1);
         int coast=Enumerable.Range(0,w.Surface.Cells.Length).First(i=>w.ElevationM[i]>0&&w.Surface.Cells[i].Neighbors.Any(j=>w.ElevationM[j]<0));
-        var p=w.Surface.Cells[coast].Position;TerrainMapViewport.Degrees(p,out double lat,out double lon);int level=6,rows=1<<level;
+        var p=w.Surface.Cells[coast].Position;TerrainMapViewport.Degrees(p,out double lat,out double lon);int level=requestedLevel,rows=1<<level;
         var key=new GeographicMapKey(level,(int)((lon+180)/360*(2*rows)),Math.Min(rows-1,(int)((90-lat)/180*rows)));
         var wanted=new[]{key,new GeographicMapKey(level,(key.X+1)%(2*rows),key.Y)};string directory=Path.Combine(output,"cache");
         GeographicMapTile[] Finish(GeographicMapTiles cache)
@@ -86,7 +86,7 @@ static class GeographicMapTileTests
         Check(Enumerable.Range(0,rivers.Length/5).All(i=>rivers[i*5]>=riverKey.West-1e-6&&rivers[i*5]<=riverKey.West+riverKey.Width+1e-6&&rivers[i*5+1]>=riverKey.North-1e-6&&rivers[i*5+1]<=riverKey.North+riverKey.Height+1e-6&&rivers[i*5+4]>0),"Canonical river geometry clips to its geographic tile and retains positive physical widths");
         Check(new DirectoryInfo(directory).EnumerateFiles("*.maptile",SearchOption.AllDirectories).Sum(f=>f.Length)<GeographicMapTiles.DiskBudgetBytes,"Persistent cache remains within its bounded disk budget");
         File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);
-        File.WriteAllText(Path.Combine(output,"timings.json"),JsonSerializer.Serialize(new{samples=side*side,coldSeconds=cold.Select(t=>t.Seconds).ToArray(),diskHits=second.DiskHits,bytes=new DirectoryInfo(directory).EnumerateFiles("*.maptile",SearchOption.AllDirectories).Sum(f=>f.Length)},new JsonSerializerOptions{WriteIndented=true}));
+        File.WriteAllText(Path.Combine(output,"timings.json"),JsonSerializer.Serialize(new{samples=side*side,coldSeconds=cold.Select(t=>t.Seconds).ToArray(),stages=cold.Select(t=>new{key=t.Key.ToString(),t.HeightSeconds,t.WaterSeconds,t.MaterialSeconds,t.RiverSeconds}),diskHits=second.DiskHits,bytes=new DirectoryInfo(directory).EnumerateFiles("*.maptile",SearchOption.AllDirectories).Sum(f=>f.Length)},new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine($"Geographic map tile PASS: {checks.Count}; cold {string.Join(", ",cold.Select(t=>t.Seconds.ToString("0.000")))}s/tile; {second.DiskHits} persistent hits");
     }
 }

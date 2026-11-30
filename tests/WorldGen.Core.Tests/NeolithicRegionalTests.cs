@@ -24,6 +24,9 @@ static class NeolithicRegionalTests
         check(farming.CultivationShare>0&&farming.HerdingShare>0&&farming.CultivationShare+farming.HerdingShare<1&&Math.Abs(farming.Diet.Sum()-1)<1e-9,"Net managed food shares remain bounded alongside retained wild-food activity.");
         check(farming.Capacity>wild.Capacity&&ForagerProduction.Evaluate(d,e,c).LaborFraction>0,"Suitable practiced production adds capacity while consuming labor rather than multiplying all wild resources.");
         check(farming.Capacity/d.AreaKm2>.5&&farming.Capacity/d.AreaKm2<12,"A suitable established farm region supports agricultural regional densities, not the former forager-scale ceiling or cultivated-hectare density everywhere.");
+        var sparse=c.Copy();var crowded=c.Copy();ForagerDemography.SetPopulation(sparse,farming.Capacity*.2);ForagerDemography.SetPopulation(crowded,farming.Capacity*.9);
+        ForagerDemography.Rates(sparse,farming,e,culture,farming.Capacity);ForagerDemography.Rates(crowded,farming,e,culture,farming.Capacity);
+        check(crowded.ResourcePressure>sparse.ResourcePressure&&sparse.ResourcePressure>0&&crowded.ResourcePressure<1,"Actual regional food-capacity load updates resource pressure instead of leaving intensification demand permanently zero.");
         check(ForagerDevelopment.FarmingResidence(e,c,farming),"Actual cultivated diet and secure stores support settled farming without a second opportunity-score threshold.");
         var pastoral=c.Copy();pastoral.Use[ForagerDevelopment.Cultivation]=0;var pasture=ForagerEcology.Livelihood(d,e,lineage,pastoral,culture,null);
         check(!ForagerDevelopment.FarmingResidence(e,pastoral,pasture),"Managed herds alone do not turn mobile pastoralists into sedentary crop villages.");

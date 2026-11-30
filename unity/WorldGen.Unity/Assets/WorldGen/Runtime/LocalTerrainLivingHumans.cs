@@ -51,6 +51,7 @@ public sealed partial class LocalTerrainExplorer
     readonly Dictionary<long,HumanActor> livingPeople=new Dictionary<long,HumanActor>();
     LivingGroup[] livingOrdered=Array.Empty<LivingGroup>();readonly List<HumanActor> retiredLivingPeople=new List<HumanActor>();
     HumanLocalState LivingState=>PlayerRules.Humans??(PlayerRules.Humans=new HumanLocalState());
+    public event Action<HumanPersonMemory> OfficeholderDeathReported;
     HumanLifeClock LivingClock=>new HumanLifeClock(PlayCalendar.Seconds(PlayerRules,SimulationTime.Seconds(sourceWorld.Prehistory)),PlayerRules.SolarDays,
         PlayerRules.Settings.RealMinutesPerDay,PlayerRules.Settings.CalendarDaysPerDay,HorizontalScale,PlayerRules.PrimeMeridianLongitude);
     public string LivingHumanDebug=>livingGroups.Count+" communities / 50 km · "+livingPeople.Count+" residents · "+livingLastMs.ToString("F1")+" ms background query";
@@ -786,9 +787,24 @@ public sealed partial class LocalTerrainExplorer
         if(actor.ResidentId==0)return;
         var memory=LivingState.People.FirstOrDefault(p=>p.Person==actor.ResidentId);
         if(memory==null){memory=new HumanPersonMemory{Person=actor.ResidentId,Group=actor.GroupId};LivingState.People.Add(memory);}
+        bool justDied=actor.Health<=0&&!memory.Dead;
         memory.Health=actor.Health;memory.Dead=actor.Health<=0;memory.Position=actor.Planet;memory.SolarDays=PlayerRules.SolarDays;memory.Bleeding=actor.Bleeding?.Copy();
         memory.Inventory=actor.Belongings;
         memory.Phenotype??=actor.Resident?.Phenotype?.Copy();memory.Grooming??=actor.Resident?.Grooming?.Copy();
+        if(justDied&&sourceWorld?.Prehistory?.Foragers is ForagerState regional)
+        {
+            var office=ForagerNotablePeople.AtBand(regional,actor.GroupId,LivingClock.Years);
+            if(office?.LocalPersonId==actor.ResidentId)
+            {
+                var person=actor.Resident;
+                memory.OfficeholderDeath=new ForagerPersonRecord{Id=person.Id,Household=person.Household,Mother=person.Mother,Father=person.Father,Partner=person.Partner,Female=person.Female,BirthYear=person.BirthYear,DeathYear=person.DeathYear};
+                // Calendar display/season offsets do not advance regional
+                // history. Use its actual pending play clock for the event.
+                memory.OfficeholderDeathSeconds=(long)Math.Floor(SimulationTime.Seconds(sourceWorld.Prehistory)+PlayerRules.PendingHistorySeconds);
+                memory.OfficeholderPolity=office.State;memory.OfficeholderPolitySerial=regional.Polities[office.State].Serial;memory.OfficeholderDeathApplied=false;
+                OfficeholderDeathReported?.Invoke(memory);
+            }
+        }
     }
     void CaptureLivingHumans()
     {

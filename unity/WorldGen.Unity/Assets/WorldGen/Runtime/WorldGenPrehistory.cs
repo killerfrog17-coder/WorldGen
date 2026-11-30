@@ -16,7 +16,19 @@ public sealed partial class WorldGenRuntime
     Prehistory humans;World humanWorld;Task<HumanPreparation> humanPreparation;
     SimulationSession humanSession;
     RegionalHistoryProcess humanHistoryProcess;Task humanHistoryReady;
-    sealed class HumanPlaybackWork { public Task<PrehistoryState> Task;public SimulationSession Session;public volatile PrehistoryState Latest;public volatile bool Continue=true;public double Rate; }
+    sealed class HumanPlaybackWork { public Task<PrehistoryState> Task;public SimulationSession Session;public volatile PrehistoryState Latest;public volatile bool Continue=true;public double Rate;public World SourceWorld;public long[] AppliedOfficeholderDeaths; }
+    readonly Dictionary<long,HumanPersonMemory> officeholderDeathReports=new Dictionary<long,HumanPersonMemory>();World officeholderDeathWorld;
+    void QueueOfficeholderDeath(World source,HumanPersonMemory memory)
+    {
+        if(!ReferenceEquals(source,world)||memory.OfficeholderDeath==null||memory.OfficeholderDeathApplied)return;
+        if(!ReferenceEquals(officeholderDeathWorld,source)){officeholderDeathReports.Clear();officeholderDeathWorld=source;}
+        officeholderDeathReports[memory.Person]=memory;
+    }
+    void AcknowledgeOfficeholderDeaths(HumanPlaybackWork work)
+    {
+        if(work==null||!ReferenceEquals(work.SourceWorld,world)||work.AppliedOfficeholderDeaths==null)return;
+        foreach(long person in work.AppliedOfficeholderDeaths)if(officeholderDeathReports.TryGetValue(person,out var memory)){memory.OfficeholderDeathApplied=true;officeholderDeathReports.Remove(person);}
+    }
     HumanPlaybackWork humanPlaybackWork;System.Threading.CancellationTokenSource humanCancellation;
     Task<PrehistoryState> humanStep;bool humanPlaying;int humanVariant,lastHumanSelection=-2;
     float satelliteOpacity=1f,humanOverlayOpacity=.6f;Color32[] humanColors;
@@ -40,6 +52,7 @@ public sealed partial class WorldGenRuntime
             humanCancellation?.Cancel();humanCancellation?.Dispose();humanCancellation=new System.Threading.CancellationTokenSource();
             humanHistoryProcess?.Dispose();humanHistoryProcess=null;humanHistoryReady=null;
             humanSession=null;humanPlaybackWork=null;
+            if(!ReferenceEquals(officeholderDeathWorld,world)){officeholderDeathReports.Clear();officeholderDeathWorld=world;}
             cachedHistoryLegend=Array.Empty<HistoryLegendEntry>();cachedMapLabels=Array.Empty<HistoryLegendEntry>();cachedSettlementMarkers=Array.Empty<SettlementMarker[]>();cachedHeadlines=Array.Empty<ChronicleEvent>();legendState=null;legendEngine=null;
             var captured=world;var preparationToken=humanCancellation.Token;
             humanPreparation=Task.Run(()=>{var engine=new Prehistory(captured,preparationToken);var state=captured.Prehistory??engine.PrepareForagers(token:preparationToken);if(captured.Prehistory!=null)engine.Validate(state);preparationToken.ThrowIfCancellationRequested();return new HumanPreparation{Engine=engine,State=state};},preparationToken);
@@ -58,7 +71,7 @@ public sealed partial class WorldGenRuntime
         if(humanStep!=null&&humanStep.IsCompleted)
         {
             var task=humanStep;var playbackWork=humanPlaybackWork;humanStep=null;humanPlaybackWork=null;
-            try{CommitHumanPublication(task.GetAwaiter().GetResult());if(playbackWork?.Task==task)humanSession=playbackWork.Session;calendarWorkIsPlay=false;}catch(Exception ex){error=ex.Message;humanPlaying=false;terrainExplorer?.Pause();}
+            try{CommitHumanPublication(task.GetAwaiter().GetResult());if(playbackWork?.Task==task){humanSession=playbackWork.Session;AcknowledgeOfficeholderDeaths(playbackWork);}calendarWorkIsPlay=false;}catch(Exception ex){error=ex.Message;humanPlaying=false;terrainExplorer?.Pause();}
         }
         if(humans==null)return;
         if(humanHistoryReady?.IsFaulted==true){error="History worker: "+humanHistoryReady.Exception.GetBaseException().Message;humanPlaying=false;humanHistoryReady=null;}
@@ -75,18 +88,32 @@ public sealed partial class WorldGenRuntime
         if(terrainExplorer!=null&&terrainExplorer.Ready)terrainExplorer.SetDaylight(terrainExplorer.LocalSolarHour,PlayCalendar.Seconds(play,SimulationTime.Seconds(world.Prehistory))/(double)SimulationTime.Year);
         long pending=playingLocal?(long)Math.Floor(play.PendingHistorySeconds):humanPlayback.Pending;
         bool localDue=playingLocal&&SimulationClockView.PlayPublicationDue(world.Prehistory,pending,clockNow-playPublicationAt);
-        if((run||localDue)&&humanStep==null&&pending>0)
+        bool hasOfficeholderDeaths=ReferenceEquals(officeholderDeathWorld,world)&&officeholderDeathReports.Count>0;
+        if((run||localDue||hasOfficeholderDeaths)&&humanStep==null&&(pending>0||hasOfficeholderDeaths))
         {
             var engine=humans;var state=engine.UpgradeScheduling(world.Prehistory);if(!state.Started){state=engine.Start(state);world.Prehistory=state;UpdateHumanPalette();}
-            calendarWorkStarted=SimulationTime.Seconds(state);calendarWorkIsPlay=playingLocal;if(playingLocal)playPublicationAt=clockNow;
-            var slice=playingLocal?new SimulationClockView.PlaybackSlice(Math.Min(pending,SimulationTime.Day),1024,256):SimulationClockView.Publication((long)calendarWorkStarted,pending,humanPlayback.Rate);long seconds=slice.Seconds;int maximumEvents=slice.MaximumEvents;
+            calendarWorkStarted=SimulationTime.Seconds(state);calendarWorkIsPlay=playingLocal||hasOfficeholderDeaths;if(playingLocal)playPublicationAt=clockNow;
+            var slice=hasOfficeholderDeaths?new SimulationClockView.PlaybackSlice(0,1024,256):playingLocal?new SimulationClockView.PlaybackSlice(Math.Min(pending,SimulationTime.Day),1024,256):SimulationClockView.Publication((long)calendarWorkStarted,pending,humanPlayback.Rate);long seconds=slice.Seconds;int maximumEvents=slice.MaximumEvents;
             // Session validation/copies are background work too. Fine clocks
             // also use the private input: public validation is not a cheap tick.
-            var reusable=humanSession;var work=new HumanPlaybackWork{Rate=humanPlayback.Rate};humanPlaybackWork=work;var token=humanCancellation.Token;
-            var remote=!playingLocal&&humanHistoryReady?.Status==TaskStatus.RanToCompletion?humanHistoryProcess:null;
+            var reports=hasOfficeholderDeaths?officeholderDeathReports.Values.Select(m=>(Person:m.Person,Polity:m.OfficeholderPolity,Serial:m.OfficeholderPolitySerial,Due:m.OfficeholderDeathSeconds,Birth:m.OfficeholderDeath.Copy())).OrderBy(r=>r.Due).ToArray():null;
+            var reusable=humanSession;var work=new HumanPlaybackWork{Rate=humanPlayback.Rate,SourceWorld=world};humanPlaybackWork=work;var token=humanCancellation.Token;
+            var remote=!playingLocal&&!hasOfficeholderDeaths&&humanHistoryReady?.Status==TaskStatus.RanToCompletion?humanHistoryProcess:null;
             humanStep=work.Task=Task.Run(()=>{
                 token.ThrowIfCancellationRequested();if(remote!=null)return remote.Advance(state,seconds,token,value=>work.Latest=value,()=>work.Continue);var session=reusable;
                 if(session==null||!ReferenceEquals(session.LastSnapshot,state))session=new SimulationSession(engine,state);
+                if(reports!=null)
+                {
+                    // Finish an owned publication before applying local facts.
+                    // Pending reports stay saved until their result is adopted.
+                    long due=reports.Max(r=>r.Due);
+                    if(session.Seconds<due)state=session.AdvanceSeconds(Math.Min(due-session.Seconds,SimulationTime.Day),1024,token,256);
+                    var applied=new List<long>();
+                    foreach(var report in reports)if(report.Due<=session.Seconds)
+                    {state=engine.RecordRegionalOfficeholderDeath(state,report.Polity,report.Serial,report.Birth,report.Due);applied.Add(report.Person);}
+                    if(!ReferenceEquals(session.LastSnapshot,state))session=new SimulationSession(engine,state);
+                    token.ThrowIfCancellationRequested();work.Session=session;work.AppliedOfficeholderDeaths=applied.ToArray();return state;
+                }
                 // Task-local ownership prevents an abandoned old-world worker
                 // from installing/advancing the new world's session.
                 work.Session=session;return session.AdvanceSeconds(seconds,maximumEvents,token,slice.MaximumGlobalWork);

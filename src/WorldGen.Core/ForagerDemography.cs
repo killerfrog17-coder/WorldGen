@@ -22,6 +22,10 @@ namespace WorldGen.Core
         {
             c.Capacity=Math.Max(0,sharedCapacity);c.WinterSecurity=life.WinterSecurity;c.Health=life.Health;c.Diet=(double[])life.Diet.Clone();
             double load=c.Population/Math.Max(1,sharedCapacity),nutrition=D.Clamp(sharedCapacity/Math.Max(1,c.Population),0,1.05);
+            // Demand for intensification must respond to actual regional load.
+            // This field was previously read by tending/cultivation and other
+            // craft demands but never assigned, leaving that feedback at zero.
+            c.ResourcePressure=D.Clamp(load/(.5+load));
             c.FoodSecurity=nutrition;double stress=D.Clamp((1-nutrition)/.65),cold=1-life.WinterSecurity;
             double mates=D.Clamp((c.Adults+c.MatingContacts-3)/15),care=.88+.12*culture.ChildcareCooperation;
             c.BirthRate=.096*D.Clamp(nutrition*1.08,0,1)*D.Clamp(1-.22*load,.25,1)*care*mates;

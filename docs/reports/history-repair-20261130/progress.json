@@ -1,0 +1,39 @@
+{
+  "status": "Regional history repair in progress; not yet a calibrated or fully validated medieval simulation.",
+  "baseline": {
+    "case": "artifacts/history-repair-20261130/baseline700k",
+    "world": "Fresh Continents seed73422, 20k cells, natural history to700k; source before repairs.",
+    "at700k": "118 occupied regions, 1.80M people, zero major-city regions and zero states."
+  },
+  "mechanisms_repaired": [
+    "Practice was constrained by material access and then multiplied by the same raw material opportunity a second time. Remove the duplicate attenuation; actual input access and ecological production limits remain.",
+    "Farming residence now uses actual cultivated diet, stored food, reliable water, winter protection and food security. A normalized technique/opportunity score is not a household calorie fraction. Herds alone do not force mobile pastoralists into farming villages.",
+    "Urban size sampling no longer requires a second high wild-forager biomass/opportunity score. It requires settled production, sufficient administrative coordination, food security and contact; it partitions the same finite regional population into towns and rural communities.",
+    "Mature crop-support coefficients were at forager density even after successful agriculture. Recalibrate regional net support while preserving local land, climate, seed selection, storage, disease and seasonal limits.",
+    "New local inventions require actual use of prerequisite crafts. External teaching can still introduce a new method. Reliable managed food and exchange can support sustained later-craft experiments and teaching; there is no universal invention date.",
+    "Later practical access checks each method's actual inputs rather than requiring local access to every upstream geological deposit. A taught ore district need not have a separate native-copper deposit.",
+    "Bounded neighbour contact can provide Cu, tin and iron stock availability from actual regional producers. Imported finished stock enables downstream working but does not create ore reduction, farmland, water or fuel. This is aggregate access, not a physical shipment ledger.",
+    "Large settled food-producing communities can form government without a universal Bronze or writing gate. The supporting administrative and population conditions remain.",
+    "Conditional succession disputes and rival governing coalitions can end institutions without removing people, settlements or techniques. Ordinary reign changes usually preserve government; no country has a hard expiry date."
+  ],
+  "measured_checkpoints": {
+    "residence_and_access_only": "Same20k seed at700k:33 major-city regions/20 active states; regional population2.55M. This exposed the remaining agricultural carrying-capacity problem.",
+    "agricultural_capacity": "Same20k seed at300k:27.53M people.71 farming regions have weighted density1.395/km2, median1.318, range0.016–3.07. No global population/city-count floor was imposed.",
+    "natural_craft_sequence": "Working-prerequisite/specialist case: first cultivation204243, seedselection208029, iron reduction214626, forging215263, steel222537, urbanjoinery227137. These are one seed's realized discoveries, not universal schedules.",
+    "political_mechanism": "Focused20k-year five-region political fixture: ended institutional duration median900 years, maximum4900. Most reign changes preserve institutions; demographic records remain unchanged and country storage reuses bounded retired slots.",
+    "focused_checks": "Latest focused Core checkpoints: regional food/material/development39, lifeway development38, political21. Counts identify receipts; they are not an art or historical-realism quality claim."
+  },
+  "open_failures": [
+    "Natural lifetimes-trade20k run passed to250k (8 active states,615 ended,11456 successions,13.6seconds including about5seconds read/init), then failed actual officeholder identity validation before300k. Suspected defender-capital relocation synchronizes only the attacker's current/previous owner. Notables agent owns correction; assertion remains enforced.",
+    "Current actual-person officeholder binding costs about0.207ms/accession in a small synthetic test. Current-only storage is bounded, but full-world CPU can still be unacceptable. Root/notables agent plans cheap deterministic identity/lifespan with detailed profile generated on demand; normal200k throughput remains unverified.",
+    "Mesolithic/Epipaleolithic labels are overly permissive toolkit classifications; no label-only patch or hard chronological gate was used to conceal the problem.",
+    "Coarse polity ownership still assigns ecological districts rather than literal fine city-state territories. Continuous territorial control/borders remain a separate integration task.",
+    "Pastoral states, complete long-distance economic supply, a meaningful exceptional-career archive and broad cross-seed/200k-cell calibration are unfinished."
+  ],
+  "next": [
+    "Finish current native geography checkpoint, then fix officeholder residence synchronization and cheap unseen reign handling.",
+    "Run one current-schema natural20k timeline to700k; inspect actual state ages, coexistence, turnover, city sizes, rural share and craft discoveries.",
+    "Reuse root's actual200k geography fixture rather than regenerating it, then compare a small number of different natural worlds. Separate geographic differences from simulation calibration changes.",
+    "Preserve broad aggregate history and deterministic local villages/people. Do not globally enumerate every village to report or draw an overview map."
+  ]
+}

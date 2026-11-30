@@ -1,5 +1,5 @@
 {
-  "status": "In progress; no replacement build delivered yet",
+  "status": "In progress. First native map and ordinary city visit exposed real failures; not delivered or accepted yet.",
   "date": "2026-11-30",
   "priority": "Player-visible correctness and useful implementation; focused checks, early visual review, no repeated unchanged suites",
   "acceptance": [
@@ -20,5 +20,36 @@
     "city_presence_repair": "Fixed-anchor deterministic local city streets/admission; coordinate shared human code with history agent"
   },
   "baseline": "Git f40caf97; selected/running-protected B FULLc205b51e + ScriptsOnlyae66bf22. Repository AGENTS checkpoint predates actual delivered runtime; do not restore its old commits or overwrite selected B.",
-  "limits": "Full medieval completion and required performance are objectives, not current claims. Historical blocked cleanup and owner files remain untouched."
+  "limits": "Full medieval completion and required performance are objectives, not current claims. Historical blocked cleanup and owner files remain untouched.",
+  "work_window": {
+    "started_utc": "2026-11-30T10:04:56Z",
+    "owner_request": "At least twelve hours unless interrupted; keep working on authorized priorities. No early final handoff."
+  },
+  "candidate": "A FULLb6024b15 + ScriptsOnly73cd1d94, Mono non-development; unselected. B remains selected/protected FULLc205b51e + ScriptsOnlyae66bf22. Owner closed B for tests.",
+  "verified_progress": {
+    "direct_settled_addresses": "On actual200k geography, controlled1M-person region:23479 complete homes, exact29local subset in2.66ms, direct first/last IDs/positions agree, growth stable, full population partition conserved. Overview one representative instead of full rural census. Not natural demographic proof.",
+    "history20k": "Natural same20k seed73422 at700k:33.69Mpeople,63major-cityregions,11activegovernments vs original1.80M/0/0. Active institutional ages75?1082yr. About25.2s including4.2sread/init; not calibrated acrossworlds.",
+    "history200k": "Natural200k seed73424 at300k:61.74Mpeople,783occupiedregions,153major-cityregions,42states, farmingdensity2.23/km2;82s incl11.8sread/init (~4.3kyr/s sharedCPU), below10kyr/s target. Cultivation119848/Iron143835/medievaljoinery155022 tooearly relativeEarthlike trajectory; remains open.",
+    "notables": "Existing HistoricalNotablePerson reused for actual current officeholder/convenor identity. Lazy single birth-record descriptor, ordinary body/skills only on encounter. Focused identity/query/save tests passed. Accession207us to6us. No all-ruler archive. Actual local death does not yet notify regional succession.",
+    "city_core": "Three canonical ordinary city neighbourhoods supported48/30/48 local slots and exact cold founding offsets, but actual native review selected another city and FAILED; see open failures."
+  },
+  "native_reviews": {
+    "map_v1": "artifacts/world-repair-20261130/map-v1-200k: actual native sourceb602, cold fine14.280s; zoom-out parent coverage FAILED. Images show coastal confetti. Not accepted.",
+    "map_v2": "artifacts/world-repair-20261130/map-v2-200k: source73cd, cold fine11.366s; zoom-out coverage and runtime checks pass, but inspected satellite/relief still show noisy coast and LOD colour rectangles. Hidden render/readback pan median1.62ms/p9524.48ms; excludes IMGUI and has sharedCPU, not FPS.",
+    "city_v1": "artifacts/world-repair-20261130/city-visit-v1: ordinary /camps visit fails for Xuk butmo ? Gatzy at(-.855980662,-.027701275,.516265190), best0/248foundingprobes; prior Thilqo best10. No city screenshot, not accepted."
+  },
+  "current_unbuilt_changes": [
+    "Coastal submerged-subdivision sign invariant plus model LocalTerrain125/Hyper108; coastal profile no longer injects +/-37m noise and broad70m sand flattening. Need native samecoast inspection.",
+    "Stable continuous land-material palette across map LODs, stable broad elevation tint; palette asynchronous <1MiB for200k cells, no fine-world prewarm. HLSL changed so nextbuildFULL.",
+    "Both root map addresses retained; adaptive256-interval shoreline/64relief grids, mapcachev8. Canonical river admission only; map-scale curve decimation and root rivers retained.",
+    "Mapworker background globalriver fitting now yields while foregroundslots occupied. Native timing effect unmeasured.",
+    "Detailed cold tile stage timings: actual200k L4 standalone0.364/0.269s, heights~.232s each, finewater.111/.002, materials.013/.017, rivers.008/.018. Need native worker/contention comparison; no false sole-causeclaim."
+  ],
+  "open_failures": [
+    "Cityagent repairing exact Gatzy ruggedterrain founding/street alignment without relaxed support rules; four of16 nearbydirections have supported squares, sparse spiral/potentialroads miss them.",
+    "Mapquality and practical instant loading remain unsatisfied; do not call improved firstnative images accepted.",
+    "Global history chronology, technology variation and throughput need further mechanisms/calibration; ResourcePressure currently neverassigned, historyagent owns nextfix.",
+    "Current ruler localdeath?regional succession bridge missing; notablesagent identified exact health/publication paths.",
+    "Full medieval civic architecture/palaces/fortifications/industry/economy still unfinished; do not repeat prior foundations as full medievaldelivery."
+  ]
 }

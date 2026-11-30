@@ -8,6 +8,11 @@ namespace WorldGen.Core
     // Prior ordinary rulers are not appended to a planet-wide person archive.
     public static class ForagerNotablePeople
     {
+        public static double DeathYear(ForagerState f,long person,double natural)
+        {
+            var rows=f.NotableDeaths;if(rows==null)return natural;int low=0,high=rows.Length-1;
+            while(low<=high){int mid=(low+high)/2;if(rows[mid].Id==person)return Math.Min(natural,rows[mid].DeathYear);if(rows[mid].Id<person)low=mid+1;else high=mid-1;}return natural;
+        }
         public static HistoricalNotablePerson AtBand(ForagerState f,long band,double years)
         {
             int cohort=(int)(band>>32)-1;
@@ -24,7 +29,7 @@ namespace WorldGen.Core
         public static void Validate(ForagerPolity polity)
         {
             var p=polity.Officeholder;if(p==null)return;var person=p.LocalPerson;
-            if(person==null||p.LocalPersonId<=0||person.Id!=p.LocalPersonId||p.LocalBand!=polity.CapitalBand||p.LocalHouseholdSlot!=0||person.HouseholdSlot!=0||p.Name!=person.Name||person.AgeYears<18||person.BirthYear>=person.DeathYear||!double.IsFinite(person.DeathYear)||p.LocalFamily==null||!p.LocalFamily.Any(r=>r.Id==person.Id))
+            if(person==null||p.LocalPersonId<=0||person.Id!=p.LocalPersonId||p.LocalBand!=polity.CapitalBand||p.LocalHouseholdSlot!=0||person.HouseholdSlot!=0||p.Name!=person.Name||person.AgeYears<18||person.BirthYear>=person.DeathYear||!double.IsFinite(person.DeathYear)||p.LocalFamily==null||!p.LocalFamily.Any(r=>r.Id==person.Id)||p.LocalAppearance.Length<8||p.LocalLineage<0)
                 throw new ArgumentException("Invalid actual regional officeholder identity.");
             person.Phenotype?.Validate();
         }
@@ -32,32 +37,100 @@ namespace WorldGen.Core
 
     public sealed partial class Prehistory
     {
-        public void RegisterRegionalOfficeholder(PrehistoryState state,ForagerPolity polity,int accessionYear)
+        readonly struct OfficeFamily
+        {
+            public readonly int Birth;public readonly long Household;public readonly double Rank;
+            public OfficeFamily(int birth,long household,double rank){Birth=birth;Household=household;Rank=rank;}
+        }
+        static ForagerPersonRecord RegionalOfficeholderRecord(ForagerState f,int seed,long band,int key,double year,int salt,ForagerPersonSample previous)
+        {
+            int phase=(int)(Rng.Value(seed,"household-generation-phase",key)*28),count=0,calendarYear=(int)Math.Floor(year);
+            Span<OfficeFamily> families=stackalloc OfficeFamily[6];
+            for(int generation=(calendarYear-phase-100)/28-1;generation<=(calendarYear-phase)/28;generation++)
+            {
+                int birth=generation*28+phase;long household=PersonId(band,0,birth,19);
+                families[count++]=new OfficeFamily(birth,household,Rng.Value(seed,"household-resident-rank",unchecked((int)household^(int)(household>>32))));
+            }
+            bool pinned=previous!=null&&previous.BirthYear<=year&&ForagerNotablePeople.DeathYear(f,previous.Id,previous.DeathYear)>year;
+            // The ordinary local sampler preserves the current officeholder's
+            // household. A moved office may retain an identity from its former
+            // city; that remains a real resident, not a newly rolled person.
+            if(pinned)
+            {
+                int at=-1;for(int i=0;i<count;i++)if(families[i].Household==previous.Household){at=i;break;}
+                if(at<0)return new ForagerPersonRecord{Id=previous.Id,Household=previous.Household,Mother=previous.Mother,Father=previous.Father,Partner=previous.Partner,Female=previous.Female,BirthYear=previous.BirthYear,DeathYear=previous.DeathYear};
+                var family=families[at];families[at]=families[0];families[0]=family;count=1;
+            }
+            for(int next=0;next<count;next++)
+            {
+                if(!pinned)
+                {
+                    int best=next;for(int i=next+1;i<count;i++)if(families[i].Rank<families[best].Rank||families[i].Rank==families[best].Rank&&families[i].Birth<families[best].Birth)best=i;
+                    var swap=families[next];families[next]=families[best];families[best]=swap;
+                }
+                var home=families[next];int motherBirth=home.Birth,fatherBirth=motherBirth-2-(int)(Rng.Value(seed,"partner-age",key^motherBirth)*5);
+                long mother=PersonId(band,0,motherBirth,0),father=PersonId(band,0,fatherBirth,1);
+                double motherBorn=motherBirth+Rng.Value(seed,"individual-birthday",unchecked((int)mother)),fatherBorn=fatherBirth+Rng.Value(seed,"individual-birthday",unchecked((int)father));
+                double motherDied=ForagerNotablePeople.DeathYear(f,mother,motherBorn+ForagerLifeHistory.Lifetime(seed,mother,true)),fatherDied=ForagerNotablePeople.DeathYear(f,father,fatherBorn+ForagerLifeHistory.Lifetime(seed,father,true)),union=motherBorn+18;
+                ForagerPersonRecord selected=null;double rank=0;bool selectedPrevious=false;
+                void Consider(long id,double born,double died,bool female,long parent1=-1,long parent2=-1,long partner=-1)
+                {
+                    if(year-born<18||died<=year)return;bool old=previous?.Id==id;
+                    double value=Rng.Value(seed,"regional-officeholder",unchecked((int)id^(int)(id>>32)^salt));
+                    if(selected!=null&&(old&&!selectedPrevious||old==selectedPrevious&&(value>rank||value==rank&&id>=selected.Id)))return;
+                    selected=new ForagerPersonRecord{Id=id,Household=home.Household,Mother=parent1,Father=parent2,Partner=partner,Female=female,BirthYear=born,DeathYear=died};rank=value;selectedPrevious=old;
+                }
+                bool joined=fatherDied>union&&year>=union;
+                Consider(mother,motherBorn,motherDied,true,partner:joined?father:-1);Consider(father,fatherBorn,fatherDied,false,partner:joined?mother:-1);
+                if(fatherDied>union)
+                {
+                    int children=2+(int)(Rng.Value(seed,"household-births",key^motherBirth)*4);
+                    for(int child=0;child<children;child++)
+                    {
+                        int birth=motherBirth+19+child*3;if(year-birth<18)continue;long id=PersonId(band,0,birth,child+4);
+                        double born=birth+Rng.Value(seed,"individual-birthday",unchecked((int)id));
+                        if(born>=motherDied||born-.75>=fatherDied||year-born<18)continue;
+                        Consider(id,born,ForagerNotablePeople.DeathYear(f,id,born+ForagerLifeHistory.Lifetime(seed,id)),Rng.Value(seed,"child-sex",unchecked((int)id))>.5,mother,father);
+                    }
+                }
+                if(selected!=null)return selected;
+            }
+            return null;
+        }
+        public void RegisterRegionalOfficeholder(PrehistoryState state,ForagerPolity polity,int accessionYear,double? actualYears=null)
         {
             int ordinal=unchecked((int)(uint)polity.CapitalBand)-1;
             var f=state.Foragers;var raw=ForagerResident(f,polity.CapitalCohort);
-            if(raw==null){polity.Officeholder=null;return;}var c=ForagerAdoption.Project(f,raw);
+            if(raw==null){polity.Officeholder=null;return;}var c=raw;
             int key=unchecked(c.Id*104729+ordinal*7919);
-            // Sample the same source household, but materialize only the one
-            // selected adult. No camp geography, food query, complete band or
-            // other family members' skill/body profiles are needed per reign.
-            var band=new ForagerBandSample{Id=polity.CapitalBand,Cohort=c.Id,District=c.District,Culture=c.Culture,PeopleIdentity=c.Identity,Lineage=c.Lineage,HouseholdSlotCount=1,Techniques=new bool[ForagerTechnology.Count]};
+            // The regional event only needs an exact birth record and name.
+            // Ordinary person queries later materialize body and skills, using
+            // the same ID and captured ancestral mean. Observation changes no
+            // lifespan, accession date or political outcome.
+            var band=new ForagerBandSample{Id=polity.CapitalBand,Cohort=c.Id,District=c.District,Culture=c.Culture,PeopleIdentity=c.Identity,Lineage=c.Lineage,HouseholdSlotCount=1};
             double draw=Rng.Value(World.Recipe.Seed,"regional-band-species",key),sum=0;
             for(int k=0;k<f.Lineages.Length;k++){sum+=f.SpeciesShare(c,k);if(draw<sum){band.Lineage=k;break;}}
             band.Language=ForagerAffiliations.Pick(c.Speech,Rng.Value(World.Recipe.Seed,"band-minority-language",key));
             band.Belief=ForagerAffiliations.Pick(c.Traditions,Rng.Value(World.Recipe.Seed,"band-minority-belief",key));
-            FillForagerBandTechniques(c,band,key);
-            band.Members=ForagerHouseholds(f,c,band,accessionYear,key,new[]{0},unchecked((int)polity.Serial^polity.Successions*7919),polity.Officeholder?.LocalPersonId??0);
-            if(band==null){polity.Officeholder=null;return;}
-            if(band.Members.Length==0){polity.Officeholder=null;return;}
-            var person=band.Members[0].Copy();
+            double years=actualYears??accessionYear;
+            var birth=RegionalOfficeholderRecord(f,World.Recipe.Seed,band.Id,key,years,unchecked((int)polity.Serial^polity.Successions*7919),polity.Officeholder?.LocalPerson);
+            if(birth==null){polity.Officeholder=null;return;}
+            var person=new ForagerPersonSample{Id=birth.Id,Household=birth.Household,HouseholdSlot=0,Mother=birth.Mother,Father=birth.Father,Partner=birth.Partner,Female=birth.Female,BirthYear=birth.BirthYear,DeathYear=birth.DeathYear,AgeYears=years-birth.BirthYear,
+                Name=polity.Officeholder?.LocalPersonId==birth.Id?polity.Officeholder.Name:LanguageGenerator.Capitalize(LanguageGenerator.WordWithRootSeed(f.Languages[band.Language].Sounds,"person",unchecked((int)birth.Id)).Text)};
             person.Role=(polity.Government=="Council"?"Council convenor of ":"Ruler of ")+polity.Name;
             var office=new HistoricalNotablePerson{Id=-1,Name=person.Name,RecordedYear=accessionYear,BirthYear=(int)Math.Floor(person.BirthYear),ExpectedDeathYear=(int)Math.Floor(person.DeathYear),
                 BirthSeconds=(long)(person.BirthYear*SimulationTime.Year),DeathSeconds=(long)(person.DeathYear*SimulationTime.Year),OriginCell=state.Foragers.Districts[c.District].Cell,Cell=state.Foragers.Districts[polity.CapitalDistrict].Cell,
                 Culture=c.Culture,State=polity.Id,Faith=band.Belief,Ethnicity=band.PeopleIdentity,Language=band.Language,Sex=person.Female?0:1,
                 Roles=polity.Government=="Council"?HistoricalPersonRoles.Administrator:HistoricalPersonRoles.Ruler,Interests=HistoricalPersonRoles.Administrator,
-                LocalBand=band.Id,LocalPersonId=person.Id,LocalCohort=band.Cohort,LocalHouseholdSlot=0,LocalPerson=person,
-                LocalFamily=band.FamilyRecords.Select(p=>p.Copy()).ToArray()};
+                LocalBand=band.Id,LocalPersonId=person.Id,LocalCohort=band.Cohort,LocalHouseholdSlot=0,LocalPerson=person,LocalLineage=band.Lineage,LocalAppearance=(double[])c.Appearance.Clone(),
+                LocalFamily=new[]{birth}};
+            if(polity.Officeholder?.LocalPersonId==person.Id)
+            {
+                // A renewed office is the same human. Moving the capital or
+                // changing the surrounding population must not reroll their
+                // inherited body when their household is encountered again.
+                var prior=polity.Officeholder;office.LocalCohort=prior.LocalCohort;office.LocalLineage=prior.LocalLineage;office.LocalAppearance=(double[])prior.LocalAppearance.Clone();office.Ethnicity=prior.Ethnicity;office.OriginCell=prior.OriginCell;
+            }
             polity.Officeholder=office;
             if(polity.Government!="Council")polity.Ruler=person.Name;
             // A reign cannot outlast the same person's actual life. Keep the
@@ -68,6 +141,29 @@ namespace WorldGen.Core
         {
             var office=polity.Officeholder;if(office==null||office.LocalBand==polity.CapitalBand)return;
             office=office.Copy();office.LocalBand=polity.CapitalBand;office.Cell=state.Foragers.Districts[polity.CapitalDistrict].Cell;polity.Officeholder=office;
+        }
+        public PrehistoryState RecordRegionalOfficeholderDeath(PrehistoryState source,int polityId,long serial,ForagerPersonRecord person,long deathSeconds)
+        {
+            if(!Foraging(source)||person==null||person.Id<=0||deathSeconds<0||deathSeconds>source.Foragers.Seconds)throw new ArgumentException("A notable death must be applied to an owned history at or after its actual time.");
+            double died=deathSeconds/(double)SimulationTime.Year;if(died<person.BirthYear)throw new ArgumentException("Notable death precedes birth.");
+            var old=source.Foragers.NotableDeaths??Array.Empty<ForagerPersonRecord>();int at=0;while(at<old.Length&&old[at].Id<person.Id)at++;
+            if(at<old.Length&&old[at].Id==person.Id&&old[at].DeathYear<=died)return source;
+            var next=source.CopyClockOnly();next.DomainToken=new object();var f=next.Foragers=source.Foragers.EventCopy();
+            var death=person.Copy();death.DeathYear=Math.Min(death.DeathYear,died);bool replace=at<old.Length&&old[at].Id==person.Id;
+            var rows=new ForagerPersonRecord[old.Length+(replace?0:1)];Array.Copy(old,0,rows,0,at);rows[at]=death;Array.Copy(old,at+(replace?1:0),rows,at+1,old.Length-at-(replace?1:0));f.NotableDeaths=rows;
+            if(polityId>=0&&polityId<f.Polities.Length&&f.Polities[polityId].Serial==serial&&f.Polities[polityId].EndedYear<0&&f.Polities[polityId].Officeholder?.LocalPersonId==person.Id)
+            {
+                var p=f.Polities[polityId]=f.Polities[polityId].Copy();string name=p.Officeholder.Name;var lost=p.Officeholder.Copy();lost.LocalPerson.DeathYear=death.DeathYear;lost.DeathSeconds=deathSeconds;lost.DeathYear=(int)Math.Floor(died);p.Officeholder=lost;
+                int year=(int)(f.Seconds/SimulationTime.Year);p.NextSuccessionYear=year;
+                void Event(ForagerEventKind kind,string text){f.Events=f.Events.Concat(new[]{new ForagerEvent{Seconds=deathSeconds,Kind=kind,Cohort=p.CapitalCohort,District=p.CapitalDistrict,Text=text}}).TakeLast(256).ToArray();}
+                Event(ForagerEventKind.RulerSuccession,name+" dies; the governing office must be filled by a living person.");
+                ForagerPolities.AdvanceRulers(f,p,World.Recipe.Seed,year,Event,(polity,atYear)=>RegisterRegionalOfficeholder(next,polity,atYear,f.Seconds/(double)SimulationTime.Year));
+                if(p.Officeholder==null&&p.Government!="Council")p.Ruler="Vacant";
+                long due=Math.Max(f.Seconds+1,(long)p.NextSuccessionYear*SimulationTime.Year);int district=p.CapitalDistrict;
+                if(f.PoliticalDue[district]==0||f.PoliticalDue[district]>due){f.PoliticalDue[district]=due;f.PendingEvents=RegionalQueueNode.Push(f.PendingEvents,new SimulationEvent{Process=7,Entity=district,Ticket=f.Seconds/SimulationTime.Day,Due=due});}
+                f.NextReviewSeconds=f.PendingEvents.Event.Due;
+            }
+            next.InvalidateHash();next.Seal();return next;
         }
     }
 }

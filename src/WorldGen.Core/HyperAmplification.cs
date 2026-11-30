@@ -15,7 +15,7 @@ namespace WorldGen.Core
     /// </summary>
     public sealed partial class HyperAmplification
     {
-        public const string Version = "hyper-amplification-coherent-shores-107";
+        public const string Version = "hyper-amplification-coherent-shores-108";
         public const double FinestSpacingM = 8;
         const int WorkingSet = 32768;
         readonly object gate = new object();
@@ -699,6 +699,11 @@ namespace WorldGen.Core
                 }
             }
             if(a.Height>=0&&b.Height>=0&&node.Type!=Kind.Lake)node.Height=Math.Max(.001,node.Height);
+            // Match the dry-ground invariant on an already submerged coastal
+            // edge. Terrestrial relief rules must not repeatedly grow isolated
+            // islands inside every shallow sea triangle. Positive source land,
+            // real inlets and explicit geological landforms remain authoritative.
+            if(a.Height<0&&b.Height<0&&node.SeaWeight>0&&node.Type!=Kind.Lake&&node.Type!=Kind.River)node.Height=Math.Min(-.001,node.Height);
             PreserveLakeRim(node,leftFace,rightFace);
             if(!double.IsNaN(edge.BasinLevel))
             {

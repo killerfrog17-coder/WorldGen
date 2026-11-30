@@ -33,7 +33,7 @@ namespace WorldGen.Core
             public readonly double[] CampBoundsKm;
             public readonly int[] VillageHomeSlots,FanOffsets,FanEdges;
             public readonly int[] HomeCapacity,HomeStart;
-            public readonly int[][] HomePrefix;
+            public readonly int[][] HomePrefix,HomeCells;
             public readonly double[] HomeBoundsKm;
             public ForagerGeometryIndex(World world,ForagerState f)
             {
@@ -43,7 +43,7 @@ namespace WorldGen.Core
                 FanEdges=new int[FanOffsets[FanOffsets.Length-1]];var cursor=(int[])FanOffsets.Clone();
                 for(int i=0;i<surface.Edges.Length;i++){var edge=surface.Edges[i];FanEdges[cursor[edge.A]++]=i;FanEdges[cursor[edge.B]++]=i;}
                 CampBoundsKm=new double[f.Districts.Length];VillageHomeSlots=new int[f.Districts.Length];
-                HomeCapacity=new int[surface.Cells.Length];HomeStart=new int[surface.Cells.Length];HomeBoundsKm=new double[surface.Cells.Length];HomePrefix=new int[f.Districts.Length][];
+                HomeCapacity=new int[surface.Cells.Length];HomeStart=new int[surface.Cells.Length];HomeBoundsKm=new double[surface.Cells.Length];HomePrefix=new int[f.Districts.Length][];HomeCells=new int[f.Districts.Length][];
                 foreach(var d in f.Districts)foreach(int cell in d.Cells)
                 {
                     var ground=world.Surface.Cells[cell];var home=SettledHomeGround(world,cell);double homeRadius=home.radius;
@@ -52,7 +52,7 @@ namespace WorldGen.Core
                     var hydro=world.Hydrology;double flow=cell<hydro.NorthernSummerDischargeM3PerS.Length?.25*(hydro.NorthernSpringDischargeM3PerS[cell]+hydro.NorthernSummerDischargeM3PerS[cell]+hydro.NorthernAutumnDischargeM3PerS[cell]+hydro.NorthernWinterDischargeM3PerS[cell]):0;
                     double water=D.Clamp(habitat.AridityMilli/1000d+Math.Log(1+Math.Max(0,flow))*.09+(ground.Neighbors.Any(n=>hydro.OceanConnected[n])?.2:0));
                     double fit=(.15+.85*D.Clamp(habitat.ProductivityGCM2Year/800d))*(.25+.75*water)*(.3+.7*D.Clamp((habitat.GrowingDays+30)/270d))/(1+habitat.ReliefM/900d);
-                    HomeStart[cell]=VillageHomeSlots[d.Id];HomeCapacity[cell]=Math.Max(1,(int)Math.Floor(area/9e6*(.25+.75*fit)));VillageHomeSlots[d.Id]+=HomeCapacity[cell];
+                    HomeCapacity[cell]=Math.Max(1,(int)Math.Floor(area/9e6*(.25+.75*fit)));VillageHomeSlots[d.Id]+=HomeCapacity[cell];
                     HomeBoundsKm[cell]=homeRadius;
                     CampBoundsKm[d.Id]=Math.Max(CampBoundsKm[d.Id],world.Recipe.RadiusKm*ForagerSpatialAngle(d.Center,home.center)+homeRadius+8.05);
                     // Mobile camps still use their existing whole-cell home range.
@@ -66,7 +66,10 @@ namespace WorldGen.Core
                         CampBoundsKm[d.Id]=Math.Max(CampBoundsKm[d.Id],world.Recipe.RadiusKm*reach+8.05);
                     }
                 }
-                foreach(var d in f.Districts){var prefix=new int[d.Cells.Length+1];for(int i=0;i<d.Cells.Length;i++)prefix[i+1]=prefix[i]+HomeCapacity[d.Cells[i]];HomePrefix[d.Id]=prefix;}
+                // A district is a set of source cells. Serialization or a
+                // geography traversal may enumerate that set differently.
+                foreach(var d in f.Districts)
+                {var cells=d.Cells.OrderBy(id=>id).ToArray();HomeCells[d.Id]=cells;var prefix=new int[cells.Length+1];for(int i=0;i<cells.Length;i++){HomeStart[cells[i]]=prefix[i];prefix[i+1]=prefix[i]+HomeCapacity[cells[i]];}HomePrefix[d.Id]=prefix;}
             }
         }
         static readonly ConditionalWeakTable<ForagerDistrict[],ForagerGeometryIndex> ForagerGeometry=new ConditionalWeakTable<ForagerDistrict[],ForagerGeometryIndex>();
@@ -396,7 +399,7 @@ namespace WorldGen.Core
             }
             return result;
         }
-        ForagerPersonSample[] ForagerHouseholds(ForagerState f,ForagerCohort c,ForagerBandSample band,double years,int key,IEnumerable<int> householdSlots,int? officeSalt=null,long previousOfficeholder=0)
+        ForagerPersonSample[] ForagerHouseholds(ForagerState f,ForagerCohort c,ForagerBandSample band,double years,int key,IEnumerable<int> householdSlots)
         {
             var languageAccess=new Dictionary<int,double>();
             void LanguageAccess(int language,double value)
@@ -422,7 +425,7 @@ namespace WorldGen.Core
             {
                 if(records.TryGetValue(id,out var existing))return existing;
                 double born=birth+Rng.Value(World.Recipe.Seed,"individual-birthday",unchecked((int)id));
-                var record=new ForagerPersonRecord{Id=id,Household=household,Female=female,Mother=mother,Father=father,BirthYear=born,DeathYear=born+ForagerLifeHistory.Lifetime(World.Recipe.Seed,id,adultFounder)};
+                var record=new ForagerPersonRecord{Id=id,Household=household,Female=female,Mother=mother,Father=father,BirthYear=born,DeathYear=ForagerNotablePeople.DeathYear(f,id,born+ForagerLifeHistory.Lifetime(World.Recipe.Seed,id,adultFounder))};
                 records[id]=record;recordSlots[id]=activeFamily;return record;
             }
             foreach(int family in householdSlots==null?Enumerable.Range(0,familyCount):householdSlots.Where(i=>i>=0&&i<familyCount).Distinct().OrderBy(i=>i))
@@ -471,21 +474,17 @@ namespace WorldGen.Core
                 // A public office retains its actual household member even if
                 // another living generation wins the ordinary household rank.
                 // The founding city admits this reserved source frontage.
-                foreach(var relative in office.LocalFamily){records[relative.Id]=relative.Copy();recordSlots[relative.Id]=office.LocalHouseholdSlot;}
+                foreach(var relative in office.LocalFamily){var known=relative.Copy();known.DeathYear=ForagerNotablePeople.DeathYear(f,known.Id,known.DeathYear);records[relative.Id]=known;recordSlots[relative.Id]=office.LocalHouseholdSlot;}
                 var bound=office.LocalPerson;
                 selected.RemoveAll(p=>recordSlots[p.Id]==office.LocalHouseholdSlot);
                 selected.AddRange(records.Values.Where(p=>p.Household==bound.Household&&p.BirthYear<=years&&p.DeathYear>years));
             }
             var related=selected.SelectMany(p=>new[]{p.Id,p.Mother,p.Father,p.Partner}).Where(id=>id>=0).ToHashSet();
             band.FamilyRecords=records.Values.Where(p=>related.Contains(p.Id)).OrderBy(p=>p.Id).ToArray();
-            if(officeSalt.HasValue)selected=selected.Where(p=>years-p.BirthYear>=18&&p.DeathYear>years)
-                .OrderBy(p=>p.Id==previousOfficeholder?1:0)
-                .ThenBy(p=>Rng.Value(World.Recipe.Seed,"regional-officeholder",unchecked((int)p.Id^(int)(p.Id>>32)^officeSalt.Value)))
-                .ThenBy(p=>p.Id).Take(1).ToList();
             return selected.OrderBy(p=>p.Household).ThenBy(p=>p.BirthYear).Select(Person).ToArray();
             ForagerPersonSample Person(ForagerPersonRecord record)
             {
-                if(office?.LocalPersonId==record.Id)return ForagerNotablePeople.PersonAt(office,years);
+                bool publicPerson=office?.LocalPersonId==record.Id;
                 long id=record.Id;double age=years-record.BirthYear;
                 var person=new ForagerPersonSample{Id=id,Household=record.Household,HouseholdSlot=recordSlots[id],Mother=record.Mother,Father=record.Father,Partner=age>=18?record.Partner:-1,Female=record.Female,AgeYears=age,BirthYear=record.BirthYear,DeathYear=record.DeathYear,
                     Name=LanguageGenerator.Capitalize(LanguageGenerator.WordWithRootSeed(f.Languages[band.Language].Sounds,"person",unchecked((int)id)).Text),
@@ -500,7 +499,8 @@ namespace WorldGen.Core
                 }
                 person.Languages=languages.ToArray();
                 for(int k=0;k<8;k++)person.Appearance[k]=D.Clamp(c.Appearance[k]+(Rng.Value(World.Recipe.Seed,"household-appearance-"+k,(int)record.Household)-.5)*.12+(Rng.Value(World.Recipe.Seed,"individual-appearance-"+k,(int)id)-.5)*.08);
-                person.Phenotype=HumanPhenotypes.Sample(World.Recipe.Seed,c,f.Lineages[band.Lineage],f.Peoples[c.Identity],record,records);
+                var ancestry=publicPerson?new ForagerCohort{District=f.Cohorts[office.LocalCohort].District,Appearance=office.LocalAppearance}:c;
+                person.Phenotype=HumanPhenotypes.Sample(World.Recipe.Seed,ancestry,f.Lineages[publicPerson?office.LocalLineage:band.Lineage],f.Peoples[publicPerson?office.Ethnicity:c.Identity],record,records);
                 person.Appearance=person.Phenotype.Traits.Take(8).ToArray();
                 person.Grooming=HumanPhenotypes.Grooming(World.Recipe.Seed,f.Cultures[band.Culture],record,age,person.Appearance[3]);
                 double apprenticeship=D.Clamp((age-5)/18);
@@ -520,6 +520,7 @@ namespace WorldGen.Core
                     if(band.Techniques[k]&&Rng.Value(World.Recipe.Seed,"individual-familiarity-"+k,(int)id)<.8)person.Knowledge[k]=Math.Max(person.Knowledge[k],D.Clamp((age-2)/12)*(.65+.35*Rng.Value(World.Recipe.Seed,"individual-familiarity-depth-"+k,(int)id)));
                     if(Rng.Value(World.Recipe.Seed,"individual-trained-"+k,(int)id)<c.Skill[k]/Math.Max(.000001,c.Knowledge[k]))Skilled(k,apprenticeship*(.65+.35*Rng.Value(World.Recipe.Seed,"individual-skill-"+k,(int)id)));
                 }
+                if(publicPerson){person.Name=office.Name;person.Role=office.LocalPerson.Role;}
                 return person;
             }
         }

@@ -29,9 +29,9 @@ namespace WorldGen.Core
         {
             var geometry=ForagerGeometry.GetValue(f.Districts,_=>new ForagerGeometryIndex(World,f));
             var d=f.Districts[c.District];var order=new SettledAddressOrder(World.Recipe.Seed,c.Id,geometry.VillageHomeSlots[d.Id]);
-            int address=order.Address(ordinal);var prefix=geometry.HomePrefix[d.Id];int lo=0,hi=d.Cells.Length;
+            int address=order.Address(ordinal);var prefix=geometry.HomePrefix[d.Id];var cells=geometry.HomeCells[d.Id];int lo=0,hi=cells.Length;
             while(lo+1<hi){int middle=(lo+hi)/2;if(prefix[middle]<=address)lo=middle;else hi=middle;}
-            int cell=d.Cells[lo];return(SettledAddressPoint(geometry,c.Id,cell,address-prefix[lo]),cell);
+            int cell=cells[lo];return(SettledAddressPoint(geometry,c.Id,cell,address-prefix[lo]),cell);
         }
         V SettledAddressPoint(ForagerGeometryIndex geometry,int cohort,int cell,int slot)
         {

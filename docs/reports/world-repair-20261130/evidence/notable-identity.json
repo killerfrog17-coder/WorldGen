@@ -1,19 +1,22 @@
 {
-  "status": "Focused Core identity and current-version save/transport checks passed; native encounter review pending",
+  "status": "Focused Core lazy-identity and current-version save/transport checks passed; native encounter review pending",
   "scope": "Current regional rulers and one named council convenor. Reuses HistoricalNotablePerson rather than appending every historical reign to a global person archive.",
   "fixture": "Existing seeded 20k initial world, with an explicitly controlled public office around one actual generated household. This is not evidence of natural state formation or physical native actor admission.",
-  "identity": "Actual deterministic adult ID, original name, sex, exact birth/death, household, kin and native phenotype match the ordinary household sampler. Local queries retain the same officeholder and age. Councils keep collective government names while the convenor is a real named person.",
-  "persistence": "Deep copy, JSON, regional-worker wire and normal current-version WorldFile write/cold-read retain the same bound person, family and body. Dead people are not returned as living officeholders.",
-  "checks": 11,
-  "evidence": "artifacts/history-repair-20261130/notables-v2/checks.txt and timing.txt; generated officeholder.world is disposable test output",
+  "identity": "Actual deterministic adult ID, original name, sex, exact birth/death and household birth record match the ordinary household sampler. Global succession keeps only this descriptor and captured ancestral means/lineage; normal local queries materialize the matching native body and skills. Querying changes no global identity, lifespan or next succession. Councils keep collective government names while the convenor is a real named person.",
+  "persistence": "Deep copy, JSON, regional-worker wire and normal current-version WorldFile write/cold-read retain the same bound person and ancestral means. Dead people are not returned as living officeholders.",
+  "checks": 13,
+  "evidence": "artifacts/history-repair-20261130/notables-direct-v1/checks.txt and timing.txt; generated officeholder.world is disposable test output",
   "performance": {
     "full_band_baseline_ms_per_accession": 0.380,
     "one_actual_person_ms_per_accession": 0.207,
-    "sample": "100 accessions, shared CPU workload. No full-band camp geography or other family members' body/skill materialization. Not a whole-history throughput result."
+    "lazy_dictionary_ms_per_accession": 0.035,
+    "lazy_direct_ms_per_accession": 0.006,
+    "sample": "100 accessions, shared CPU workload. Direct ranked birth-record selection inspects at most six potential household generations; no full-band geography, body, skills or persistent family tree. Shared analytic lifetime inverse is also used by ordinary people. Not a whole-history throughput result."
   },
   "limits": [
     "No new inventor, artistic patronage or all-ruler historical archive processing in this first slice.",
     "Actual actor admission, civic schedule, supported residence and dialogue encounter still require root native integration review.",
-    "Local death/health/inventory memory remains the ordinary play-session system; offscreen office lifetimes derive from the same person dates."
+    "Local death/health/inventory memory remains the ordinary play-session system; offscreen office lifetimes derive from the same person dates.",
+    "A local ruler killed before their analytical death still needs a queued play-to-regional political death action; that bridge is not implemented by this slice."
   ]
 }

@@ -20,7 +20,16 @@ namespace WorldGen.Core
         {
             double draw=Rng.ValueFromStreamHash(World.Recipe.Seed,RegionalStreams[process],unchecked(region*104729+(int)occurrence*7919));
             long days=first?1+(long)(draw*RegionalMaximum[process]*365):RegionalMinimum[process]*365+(long)(draw*(RegionalMaximum[process]-RegionalMinimum[process])*365);
-            long due=now+days*SimulationTime.Day;f.PendingEvents=RegionalQueueNode.Push(f.PendingEvents,new SimulationEvent{Process=process,Entity=region,Ticket=occurrence,Due=due});
+            long due=now+days*SimulationTime.Day;
+            if(process==7)
+            {
+                int owner=ForagerPolities.Owner(f,region);
+                // Administrative opportunities stay staggered, but a known
+                // ruler's actual succession cannot wait another 40-120 years.
+                if(owner>=0&&f.Polities[owner].CapitalDistrict==region)
+                    due=Math.Min(due,Math.Max(now+1,f.Polities[owner].NextSuccessionYear*SimulationTime.Year));
+            }
+            f.PendingEvents=RegionalQueueNode.Push(f.PendingEvents,new SimulationEvent{Process=process,Entity=region,Ticket=occurrence,Due=due});
             if(process==7)f.PoliticalDue[region]=due;
         }
         void SchedulePoliticalReview(PrehistoryState state,int region,long now)
@@ -146,7 +155,7 @@ namespace WorldGen.Core
                     double cost=ForagerPassages.TravelCostKm(pass,a,b);bool founding=present<1;if(founding&&c.FrontierKm<Math.Min(d.RadiusKm,cost*.35))continue;
                     double room=life.Capacity-present*.85;if(room<18)continue;double urgency=D.Clamp((.9-c.FoodSecurity)/.7),crowding=D.Clamp(c.Population/Math.Max(1,c.Capacity));
                     double chance=(1-Math.Exp(-elapsed/(founding?240:120d)))*(.15+.7*crowding+.9*urgency)*(.08+.6*culture.ExchangeOpenness);
-                    if(pass.Sea&&!pass.Shelf)chance*=.03*Math.Exp(-(pass.WaterDistanceM>0?pass.WaterDistanceM:pass.DistanceM)/140000d);
+                    if(ForagerPassages.WaterCrossing(pass,a.Years))chance*=ForagerPassages.SeaVoyageChance(pass,projected);
                     if(Rng.Value(engine.World.Recipe.Seed,"regional-dispersal",unchecked(c.Id*104729+pass.To*193+year))>=chance)continue;
                     double n=Math.Min(c.Population*.12,room*.3);if(founding&&n<18||n<1)continue;
                     double value=Math.Log(1+room)/(1+cost/300);if(value>score){score=value;best=pass;number=n;}
@@ -188,10 +197,12 @@ namespace WorldGen.Core
                             {int from=f.CellDistrict[pass.FromCell];var resident=Read(from);if(resident==null)return double.PositiveInfinity;var a=Environment(from);var b=Environment(pass.To);return ForagerPassages.Open(engine.World.Recipe.Seed,pass,f.Districts[from],a,b,ForagerAdoption.Project(f,resident),true)?ForagerPassages.TravelCostKm(pass,a,b):double.PositiveInfinity;}
                             void Conflict(int target,double severity)
                             {Materialize(target);var victim=Write(target);if(victim==null)return;victim.ConflictPressure=Math.Max(victim.ConflictPressure,.3);victim.ShockStart=now;victim.ShockEnd=now+3*SimulationTime.Year;victim.ShockSeverity=Math.Max(victim.ShockSeverity,severity);victim.ShockKind=ForagerEventKind.Conflict;Rates(target,0);}
-                            int previousOwner=ForagerPolities.Owner(f,region);
-                            ForagerPolities.Review(f,engine.World.Recipe.Seed,region,year,elapsed,r=>engine.ForagerPoliticalSiteAt(state,r),Cost,id=>polities.Add(id),r=>engine.SchedulePoliticalReview(state,r,now),(r,kind,text)=>{var actor=Read(r);if(actor!=null){summaries.Add(actor.Culture);engine.AddRegionalEvent(f,actor,year,kind,text);}},Conflict,(p,at)=>engine.RegisterRegionalOfficeholder(state,p,at));
-                            if(previousOwner>=0)engine.SyncRegionalOfficeholderResidence(state,f.Polities[previousOwner]);
-                            int currentOwner=ForagerPolities.Owner(f,region);if(currentOwner>=0)engine.SyncRegionalOfficeholderResidence(state,f.Polities[currentOwner]);
+                            var touchedPolities=new HashSet<int>();
+                            ForagerPolities.Review(f,engine.World.Recipe.Seed,region,year,elapsed,r=>engine.ForagerPoliticalSiteAt(state,r),Cost,id=>{polities.Add(id);touchedPolities.Add(id);},r=>engine.SchedulePoliticalReview(state,r,now),(r,kind,text)=>{var actor=Read(r);if(actor!=null){summaries.Add(actor.Culture);engine.AddRegionalEvent(f,actor,year,kind,text);}},Conflict,(p,at)=>engine.RegisterRegionalOfficeholder(state,p,at));
+                            // A captured capital can relocate the defender as
+                            // well as the reviewing attacker. Only these few
+                            // changed records need their residence synchronized.
+                            foreach(int id in touchedPolities)engine.SyncRegionalOfficeholderResidence(state,f.Polities[id]);
                             engine.SchedulePoliticalReview(state,region,now);
                         }
                     }

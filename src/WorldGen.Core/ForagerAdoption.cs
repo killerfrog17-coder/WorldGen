@@ -104,7 +104,21 @@ namespace WorldGen.Core
                 bool invented=false;
                 double workingFoundation=ForagerTechnology.Prerequisites(current.Use,k);
                 if(known==0&&c.Adults>=2&&foundation>0&&workingFoundation>0&&(k<ForagerDevelopment.Cultivation||materials>.01))
-                {double complexity=D.Clamp((t.InnovationYears-60000)/640000d),innovationCapacity=(1-complexity)+complexity*(.25+.75*D.Clamp(symbolicPotential));double specialistOpportunity=k>ForagerDevelopment.Cultivation?1+49*specialists:1;double hazard=1-Math.Exp(-elapsed/t.InnovationYears*Math.Min(12,Math.Max(0,c.Adults)/2500)*foundation*workingFoundation*(.2+.8*materials)*(.15+.85*demand)*innovationCapacity*specialistOpportunity);invented=Rng.ValueFromStreamHash(seed,InventionStreams[k],unchecked(c.Id*104729+(int)year))<hazard;}
+                {
+                    double complexity=D.Clamp((t.InnovationYears-60000)/640000d),innovationCapacity=(1-complexity)+complexity*(.25+.75*D.Clamp(symbolicPotential));
+                    double specialistOpportunity=k>ForagerDevelopment.Cultivation?1+49*specialists:1;
+                    if(k==ForagerDevelopment.Cultivation)
+                    {
+                        // Seasonal sowing is an extension of sustained tending,
+                        // seed processing and stores, not an unrelated miracle.
+                        // Prior familiarity alone cannot supply experience:
+                        // actual prerequisite practice remains in the hazard.
+                        int since=c.FirstKnownYear[ForagerDevelopment.WildPlantTending];double experience=since<0?0:1-Math.Exp(-Math.Max(0,year-since)/3000);
+                        specialistOpportunity=1+99*experience*D.Clamp((workingFoundation-.1)/.5)*D.Clamp(c.ResourcePressure);
+                    }
+                    double hazard=1-Math.Exp(-elapsed/t.InnovationYears*Math.Min(12,Math.Max(0,c.Adults)/2500)*foundation*workingFoundation*(.2+.8*materials)*(.15+.85*demand)*innovationCapacity*specialistOpportunity);
+                    invented=Rng.ValueFromStreamHash(seed,InventionStreams[k],unchecked(c.Id*104729+(int)year))<hazard;
+                }
                 bool contact=teachers!=null&&teachers[k]>.001&&foundation>.01;
                 if((invented||contact||known>0)&&old.Knowledge[k].To<1&&year>=old.Knowledge[k].End)
                 {
