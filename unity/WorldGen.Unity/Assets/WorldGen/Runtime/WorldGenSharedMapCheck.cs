@@ -17,6 +17,7 @@ public sealed partial class WorldGenRuntime
         if(!Environment.GetCommandLineArgs().Contains("--worldgen-review-hidden"))Screen.SetResolution(1440,900,FullScreenMode.Windowed);
         var checks=new List<string>();var receipts=new List<string>();var errors=new List<string>();
         bool hiddenReview=Environment.GetCommandLineArgs().Contains("--worldgen-review-hidden");
+        bool offscreenCamera=hiddenReview&&Application.isBatchMode;
         Application.LogCallback record=(m,t,k)=>{if(k==LogType.Error||k==LogType.Exception)errors.Add(m);};Application.logMessageReceived+=record;
         RenderTexture reviewTarget=null,priorReviewTarget=null;var renderRequest=new RenderPipeline.StandardRequest();int ordinaryMapRenders=0,lastMapRenderFrame=-1,explicitMapRenders=0,lastExplicitFrame=-1;bool firstCameraState=false;
         Action<ScriptableRenderContext,Camera> rendered=(context,camera)=>{if(camera==cameraView){ordinaryMapRenders++;lastMapRenderFrame=Time.frameCount;}};
@@ -34,6 +35,7 @@ public sealed partial class WorldGenRuntime
                 File.WriteAllText(Path.Combine(output,"first-camera-state.txt"),state);receipts.Add("First offscreen map camera state: "+state);
             }
             if(lastMapRenderFrame==Time.frameCount||lastExplicitFrame==Time.frameCount)return;
+            if(!offscreenCamera)Check(false,"INVALID UI MEASUREMENT: the normal nonbatch player requires its ordinary automatic map-camera render");
             if(!cameraView.isActiveAndEnabled||cameraView.targetTexture!=reviewTarget)Check(false,"INVALID HIDDEN RENDER MEASUREMENT: the explicit driver requires the enabled production map camera and its persistent target");
             int before=ordinaryMapRenders;RenderPipeline.SubmitRenderRequest(cameraView,renderRequest);explicitMapRenders++;lastExplicitFrame=Time.frameCount;
             // URP StandardRequest follows normal Render and CameraRenderingScope.
@@ -53,7 +55,7 @@ public sealed partial class WorldGenRuntime
             if(hiddenReview&&terrainExplorer!=null&&!SharedWorldMapActive){terrainExplorer.Capture(Path.Combine(output,name+".png"));yield break;}
             yield return new WaitForEndOfFrame();
             if(hiddenReview){EnsureMapRendered(name);Check(lastMapRenderFrame==Time.frameCount,"Hidden map capture follows the same map camera's real completion event in the current frame");}
-            var image=hiddenReview?MapFrame():ScreenCapture.CaptureScreenshotAsTexture();var pixels=image.GetPixels32();
+            var image=offscreenCamera?MapFrame():ScreenCapture.CaptureScreenshotAsTexture();var pixels=image.GetPixels32();
             Check(pixels.Any(p=>!p.Equals(pixels[0])),"Captured frame contains actual rendered geography");
             File.WriteAllBytes(Path.Combine(output,name+".png"),image.EncodeToPNG());Destroy(image);
         }
@@ -75,11 +77,12 @@ public sealed partial class WorldGenRuntime
         double deadline=Time.realtimeSinceStartupAsDouble+240;
         while((Busy||!worldReady||humans==null||humanStep!=null||humanPaletteJob!=null||humanPaletteReady!=null)&&error.Length==0&&Time.realtimeSinceStartupAsDouble<deadline)yield return null;
         Check(worldReady&&!Busy&&humans!=null,"Saved world and retained simulation geometry are ready");
-        if(hiddenReview)
+        if(offscreenCamera)
         {
             priorReviewTarget=cameraView.targetTexture;reviewTarget=new RenderTexture(1440,900,24){name="Hidden ordinary shared-map review"};reviewTarget.Create();cameraView.targetTexture=reviewTarget;renderRequest.destination=reviewTarget;
             receipts.Add("Hidden review binds one persistent1440x900 target to the production map camera. After end-of-frame, it explicitly drives that same camera only if no render was observed in the current frame. Camera enable/culling and UI event flow remain production-owned. PNGs contain camera geography only and exclude IMGUI pixels.");
         }
+        else if(hiddenReview)receipts.Add("Normal nonbatch isolated-desktop review leaves the production camera target untouched. End-of-frame backbuffer screenshots include actual ordinary IMGUI; automatic camera completion and genuine Repaint remain required.");
         screen="Simulation";humanPlaying=false;simulationPaused=false;atlasOpen=false;saveDialog=false;peoplesOpen=chronicleOpen=detailsOpen=false;
         if(Environment.GetCommandLineArgs().Contains("--worldgen-history-map-review"))
         {
@@ -150,7 +153,7 @@ public sealed partial class WorldGenRuntime
         if(hiddenReview)EnsureMapRendered("shared map opening");
         double firstMs=(Time.realtimeSinceStartupAsDouble-at)*1000;
         Check(SharedWorldMapActive&&cameraView.enabled&&globe.activeSelf,"Gameplay M-map uses the retained world camera and scene immediately");
-        var openingImage=hiddenReview?MapFrame():ScreenCapture.CaptureScreenshotAsTexture();var openingColors=new HashSet<Color32>();
+        var openingImage=offscreenCamera?MapFrame():ScreenCapture.CaptureScreenshotAsTexture();var openingColors=new HashSet<Color32>();
         for(int y=1;y<=8;y++)for(int x=1;x<=12;x++)openingColors.Add(openingImage.GetPixel(openingImage.width*x/13,openingImage.height*y/10));Destroy(openingImage);
         Check(openingColors.Count>20,"First map frame contains rendered geography rather than a loading panel or empty camera");
         Check(firstMs<500,"Map opening renders a resident base within 500 ms (functional/shared-PC ceiling)");
@@ -198,7 +201,7 @@ public sealed partial class WorldGenRuntime
                     int renderedCount=ordinaryMapRenders-priorRenders;singleRender&=renderedCount==1&&lastMapRenderFrame==Time.frameCount;
                     actualGuiRepaint|=settlementRepaintFrame==Time.frameCount;
                     var watch=System.Diagnostics.Stopwatch.StartNew();var active=RenderTexture.active;
-                    try{RenderTexture.active=hiddenReview?reviewTarget:cameraView.targetTexture;barrier.ReadPixels(new Rect(0,0,1,1),0,0,false);}
+                    try{RenderTexture.active=offscreenCamera?reviewTarget:cameraView.targetTexture;barrier.ReadPixels(new Rect(0,0,1,1),0,0,false);}
                     finally{RenderTexture.active=active;}
                     double barrierMs=watch.Elapsed.TotalMilliseconds;times.Add(barrierMs);
                     double frameEnd=Time.realtimeSinceStartupAsDouble,wholeMs=(frameEnd-previousFrame)*1000;
@@ -208,7 +211,7 @@ public sealed partial class WorldGenRuntime
             }
             finally{Application.targetFrameRate=priorCap;Destroy(barrier);}
             File.WriteAllLines(Path.Combine(output,"pan-frames.csv"),panFrames);times.Sort();frameIntervals.Sort();
-            receipts.Add("Map GPU readback barrier during pan: median="+times[times.Count/2].ToString("F2")+"ms p95="+times[(int)(times.Count*.95)].ToString("F2")+"ms max="+times.Last().ToString("F2")+"ms. The barrier follows exactly one automatic or guarded explicit drive of the same camera; camera target excludes IMGUI pixels.");
+            receipts.Add("Map GPU readback barrier during pan: median="+times[times.Count/2].ToString("F2")+"ms p95="+times[(int)(times.Count*.95)].ToString("F2")+"ms max="+times.Last().ToString("F2")+"ms. The barrier follows exactly one automatic or guarded explicit drive of the same camera; "+(offscreenCamera?"offscreen camera target excludes IMGUI pixels.":"ordinary backbuffer captures include actual IMGUI pixels."));
             receipts.Add("Whole pan-frame intervals including normal updates, camera/UI event processing, guarded offscreen explicit-driver cost and one readback barrier: median="+frameIntervals[frameIntervals.Count/2].ToString("F2")+"ms p95="+frameIntervals[(int)(frameIntervals.Count*.95)].ToString("F2")+"ms max="+frameIntervals.Last().ToString("F2")+"ms; source markers="+(cachedSettlementMarkers.Length==5?cachedSettlementMarkers[(int)settlementMarkerMode].Length:0)+"; actually drawn markers="+drawnSettlementMarkers+"; names="+drawnSettlementLabels+"; single render="+singleRender+"; guarded explicit calls="+(explicitMapRenders-panExplicitStart)+"; actual GUI Repaint="+actualGuiRepaint+"; guiFrame="+settlementGuiFrame+"; repaintFrame="+settlementRepaintFrame+"; currentFrame="+Time.frameCount+". Hidden shared-PC instrumented check, not foreground gameplay FPS.");
             // Geography evidence is still useful when the hidden Player has
             // omitted IMGUI Repaint. Capture it before rejecting UI validity.
