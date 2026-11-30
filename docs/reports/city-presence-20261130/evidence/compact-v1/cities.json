@@ -1,0 +1,22 @@
+[
+  {
+    "Band": 193273528321,
+    "Name": "Ti yufer \u00B7 Vewyvor",
+    "Population": 7115,
+    "Origin": [
+      -0.869447217,
+      0.122427635,
+      0.478615725
+    ],
+    "Actual": [
+      -0.869432544,
+      0.122392467,
+      0.478651372
+    ],
+    "CorrectionM": 33.244130496391904,
+    "Milliseconds": 3197.507,
+    "SupportedSlots": 48,
+    "Potential": 10952,
+    "CanonicalFoundingProbes": 28408
+  }
+]
