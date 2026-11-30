@@ -98,7 +98,7 @@ namespace WorldGen.Core
             {var oldest=f.PolityRelations.OrderBy(r=>r.WarSince>=0?1:0).ThenBy(r=>r.LastContactYear).ThenBy(r=>r.Key).First();f.PolityRelations=f.PolityRelations.Where(r=>!ReferenceEquals(r,oldest)).ToArray();index=RelationIndex(f,a,b);}
             index=~index;var relation=new ForagerPolityRelation{A=Math.Min(a,b),B=Math.Max(a,b),LastContactYear=year};var values=new ForagerPolityRelation[f.PolityRelations.Length+1];Array.Copy(f.PolityRelations,0,values,0,index);values[index]=relation;Array.Copy(f.PolityRelations,index,values,index+1,f.PolityRelations.Length-index);f.PolityRelations=values;return relation;
         }
-        public static void Review(ForagerState f,int seed,int district,int year,int elapsed,Func<int,ForagerPoliticalSite> siteAt,Func<ForagerPassage,double> travelCost,Action<int> changed,Action<int> schedule,Action<int,ForagerEventKind,string> emit,Action<int,double> conflict=null,Action<ForagerPolity,int> onAccession=null)
+        public static void Review(ForagerState f,int seed,int district,int year,int elapsed,Func<int,ForagerPoliticalSite> siteAt,Func<ForagerPassage,double> travelCost,Action<int> changed,Action<int> schedule,Action<int,ForagerEventKind,string> emit,Action<int,double> conflict=null,Action<ForagerPolity,int> onAccession=null,Action<ForagerPolity,int,long> onDeposition=null)
         {
             var written=new HashSet<int>();ForagerPolity Write(int id){if(written.Add(id)){f.Polities[id]=f.Polities[id].Copy();changed?.Invoke(id);}return f.Polities[id];}
             void Event(int region,ForagerEventKind kind,string text)=>emit?.Invoke(region,kind,text);
@@ -133,9 +133,9 @@ namespace WorldGen.Core
                 }
                 foreach(int region in p.Districts.ToArray())if(!double.IsFinite(distances[region])){Release(p,region);Event(region,ForagerEventKind.StateSecession,"Administration from "+p.Name+" can no longer reach this district; local communities resume independent government.");}else f.RegionPolityCost[region]=distances[region];
             }
-            bool Relocate(ForagerPolity p)
+            bool Relocate(ForagerPolity p,bool supported=false)
             {
-                var candidates=p.Districts.Select(d=>(district:d,site:siteAt(d))).Where(x=>x.site.Population>=400).OrderByDescending(x=>x.site.Population).ThenBy(x=>x.district).ToArray();
+                var candidates=p.Districts.Select(d=>(district:d,site:siteAt(d))).Where(x=>x.site.Population>=(supported?150:400)&&(!supported||f.RegionControl[x.district]>=.4)).OrderByDescending(x=>x.site.Population).ThenBy(x=>x.district).ToArray();
                 if(candidates.Length==0){End(p,"No occupied administrative centre can sustain its government.");return false;}
                 p.CapitalDistrict=candidates[0].district;p.CapitalBand=candidates[0].site.Band;p.CapitalCohort=candidates[0].site.Cohort;p.CapitalName=candidates[0].site.Name;f.PoliticalDue[p.CapitalDistrict]=0;Reconnect(p);schedule?.Invoke(p.CapitalDistrict);Event(p.CapitalDistrict,ForagerEventKind.CapitalMoved,p.Name+" moves its government to "+candidates[0].site.Name+".");return true;
             }
@@ -157,7 +157,8 @@ namespace WorldGen.Core
             polity.Administration=PaleolithicRules.Approach(polity.Administration,Administration(capitalPeople),1/220d,elapsed);
             double overload=Math.Max(0,polity.Districts.Length/(double)Capacity(polity)-.75)+meanCost/Math.Max(1,reach);
             polity.Exhaustion*=Math.Exp(-elapsed/120d);double production=Math.Max(ForagerProduction.Use(capitalPeople,ForagerDevelopment.Cultivation),ForagerProduction.Use(capitalPeople,ForagerDevelopment.HerdManagement));
-            double income=population*.006*D.Clamp(food-.45)*production,expense=population*.001*(.6+overload+polity.Exhaustion);
+            double collection=population>0?polity.Districts.Sum(d=>Resident(f,d) is ForagerCohort c?ForagerDemography.Present(f,c)*D.Clamp(f.RegionControl[d]):0)/population:0;
+            double income=population*.006*D.Clamp(food-.45)*production*collection,expense=population*.001*(.6+overload+polity.Exhaustion);
             polity.Treasury=Math.Max(-population*.2,polity.Treasury+(income-expense)*elapsed);
             double debt=polity.Treasury<0?D.Clamp(-polity.Treasury/Math.Max(1,population*.08)):0;
             polity.Legitimacy=D.Clamp(PaleolithicRules.Approach(polity.Legitimacy,.35+.45*D.Clamp(food)-.2*debt-.15*polity.Exhaustion,1/180d,elapsed));
@@ -181,17 +182,41 @@ namespace WorldGen.Core
                 double institutions=.35+.25*polity.Administration+.3*polity.Cohesion;
                 polity.Treasury-=population*.02;polity.Legitimacy=D.Clamp(polity.Legitimacy-.2);polity.Cohesion=D.Clamp(polity.Cohesion-.18);polity.Exhaustion=D.Clamp(polity.Exhaustion+.15);
                 if(opposition>institutions)
-                {End(polity,"A contested transfer of office fractures its governing coalition. The existing people and settlements remain; local and rival authorities take over.");return;}
-                Event(district,ForagerEventKind.Conflict,polity.Name+" survives a contested transfer of office; rival households and officeholders have weakened its treasury and governing coalition.");
+                {
+                    // Losing a governing coalition is not the disappearance of
+                    // every district's administration. Keep its actual support
+                    // and control; the ordinary collapse/secession checks below
+                    // decide whether the weakened institutions fragment.
+                    long deposed=polity.Officeholder?.LocalPersonId??-1;
+                    polity.Successions++;f.RulerSuccessions++;polity.RulerSince=year;
+                    if(polity.Government!="Council")polity.Dynasty++;
+                    polity.Ruler=polity.Government=="Council"?"Council of "+polity.Name:"";
+                    polity.NextSuccessionYear=year+18+(int)(37*Draw(seed,"regional-reign-length",polity,year,polity.Successions));
+                    if(onDeposition!=null)onDeposition(polity,year,deposed);else onAccession?.Invoke(polity,year);
+                    if(polity.Ruler.Length==0)polity.Ruler=onDeposition!=null&&polity.Officeholder==null?"Vacant":RulerName(f,polity,seed);
+                    Event(district,polity.Government=="Council"?ForagerEventKind.RulerSuccession:ForagerEventKind.DynastyChange,
+                        "An opposition coalition replaces the officeholders of "+polity.Name+" while its district administration continues.");
+                }
+                else Event(district,ForagerEventKind.Conflict,polity.Name+" survives a contested transfer of office; rival households and officeholders have weakened its treasury and governing coalition.");
                 conflict?.Invoke(district,.0015);
             }
             if(polity.Cohesion<.25&&stress>.25&&Draw(seed,"regional-state-collapse",polity,year)<(1-Math.Exp(-elapsed/180d))*D.Clamp(stress))
             {End(polity,"Food, fiscal and administrative support have failed together.");return;}
-            int remote=polity.Districts.Where(d=>d!=polity.CapitalDistrict).OrderBy(d=>f.RegionControl[d]).ThenByDescending(d=>f.RegionPolityCost[d]).DefaultIfEmpty(-1).First();
+            int remote=polity.Districts.OrderBy(d=>f.RegionControl[d]).ThenByDescending(d=>f.RegionPolityCost[d]).DefaultIfEmpty(-1).First();
             if(remote>=0&&f.RegionControl[remote]<.4&&Draw(seed,"regional-secession",polity,year)<(1-Math.Exp(-elapsed/240d))*D.Clamp(.15+stress+(1-polity.Cohesion)*.4))
             {
+                bool capitalWithdraws=remote==polity.CapitalDistrict;
                 Release(polity,remote);var site=siteAt(remote);Event(remote,ForagerEventKind.StateSecession,"The local government withdraws from "+polity.Name+" as regional control weakens.");
+                if(capitalWithdraws)
+                {
+                    // A prosperous town can cease supporting this government.
+                    // Retain strongly administered remote communities through a
+                    // supported replacement centre instead of erasing them all.
+                    if(polity.Districts.Length==0){End(polity,"Its last community no longer sustains centralized administration; the town and its people continue.");return;}
+                    if(!Relocate(polity,true))return;
+                }
                 if(CanFound(f,remote,site)&&Draw(seed,"regional-secession-state",polity,year,remote)<.65)Create(remote,site,polity.Serial);Reconnect(polity);
+                return; // Membership changed; do not campaign with the old population/capital totals.
             }
             if(polity.Cohesion<.4||food<.72||polity.Exhaustion>.7||polity.Districts.Length>=Capacity(polity))return;
             var frontier=polity.Districts.SelectMany(from=>f.Districts[from].Passages.Select(pass=>(from,pass))).Where(x=>Owner(f,x.pass.To)!=owner)

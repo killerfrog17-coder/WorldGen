@@ -100,7 +100,7 @@ namespace WorldGen.Core
             public readonly int Birth;public readonly long Household;public readonly double Rank;
             public OfficeFamily(int birth,long household,double rank){Birth=birth;Household=household;Rank=rank;}
         }
-        static ForagerPersonRecord RegionalOfficeholderRecord(ForagerState f,int seed,long band,int key,double year,int salt,ForagerPersonSample previous)
+        static ForagerPersonRecord RegionalOfficeholderRecord(ForagerState f,int seed,long band,int key,double year,int salt,ForagerPersonSample previous,long excludedPerson=0)
         {
             int phase=(int)(Rng.Value(seed,"household-generation-phase",key)*28),count=0,calendarYear=(int)Math.Floor(year);
             Span<OfficeFamily> families=stackalloc OfficeFamily[6];
@@ -109,19 +109,28 @@ namespace WorldGen.Core
                 int birth=generation*28+phase;long household=PersonId(band,0,birth,19);
                 families[count++]=new OfficeFamily(birth,household,Rng.Value(seed,"household-resident-rank",unchecked((int)household^(int)(household>>32))));
             }
-            bool pinned=previous!=null&&previous.BirthYear<=year&&ForagerNotablePeople.DeathYear(f,previous.Id,previous.DeathYear)>year;
+            bool pinned=previous!=null&&previous.BirthYear<=year&&ForagerNotablePeople.DeathYear(f,previous.Id,previous.DeathYear)>year,firstFamily=false;
             // The ordinary local sampler preserves the current officeholder's
             // household. A moved office may retain an identity from its former
             // city; that remains a real resident, not a newly rolled person.
             if(pinned)
             {
                 int at=-1;for(int i=0;i<count;i++)if(families[i].Household==previous.Household){at=i;break;}
-                if(at<0)return new ForagerPersonRecord{Id=previous.Id,Household=previous.Household,Mother=previous.Mother,Father=previous.Father,Partner=previous.Partner,Female=previous.Female,BirthYear=previous.BirthYear,DeathYear=previous.DeathYear};
-                var family=families[at];families[at]=families[0];families[0]=family;count=1;
+                if(at<0)
+                {
+                    if(previous.Id!=excludedPerson)return new ForagerPersonRecord{Id=previous.Id,Household=previous.Household,Mother=previous.Mother,Father=previous.Father,Partner=previous.Partner,Female=previous.Female,BirthYear=previous.BirthYear,DeathYear=previous.DeathYear};
+                    pinned=false;
+                }
+                else
+                {
+                    var family=families[at];families[at]=families[0];families[0]=family;
+                    if(previous.Id!=excludedPerson)count=1;
+                    else {pinned=false;firstFamily=true;}
+                }
             }
             for(int next=0;next<count;next++)
             {
-                if(!pinned)
+                if(!pinned&&(!firstFamily||next>0))
                 {
                     int best=next;for(int i=next+1;i<count;i++)if(families[i].Rank<families[best].Rank||families[i].Rank==families[best].Rank&&families[i].Birth<families[best].Birth)best=i;
                     var swap=families[next];families[next]=families[best];families[best]=swap;
@@ -133,7 +142,7 @@ namespace WorldGen.Core
                 ForagerPersonRecord selected=null;double rank=0;bool selectedPrevious=false;
                 void Consider(long id,double born,double died,bool female,long parent1=-1,long parent2=-1,long partner=-1)
                 {
-                    if(year-born<18||died<=year)return;bool old=previous?.Id==id;
+                    if(id==excludedPerson||year-born<18||died<=year)return;bool old=previous?.Id==id;
                     double value=Rng.Value(seed,"regional-officeholder",unchecked((int)id^(int)(id>>32)^salt));
                     if(selected!=null&&(old&&!selectedPrevious||old==selectedPrevious&&(value>rank||value==rank&&id>=selected.Id)))return;
                     selected=new ForagerPersonRecord{Id=id,Household=home.Household,Mother=parent1,Father=parent2,Partner=partner,Female=female,BirthYear=born,DeathYear=died};rank=value;selectedPrevious=old;
@@ -155,7 +164,7 @@ namespace WorldGen.Core
             }
             return null;
         }
-        public void RegisterRegionalOfficeholder(PrehistoryState state,ForagerPolity polity,int accessionYear,double? actualYears=null)
+        public void RegisterRegionalOfficeholder(PrehistoryState state,ForagerPolity polity,int accessionYear,double? actualYears=null,long excludedPerson=0)
         {
             int ordinal=unchecked((int)(uint)polity.CapitalBand)-1;
             var f=state.Foragers;var raw=ForagerResident(f,polity.CapitalCohort);
@@ -171,7 +180,7 @@ namespace WorldGen.Core
             band.Language=ForagerAffiliations.Pick(c.Speech,Rng.Value(World.Recipe.Seed,"band-minority-language",key));
             band.Belief=ForagerAffiliations.Pick(c.Traditions,Rng.Value(World.Recipe.Seed,"band-minority-belief",key));
             double years=actualYears??accessionYear;
-            var birth=RegionalOfficeholderRecord(f,World.Recipe.Seed,band.Id,key,years,unchecked((int)polity.Serial^polity.Successions*7919),polity.Officeholder?.LocalPerson);
+            var birth=RegionalOfficeholderRecord(f,World.Recipe.Seed,band.Id,key,years,unchecked((int)polity.Serial^polity.Successions*7919),polity.Officeholder?.LocalPerson,excludedPerson);
             if(birth==null){polity.Officeholder=null;return;}
             var person=new ForagerPersonSample{Id=birth.Id,Household=birth.Household,HouseholdSlot=0,Mother=birth.Mother,Father=birth.Father,Partner=birth.Partner,Female=birth.Female,BirthYear=birth.BirthYear,DeathYear=birth.DeathYear,AgeYears=years-birth.BirthYear,
                 Name=polity.Officeholder?.LocalPersonId==birth.Id?polity.Officeholder.Name:LanguageGenerator.Capitalize(LanguageGenerator.WordWithRootSeed(f.Languages[band.Language].Sounds,"person",unchecked((int)birth.Id)).Text)};

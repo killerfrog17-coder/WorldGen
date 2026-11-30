@@ -56,9 +56,10 @@ static class LaterWorldScout
             note="Shared CPU functional test harness; observer overhead included. Maximum is a checkpoint's process-batch duration, not a worst individual event or frame.",
             stages=metrics.OrderBy(p=>p.Key).Select(p=>new{stage=p.Key,items=p.Value.items,milliseconds=p.Value.milliseconds,maximumBatchMilliseconds=p.Value.maximumBatch,batches=p.Value.batches}).ToArray()},new JsonSerializerOptions{WriteIndented=true}));
     }
-    public static void Politics(string input,string output)
+    public static void Politics(string input,string output)=>WritePolitics(WorldFile.ReadFile(input),output);
+    static void WritePolitics(World world,string output)
     {
-        var world=WorldFile.ReadFile(input);var state=world.Prehistory;var f=state.Foragers;
+        var state=world.Prehistory;var f=state.Foragers;
         var active=f.Polities.Where(p=>p.EndedYear<0).Select(p=>new{p.Serial,p.Name,p.FoundedYear,age=state.Years-p.FoundedYear,p.Successions,p.Dynasty,p.Conquests,
             scale=ForagerPolities.Scale(f,p),districts=p.Districts.Length,areaKm2=p.Districts.Sum(d=>f.Districts[d].AreaKm2),population=ForagerPolities.Population(f,p),p.Administration,p.Cohesion,p.Legitimacy,p.Exhaustion,p.Treasury,
             reachKm=ForagerPolities.ReachKm(f,p),maxRouteCost=p.Districts.Select(d=>f.RegionPolityCost[d]).DefaultIfEmpty(0).Max()}).ToArray();
@@ -68,6 +69,15 @@ static class LaterWorldScout
         File.WriteAllText(output,JsonSerializer.Serialize(new{scope="Read-only existing saved history; retained ended polities are a recent bounded sample, not all historical governments. Ended subject populations were not recorded. Current states are right-censored.",year=state.Years,f.StatesEnded,f.RulerSuccessions,totalPopulation=f.Cohorts.Sum(c=>ForagerDemography.Present(f,c)),f.Districts.Length,
             retainedPolities=f.Polities.Length,active,ended,journal=new{events=f.Events.Length,firstYear=f.Events.Select(e=>e.Seconds/(double)SimulationTime.Year).DefaultIfEmpty(0).Min(),lastYear=f.Events.Select(e=>e.Seconds/(double)SimulationTime.Year).DefaultIfEmpty(0).Max(),kinds=f.Events.GroupBy(e=>e.Kind).ToDictionary(g=>g.Key.ToString(),g=>g.Count()),collapseReasons=collapses.GroupBy(Reason).ToDictionary(g=>g.Key,g=>g.Count()),samples=collapses.Take(12).Select(e=>new{year=e.Seconds/(double)SimulationTime.Year,e.Text}).ToArray()}},new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine("Political audit active="+active.Length+" retained-ended="+ended.Length+" all-ended="+f.StatesEnded+" successions="+f.RulerSuccessions);
+    }
+    public static void PoliticalExtension(string input,string output,int years)
+    {
+        Directory.CreateDirectory(output);var watch=System.Diagnostics.Stopwatch.StartNew();var world=WorldFile.ReadFile(input);var history=new Prehistory(world);var before=world.Prehistory.Foragers;
+        double readSeconds=watch.Elapsed.TotalSeconds;WritePolitics(world,Path.Combine(output,"before.json"));long ended=before.StatesEnded,successions=before.RulerSuccessions,serial=before.NextPolitySerial;
+        watch.Restart();var next=history.AdvanceYears(world.Prehistory,years);double advanceSeconds=watch.Elapsed.TotalSeconds;history.ValidateForagers(next);world.Prehistory=next;
+        WritePolitics(world,Path.Combine(output,"after.json"));File.WriteAllBytes(Path.Combine(output,"final.world"),WorldFile.Write(world));var f=next.Foragers;
+        File.WriteAllText(Path.Combine(output,"receipt.json"),JsonSerializer.Serialize(new{scope="One actual saved late-history extension under repaired coalition continuity; not an old/new timing comparison",input,year=next.Years,years,readSeconds,advanceSeconds,ended=f.StatesEnded-ended,formed=f.NextPolitySerial-serial,successions=f.RulerSuccessions-successions,active=f.Polities.Count(p=>p.EndedYear<0),next.Hash},new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine("Late political extension year="+next.Years+" ended="+(f.StatesEnded-ended)+" formed="+(f.NextPolitySerial-serial)+" successions="+(f.RulerSuccessions-successions)+" advance="+advanceSeconds.ToString("F3"));
     }
     public static void Geography(string input,string output)
     {

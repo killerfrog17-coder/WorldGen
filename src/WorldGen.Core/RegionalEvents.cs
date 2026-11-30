@@ -221,7 +221,7 @@ namespace WorldGen.Core
                             void Conflict(int target,double severity)
                             {Materialize(target);var victim=Write(target);if(victim==null)return;victim.ConflictPressure=Math.Max(victim.ConflictPressure,.3);victim.ShockStart=now;victim.ShockEnd=now+3*SimulationTime.Year;victim.ShockSeverity=Math.Max(victim.ShockSeverity,severity);victim.ShockKind=ForagerEventKind.Conflict;Rates(target,0);}
                             var touchedPolities=new HashSet<int>();
-                            ForagerPolities.Review(f,engine.World.Recipe.Seed,region,year,elapsed,r=>engine.ForagerPoliticalSiteAt(state,r),Cost,id=>{polities.Add(id);touchedPolities.Add(id);},r=>engine.SchedulePoliticalReview(state,r,now),(r,kind,text)=>{var actor=Read(r);if(actor!=null){summaries.Add(actor.Culture);engine.AddRegionalEvent(f,actor,year,kind,text);}},Conflict,(p,at)=>engine.RegisterRegionalOfficeholder(state,p,at));
+                            ForagerPolities.Review(f,engine.World.Recipe.Seed,region,year,elapsed,r=>engine.ForagerPoliticalSiteAt(state,r),Cost,id=>{polities.Add(id);touchedPolities.Add(id);},r=>engine.SchedulePoliticalReview(state,r,now),(r,kind,text)=>{var actor=Read(r);if(actor!=null){summaries.Add(actor.Culture);engine.AddRegionalEvent(f,actor,year,kind,text);}},Conflict,(p,at)=>engine.RegisterRegionalOfficeholder(state,p,at),(p,at,excluded)=>engine.RegisterRegionalOfficeholder(state,p,at,excludedPerson:excluded));
                             // A captured capital can relocate the defender as
                             // well as the reviewing attacker. Only these few
                             // changed records need their residence synchronized.

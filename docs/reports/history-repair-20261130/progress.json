@@ -1,5 +1,5 @@
 {
-  "status": "Two independent actual200k histories with pastoral net support completed strict validation; coefficients unchanged. Seed73422 remains foraging on an almost fully occupied isolated warm component, while73426 develops crop-led cities too early for intended Earth-inspired chronology. Diagnostics establish topology, ecological demand and actual food contributions. Broad realism is not accepted.",
+  "status": "Political continuity and actual-control failure paths compile/pass focused checks and one bounded same-snapshot20k extension. False coalition erasure is removed; unsupported capitals can withdraw and supported remote administration survives relocation. Country lifetimes improve substantially but some long-lived supported identities and cross-map crop-origin timing remain uncalibrated.",
   "acceptance": "An unforced regional history develops genuine food production, finite towns and coexisting governments through medieval craft packages; map resolution must not multiply invention opportunities for the same practicing population. Current save/load and deterministic local people remain intact.",
   "baseline": {
     "case": "artifacts/history-repair-20261130/baseline700k",
@@ -209,9 +209,9 @@
       "note": "ExplicitRelease assembly hashes/configuration in compiled-inputs.json; current initial/final.world, actual distributions and read-only geography.json retained. Independent map, not a same-seed causal timing comparison."
     }
   },
-  "latest_focused_checks": "ExplicitRelease build complete. Current food/crop/husbandry78 and affected mechanism57 pass. New contrasts prove containment without breeding gives zero renewable herd return, keeper work reduces gross food, seasonal pasture supports mobile herders without farming, stored fodder buffers fixed bases, absent water/ice prevents food, and rich reliable wild food competes with herding.",
+  "latest_focused_checks": "Current explicitRelease political28pass includes healthyoppositioncontinuity(oldbranchdemonstratedfailure), weakfood/fiscalcollapse, remoteandcapitalwithdrawal, supportedrelocation, controlweightedrevenue andfinite actualaccessioncontract. Actualpersondeposition4pass usesexisting73426 person/currentcoldsavedidentity. Earlier unchanged crop/husbandry78 andmechanism57 passed atpastoralcheckpoint. Two actual200k naturalcasesandtwo authorizedshortlateextensions validatedstrictly; noclaimoffullycalibratedhistory.",
   "limits": [
-    "Current cultivation-baseline200k settled occupied-region area/people50k0/0,100k0/0,150k0/0,190k16.2%/42.2%,210k26.2%/79.5%,300k48.4%/83.4%. Cultivation154285,selectedseed165036,ironforging200016,medievalbuildings203076. This removes the prior premature settledworld, but one seed cannot establish realistic cross-world timing/spread. At150k187regions classifyNeolithic from herding packages despite no settled crop villages: earlypastoral progression remains a separate realism limitation.",
+    "Cross-map current200k results diverge substantially. Default73422 remainsforaging onanisolated4.61Mkm2 ancestralcomponent, other continentsuninhabited; richwarmwildfood suppressesstorage/cultivationdemand. New73426 cultivates97004 anddevelopsmedievalbuilding146651, with55.1percentpeople settled by150k. Earlier73424 no-boost case developedsettledworld later. One goodseed doesnotestablishrealisticorigin/spread acrossmaps.",
     "The two geography fixtures use different seeds and resolutions; their date difference cannot establish resolution convergence. The controlled split check isolates the actual opportunity bug.",
     "Political ownership still covers coarse ecological districts, not continuous river-following city-state borders. Pastoral states and complete long-distance economics remain incomplete.",
     "No global individual tribes, villages, rulers archive or physical shipments ledger has been added. Current officeholders are bounded; notable careers beyond ordinary encountered-person memory remain future work.",
@@ -223,9 +223,9 @@
     "Community-size conversion reuses existing procedural means and treats practice prevalence as communities; it is a bounded aggregate approximation, not a census of individual transitions. Current food risk is not a full crop-genetics/carbon-cycle model; seed ratio, glacial dry-regime amplification and mean/dry weighting are explicit priors awaiting broad calibration."
   ],
   "next": [
-    "Coordinator chooses whether to adjust ancestral origin/component selection or address ocean navigation/dugout recognition; no forced colonization or calendar gates. No more child timelines or coefficients before that decision.",
-    "Crop-led early73426 transition remains calibration uncertainty: cultivation97004,selection116121,forging138582,medievalbuildings146651. Do not claim one good73424 chronology generalized.",
-    "Current source at compiling checkpoint; no jobs. Only diagnostic CLI helper added since last integrated runtime build, using actual existing world snapshots and canonical admission functions."
+    "Coordinator nextintegration sourcefreeze/build; Core/CLIcompiles and nochildjobsrunning.",
+    "Further realism should use actual spatialadministration, opposition/control/economic/events mechanisms, not forcedlifetimes or repeatedfitting tooneworld. Some long-lived supportedstates and crop-origin variation remain explicitlimitations.",
+    "Origin/component and ocean-navigationdiagnosis fordefault73422 remains unresolved; no unauthorizedrate/originchanges."
   ],
   "pending_harvest_design": {
     "data": "One6-value CropBufferedFraction array on immutable districts, weighted by existing native crop support and actual habitat flood/shallow-groundwater coverage. One query-only MeanWater scalar averages fast local160-year variation while retaining slower province/drought/monsoon regime.",
@@ -262,5 +262,60 @@
     "mechanism": "Best warm/productive local mosaic origin chooses a4.61Mkm2 component. All initial hominin lineages are restricted to the ancestrally connected component; two lineages arise. Other large hospitable components are empty. Real outward routes require456?879km water crossings, exceeding120km ordinaryboat limit; navigation is unknown. Local expansion nearly fills reachable hospitable land. Rich tropical wild food supports low preservation/storage demand and low cultivation hazard, independently of the ocean barrier.",
     "recipeDifference": "73422 has6continents/interconnectedness47/land.29/microplates142;73424 has2continents/interconnectedness1/land.31/microplates95. Same physicalradius6371km andactual200k cells; same ecological profile. These are distinct preset draws, not a controlled one-variable seed test.",
     "noFixYet": "No origin, passage, technology-rate or climate coefficient changes following these findings."
+  },
+  "political_audit": {
+    "source": "artifacts/history-repair-20261130/pastoral200k73426/politics.json and political-distributions.json, existing final.world only; no new timeline",
+    "current": "26active states:12calledcity-state and14territorial;1?3districts but8,171?1,235,307km2 and6,684?2.37Msubjects. Only12.88percent ofpeople and9.40percent occupiedland are under explicitstateownership. Current district-based scale label misses physical scale. Recorded checkpoints had5?9district powers; no permanent globalhegemon.",
+    "ended_sample": "4150retainedendedrecords spanning256936?299985, median225yr/10successions; mean313yr/14.47successions;p90lifetime679,max3222.14.6percent last<=60yr;11.8percent have<=2successions. Retention is bounded and recent; current states are right-censored.",
+    "journal": "Actual final256events span299875?299999:155ordinarysuccessions,32dynastychanges,21StateCollapse;20collapses contestedofficefracture,1conquest. Ordinaryturnover is not counted ascollapse.",
+    "bug": "A winning opposition coalition causes End(polity) to clear everydistrict even without failure offood/fiscal support orlocalcontrol. Opposition takeover is conflated with stateadministration ending. Existing subsequent stress/collapse and weakcontrol/secession paths can represent truefragmentation.",
+    "next_authorized": "Bounded implementation/tests/shortextension completed; source frozen for coordinator integration, no further timeline or coefficient changes pending explicit priority.",
+    "repair": "Contested opposition takeover now replaces actual office/dynasty while preserving existingdistrictadministration. Existing support/control-driven collapse andsecession remain. No forcedminlifetime or blanketcollapseimmunity was added. Actual living loser isexcluded fromsuccessor selection withoutdeath/resurrection; existing boundedrealadultfamilies and finite lifetimes remain.",
+    "focused": "Old End branch demonstrably fails healthy contested-office regression; repairedbranch passes25regionalpolitics checks, deterministicseed1. Weakfood/fiscalcollapse and lowcontrolsecession separatelypass. Actualpersondeposition4pass: existing successor, livingloser coherent, nodeathrecord, coldsave identity. Removed obsolete synthetic requirement for >=10stateends and median<3000 under permanentprosperity.",
+    "late_extension": {
+      "scope": "One existing actual73426savedhistory300k?320k under repairedbranch; no old/newtimingcomparison or fullrerun.",
+      "advanceSeconds": 11.8124712,
+      "ended": 95,
+      "formed": 225,
+      "accessions": 152800,
+      "activeBefore": 26,
+      "activeAfter": 156,
+      "empiresAfter": 7,
+      "maxDistrictsAfter": 16,
+      "controlledPeopleBeforeFraction": 0.1288236095,
+      "controlledPeopleAfterFraction": 0.5243037875,
+      "largestAfterShareOfControlledPeople": 0.0974926273,
+      "largestAfterShareOfControlledArea": 0.0610139957,
+      "currentAgeMedian": 18263,
+      "currentAgeMaximum": 20714,
+      "limitation": "Overlongstatecontinuity remains real:57active Cohesion<.25,50Legitimacy<.25,44both(34singledistrict), yetalltreasuriespositive. Existingcollapsegate requiresfood/debt/overloadstress, so unsupportedcapitalauthority in prosperoussmallstates cannot endexceptconquest. No further political-controlthreshold/sourceedit was added without coordinator decision.",
+      "receipt": "artifacts/history-repair-20261130/political-continuity/extension20k/receipt.json",
+      "beforeAfter": "extension20k/comparison.json and raw before.json/after.json"
+    },
+    "control_repair": "Actual population-weighted region control now limits taxcollection. Existing weak-control withdrawal trial includes capitals; the last unsupported centre can cease centralizedrule without changingtowns/people. Strongly administered remote centres retain the samepolity via relocation; a membership-change review ends before campaigning with stale priorcapital/populationtotals. No agegate, treasuryexpiry, new ledger or forcedcountrylifetime.",
+    "focused_control": "ExplicitRelease compile and28regionalpolitics checks pass, including prosperousunsupportedcapital loss, preservingstrongremoteadministration via relocation, actualtaxcontrol, genuine food/fiscalcollapse, remote secession, actualpersoncallbacklifetimes andbounded countryrecords.",
+    "controlled_extension": {
+      "scope": "Exactly one originalactual73426snapshot300k?320k after actualcapital-control/revenue change, no fullworldrerun. Same initialsnapshot as prior continuity-only extension.",
+      "advanceSeconds": 10.4515134,
+      "ended": 807,
+      "formed": 863,
+      "accessions": 85849,
+      "active": 82,
+      "regionalEmpires": 13,
+      "maxDistricts": 16,
+      "currentAgeMedian": 1417,
+      "currentAgeP90": 7919,
+      "currentAgeMaximum": 15951,
+      "newEndedLifetimeMedian": 1117,
+      "newEndedLifetimeP90": 3661,
+      "newEndedMedianAccessions": 58,
+      "newEndedUnder60YearsFraction": 0.0136307311,
+      "politicalPeopleOverallFraction": 0.3721887872,
+      "largestShareControlledPeople": 0.0922291451,
+      "largestShareControlledArea": 0.0588643575,
+      "limit": "7currentstatesstillolderthan10k. This repairs unsupportedcapitalpersistence but does not prove globallycalibrated politicalidentityduration understaticmedievalworld. No forced expiry added.",
+      "path": "artifacts/history-repair-20261130/political-control/extension20k",
+      "hash": "a41e32796902d6fb9604ae8d69a433cb2653e5c4f41fdadfc26990662f4a7f5e"
+    }
   }
 }

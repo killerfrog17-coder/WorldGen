@@ -4,6 +4,24 @@ using WorldGen.Serialization;
 
 static class RegionalNotablePeopleTests
 {
+    public static void Deposition(string input,string output)
+    {
+        Directory.CreateDirectory(output);var checks=new List<string>();void Check(bool ok,string text){if(!ok)throw new Exception(text);checks.Add("PASS "+text);}
+        var world=WorldFile.ReadFile(input);var state=world.Prehistory;var f=state.Foragers;var engine=new Prehistory(world);double years=f.Seconds/(double)SimulationTime.Year;
+        var chosen=f.Polities.Where(p=>p.EndedYear<0&&p.Officeholder!=null).Select(p=>(Polity:p,Residents:engine.ForagerBand(state,p.CapitalCohort,unchecked((int)(uint)p.CapitalBand)-1,new[]{0},years)))
+            .First(x=>x.Residents.Members.Count(p=>p.AgeYears>=18&&p.DeathYear>years)>=2);
+        var old=chosen.Polity.Officeholder.Copy();string oldIdentity=WorldJson.Write(old.LocalPerson),deaths=WorldJson.Write(f.NotableDeaths);
+        var replacement=chosen.Polity.Copy();replacement.Successions++;replacement.RulerSince=(int)years;replacement.NextSuccessionYear=(int)years+40;
+        engine.RegisterRegionalOfficeholder(state,replacement,(int)years,years,old.LocalPersonId);
+        Check(replacement.Officeholder!=null&&replacement.Officeholder.LocalPersonId!=old.LocalPersonId&&chosen.Residents.Members.Any(p=>p.Id==replacement.Officeholder.LocalPersonId&&p.AgeYears>=18&&p.DeathYear>years),"Deposition appoints another actual living adult from the same ordinary household rather than rebinding the deposed person.");
+        Check(WorldJson.Write(chosen.Polity.Officeholder.LocalPerson)==oldIdentity&&WorldJson.Write(f.NotableDeaths)==deaths,"Office loss changes neither the previous person's real life dates nor the sparse death records.");
+        f.Polities[replacement.Id]=replacement;
+        var after=engine.ForagerBand(state,replacement.CapitalCohort,unchecked((int)(uint)replacement.CapitalBand)-1,new[]{0},years);
+        Check(after.Members.Any(p=>p.Id==old.LocalPersonId&&p.DeathYear==old.LocalPerson.DeathYear)&&after.Members.Any(p=>p.Id==replacement.Officeholder.LocalPersonId),"Normal household reconstruction retains the living former officeholder alongside the actual successor.");
+        var saved=WorldJson.Read<ForagerPolity>(WorldJson.Write(replacement));
+        Check(saved.Officeholder.LocalPersonId==replacement.Officeholder.LocalPersonId&&saved.Officeholder.LocalPerson.DeathYear==replacement.Officeholder.LocalPerson.DeathYear,"Current saved political identity preserves the actual successor and their unchanged lifespan.");
+        File.WriteAllLines(Path.Combine(output,"checks.txt"),checks);Console.WriteLine("Actual regional office deposition PASS "+checks.Count);
+    }
     public static void Run(string input,string output)
     {
         Directory.CreateDirectory(output);var receipts=new List<string>();

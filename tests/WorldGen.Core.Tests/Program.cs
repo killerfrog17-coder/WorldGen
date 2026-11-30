@@ -13,8 +13,10 @@ if(args.Contains("--city-neighbourhood-exact")){CityNeighbourhoodTests.Run(args[
 if(args.Contains("--city-ground-diagnostic")){CityNeighbourhoodTests.Diagnose(args[1],args[2],new V(double.Parse(args[3],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[4],System.Globalization.CultureInfo.InvariantCulture),double.Parse(args[5],System.Globalization.CultureInfo.InvariantCulture)));return;}
 if(args.Contains("--settled-addresses")){SettledAddressTests.Run(args[1],args[2]);return;}
 if(args.Contains("--regional-notables")){RegionalNotablePeopleTests.Run(args[1],args[2]);return;}
+if(args.Contains("--regional-office-deposition")){RegionalNotablePeopleTests.Deposition(args[1],args[2]);return;}
 if(args.Contains("--city-smithy")){CityNeighbourhoodTests.Run(args[1],args[2],requireSmithy:true);return;}
 if(args.Contains("--city-neighbourhood")){CityNeighbourhoodTests.Run(args[1],args[2],args.Length>3?args[3]:null);return;}
+if(args.Contains("--later-political-extension")){LaterWorldScout.PoliticalExtension(args[1],args[2],int.Parse(args[3]));return;}
 if(args.Contains("--later-politics")){LaterWorldScout.Politics(args[1],args[2]);return;}
 if(args.Contains("--later-geography")){LaterWorldScout.Geography(args[1],args[2]);return;}
 if(args.Contains("--later-progression")){LaterWorldScout.Progression(args[1],int.Parse(args[2]),int.Parse(args[3]),args.Length>4?int.Parse(args[4]):300000,args.Length>5?args[5]:null);return;}
