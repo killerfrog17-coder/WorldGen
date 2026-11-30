@@ -447,8 +447,41 @@ public sealed partial class LocalTerrainExplorer
         for(int i=0;i<expected.Length;i++)
             if(!batch.Data[i].Equals(expected[i])||batch.GroundLevels[i]!=expectedLevels[i])throw new Exception("A changed coarse ancestor moved a root still owned by finer resident ground");
         if(!field.Bounds.Equals(expectedBounds))throw new Exception("Coarse ancestor changed finer-owned forest bounds");
+        // A boundary knot changes real contact triangles but must not invalidate
+        // a whole coarse tile's forest. Exercise the actual publication path;
+        // the inserted point starts with matching Published/Heights, so a mask
+        // built only from changed heights would incorrectly omit it.
+        for(int i=0;i<heights.Length;i++)heights[i]=100;
+        var knotWitness=baseline[0];knotWitness.Position.x=(float)(step*.25);baseline[0]=knotWitness;
+        for(int i=0;i<baseline.Length;i++){batch.Data[i]=baseline[i];batch.GroundLevels[i]=baselineLevels[i];}field.Bounds=bounds;
+        var positions=new float[(heights.Length+1)*3];
+        for(int z=0;z<=n;z++)for(int x=0;x<=n;x++){int at=(z*(n+1)+x)*3;positions[at]=(float)(x*step);positions[at+1]=100;positions[at+2]=(float)(z*step);}
+        int knot=heights.Length;positions[knot*3+1]=120;positions[knot*3+2]=(float)(step*.5);
+        var triangles=new System.Collections.Generic.List<int>();
+        for(int z=0;z<n;z++)for(int x=0;x<n;x++)
+        {
+            int a=z*(n+1)+x,b=a+1,c=a+n+1,d=c+1;
+            if(a==0)triangles.AddRange(new[]{a,knot,b,knot,c,b});else triangles.AddRange(new[]{a,c,b});
+            triangles.AddRange(new[]{b,c,d});
+        }
+        var wire=new LocalTerrainMesh{Positions=positions,Triangles=triangles.ToArray(),Segments=n,SizeM=size,GroundVertices=heights.Length};
+        var refined=owner.tiles[key];refined.Contact=TerrainContactSurface.Build(wire);
+        using(var vertices=new Unity.Collections.NativeArray<TerrainVertex>(positions.Length/3,Unity.Collections.Allocator.Temp))
+        {var writable=vertices;for(int i=0;i<writable.Length;i++)writable[i]=new TerrainVertex{Position=new Vector3(positions[i*3],positions[i*3+1],positions[i*3+2])};refined.ResidentEdges=ResidentEdgeData.Build(wire,vertices);}
+        refined.ResidentEdges.TopologyChanged=true;
+        var material=new Material(Resources.Load<Shader>("WorldGenLocalTerrain"));refined.Materials=new[]{material};
+        owner.scatterGroundChanges.Clear();owner.scatterGroundChanges.Add(key);owner.ProjectForestGround();
+        expected=batch.Data.ToArray();expectedLevels=batch.GroundLevels.ToArray();expectedBounds=field.Bounds;
+        for(int i=0;i<baseline.Length;i++){batch.Data[i]=baseline[i];batch.GroundLevels[i]=baselineLevels[i];}field.Bounds=bounds;
+        owner.scatterGroundChanges.Clear();owner.PublishResidentEdge(key,refined);
+        if(!owner.scatterGroundChanges.Contains(key)||owner.scatterGroundChanges.Affects(key,size*.8,size*.8,.01))throw new Exception("A boundary knot omitted its change or invalidated unchanged tile interior");
+        owner.ProjectForestGround();int knotMoved=0;
+        for(int i=0;i<baseline.Length;i++)
+        {if(!batch.Data[i].Equals(expected[i])||batch.GroundLevels[i]!=expectedLevels[i])throw new Exception("Boundary knot mask differs from full forest grounding");if(batch.Data[i].Position.y!=baseline[i].Position.y)knotMoved++;}
+        if(knotMoved==0||!field.Bounds.Equals(expectedBounds))throw new Exception("Boundary knot fixture did not move real roots with matching bounds");
+        owner.ReleaseResidentEdges(refined);Destroy(material);
         owner.scatterGroundChanges.Clear();owner.forestFields.Clear();owner.tiles.Clear();batch.Dispose();Destroy(host);
-        File.WriteAllText(Path.Combine(output,"partial-forest-edge-ground.txt"),"PASS: edge-cell notification produces the same forest positions, owner levels, upright poses and bounds as literal full reprojection; changed roots move, unchanged interior remains untouched, coarse ancestors preserve finer-owned roots, and whole-tile invalidation cannot be narrowed.");
+        File.WriteAllText(Path.Combine(output,"partial-forest-edge-ground.txt"),"PASS: fitted heights and actual boundary-knot publication produce the same forest positions, owner levels, upright poses and bounds as literal full reprojection; changed roots move, unchanged interior remains untouched, coarse ancestors preserve finer-owned roots, and whole-tile invalidation cannot be narrowed.");
     }
     static void CheckHiddenResidentRetirement(string output)
     {
