@@ -594,7 +594,7 @@ public sealed partial class LocalTerrainExplorer
         actor.Motor=new TerrainMotion();actor.ResidentFloor=(px,pz)=>{
             double bare=VisibleGround(px,pz,double.NaN);
             return double.IsNaN(bare)?actor.Motor.Y-TerrainMotion.EyeHeightM:ExcavatedGround(px,pz,bare+SnowSupportOffset(px,pz,bare));
-        };actor.Motor.Place(x,z,residentFloor);actor.Planet=point;
+        };actor.Motor.SolidContact=(motor,oldX,oldY,oldZ)=>ResolveLivingSolidContact(actor,oldX,oldY,oldZ);actor.Motor.Place(x,z,residentFloor);actor.Planet=point;
         actor.Yaw=actor.TargetYaw=(float)(hash%360);actor.Root.transform.localPosition=new Vector3((float)(x-originX),(float)(actor.Motor.Y-TerrainMotion.EyeHeightM),(float)(z-originZ));
         actor.Root.transform.localRotation=Quaternion.Euler(0,actor.Yaw,0);
         if(ageModel!=null)
@@ -663,7 +663,7 @@ public sealed partial class LocalTerrainExplorer
             {
                 bool moving=actor.Speed>.05f||actor.TargetSpeed>.05f;
                 actor.ObstacleAt=actor.SimulationAge+(moving?.4:1.2);
-                double fx=distance>.001?dx/distance:0,fz=distance>.001?dz/distance:0,probe=Math.Min(1.4,distance),headProbe=Math.Min(.65,distance);
+                double fx=distance>.001?dx/distance:0,fz=distance>.001?dz/distance:0,probe=Math.Min(1.3,distance),headProbe=Math.Min(.65,distance);
                 double px=actor.Motor.X+fx*probe,pz=actor.Motor.Z+fz*probe;
                 float clearance=Math.Min(LivingHeadroom(actor),LivingHeadroom(actor,actor.Motor.X+fx*headProbe,actor.Motor.Z+fz*headProbe));
                 float bodyHeight=(actor.AgeModel?.EyeHeight??actor.Definition.EyeHeight)*actor.Root.transform.localScale.y+.12f;
@@ -675,12 +675,26 @@ public sealed partial class LocalTerrainExplorer
                     double nextFloor=ExcavatedGround(px,pz,VisibleGround(px,pz,double.NaN));
                     floor+=SnowSupportOffset(actor.Motor.X,actor.Motor.Z,floor);
                     if(!double.IsNaN(nextFloor))nextFloor+=SnowSupportOffset(px,pz,nextFloor);
-                    terrainAhead=double.IsNaN(nextFloor)||next.Underwater&&!NpcWeirWadeAllowed(actor,frame.Position(px,pz))||Math.Abs(nextFloor-floor)>.65;
-                    if(terrainAhead){actor.AvoidYaw=(float)(Math.Atan2(fx,fz)*180/Math.PI+65);actor.AvoidUntil=actor.SimulationAge+1.2;}
+                    terrainAhead=double.IsNaN(nextFloor)||next.Underwater&&!NpcWeirWadeAllowed(actor,frame.Position(px,pz))||nextFloor-floor>probe+.006||floor-nextFloor>.65;
                     LivingBodyCapsule(actor,actor.Motor.X,actor.Motor.Y,actor.Motor.Z,out var bottom,out var top,out float radius);
-                    var direction=transform.TransformDirection(new Vector3((float)fx,0,(float)fz));
-                    solidAhead=Physics.CapsuleCast(bottom,top,radius,direction,out var hit,(float)Math.Min(1.3,distance),1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore);
-                    if(solidAhead)AvoidNpcSolid(actor,hit.collider,hit.normal);
+                    // A ramp-to-floor join is not one plane. Short support
+                    // segments follow that real surface instead of cutting a
+                    // long horizontal/chord cast through the ramp itself.
+                    int segments=actor.Motor.Grounded?(int)Math.Ceiling(probe/.2):1;
+                    var probeBottom=bottom;var probeTop=top;double previousFloor=floor;
+                    for(int segment=1;segment<=segments&&!terrainAhead;segment++)
+                    {
+                        double span=probe/segments,sx=actor.Motor.X+fx*span*segment,sz=actor.Motor.Z+fz*span*segment;
+                        double support=VisibleGround(sx,sz,double.NaN);
+                        if(double.IsNaN(support)){terrainAhead=true;break;}
+                        support=ExcavatedGround(sx,sz,support);support+=SnowSupportOffset(sx,sz,support);
+                        if(support-previousFloor>span+.006){terrainAhead=true;break;}
+                        var displacement=transform.TransformVector(new Vector3((float)(fx*span),actor.Motor.Grounded?(float)(support-previousFloor):0,(float)(fz*span)));
+                        solidAhead=Physics.CapsuleCast(probeBottom,probeTop,radius,displacement.normalized,out var hit,displacement.magnitude,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore);
+                        if(solidAhead){AvoidNpcSolid(actor,hit.collider,hit.normal);break;}
+                        probeBottom+=displacement;probeTop+=displacement;previousFloor=support;
+                    }
+                    if(terrainAhead){actor.AvoidYaw=(float)(Math.Atan2(fx,fz)*180/Math.PI+65);actor.AvoidUntil=actor.SimulationAge+1.2;}
                     if(!terrainAhead&&!scatterAhead&&!solidAhead)actor.AvoidUntil=0;
                 }
             }
@@ -696,11 +710,10 @@ public sealed partial class LocalTerrainExplorer
             if(terrainAhead)actor.Speed=0;else if(solidAhead)actor.Speed=Math.Min(actor.Speed,.25f);
             if(actor.NpcCrawling){actor.Speed=Math.Min(actor.Speed,.6f);actor.TargetSpeed=Math.Min(actor.TargetSpeed,.6f);}
             cost=LivingCost(1,cost);
-            double beforeX=actor.Motor.X,beforeY=actor.Motor.Y,beforeZ=actor.Motor.Z;
+            double beforeX=actor.Motor.X,beforeZ=actor.Motor.Z;
             bool walk=actor.Speed<1.7f,run=actor.Speed>4.2f;
             if(actor.Speed>.005f||!actor.Motor.Grounded||refreshSupport)actor.Motor.Move(dt,actor.Speed/(walk?TerrainMotion.WalkSpeedMps:run?TerrainMotion.RunSpeedMps:TerrainMotion.JogSpeedMps),0,0,actor.Yaw,0,run,false,
                 actor.ResidentFloor,walk);
-            ResolveLivingSolidContact(actor,beforeX,beforeY,beforeZ);
             ResolveLivingScatterContact(actor);
             float actual=(float)(Math.Sqrt(Math.Pow(actor.Motor.X-beforeX,2)+Math.Pow(actor.Motor.Z-beforeZ,2))/dt);
             cost=LivingCost(2,cost);

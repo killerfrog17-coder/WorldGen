@@ -69,7 +69,7 @@ public sealed partial class LocalTerrainExplorer
             double dx=actor.Motor.X-solid.X,dz=actor.Motor.Z-solid.Z,length=Math.Sqrt(dx*dx+dz*dz),radius=solid.Radius+.2;
             if(length>=radius)continue;if(length<.001){dx=Math.Sin(actor.Yaw*Math.PI/180);dz=Math.Cos(actor.Yaw*Math.PI/180);length=1;}
             actor.Motor.X=solid.X+dx/length*radius;actor.Motor.Z=solid.Z+dz/length*radius;
-            actor.Motor.Y=ExcavatedGround(actor.Motor.X,actor.Motor.Z,VisibleGround(actor.Motor.X,actor.Motor.Z,feet))+TerrainMotion.EyeHeightM;
+            actor.Motor.Y=actor.ResidentFloor(actor.Motor.X,actor.Motor.Z)+TerrainMotion.EyeHeightM;
         }
     }
     bool SteerLivingScatter(HumanActor actor,double targetX,double targetZ)
@@ -165,7 +165,8 @@ public sealed partial class LocalTerrainExplorer
     }
     void ResolveLivingSolidContact(HumanActor actor,double oldX,double oldY,double oldZ)
     {
-        var motor=actor.Motor;var delta=new Vector3((float)(motor.X-oldX),0,(float)(motor.Z-oldZ));float distance=delta.magnitude;if(distance<.00001f)return;
+        var motor=actor.Motor;float dx=(float)(motor.X-oldX),dz=(float)(motor.Z-oldZ);if(dx*dx+dz*dz<1e-10f)return;
+        var delta=new Vector3(dx,motor.Grounded?(float)(motor.Y-oldY):0,dz);float distance=delta.magnitude;
         LivingBodyCapsule(actor,oldX,oldY,oldZ,out var bottom,out var top,out float radius);
         Vector3 direction=transform.TransformDirection(delta/distance);
         if(!Physics.CapsuleCast(bottom,top,radius,direction,out var hit,distance+.015f,1<<ScatterSolidLayer,QueryTriggerInteraction.Ignore))return;
@@ -173,7 +174,7 @@ public sealed partial class LocalTerrainExplorer
         // The swept body can hit eaves/heads even when the chest-height
         // look-ahead ray is clear. Feed that REAL contact back to steering.
         if(allowed<distance*.35f)AvoidNpcSolid(actor,hit.collider,hit.normal);
-        Vector3 remainder=Vector3.ProjectOnPlane(direction*(distance-allowed),hit.normal);remainder.y=0;
+        Vector3 remainder=Vector3.ProjectOnPlane(direction*(distance-allowed),hit.normal);if(!motor.Grounded)remainder.y=0;
         if(remainder.sqrMagnitude>.00001f)
         {
             float length=remainder.magnitude;var slide=remainder/length;
@@ -181,6 +182,6 @@ public sealed partial class LocalTerrainExplorer
             travel+=slide*length;
         }
         var local=transform.InverseTransformVector(travel);motor.X=oldX+local.x;motor.Z=oldZ+local.z;
-        if(motor.Grounded)motor.Y=ExcavatedGround(motor.X,motor.Z,VisibleGround(motor.X,motor.Z,oldY-TerrainMotion.EyeHeightM))+TerrainMotion.EyeHeightM;
+        if(motor.Grounded)motor.Y=actor.ResidentFloor(motor.X,motor.Z)+TerrainMotion.EyeHeightM;
     }
 }
