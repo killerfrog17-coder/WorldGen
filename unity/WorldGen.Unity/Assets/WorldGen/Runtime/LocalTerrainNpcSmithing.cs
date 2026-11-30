@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using WorldGen.Core;
+using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
