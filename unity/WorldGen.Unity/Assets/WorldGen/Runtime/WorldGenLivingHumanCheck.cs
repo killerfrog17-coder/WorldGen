@@ -25,7 +25,12 @@ public sealed partial class LocalTerrainExplorer
         Application.logMessageReceived+=(message,trace,type)=>{if(type==LogType.Error||type==LogType.Exception){File.WriteAllText(Path.Combine(output,"failure.txt"),message+"\n"+trace);Application.Quit(1);}};
         void Check(bool ok,string message){if(!ok)throw new InvalidOperationException("LIVING HUMANS "+message);checks.Add("PASS "+message);Debug.Log("LIVING HUMANS "+message);}
         Application.targetFrameRate=60;QualitySettings.vSyncCount=0;
-        var load=Task.Run(()=>WorldFile.ReadFile(path));while(!load.IsCompleted)yield return null;var world=load.GetAwaiter().GetResult();
+        string workerPath=Path.GetFullPath(Path.Combine(Application.dataPath,"../TerrainWorker/WorldGen.Cli.exe")),loadedWorkerSnapshot=null;
+        var loadWatch=System.Diagnostics.Stopwatch.StartNew();
+        bool useLoadWorker=File.Exists(workerPath)&&!Environment.GetCommandLineArgs().Contains("--worldgen-generation-inprocess");
+        var load=Task.Run(()=>useLoadWorker?WorldGenerationProcess.Load(workerPath,path,null,default,(loaded,snapshot)=>loadedWorkerSnapshot=snapshot):WorldFile.ReadFile(path));
+        while(!load.IsCompleted)yield return null;var world=load.GetAwaiter().GetResult();
+        File.WriteAllText(Path.Combine(output,"world-load.txt"),loadWatch.Elapsed.TotalSeconds.ToString("F3",System.Globalization.CultureInfo.InvariantCulture)+" seconds; worker="+(loadedWorkerSnapshot!=null));
         string Option(string key,string fallback){var arguments=Environment.GetCommandLineArgs();int index=Array.IndexOf(arguments,key);return index>=0&&index+1<arguments.Length?arguments[index+1]:fallback;}
         bool inventorCheck=Environment.GetCommandLineArgs().Contains("--worldgen-npc-inventor-check"),audienceCheck=Environment.GetCommandLineArgs().Contains("--worldgen-npc-audience-hall-check");
         string context=inventorCheck?"inventor":audienceCheck?"medieval":Option("--worldgen-npc-context","temperate"),residence=Option("--worldgen-npc-residence","any");double hour=double.Parse(Option("--worldgen-npc-hour","9"),System.Globalization.CultureInfo.InvariantCulture);
@@ -77,8 +82,7 @@ public sealed partial class LocalTerrainExplorer
         }
         Check(chosen!=null,audienceCheck?"An actual mature ruling-house capital with practiced medieval construction exists":context=="medieval"?"An admitted untouched settled town with over 600 people and later architecture exists":"An admitted real simulated community exists");
         play.PrimeMeridianLongitude=Math.Atan2(chosen.Position.Y,chosen.Position.X)*180/Math.PI;
-        string workerPath=Path.GetFullPath(Path.Combine(Application.dataPath,"../TerrainWorker/WorldGen.Cli.exe"));
-        var producer=new TerrainMeshProcess(workerPath,world,scale,Path.GetFullPath(path));
+        var producer=new TerrainMeshProcess(workerPath,world,scale,loadedWorkerSnapshot??Path.GetFullPath(path));
         var setup=Task.Run(()=>LocalTerrainDerivationCache.Create(world,horizontalScale:scale,deferRiverFitting:true,resolveRiverComponent:component=>producer.RiverComponent(component,default)));
         bool performance=Environment.GetCommandLineArgs().Contains("--worldgen-npc-perf");
         int reviewViewDistance=performance?6000:context=="medieval"?2400:1800;
@@ -254,16 +258,19 @@ public sealed partial class LocalTerrainExplorer
             Check(context.Contains(expected.Name)&&expected.Deeds.All(d=>context.Contains(d.Text))&&context.Contains("collective development"),"The ordinary dialogue context knows this actual person's contribution without claiming they invented all preceding metalwork");
             File.WriteAllText(Path.Combine(output,"inventor-dialogue-context.txt"),context);
             livingBenchmarkFreeze=true;var feet=actor.Root.transform.localPosition;var focus=feet+Vector3.up;
-            CampObject containingHouse=Camp.Objects.Where(o=>o.Blueprint?.Footprint!=null&&PermanentDwellings.Design(o.Blueprint.Design)&&campVisuals.TryGetValue(o.Id,out var visual)&&visual.Root.activeInHierarchy)
+            CampObject containingHouse=Camp.Objects.Where(o=>o.Blueprint!=null&&CampBlueprints.Has(o.Blueprint.Design,CampFunction.Shelter)&&campVisuals.TryGetValue(o.Id,out var visual)&&visual.Root.activeInHierarchy)
                 .OrderByDescending(o=>o.NpcGroup==actor.GroupId&&o.NpcHousehold==actor.Resident.Household)
-                .FirstOrDefault(o=>{var local=Quaternion.Inverse(Quaternion.Euler(0,(float)o.Heading,0))*(feet-BlueprintOrigin(o));return o.Blueprint.Footprint.Contains(local.x,local.z);});
+                .FirstOrDefault(o=>{var local=Quaternion.Inverse(Quaternion.Euler(0,(float)o.Heading,0))*(feet-BlueprintOrigin(o));return BlueprintOutline(o.Blueprint).Contains(local.x,local.z);});
             bool InSameRoomEnvelope(Vector3 point)
             {
                 if(containingHouse==null)return true;
                 var p=containingHouse.Blueprint;var local=Quaternion.Inverse(Quaternion.Euler(0,(float)containingHouse.Heading,0))*(point-BlueprintOrigin(containingHouse));
-                return p.Footprint.Contains(local.x-.2,local.z)&&p.Footprint.Contains(local.x+.2,local.z)&&p.Footprint.Contains(local.x,local.z-.2)&&p.Footprint.Contains(local.x,local.z+.2)&&local.y>PermanentDwellings.Floor(p)+.2&&local.y<PermanentDwellings.Roof(p,new V(local.x,0,local.z))-.2;
+                var outline=BlueprintOutline(p);bool permanent=PermanentDwellings.Design(p.Design);
+                double floor=permanent?PermanentDwellings.Floor(p):CampBlueprints.FloorAt(p,local.x,local.z),roof=permanent?PermanentDwellings.Roof(p,new V(local.x,0,local.z)):CampBlueprints.Height(p);
+                return outline.Contains(local.x-.2,local.z)&&outline.Contains(local.x+.2,local.z)&&outline.Contains(local.x,local.z-.2)&&outline.Contains(local.x,local.z+.2)&&local.y>floor+.2&&local.y<roof-.2;
             }
             Collider[] photoPanels=Array.Empty<Collider>();
+            Bounds[] otherBodies=Array.Empty<Bounds>();int npcOccludedCandidates=0;
             var subjectPoints=new[]{transform.TransformPoint(feet+Vector3.up*.2f),transform.TransformPoint(focus),transform.TransformPoint(feet+Vector3.up*1.5f)};
             bool ClearActualPanels(Vector3 point)
             {
@@ -273,13 +280,24 @@ public sealed partial class LocalTerrainExplorer
                 var from=transform.TransformPoint(point);
                 foreach(var collider in photoPanels)foreach(var to in subjectPoints)
                     {var delta=to-from;if(collider.Raycast(new Ray(from,delta.normalized),out _,delta.magnitude-.05f))return false;}
+                foreach(var bounds in otherBodies)foreach(var to in subjectPoints)
+                    {var delta=to-from;if(bounds.IntersectRay(new Ray(from,delta.normalized),out float hit)&&hit<delta.magnitude-.12f){npcOccludedCandidates++;return false;}}
                 return true;
             }
             bool ChooseObserver(out Vector3 result)
             {
                 Physics.SyncTransforms();photoPanels=campVisuals.Values.Where(v=>v.Root!=null&&v.Root.activeInHierarchy).SelectMany(v=>v.Root.GetComponentsInChildren<Collider>()).Where(c=>c.enabled).ToArray();
+                var neighbours=livingPeople.Values.Where(a=>a.ResidentId!=actor.ResidentId&&a.Root!=null&&a.Root.activeInHierarchy&&Vector3.Distance(a.Root.transform.localPosition,feet)<8).OrderBy(a=>Vector3.Distance(a.Root.transform.localPosition,feet)).ToArray();
+                otherBodies=neighbours.SelectMany(a=>a.Root.GetComponentsInChildren<SkinnedMeshRenderer>()).Where(r=>r.enabled&&r.gameObject.activeInHierarchy).Select(r=>r.bounds).ToArray();
+                File.WriteAllLines(Path.Combine(output,"inventor-nearby-people.txt"),new[]{"target id="+actor.ResidentId+" name="+actor.Resident.Name+" group="+actor.GroupId+" sceneFeet="+feet.ToString("F3")+" yaw="+actor.Yaw+" containingHouse="+containingHouse?.Id+" design="+containingHouse?.Blueprint?.Design+"; actual root positions and renderer envelopes, not a claim of biological body overlap"}.Concat(neighbours.Select(a=>"id="+a.ResidentId+" name="+a.Resident.Name+" group="+a.GroupId+" sceneFeet="+a.Root.transform.localPosition.ToString("F3")+" distance="+Vector3.Distance(a.Root.transform.localPosition,feet).ToString("F3")+" horizontalDistance="+Vector2.Distance(new Vector2(a.Root.transform.localPosition.x,a.Root.transform.localPosition.z),new Vector2(feet.x,feet.z)).ToString("F3")+" activeBodyRenderers="+a.Root.GetComponentsInChildren<SkinnedMeshRenderer>().Count(r=>r.enabled&&r.gameObject.activeInHierarchy))));
                 foreach(float distance in new[]{1.8f,2.2f,1.4f,1f})for(int i=0;i<24;i++)
-                {float angle=i*Mathf.PI/12;var candidate=feet+new Vector3(Mathf.Cos(angle)*distance,1.4f,Mathf.Sin(angle)*distance);if(InSameRoomEnvelope(candidate)&&ClearActualPanels(candidate)){result=candidate;return true;}}
+                {
+                    // Prefer the actual face, then alternate left/right angles.
+                    // Other people remain visible and keep their real positions.
+                    int turn=(i+1)/2*(i%2==1?1:-1);float angle=(actor.Yaw+turn*15)*Mathf.Deg2Rad;
+                    var candidate=feet+new Vector3(Mathf.Sin(angle)*distance,1.4f,Mathf.Cos(angle)*distance);
+                    if(InSameRoomEnvelope(candidate)&&ClearActualPanels(candidate)){result=candidate;return true;}
+                }
                 result=default;return false;
             }
             Check(ChooseObserver(out var camera),"An observer position in the same supported room has clear actual-panel sightlines to the unchanged contributor");
@@ -300,7 +318,7 @@ public sealed partial class LocalTerrainExplorer
             Check(LivingState.People.Any(p=>p.Person==actor.ResidentId&&!p.Dead)&&sourceWorld.Prehistory.Hash==hash,"Ordinary local memory captures this person while the review leaves supplied global history unchanged");
             File.WriteAllText(Path.Combine(output,"inventor-person.json"),WorldJson.Write(actor.Resident));
             File.WriteAllText(Path.Combine(output,"inventor-deed.json"),WorldJson.Write(expected));
-            File.WriteAllText(Path.Combine(output,"inventor-photo-readiness.txt"),"camera="+camera+" focus="+focus+" margin="+needed+" renderedFog="+renderedStreamingFog+" terrain="+terrainRevealRadius+" containingHouse="+containingHouse?.Id+" sameRoomEnvelope="+InSameRoomEnvelope(camera)+" actualPanels="+photoPanels.Length+" actualActivity="+actor.CurrentActivity+" task="+actor.TaskDetail+" people="+livingPeople.Count);
+            File.WriteAllText(Path.Combine(output,"inventor-photo-readiness.txt"),"camera="+camera+" focus="+focus+" margin="+needed+" renderedFog="+renderedStreamingFog+" terrain="+terrainRevealRadius+" containingHouse="+containingHouse?.Id+" sameRoomEnvelope="+InSameRoomEnvelope(camera)+" actualPanels="+photoPanels.Length+" otherNpcRendererBounds="+otherBodies.Length+" npcOccludedCandidates="+npcOccludedCandidates+" actualActivity="+actor.CurrentActivity+" task="+actor.TaskDetail+" people="+livingPeople.Count);
         }
         finally
         {

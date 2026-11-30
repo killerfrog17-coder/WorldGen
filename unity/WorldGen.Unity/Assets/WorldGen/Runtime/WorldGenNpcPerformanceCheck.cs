@@ -14,7 +14,8 @@ public sealed partial class LocalTerrainExplorer
     public sealed class NpcPerformanceRow
     {
         public double MeanLateNpcMs;public bool AutomaticPoses,GcIncremental;public ulong GcSliceNanoseconds;public string GcMode;public long HeapStart,HeapEnd;
-        public int ExplorationRenders,UnexpectedCameraRenders;
+        public int ExplorationRenders,UnexpectedCameraRenders,ExplicitCameraRenders;
+        public double MeanExplicitRenderMs,MeanGpuCompletionMs,MaxGpuCompletionMs;
         public int EnabledSkins;public long EnabledSkinVertices;public bool AllocationCounterAvailable;
         public long ClockBefore,ClockNative,ClockAfter,ClockFrequency,ManagedFrequency;
         public string Mode;public int Residents,MinResidents,MaxResidents,Frames,Tiles,ScatterChunks;public bool TerrainReady;
@@ -40,11 +41,40 @@ public sealed partial class LocalTerrainExplorer
     }
     sealed class NpcRenderProof:IDisposable
     {
-        readonly Camera expected;public int ExpectedRenders,UnexpectedRenders;public bool Measuring;public string UnexpectedName="";
+        readonly Camera expected;public int ExpectedRenders,UnexpectedRenders,ExplicitRenders,LastExpectedFrame=-1,LastExpectedFrameRenders;public bool Measuring;public string UnexpectedName="";
+        readonly RenderPipeline.StandardRequest renderRequest=new RenderPipeline.StandardRequest();
+        public double ExplicitRenderMs,GpuCompletionMs,MaximumGpuCompletionMs;
         public NpcRenderProof(Camera camera){expected=camera;RenderPipelineManager.beginCameraRendering+=BeforeCamera;}
-        public void Start(){ExpectedRenders=UnexpectedRenders=0;UnexpectedName="";Measuring=true;}
+        public void Start(){ExpectedRenders=UnexpectedRenders=ExplicitRenders=0;ExplicitRenderMs=GpuCompletionMs=MaximumGpuCompletionMs=0;UnexpectedName="";Measuring=true;}
         void BeforeCamera(ScriptableRenderContext context,Camera camera)
-        {if(!Measuring)return;if(camera==expected)ExpectedRenders++;else{UnexpectedRenders++;if(UnexpectedName.Length==0)UnexpectedName=camera==null?"null":camera.name;}}
+        {
+            if(camera==expected)
+            {
+                if(LastExpectedFrame!=Time.frameCount){LastExpectedFrame=Time.frameCount;LastExpectedFrameRenders=0;}
+                LastExpectedFrameRenders++;if(Measuring)ExpectedRenders++;
+            }
+            else if(Measuring){UnexpectedRenders++;if(UnexpectedName.Length==0)UnexpectedName=camera==null?"null":camera.name;}
+        }
+        // Call after end-of-frame: automatic rendering has had its opportunity.
+        // Batch players need an explicit camera driver; never render it twice.
+        public void CompleteFrame(bool hidden,RenderTexture target,Texture2D barrier)
+        {
+            if(hidden&&LastExpectedFrame!=Time.frameCount)
+            {
+                long started=System.Diagnostics.Stopwatch.GetTimestamp();renderRequest.destination=target;RenderPipeline.SubmitRenderRequest(expected,renderRequest);
+                if(Measuring){ExplicitRenders++;ExplicitRenderMs+=(System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000d/System.Diagnostics.Stopwatch.Frequency;}
+            }
+            if(LastExpectedFrame!=Time.frameCount||LastExpectedFrameRenders!=1)throw new InvalidOperationException("NPC frame must have exactly one actual camera render: frame="+Time.frameCount+", last="+LastExpectedFrame+", count="+LastExpectedFrameRenders);
+            if(hidden)
+            {
+                // One pixel, no upload/PNG/managed pixel copy: bound the GPU
+                // queue instead of reporting unlimited CPU submission speed.
+                long started=System.Diagnostics.Stopwatch.GetTimestamp();var prior=RenderTexture.active;
+                try{RenderTexture.active=target;barrier.ReadPixels(new Rect(0,0,1,1),0,0,false);}finally{RenderTexture.active=prior;}
+                double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000d/System.Diagnostics.Stopwatch.Frequency;
+                if(Measuring){GpuCompletionMs+=ms;MaximumGpuCompletionMs=Math.Max(MaximumGpuCompletionMs,ms);}
+            }
+        }
         public void Dispose(){Measuring=false;RenderPipelineManager.beginCameraRendering-=BeforeCamera;}
     }
     Vector3? npcCrowdFocus;
@@ -241,7 +271,7 @@ public sealed partial class LocalTerrainExplorer
             owner.landscapeReviewCamera=eye;owner.view.transform.localPosition=owner.landscapeReviewCamera.Value;
             owner.view.transform.LookAt(owner.transform.TransformPoint(focus));owner.landscapeReviewRotation=owner.view.transform.localRotation;
         }
-        var priorTarget=owner.view.targetTexture;RenderTexture hiddenTarget=null;
+        var priorTarget=owner.view.targetTexture;RenderTexture hiddenTarget=null;Texture2D completionPixel=null;
         bool hidden=arguments.Contains("--worldgen-review-hidden");
         if(hidden)
         {
@@ -249,7 +279,8 @@ public sealed partial class LocalTerrainExplorer
             // the ordinary URP camera rendering each frame into one persistent
             // target, rather than timing an unrendered scene or rendering twice.
             hiddenTarget=new RenderTexture(Screen.width,Screen.height,24){name="Hidden NPC review camera"};hiddenTarget.Create();owner.view.targetTexture=hiddenTarget;
-            File.WriteAllText(Path.Combine(output,"performance-scope.txt"),"Hidden offscreen ordinary camera at "+Screen.width+"x"+Screen.height+"; includes actual URP scene rendering, excludes window compositor. Shared-PC timings unless separately confirmed idle; not an unconditional gameplay FPS claim.");
+            completionPixel=new Texture2D(1,1,TextureFormat.RGB24,false,true);
+            File.WriteAllText(Path.Combine(output,"performance-scope.txt"),"Hidden offscreen ordinary camera at "+Screen.width+"x"+Screen.height+"; sampled at end-of-frame. Explicit camera driver only if that camera did not render automatically this frame; exactly one render required. A synchronous1-pixel GPU completion readback bounds queued frames. Frame timings include driver and readback costs, separately reported per mode; excludes window compositor/vsync. Shared-PC timings unless separately confirmed idle; not an unconditional gameplay FPS claim.");
         }
         else owner.view.targetTexture=null;
         bool trace=WorldGenPerformance.TraceEnabled,priorQueryTrace=TerrainQueryTiming.Enabled;
@@ -263,7 +294,7 @@ public sealed partial class LocalTerrainExplorer
         long allocationBefore=GC.GetAllocatedBytesForCurrentThread();var allocationProbe=new byte[65536];bool allocationCounterAvailable=GC.GetAllocatedBytesForCurrentThread()>allocationBefore;GC.KeepAlive(allocationProbe);
         bool compareAutomatic=arguments.Contains("--worldgen-npc-automatic-comparison"),requestedAutomatic=owner.npcAutomaticPoses;
         ulong priorGcSlice=UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds;
-        using var cameraProof=new NpcRenderProof(owner.view);
+        using var cameraProof=new NpcRenderProof(owner.view);var endOfFrame=new WaitForEndOfFrame();
         string[] modes=allocationProfile?new[]{"normal"}:compareAutomatic?new[]{"normal","automatic-poses","automatic-half-ms-gc","normal-half-ms-gc","normal-repeat"}:new[]{"normal","render-only","no-residents","normal-repeat"};
         foreach(string mode in modes)
         {
@@ -272,14 +303,14 @@ public sealed partial class LocalTerrainExplorer
             owner.livingBenchmarkFreeze=mode=="render-only"||mode=="no-residents";
             foreach(var actor in owner.livingPeople.Values){actor.Root.SetActive(mode!="no-residents");if(actor.InfantCarrier!=null)actor.InfantCarrier.SetActive(mode!="no-residents");}
             Debug.Log("NPC performance begins "+mode+" / "+owner.livingPeople.Count+" residents / "+owner.tiles.Count+" tiles; ready "+owner.AllReady);
-            double warmUntil=Time.realtimeSinceStartupAsDouble+2;while(Time.realtimeSinceStartupAsDouble<warmUntil){CameraAt(0);yield return null;}
+            double warmUntil=Time.realtimeSinceStartupAsDouble+2;while(Time.realtimeSinceStartupAsDouble<warmUntil){CameraAt(0);yield return null;yield return endOfFrame;cameraProof.CompleteFrame(hidden,hiddenTarget,completionPixel);}
             double crowdRadius=owner.npcCrowdFocus.HasValue?VerifyGatheredCrowd(owner):0;
             if(owner.npcCrowdFocus.HasValue&&mode=="normal")
             {
                 if(owner.livingPeople.Count!=100||owner.livingPeople.Values.Any(a=>a.Health<=0))throw new InvalidOperationException("Crowd benchmark lost a living resident before measurement.");
-                yield return new WaitForEndOfFrame();if(hidden)owner.Capture(Path.Combine(output,"crowd-100.png"));else{var capture=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,"crowd-100.png"),capture.EncodeToPNG());Destroy(capture);}
+                yield return endOfFrame;if(hidden)owner.Capture(Path.Combine(output,"crowd-100.png"));else{var capture=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(Path.Combine(output,"crowd-100.png"),capture.EncodeToPNG());Destroy(capture);}
             }
-            if(owner.npcAutomaticPoses){yield return new WaitForEndOfFrame();string controls;try{controls=owner.VerifyAutomaticNpcPoses();}catch{WorldGenNativeGcProbe.Write(output);throw;}File.WriteAllText(Path.Combine(output,"automatic-pose-controls.txt"),controls);}
+            if(owner.npcAutomaticPoses){yield return endOfFrame;string controls;try{controls=owner.VerifyAutomaticNpcPoses();}catch{WorldGenNativeGcProbe.Write(output);throw;}File.WriteAllText(Path.Combine(output,"automatic-pose-controls.txt"),controls);}
             long heapStart=UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
             var enabledSkins=owner.livingPeople.Values.SelectMany(a=>a.Root.GetComponentsInChildren<SkinnedMeshRenderer>()).Where(r=>r.enabled).ToArray();long enabledVertices=enabledSkins.Sum(r=>(long)(r.sharedMesh?.vertexCount??0));
             var ticks=new List<double>(65536);var frames=new List<double>(65536);var stages=new double[5];double previous=Time.realtimeSinceStartupAsDouble,start=previous,lateNpcMs=0;long previousFrameTick=System.Diagnostics.Stopwatch.GetTimestamp();int unfocused=0,minPeople=owner.livingPeople.Count,maxPeople=minPeople;
@@ -302,6 +333,7 @@ public sealed partial class LocalTerrainExplorer
             while(Time.realtimeSinceStartupAsDouble-start<duration)
             {
                 CameraAt(Time.realtimeSinceStartupAsDouble-start);if(mode=="no-residents")foreach(var resident in owner.livingPeople.Values)if(resident.Root.activeSelf)resident.Root.SetActive(false);yield return null;
+                yield return endOfFrame;cameraProof.CompleteFrame(hidden,hiddenTarget,completionPixel);
                 maxCameraError=Math.Max(maxCameraError,Vector3.Distance(owner.view.transform.localPosition,owner.landscapeReviewCamera.Value));maxAngleError=Math.Max(maxAngleError,Quaternion.Angle(owner.view.transform.localRotation,owner.landscapeReviewRotation));maxCullDelta=Math.Max(maxCullDelta,Vector3.Distance(owner.scatterEye,owner.view.transform.localPosition));
                 if(maxCameraError>.001||maxAngleError>.05)throw new InvalidOperationException("NPC scenic benchmark camera was overwritten during a measured frame; reject its moving-view results.");
                 minPeople=Math.Min(minPeople,owner.livingPeople.Count);maxPeople=Math.Max(maxPeople,owner.livingPeople.Count);long frameEndTick=System.Diagnostics.Stopwatch.GetTimestamp();double now=Time.realtimeSinceStartupAsDouble,frameMs=(frameEndTick-previousFrameTick)*1000d/System.Diagnostics.Stopwatch.Frequency;previousFrameTick=frameEndTick;lateNpcMs+=owner.livingLatePoseMs;ticks.Add(owner.livingTickMs);frames.Add(frameMs);previous=now;if(!Application.isFocused)unfocused++;for(int k=0;k<stages.Length;k++)stages[k]+=owner.livingCosts[k];
@@ -327,13 +359,14 @@ public sealed partial class LocalTerrainExplorer
                     UnityEngine.Profiling.Profiler.logFile="";
                 }
             }
-            if(cameraProof.UnexpectedRenders>0||cameraProof.ExpectedRenders<frames.Count-1||cameraProof.ExpectedRenders>frames.Count+1)throw new InvalidOperationException("NPC performance requires one actual exploration-camera render per frame: expected="+cameraProof.ExpectedRenders+", frames="+frames.Count+", unexpected="+cameraProof.UnexpectedRenders+" / "+cameraProof.UnexpectedName);
+            if(cameraProof.UnexpectedRenders>0||cameraProof.ExpectedRenders!=frames.Count)throw new InvalidOperationException("NPC performance requires one actual exploration-camera render per frame: expected="+cameraProof.ExpectedRenders+", frames="+frames.Count+", unexpected="+cameraProof.UnexpectedRenders+" / "+cameraProof.UnexpectedName);
             if(trace){WorldGenPerformance.Measuring=false;WorldGenPerformance.WriteFaunaTrace(Path.Combine(output,mode+"-fauna-events.csv"),windowTick);for(int k=0;k<traceTotals.Length;k++)traceTotals[k]/=ticks.Count;}
             for(int k=0;k<stages.Length;k++)stages[k]/=ticks.Count;
             ticks.Sort();frames.Sort();report.Add(new NpcPerformanceRow{Mode=mode,Residents=owner.livingPeople.Count,MinResidents=minPeople,MaxResidents=maxPeople,Frames=ticks.Count,Tiles=owner.tiles.Count,ScatterChunks=owner.scatterChunks.Count,TerrainReady=owner.AllReady,
                 MeanNpcMs=ticks.Average(),P95NpcMs=ticks[(int)(ticks.Count*.95)],P99NpcMs=ticks[(int)(ticks.Count*.99)],MaxNpcMs=ticks.Last(),MeanFrameMs=frames.Average(),P95FrameMs=frames[(int)(frames.Count*.95)],P99FrameMs=frames[(int)(frames.Count*.99)],MaxFrameMs=frames.Last(),BackgroundQueryMs=owner.livingLastMs,MeanStagesMs=stages,MeanMainThreadTraceMs=traceTotals,SlowFrames=slow?.ToArray(),Gen0Collections=GC.CollectionCount(0)-gc0,Gen1Collections=GC.CollectionCount(1)-gc1,Gen2Collections=GC.CollectionCount(2)-gc2,UnfocusedFrames=unfocused,Over10Ms=frames.Count(v=>v>10),Over1667Ms=frames.Count(v=>v>1000d/60),Width=Screen.width,Height=Screen.height,TreeQuality=TerrainVideoOptions.TreeQuality,ViewDistanceM=owner.viewDistance,Seconds=previous-start,Route=closeCrowd?"Radius10m eye-height crowd orbit; same path and duration per mode":"Radius24m elevated scenic camp orbit; same path and duration per mode"});
             var recorded=report[report.Count-1];recorded.HeapStart=heapStart;recorded.HeapEnd=UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();recorded.AutomaticPoses=owner.npcAutomaticPoses;recorded.MeanLateNpcMs=lateNpcMs/ticks.Count;recorded.GcIncremental=UnityEngine.Scripting.GarbageCollector.isIncremental;recorded.GcMode=UnityEngine.Scripting.GarbageCollector.GCMode.ToString();recorded.GcSliceNanoseconds=UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds;recorded.AllocationCounterAvailable=allocationCounterAvailable;recorded.ClockBefore=clockBridge.Before;recorded.ClockNative=clockBridge.Native;recorded.ClockAfter=clockBridge.After;recorded.ClockFrequency=clockBridge.Frequency;recorded.ManagedFrequency=System.Diagnostics.Stopwatch.Frequency;recorded.EnabledSkins=enabledSkins.Length;recorded.EnabledSkinVertices=enabledVertices;recorded.ScatterAppendAllocatedBytes=owner.scatterAppendAllocations-appendBytes;recorded.ScatterBuilds=owner.scatterAppendBuilds-appendBuilds;recorded.ArtModelsStart=artModels;recorded.ArtModelsEnd=owner.scatterArt.Count;
             recorded.ExplorationRenders=cameraProof.ExpectedRenders;recorded.UnexpectedCameraRenders=cameraProof.UnexpectedRenders;
+            recorded.ExplicitCameraRenders=cameraProof.ExplicitRenders;recorded.MeanExplicitRenderMs=cameraProof.ExplicitRenderMs/ticks.Count;recorded.MeanGpuCompletionMs=cameraProof.GpuCompletionMs/ticks.Count;recorded.MaxGpuCompletionMs=cameraProof.MaximumGpuCompletionMs;
             recorded.CrowdRadiusBeforeM=crowdRadius;recorded.MaximumCameraErrorM=maxCameraError;recorded.MaximumCameraAngleError=maxAngleError;recorded.MaximumScatterEyeDeltaM=maxCullDelta;
             recorded.ResidentForestReadyStart=forestReady;recorded.ResidentForestReadyEnd=owner.residentForestReady;recorded.ForestPagesStart=forestPages;recorded.ForestPagesEnd=owner.forestFields.Count;recorded.ForestRootsStart=forestRoots;recorded.ForestRootsEnd=owner.forestRootCount;
             File.WriteAllText(Path.Combine(output,"performance.json"),WorldJson.Write(report.ToArray()));
@@ -341,7 +374,7 @@ public sealed partial class LocalTerrainExplorer
         UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds=priorGcSlice;owner.SetNpcAutomaticPoses(requestedAutomatic);WorldGenNativeGcProbe.Write(output);
         owner.livingBenchmarkFreeze=false;foreach(var actor in owner.livingPeople.Values)actor.Root.SetActive(true);Application.targetFrameRate=cap;
         owner.landscapeReviewCamera=priorReviewCamera;owner.landscapeReviewRotation=priorReviewRotation;owner.UpdateCamera();
-        owner.view.targetTexture=priorTarget;if(hiddenTarget!=null){hiddenTarget.Release();Destroy(hiddenTarget);}
+        owner.view.targetTexture=priorTarget;if(hiddenTarget!=null){hiddenTarget.Release();Destroy(hiddenTarget);}if(completionPixel!=null)Destroy(completionPixel);
         if(trace)TerrainQueryTiming.Enabled=priorQueryTrace;
         File.WriteAllText(Path.Combine(output,"performance.json"),WorldJson.Write(report.ToArray()));
         Debug.Log("NPC measured main-thread normal "+report[0].MeanNpcMs.ToString("F3")+"ms / repeat "+report[report.Count-1].MeanNpcMs.ToString("F3")+"ms; "+owner.livingPeople.Count+" residents");
