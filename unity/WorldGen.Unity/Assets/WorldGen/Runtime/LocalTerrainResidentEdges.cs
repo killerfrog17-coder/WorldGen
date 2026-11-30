@@ -416,7 +416,7 @@ public sealed partial class LocalTerrainExplorer
             // correction, as does any invalid/unsupported partial mask.
             var cells=!partial?null:tile.Contact!=null?tile.Contact.ChangedTriangleCells(tile.Segments,residentChangedGridVertices):TerrainHeightChange.FromVertices(tile.Segments,residentChangedGridVertices);
             if(cells!=null)scatterGroundChanges.Add(key,cells);else scatterGroundChanges.Add(key);
-            scatterGroundRevision++;residentRevision++;
+            scatterGroundRevision++;residentRevision++;NoteGroundChange(key,GroundOrigin.ResidentEdge);
         }
         else residentEdgeOutgoingPublications++;
         residentEdgePublications++;residentEdgeVertices+=changedVertices;

@@ -6,7 +6,7 @@ using WorldGen.Presentation;
 
 public sealed partial class LocalTerrainExplorer
 {
-    [Flags] enum GroundOrigin {Unknown=0,Upload=1,CacheRestore=2,Retirement=4}
+    [Flags] enum GroundOrigin {Unknown=0,Upload=1,CacheRestore=2,Retirement=4,ResidentEdge=8}
     enum GroundStageBypass {Unknown,Disabled,Backdrop,Pending,PreviousChanges,NoRoots,UnpreparedGroups,Unchanged,Staged}
     GroundStageBypass groundStageBypass;
     readonly Dictionary<TerrainTileKey,(GroundOrigin origin,GroundStageBypass bypass)> groundOrigins=new Dictionary<TerrainTileKey,(GroundOrigin,GroundStageBypass)>();
@@ -15,7 +15,7 @@ public sealed partial class LocalTerrainExplorer
     void NoteGroundChange(TerrainTileKey key,GroundOrigin origin)
     {
         if(!WorldGenPerformance.TraceEnabled)return;
-        groundOrigins.TryGetValue(key,out var previous);groundOrigins[key]=(previous.origin|origin,origin==GroundOrigin.Retirement?GroundStageBypass.Unknown:groundStageBypass);
+        groundOrigins.TryGetValue(key,out var previous);groundOrigins[key]=(previous.origin|origin,(origin&(GroundOrigin.Retirement|GroundOrigin.ResidentEdge))!=0?GroundStageBypass.Unknown:groundStageBypass);
     }
     void RecordGroundCorrection(double ms)
     {

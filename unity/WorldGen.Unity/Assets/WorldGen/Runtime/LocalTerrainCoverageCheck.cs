@@ -242,9 +242,23 @@ public sealed partial class LocalTerrainExplorer
         if(fallbackOwner.GroundPublicationPending||!fallbackOwner.tiles.TryGetValue(fallbackKey,out var shown)||!ReferenceEquals(shown,fallbackTile)||!shown.Root.activeSelf)
             throw new Exception("Useful fallback was rejected merely for differing from the final mesh detail");
         if(Math.Abs(fallbackBatch.Data[0].Position.y+.045f)>.0001f)throw new Exception("Accepted fallback did not ground its actual affected forest root");
+        // A useful coverage key need not itself be a requested detail key.
+        // Retain the current terrain/roots while staging it, then invalidate
+        // that backdrop request to exercise the ordinary cancellation guard.
+        fallbackOwner.wanted.Remove(fallbackKey);
+        var containingRequest=new TerrainTileKey(0,0,1,1);fallbackOwner.wanted[containingRequest]=16;
+        var pureBackdropHeights=new float[81];Array.Fill(pureBackdropHeights,1);
+        var pureBackdrop=new Tile{Root=Quad("Backdrop-only staged replacement",1024,1,Color.blue),Segments=8,Edges=fallbackEdges,Heights=pureBackdropHeights,CoverageOnly=true};
+        if(!fallbackOwner.StageGroundPublication(fallbackKey,pureBackdrop,fallback:true))throw new Exception("A useful backdrop outside the detail-key set bypassed atomic root preparation");
+        if(pureBackdrop.Root.activeSelf||!ReferenceEquals(fallbackOwner.tiles[fallbackKey],fallbackTile)||Math.Abs(fallbackBatch.Data[0].Position.y+.045f)>.0001f)
+            throw new Exception("Backdrop-only preparation changed visible terrain or forest before commit");
+        fallbackOwner.backdrops.Remove(fallbackKey);fallbackOwner.AdvanceGroundPublication();
+        if(fallbackOwner.GroundPublicationPending||!ReferenceEquals(fallbackOwner.tiles[fallbackKey],fallbackTile)||!fallbackTile.Root.activeSelf||Math.Abs(fallbackBatch.Data[0].Position.y+.045f)>.0001f)
+            throw new Exception("An obsolete staged backdrop changed the current terrain or forest");
+        fallbackOwner.wanted.Remove(containingRequest);fallbackOwner.wanted[fallbackKey]=16;fallbackOwner.backdrops[fallbackKey]=fallbackEdges;
         WorldGenPerformance.StagedGroundPublication=oldStaging;
         fallbackOwner.forestFields.Clear();fallbackBatch.Dispose();
-        File.WriteAllText(Path.Combine(output,"fallback-publication.txt"),"PASS: a useful staged 8-segment fallback publishes and grounds an actual affected forest root while its same-address final request still requires 16 segments and different edges; no reject/restage loop.");
+        File.WriteAllText(Path.Combine(output,"fallback-publication.txt"),"PASS: a useful staged 8-segment fallback publishes and grounds an actual affected forest root while its same-address final request still requires 16 segments and different edges; a backdrop-only key also stages with old terrain/forest retained, and cancellation preserves them when its request disappears.");
         bool oldHard=TerrainVideoOptions.HardChunkUpdates;TerrainVideoOptions.HardChunkUpdates=false;
         var hardReplacement=new Tile{Root=Quad("Hard-update replacement",1024,-1,Color.blue,0),Segments=16,Edges=new[]{64d,64d,64d,64d},Heights=new float[289],FadeIn=fallbackOwner.TransitionNow};
         fallbackOwner.BeginTerrainReplacement(fallbackKey,hardReplacement,fallbackTile);fallbackOwner.tiles[fallbackKey]=hardReplacement;

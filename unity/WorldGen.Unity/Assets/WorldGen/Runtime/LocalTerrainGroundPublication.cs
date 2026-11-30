@@ -43,7 +43,11 @@ public sealed partial class LocalTerrainExplorer
         if(!InitialViewReady)return false;
         if(!WorldGenPerformance.StagedGroundPublication){groundStageBypass=GroundStageBypass.Disabled;return false;}
         if(GroundPublicationPending){groundStageBypass=GroundStageBypass.Pending;return false;}
-        if(!wanted.ContainsKey(key)){groundStageBypass=GroundStageBypass.Backdrop;return false;}
+        // Coverage products can be ancestors of the requested detail keys.
+        // They still displace resident forest and need the same atomic staging;
+        // both admission and commit validate their current backdrop request.
+        if(fallback? !backdrops.ContainsKey(key)||!BackdropNeeded(key):!wanted.ContainsKey(key))
+        {groundStageBypass=GroundStageBypass.Backdrop;return false;}
         if(scatterGroundChanges.Count!=0||scatterGroundRevision!=projectedGroundRevision){groundStageBypass=GroundStageBypass.PreviousChanges;return false;}
         // Empty census metadata is not physical topology. Far publications
         // with no possibly affected roots need no staged root correction.
