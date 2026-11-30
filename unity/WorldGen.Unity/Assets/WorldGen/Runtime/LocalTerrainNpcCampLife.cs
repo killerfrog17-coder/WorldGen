@@ -4,7 +4,7 @@ using WorldGen.Core;
 
 public sealed partial class LocalTerrainExplorer
 {
-    static bool NpcCivicDuty(HumanActivitySample routine)=>routine?.Role=="CouncilBusiness"||routine?.Role=="CivicOutbound"||routine?.Role=="CivicReturn";
+    static bool NpcScheduledDuty(HumanActivitySample routine)=>routine?.Role=="CouncilBusiness"||routine?.Role=="CivicOutbound"||routine?.Role=="CivicReturn"||routine?.Role=="Smithing"||routine?.Role=="SmithOutbound"||routine?.Role=="SmithReturn";
     void CatchUpNpcHearth(CampObject obj)
     {
         if(obj.Kind!=CampKind.Fire)return;double elapsed=Math.Max(0,Camp.SimulatedSeconds-obj.LastSimulatedSeconds);
@@ -21,7 +21,7 @@ public sealed partial class LocalTerrainExplorer
         double now=UnityEngine.Time.unscaledTimeAsDouble;
         if(group.TenderDuty!=null)
         {
-            if(now<group.TendUntil&&livingPeople.TryGetValue(group.TenderDuty.Person,out var tender)&&tender.Health>25&&tender.Threat==null&&!NpcCivicDuty(tender.Routine)&&Camp.Objects.Contains(group.TendedFire))return;
+            if(now<group.TendUntil&&livingPeople.TryGetValue(group.TenderDuty.Person,out var tender)&&tender.Health>25&&tender.Threat==null&&!NpcScheduledDuty(tender.Routine)&&Camp.Objects.Contains(group.TendedFire))return;
             group.TenderDuty=null;group.NextTend=now+2;
         }
         if(now<group.NextTend)return;group.NextTend=now+3;
@@ -32,7 +32,7 @@ public sealed partial class LocalTerrainExplorer
         long band=group.Situation.Band.Id;
         var fire=Camp.Objects.Where(c=>c.NpcGroup==band&&c.NpcSite==group.Situation.Camp.Id&&c.Kind==CampKind.Fire&&c.Wetness<.45&&(!c.Burning||c.FuelKg<1.4)&&(c.Burning||c.EmberSeconds>0||group.BandHas(9))).OrderBy(c=>c.FuelKg).FirstOrDefault();
         if(fire==null)return;
-        var person=livingPeople.Values.Where(p=>p.GroupId==band&&p.Health>40&&p.Resident.AgeYears>=14&&p.Routine.Activity!=HumanActivity.Sleep&&!NpcCivicDuty(p.Routine)&&p.Threat==null)
+        var person=livingPeople.Values.Where(p=>p.GroupId==band&&p.Health>40&&p.Resident.AgeYears>=14&&p.Routine.Activity!=HumanActivity.Sleep&&!NpcScheduledDuty(p.Routine)&&p.Threat==null)
             .OrderByDescending(p=>!fire.Burning&&fire.EmberSeconds<=0&&(NpcMaterialUse.HasIgnitionKit(p.Belongings)||Inventory.Items.Any(i=>i.Kind==PossessionKind.HandDrillSet&&i.OwnerPerson==p.ResidentId&&NpcCanUseWorldItem(p,i)))?1000:0).ThenBy(p=>HumanDistance(p.Planet,fire.Position)).FirstOrDefault();
         if(person==null)return;
         group.TendedFire=fire;group.TendUntil=now+180;group.TenderDuty=new HumanActivitySample{Person=person.ResidentId,Group=band,Activity=HumanActivity.TendFire,Position=fire.Position,Destination=fire.Position};
@@ -44,7 +44,7 @@ public sealed partial class LocalTerrainExplorer
         // A limited setup crew suspends noncritical outings; most of the band
         // remains free to gather, care for children and keep watch. Actual
         // social/safety priorities can still interrupt an assigned worker.
-        var available=livingPeople.Values.Where(p=>p.GroupId==group.Situation.Band.Id&&p.Health>40&&p.Resident.AgeYears>=14&&p.Threat==null&&p.Routine!=null&&p.Routine.Activity!=HumanActivity.Sleep&&p.Routine.Activity!=HumanActivity.Childcare&&p.Routine.Activity!=HumanActivity.Watch&&!NpcCivicDuty(p.Routine)&&group.TenderDuty?.Person!=p.ResidentId&&p.MaterialTask?.Delivering!=true&&(HumanDistance(p.Planet,group.Anchor)<80||group.CampWorkers.Contains(p.ResidentId)&&p.CampTask?.Packing==false)).ToArray();
+        var available=livingPeople.Values.Where(p=>p.GroupId==group.Situation.Band.Id&&p.Health>40&&p.Resident.AgeYears>=14&&p.Threat==null&&p.Routine!=null&&p.Routine.Activity!=HumanActivity.Sleep&&p.Routine.Activity!=HumanActivity.Childcare&&p.Routine.Activity!=HumanActivity.Watch&&!NpcScheduledDuty(p.Routine)&&group.TenderDuty?.Person!=p.ResidentId&&p.MaterialTask?.Delivering!=true&&(HumanDistance(p.Planet,group.Anchor)<80||group.CampWorkers.Contains(p.ResidentId)&&p.CampTask?.Packing==false)).ToArray();
         // Fetching a pole is still construction work. Do not dismiss that
         // worker at the camp boundary and replace them every three seconds.
         var chosen=available.OrderByDescending(p=>group.CampWorkers.Contains(p.ResidentId)?1:0).ThenByDescending(p=>p.Routine.Activity==HumanActivity.BuildCamp||p.Routine.Activity==HumanActivity.RepairShelter||p.Routine.Activity==HumanActivity.Craft?1:0).ThenByDescending(p=>p.Resident.Skills?.Length>4?p.Resident.Skills[4]:0).ThenBy(p=>p.ResidentId).Take(Math.Min(4,Math.Max(group.CampWorkers.Count,Math.Max(1,available.Length/4)))).Select(p=>p.ResidentId).ToArray();

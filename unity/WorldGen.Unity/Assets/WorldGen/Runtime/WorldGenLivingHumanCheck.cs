@@ -43,7 +43,7 @@ public sealed partial class LocalTerrainExplorer
             var d=state.Foragers.Districts[c.District];if(context=="medieval"){var projected=engine.ForagerProjectedCohort(state,c.Id);return projected.Use[ForagerDevelopment.MedievalConstruction]*4+projected.Use[ForagerDevelopment.IronForging]+projected.Use[ForagerDevelopment.TailoredClothing]-.1*Math.Abs(d.MeanC-16);}
             if(context=="neolithic"){var projected=engine.ForagerProjectedCohort(state,c.Id);return projected.Use[ForagerDevelopment.Cultivation]*2+projected.Use[ForagerDevelopment.HerdManagement]+d.Water*.3-d.Canopy*.8;}return context=="cold"?-d.MeanC:context=="wet"?d.AnnualRainMm:context=="arid"?-d.Aridity:context=="woodland"?d.Canopy:context=="coast"?d.Coast:1-Math.Abs(d.MeanC-16)/50;
         }
-        bool rulerCheck=Environment.GetCommandLineArgs().Contains("--worldgen-npc-ruler-check");
+        bool rulerCheck=Environment.GetCommandLineArgs().Contains("--worldgen-npc-ruler-check"),smithyCheck=Environment.GetCommandLineArgs().Contains("--worldgen-npc-smithy-check");
         var planner=new HumanLocalLife(world,engine);HumanGroupSituation chosen=null;
         foreach(var cohort in state.Foragers.Cohorts.Where(c=>engine.ForagerBandCount(state,c)>0&&(residence=="any"||state.Foragers.Cultures[c.Culture].Residence.ToString()==residence)).OrderByDescending(Suitability).ThenByDescending(c=>c.Population))
         {
@@ -59,6 +59,7 @@ public sealed partial class LocalTerrainExplorer
                 var group=planner.Group(state,new HumanLifeClock(SimulationTime.Seconds(state)+play.PendingHistorySeconds,play.SolarDays,60,play.Settings.CalendarDaysPerDay,scale),cohort.Id,ordinal);
                 if(group.Band.People<=600&&!HumanLocalLife.SpatialAdmission(world.Recipe.Seed,id,scale))continue;
                 if(context=="medieval"&&(group.Band.People<=600||group.Band.Residence!=ForagerResidence.SettledVillage||group.Camp.BuildingEra<=0))continue;
+                if(smithyCheck&&!group.Camp.IronSmithy)continue;
                 if(context=="neolithic"&&(group.Band.RoutineTechniques?.Length<=ForagerDevelopment.Cultivation||!group.Band.RoutineTechniques[ForagerDevelopment.Cultivation]))continue;
                 double prime=Math.Atan2(group.Position.Y,group.Position.X)*180/Math.PI;
                 group=planner.Group(state,new HumanLifeClock(SimulationTime.Seconds(state)+play.PendingHistorySeconds,play.SolarDays,60,play.Settings.CalendarDaysPerDay,scale,prime),cohort.Id,ordinal);

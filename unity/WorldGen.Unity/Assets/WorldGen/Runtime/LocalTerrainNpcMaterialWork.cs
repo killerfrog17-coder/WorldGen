@@ -199,6 +199,7 @@ public sealed partial class LocalTerrainExplorer
     {
         if(dt<=0||actor.Resident.AgeYears<7)return false;
         actor.MaterialTask??=new NpcMaterialTask();
+        if(routine.Role=="Smithing")return false;
         if(TryNpcLivestockCare(actor,group,routine,dt,ref target)||TryNpcGrainWork(actor,group,routine,dt,ref target))return true;
         if(routine.Activity!=HumanActivity.GatherFuel&&routine.Activity!=HumanActivity.GatherPlants&&!(routine.Activity==HumanActivity.TendFire&&group.TenderDuty?.Person==actor.ResidentId))return false;
         return AdvanceNpcMaterialTask(actor,group,routine,dt,ref target);
@@ -324,6 +325,7 @@ public sealed partial class LocalTerrainExplorer
             }
         }
         if(routine.Activity!=HumanActivity.Craft)return;
+        if(routine.Role=="Smithing"){WorkNpcSmithy(actor,group,dt,target);return;}
         if(NpcBelongings.Spinner(actor.Resident,group.Residents))
         {
             var fibre=stock.Items.FirstOrDefault(p=>p.Kind==PossessionKind.PreparedFibre&&stock.Carried(p));if(fibre==null)return;

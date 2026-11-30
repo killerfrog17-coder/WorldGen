@@ -92,6 +92,23 @@ static class UrbanProjectionTests
         check(shared.Length>4&&shared.All(id=>(first[id].Position-second[id].Position).Length<1e-12&&first[id].Heading==second[id].Heading),"Shared house, hearth and workplace identities retain their exact positions and headings across pages.");
         string commonHearth="hearth-"+HumanCampLayout.HouseholdCourt(a,10031,site);
         check(first.Keys.Any(id=>id.EndsWith(commonHearth))&&second.Keys.Any(id=>id.EndsWith(commonHearth)),"Communal hearth identity uses the permanent street frontage court rather than page order.");
+        var smithBand=Page(1);smithBand.RoutineTechniques=Enumerable.Repeat(true,ForagerTechnology.Count).ToArray();
+        var smithSite=new HumanCampSite{Id=91,Design=CampDesign.FreeformHouse,Cover=CampCover.Reed,Wall=CampWall.Daub,BuildingEra=2,IronSmithy=true,PermanentBase=true,SettlementRadiusM=radius,StreetLayout=site.StreetLayout};
+        var smithObjects=HumanCampLayout.Create(new HumanGroupSituation{Band=smithBand,Camp=smithSite,Phase=HumanCampPhase.Occupied,LocalHour=11},smithBand,new V(1,0,0),637100,42);
+        var forge=smithObjects.Single(c=>c.Id.EndsWith("-smithy-hearth"));var shop=smithObjects.Single(c=>c.Id.EndsWith("-smithy-canopy"));
+        check(forge.NpcHousehold==10001&&forge.Copper.Gear.All(p=>p.OwnerHousehold==10001&&p.OwnerGroup==71)&&shop.NpcHousehold==10001,"The fixed real smith household owns its actual forge gear and finite covered workyard.");
+        new CampState{Objects=smithObjects.ToList()}.Validate();
+        var smith=smithBand.Members.Single();var smithStock=NpcBelongings.Seed(smith,smithBand,new V(1,0,0));
+        check(NpcBelongings.Smith(smith,smithBand)&&NpcBelongings.ForTask(smithStock,"ForgeIron").Length==2&&NpcBelongings.ForTask(smithStock,"ForgeIron").All(p=>p.OwnerPerson==smith.Id),"One actual adult smith starts with the real individually owned hammer and tongs.");
+        smithBand.RoutineTechniques[ForagerDevelopment.Bellows]=false;
+        check(!NpcBelongings.SmithyBand(smithBand),"Knowing iron work alone does not generate a working smithy without actual bellows practice.");
+        var forgeCopy=WorldJson.Read<CampObject>(WorldJson.Write(forge));forgeCopy.Copper.Validate();
+        check(forgeCopy.Copper.CharcoalKg==2&&forgeCopy.Copper.Later.IronKg==.8,"The saved household forge retains its one finite initial charcoal and iron charge.");
+        var charge=forgeCopy.Copper;LaterMetallurgy.BeginForge(charge,PossessionKind.IronNails);CopperWorking.Ignite(charge,true);int made=0;double ironOut=0;
+        for(int step=0;step<1200;step++)
+        {LaterMetallurgy.Advance(charge,10,20,.9,true,false,true,true);var product=LaterMetallurgy.TakeForge(charge,new V(1,0,0));if(product!=null){made++;ironOut+=product.LaterMetal.IronKg;}}
+        charge.Validate();
+        check(made>0&&made<5&&charge.CharcoalKg<.00001&&Math.Abs(charge.Later.IronKg+ironOut-.8)<1e-7&&Math.Abs(charge.CharcoalBurnedKg+charge.CharcoalKg-2)<1e-7,"Actual hot work makes finite iron nails, conserves both iron and charcoal and stops when its stock is exhausted.");
         var memory=new HumanLocalState{Camps=new List<HumanCampMemory>{new HumanCampMemory{Site=91,Group=71,Position=new V(1,0,0),ProjectedObjectIds=new List<string>{"removed-house-31"}}}};
         var decoded=WorldJson.Read<HumanLocalState>(WorldJson.Write(memory));decoded.Validate();
         var copy=decoded.Copy();copy.Camps[0].ProjectedObjectIds.Add("other");

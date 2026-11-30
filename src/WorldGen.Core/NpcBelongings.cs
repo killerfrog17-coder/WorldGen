@@ -22,6 +22,9 @@ namespace WorldGen.Core
     // Initial conditions are generated once. Tasks rearrange these same goods.
     public static class NpcBelongings
     {
+        public static bool SmithyBand(ForagerBandSample band)=>band.People>600&&band.RoutineTechniques?.Length>ForagerDevelopment.IronForging&&band.RoutineTechniques[ForagerDevelopment.IronForging]&&band.RoutineTechniques[ForagerDevelopment.Bellows];
+        public static bool Smith(ForagerPersonSample person,ForagerBandSample band)
+            =>SmithyBand(band)&&person.HouseholdSlot==1&&person.AgeYears>=16&&band.Members.Where(p=>p.Household==person.Household&&p.AgeYears>=16).OrderBy(p=>p.Id).FirstOrDefault()?.Id==person.Id;
         public static bool Spinner(ForagerPersonSample person,ForagerBandSample band)
             =>person.AgeYears>=12&&band.RoutineTechniques?.Length>ForagerDevelopment.Spinning&&band.RoutineTechniques[ForagerDevelopment.Spinning]&&Rng.Mix((uint)person.Id^(uint)(person.Id>>32))%4==1;
         public static void PrepareInitial(PlayerInventory stock,string role,V home)
@@ -47,7 +50,7 @@ namespace WorldGen.Core
             return items.ToArray();
         }
         public static bool TaskItem(Possession p,string role)
-            =>role=="SpinYarn"?p.Kind==PossessionKind.Spindle||p.Kind==PossessionKind.PreparedFibre:role=="WorkKnapping"?StoneCrafting.Rock(p):role=="SpearReady1"?p.Kind==PossessionKind.WoodenSpear||p.Kind==PossessionKind.StoneTippedSpear||p.Kind==PossessionKind.BoneTippedSpear:role=="CarryLarge"||role=="FuelTend"?p.Kind==PossessionKind.Branch||p.Kind==PossessionKind.KindlingBundle||p.Kind==PossessionKind.BarkStrips||p.Kind==PossessionKind.TinderBundle:role=="ToolReady"?p.Kind==PossessionKind.WovenBasket||p.Kind==PossessionKind.DiggingStick:role=="Eat"?Foraging.Food(p):role=="Drink"||role=="WaterCarry"?PaleolithicWater.Vessel(p):false;
+            =>role=="ForgeIron"?p.Kind==PossessionKind.IronHammer||p.Kind==PossessionKind.IronTongs:role=="SpinYarn"?p.Kind==PossessionKind.Spindle||p.Kind==PossessionKind.PreparedFibre:role=="WorkKnapping"?StoneCrafting.Rock(p):role=="SpearReady1"?p.Kind==PossessionKind.WoodenSpear||p.Kind==PossessionKind.StoneTippedSpear||p.Kind==PossessionKind.BoneTippedSpear:role=="CarryLarge"||role=="FuelTend"?p.Kind==PossessionKind.Branch||p.Kind==PossessionKind.KindlingBundle||p.Kind==PossessionKind.BarkStrips||p.Kind==PossessionKind.TinderBundle:role=="ToolReady"?p.Kind==PossessionKind.WovenBasket||p.Kind==PossessionKind.DiggingStick:role=="Eat"?Foraging.Food(p):role=="Drink"||role=="WaterCarry"?PaleolithicWater.Vessel(p):false;
         public static PlayerInventory Seed(ForagerPersonSample person,ForagerBandSample band,V position)
         {
             var stock=new PlayerInventory{PlayerName=person.Name};bool Has(int k)=>k<band.Techniques.Length&&band.Techniques[k];
@@ -90,6 +93,7 @@ namespace WorldGen.Core
                 if(Has(3)&&hash%3==0)Add(PossessionKind.DiggingStick);
                 if(Wears(ForagerDevelopment.IronForging)&&hash%4==0)Add(PossessionKind.IronAxe,"metal-tool");
                 else if(Wears(ForagerDevelopment.BronzeCasting)&&hash%5==0)Add(PossessionKind.BronzeAxe,"metal-tool");
+                if(Smith(person,band)){Add(PossessionKind.IronHammer,"smith-hammer");Add(PossessionKind.IronTongs,"smith-tongs");if(!stock.Items.Any(p=>p.Kind==PossessionKind.HandDrillSet))Add(PossessionKind.HandDrillSet,"smith-ignition");}
                 if(Spinner(person,band)){Add(PossessionKind.Spindle,"textile-tool");Add(PossessionKind.PreparedFibre,"textile-fibre");}
                 if(Has(28)&&hash%3!=0)Add(PossessionKind.WovenBasket);
                 if(Has(29))Add(Has(6)?PossessionKind.Waterskin:PossessionKind.BarkWaterVessel,"water");
@@ -104,6 +108,7 @@ namespace WorldGen.Core
         public static Possession[] ForTask(PlayerInventory inventory,string role)
         {
             IEnumerable<Possession> items=inventory.Items;
+            if(role=="ForgeIron")return items.Where(p=>p.Kind==PossessionKind.IronHammer).Take(1).Concat(items.Where(p=>p.Kind==PossessionKind.IronTongs).Take(1)).ToArray();
             if(role=="SpinYarn")return items.Where(p=>p.Kind==PossessionKind.Spindle).Take(1).Concat(items.Where(p=>p.Kind==PossessionKind.PreparedFibre).Take(1)).ToArray();
             if(role=="WorkKnapping")return items.Where(p=>StoneCrafting.Rock(p)).OrderByDescending(p=>p.MassKg).Take(2).ToArray();
             if(role=="SpearReady1")return items.Where(p=>p.Kind==PossessionKind.WoodenSpear||p.Kind==PossessionKind.StoneTippedSpear||p.Kind==PossessionKind.BoneTippedSpear).Take(1).ToArray();

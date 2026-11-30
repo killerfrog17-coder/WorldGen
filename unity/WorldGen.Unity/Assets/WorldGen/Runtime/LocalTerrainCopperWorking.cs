@@ -226,8 +226,9 @@ public sealed partial class LocalTerrainExplorer
         }
         else
         {
+            bool smithWorking=NpcSmithAt(c)!=null;
             double air=Math.Min(elapsed,Math.Max(0,s.AirUntilCampSeconds-s.LastCampSeconds));
-            if(air>0)LaterMetallurgy.Advance(s,air,ambient,s.AirRate,s.Covered,crucible,nozzle);
+            if(air>0)LaterMetallurgy.Advance(s,air,ambient,s.AirRate,s.Covered,crucible,nozzle,smithWorking);
             if(elapsed>air)LaterMetallurgy.Advance(s,elapsed-air,ambient,0,s.Covered,crucible,nozzle);
         }
         AdvanceCopperCharcoal(s,elapsed,ambient);s.LastCampSeconds=now;
@@ -301,6 +302,7 @@ public sealed partial class LocalTerrainExplorer
         if(c.Copper==null||!campVisuals.TryGetValue(c.Id,out var camp)||camp.Root==null)return;
         int signature=c.Copper.Covered?31:17;foreach(var p in c.Copper.Gear)signature=unchecked(signature*31+p.Id.GetHashCode()+(int)p.Kind);
         signature=unchecked(signature*31+(int)(c.Copper.MoldCopperKg*10000));
+        if(c.Copper.Later!=null)signature=unchecked(signature*31+(int)(c.Copper.Later.IronKg*20)+(c.Copper.TemperatureC>=700?256:0));
         if(copperScenes.TryGetValue(c.Id,out var old)&&!force&&old.Root!=null&&old.Parent==camp.Root&&old.Signature==signature)return;
         RetireCopperScene(old);
         var root=new GameObject("Owned copper workshop gear");root.layer=30;root.transform.SetParent(camp.Root.transform,false);int stone=0;
@@ -315,8 +317,19 @@ public sealed partial class LocalTerrainExplorer
             var part=CreatePossessionVisual(p,30);part.transform.SetParent(root.transform,false);
             if(p.Kind==PossessionKind.FiredCrucible)part.transform.localPosition=new Vector3(.02f,.08f,0);
             else if(p.Kind==PossessionKind.FiredTuyere){part.transform.localPosition=new Vector3(-.27f,.08f,0);part.transform.localRotation=Quaternion.Euler(0,0,80);}
+            else if(p.Id.EndsWith("-smithy-anvil",StringComparison.Ordinal))part.transform.localPosition=new Vector3(0,.01f,.65f);
+            else if(p.Kind==PossessionKind.LeatherBellows){part.transform.localPosition=new Vector3(-.5f,.06f,0);part.transform.localRotation=Quaternion.Euler(90,0,0);}
             else if(p.Kind==PossessionKind.StoneCastingMold)part.transform.localPosition=new Vector3(.55f,.01f,0);
             else{float angle=stone++*2.399963f;part.transform.localPosition=new Vector3(Mathf.Sin(angle)*.4f,.005f,Mathf.Cos(angle)*.4f);}
+        }
+        if(c.Copper.Later?.IronKg>.005)
+        {
+            // This is a view of the existing conserved iron charge, not a new
+            // inventory item or a second source of recoverable metal.
+            double kg=Math.Min(.8,c.Copper.Later.IronKg);var billet=LaterMetallurgy.Create(PossessionKind.IronBar,kg,c.Position,0,0,kg,c.Copper.TemperatureC);
+            if(c.Copper.TemperatureC>=700)billet.Tint=new V(.95,.22,.055);
+            var visual=CreatePossessionVisual(billet,30);visual.transform.SetParent(root.transform,false);var anvil=c.Copper.Gear.FirstOrDefault(p=>p.Id.EndsWith("-smithy-anvil",StringComparison.Ordinal));
+            visual.transform.localPosition=anvil==null?new Vector3(0,.07f,0):new Vector3(0,(float)anvil.HeightM+.025f,.65f);visual.transform.localRotation=Quaternion.Euler(90,0,0);
         }
         if(c.Copper.MoldCopperKg>=CopperWorking.MinimumCastingKg(c.Copper.MoldProduct))
         {

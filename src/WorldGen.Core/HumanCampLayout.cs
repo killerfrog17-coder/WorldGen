@@ -67,8 +67,23 @@ namespace WorldGen.Core
             plan.StoneFootings=site.StoneFootings;plan.Wall=site.Wall;plan.FlatRoof=site.FlatRoof;plan.RoofEntry=site.RoofEntry;plan.BuildingEra=site.BuildingEra;
             if(plan.BuildingEra>0)LaterDwellings.FitPlan(plan,5);
             else if(plan.FlatRoof)plan.Footprint=BuildingFootprint.Rectangle(plan.WidthM,plan.DepthM);
+            if(plan.BuildingEra>0&&parcel.Slot==1)
+            {
+                double w=plan.WidthM*.5,d=plan.DepthM*.5;
+                plan.Footprint=BuildingFootprint.Polygon(new V(-w,0,-d),new V(w,0,-d),new V(w,0,d*.25),new V(w*.45,0,d*.25),new V(w*.45,0,d),new V(-w,0,d));
+            }
             return plan;
         }
+        // The smithy occupies the existing house's open service bay, within
+        // the same canonical8x10m footing envelope used by near/far addresses.
+        static V SmithyOffset(HumanCampSite site,int seed,double depthFraction)
+        {
+            var parcel=Streets(site).Parcel(1);var plan=ParcelPlan(parcel,site,seed);
+            double x=plan.WidthM*.3625,z=plan.DepthM*depthFraction,a=parcel.Heading*Math.PI/180;
+            return parcel.Offset+new V(x*Math.Cos(a)+z*Math.Sin(a),0,z*Math.Cos(a)-x*Math.Sin(a));
+        }
+        public static V SmithyWorkOffset(HumanCampSite site,int seed)=>SmithyOffset(site,seed,.40);
+        public static V SmithyHearthOffset(HumanCampSite site,int seed)=>SmithyOffset(site,seed,.23);
         public static CampBlueprint CivicHallPlan(HumanCampSite site,int seed)
         {
             var plan=CampBlueprints.Create(CampDesign.FreeformHouse,10,16,site.Cover,layoutSeed:unchecked(seed^(int)site.Id));
@@ -236,6 +251,28 @@ namespace WorldGen.Core
                     bed.NpcHousehold=household.Key;
                     bed.ClearedWidthM=floorW;bed.ClearedDepthM=floorD;
                     if(supplyMaterials)bed.Materials.Add(Item(group.Camp.Cover==CampCover.Reed?PossessionKind.ReedBundle:PossessionKind.DryGrass,position,"bed-"+household.Key,.9+Math.Min(5,household.Count())*.5));result.Add(bed);
+                }
+                if(city&&group.Camp.IronSmithy&&household.Any(p=>p.HouseholdSlot==1))
+                {
+                    var yard=SmithyOffset(group.Camp,seed,.335);var hearthAt=SmithyHearthOffset(group.Camp,seed);
+                    var canopy=Object(CampKind.Blueprint,"smithy-canopy",At(yard.X,yard.Z));canopy.NpcHousehold=household.Key;canopy.Heading=Streets(group.Camp).Parcel(1).Heading;
+                    canopy.Blueprint=CampBlueprints.Create(CampDesign.OpenCanopy,1.5,2.8,group.Camp.Cover,layoutSeed:unchecked(seed^(int)site));canopy.ClearedWidthM=1.7;canopy.ClearedDepthM=3;
+                    if(supplyMaterials)FillShelter(canopy,completion);result.Add(canopy);
+                    var forge=Object(CampKind.Fire,"smithy-hearth",At(hearthAt.X,hearthAt.Z));forge.NpcHousehold=household.Key;forge.Heading=canopy.Heading;forge.ClearedWidthM=1.2;forge.ClearedDepthM=1.2;
+                    forge.Copper=new CopperHearth{Lined=supplyMaterials,Covered=supplyMaterials};
+                    Possession Gear(PossessionKind kind,string key,double mass=0){var item=Item(kind,forge.Position,"smithy-"+key,mass);item.OwnerHousehold=household.Key;forge.Copper.Gear.Add(item);return item;}
+                    if(supplyMaterials)
+                    {
+                        Gear(PossessionKind.RawClay,"lining-clay",2);Gear(PossessionKind.LargeRock,"lining-stone",3);Gear(PossessionKind.FiredTuyere,"nozzle");Gear(PossessionKind.LeatherBellows,"bellows");var anvil=Gear(PossessionKind.LargeRock,"anvil");Foraging.Resize(anvil,12);
+                        // Initial stock is a single finite charge, retained by
+                        // the ordinary visited-camp state, never an action refill.
+                        CopperWorking.LoadCharcoal(forge.Copper,2);
+                        var iron=LaterMetallurgy.Create(PossessionKind.IronBar,.8,forge.Position,0,0,.8);LaterMetallurgy.Load(forge.Copper,iron,iron.MassKg);
+                        forge.Materials.Add(Item(PossessionKind.TinderBundle,forge.Position,"smithy-tinder",.08));
+                        forge.Materials.Add(Item(PossessionKind.KindlingBundle,forge.Position,"smithy-kindling",.3));
+                        var fuel=Item(PossessionKind.Branch,forge.Position,"smithy-wood",1.2);fuel.WidthM=.04;fuel.DepthM=.04;fuel.HeightM=.7;forge.Materials.Add(fuel);
+                    }
+                    result.Add(forge);
                 }
             }
             if(group.Band.Techniques[5])

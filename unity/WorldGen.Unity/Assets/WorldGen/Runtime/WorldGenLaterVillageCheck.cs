@@ -74,12 +74,12 @@ public sealed partial class LocalTerrainExplorer
             }
         }
         string UrbanProof(){var p=UrbanBandRendering(band);return "prepared="+p.Prepared+" admitted="+p.Admitted+" submitted="+p.Submitted+" complete="+p.Complete+"; "+UrbanRenderingDebug;}
-        IEnumerator Shot(string name,Vector3 camera,Vector3 focus,double subjectRadius=0,bool requireFar=false)
+        IEnumerator Shot(string name,Vector3 camera,Vector3 focus,double subjectRadius=0,bool requireFar=false,bool simulatePeople=false)
         {
             paused=false;livingBenchmarkFreeze=false;landscapeReviewCamera=camera;landscapeReviewRotation=Quaternion.LookRotation(focus-camera,Vector3.up);
             motion.Place(camera.x+originX,camera.z+originZ,CampFloor(camera.x+originX,camera.z+originZ));motion.Flying=false;UpdateCamera();
             double settle=Time.unscaledTimeAsDouble+.6;while(Time.unscaledTimeAsDouble<settle)yield return null;
-            livingBenchmarkFreeze=true;
+            livingBenchmarkFreeze=!simulatePeople;
             double needed=Vector3.Distance(camera,focus)+subjectRadius+64,until=Time.unscaledTimeAsDouble+180,statusAt=0;
             bool ReadyForPhoto()
             {
@@ -114,6 +114,38 @@ public sealed partial class LocalTerrainExplorer
             var homes=Homes();Check(homes.Length>=6&&homes.Count(h=>campVisuals.TryGetValue(h.Id,out var v)&&v.Root!=null&&v.Root.activeInHierarchy)>=6,"At least six complete material-backed household homes have actual active native visuals");
             Check(UrbanBandRendering(band).Complete&&UrbanBandRendering(band).Prepared>48&&UrbanBandRendering(band).Admitted>48,"The real far-house renderer has completed canonical and resident-terrain admission beyond the 48-household detail page");
             Check(homes.All(h=>h.Blueprint.FloorHeights?.Length==9&&h.Blueprint.FloorHeights.All(double.IsFinite)&&h.Blueprint.Footprint!=null),"Actual completed homes have finite nine-point ground surveys and real polygon footprints");
+            if(Environment.GetCommandLineArgs().Contains("--worldgen-npc-smithy-check"))
+            {
+                Check(group.Situation.Camp.IronSmithy,"The untouched town actually practices iron smithing and bellows use");
+                var parcel=group.Situation.Camp.StreetLayout.Parcel(1);var work=HumanCampLayout.SmithyWorkOffset(group.Situation.Camp,sourceWorld.Recipe.Seed);
+                var near=At(group.Anchor);motion.Place(near.x+originX+parcel.Court.X,near.z+originZ+parcel.Court.Z,CampFloor(near.x+originX+parcel.Court.X,near.z+originZ+parcel.Court.Z));
+                landscapeReviewCamera=near+new Vector3((float)work.X,3,(float)work.Z);landscapeReviewRotation=Quaternion.Euler(25,(float)parcel.Heading,0);UpdateCamera();
+                CampObject forge=null,cover=null,house=null;HumanActor smithActor=null;until=Time.unscaledTimeAsDouble+180;status=0;
+                bool ShopReady()
+                {
+                    forge=Camp.Objects.FirstOrDefault(c=>c.NpcGroup==band&&c.NpcSite==site&&c.Id.EndsWith("-smithy-hearth",StringComparison.Ordinal));
+                    cover=Camp.Objects.FirstOrDefault(c=>c.NpcGroup==band&&c.NpcSite==site&&c.Id.EndsWith("-smithy-canopy",StringComparison.Ordinal));
+                    house=Camp.Objects.FirstOrDefault(c=>c.NpcGroup==band&&c.NpcSite==site&&c.NpcHousehold==forge?.NpcHousehold&&c.Blueprint?.BuildingEra>0);
+                    smithActor=forge==null?null:NpcSmithAt(forge);
+                    return forge?.Copper?.Burning==true&&cover!=null&&house!=null&&smithActor!=null&&campVisuals.TryGetValue(cover.Id,out var visual)&&visual.Root!=null&&visual.Root.activeInHierarchy&&campVisuals.TryGetValue(forge.Id,out var fireVisual)&&fireVisual.Root!=null&&fireVisual.Root.activeInHierarchy;
+                }
+                string SmithProof()=>"forge="+(forge!=null)+" cover="+(cover!=null)+" actor="+smithActor?.ResidentId+" role="+smithActor?.Routine?.Role+" task="+smithActor?.TaskDetail+" temp="+forge?.Copper?.TemperatureC+" burning="+forge?.Copper?.Burning+" charcoal="+forge?.Copper?.CharcoalKg+" iron="+forge?.Copper?.Later?.IronKg+" forged="+forge?.Copper?.Later?.IronRecoveredKg+" work="+forge?.Copper?.Later?.ForgeSeconds;
+                while(!ShopReady()&&Time.unscaledTimeAsDouble<until)
+                {if(Time.unscaledTimeAsDouble>=status){status=Time.unscaledTimeAsDouble+4;File.WriteAllText(Path.Combine(output,"smithy-readiness.txt"),SmithProof());}yield return null;}
+                File.WriteAllText(Path.Combine(output,"smithy-readiness.txt"),SmithProof());Check(ShopReady(),"A real scheduled adult reaches the owned forge and lights its actual finite charcoal charge with real held tools");
+                CheckDrawnSurvey(cover,"Smithy canopy");
+                var smithPlan=house.Blueprint;var smithCamera=HouseAt(house,new V(smithPlan.WidthM*.3625,2.1,smithPlan.DepthM*.5+1.6));var smithFocus=HouseAt(house,new V(smithPlan.WidthM*.3625,1.0,smithPlan.DepthM*.27));
+                yield return Shot("01-working-household-smithy",smithCamera,smithFocus,40,simulatePeople:true);
+                paused=false;livingBenchmarkFreeze=false;until=Time.unscaledTimeAsDouble+180;
+                while(forge.Copper.Later.IronRecoveredKg<.149999&&Time.unscaledTimeAsDouble<until)
+                {if(Time.unscaledTimeAsDouble>=status){status=Time.unscaledTimeAsDouble+4;File.WriteAllText(Path.Combine(output,"smithy-work.txt"),SmithProof());}yield return null;}
+                forge.Copper.Validate();
+                var nails=Inventory.Items.Where(p=>p.Kind==PossessionKind.IronNails&&p.OwnerHousehold==forge.NpcHousehold&&p.OwnerGroup==band).ToArray();
+                Check(forge.Copper.Later.IronRecoveredKg>=.149999&&nails.Length>0&&Math.Abs(nails.Sum(p=>p.LaterMetal?.IronKg??0)-forge.Copper.Later.IronRecoveredKg)<1e-7,"The actual NPC produces owned physical nails, consuming the conserved iron charge rather than fabricating an output");
+                Check(forge.Copper.CharcoalBurnedKg>0&&forge.Copper.CharcoalKg<2&&forge.Copper.Later.IronKg<.8,"Observed forging consumes actual fuel and iron stock");
+                File.WriteAllText(Path.Combine(output,"smithy-work.txt"),SmithProof());File.WriteAllText(Path.Combine(output,"smithy-owned-hearth.json"),WorldJson.Write(forge));
+                report.Add("SCOPE One ordinary generated household smithy, actual adult travel/gear/ignition/hot work/owned output and strict canopy terrain admission; no actor, building or stock injection and no FPS claim.");yield break;
+            }
             if(Environment.GetCommandLineArgs().Contains("--worldgen-npc-ruler-check"))
             {yield return CheckNativeRulerDeath(group,output,report);yield break;}
             var home=homes.Where(h=>campVisuals.ContainsKey(h.Id)).OrderBy(h=>h.Blueprint.FloorHeights.Max()-h.Blueprint.FloorHeights.Min()).ThenBy(h=>HumanDistance(h.Position,group.Anchor)).First();

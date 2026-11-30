@@ -22,7 +22,7 @@ namespace WorldGen.Core
         public double SettlementRadiusM;
         public CityStreetLayout StreetLayout;
         public V LocalAnchor;
-        public bool HasCityFoundingOffset;
+        public bool HasCityFoundingOffset,IronSmithy;
         public V CityFoundingOffset;
         public CampDesign Design;public CampCover Cover;public CampWall Wall;public bool FlatRoof,RoofEntry;public int BuildingEra;public string Purpose="";public bool LongStay,PermanentBase,ShelterAvailable,CarryPoles,StoneFootings;
     }
@@ -177,7 +177,7 @@ namespace WorldGen.Core
                 bool durable=HumanCampLayout.DurableHome(architecture.Design);
                 double width=durable?4+1.8*Unit(band.Id,world.Recipe.Seed,"camp-width",i):2.1+.5*communal+.3*Unit(band.Id,world.Recipe.Seed,"camp-width",i);
                 double depth=durable?5+2*Unit(band.Id,world.Recipe.Seed,"camp-depth",i):2.4+.5*Unit(band.Id,world.Recipe.Seed,"camp-depth",i);
-                sites[i]=new HumanCampSite{Id=SiteId(band.Id,i),Index=i,Cell=cell,Position=position,Design=architecture.Design,Cover=architecture.Cover,Wall=architecture.Wall,FlatRoof=architecture.FlatRoof,RoofEntry=architecture.RoofEntry,BuildingEra=architecture.BuildingEra,LongStay=longStay,PermanentBase=permanent,ShelterAvailable=architecture.Available,CarryPoles=architecture.CarryPoles,StoneFootings=architecture.StoneFootings,
+                sites[i]=new HumanCampSite{Id=SiteId(band.Id,i),Index=i,Cell=cell,Position=position,Design=architecture.Design,Cover=architecture.Cover,Wall=architecture.Wall,FlatRoof=architecture.FlatRoof,RoofEntry=architecture.RoofEntry,BuildingEra=architecture.BuildingEra,IronSmithy=architecture.BuildingEra>=2&&NpcBelongings.SmithyBand(band),LongStay=longStay,PermanentBase=permanent,ShelterAvailable=architecture.Available,CarryPoles=architecture.CarryPoles,StoneFootings=architecture.StoneFootings,
                     ShelterWidth=width,ShelterDepth=depth,
                     WaterAccess=local?.WaterAccess??source.WaterAccess,FoodOpportunity=source.FoodOpportunity,Purpose=permanent?"Permanent forager base with collecting parties":source.Purpose};
                 if(band.People>600)sites[i].SettlementRadiusM=HumanCampLayout.SettlementRadius(band,sites[i],world.Recipe.Seed);
@@ -309,6 +309,12 @@ namespace WorldGen.Core
                 if(result.Activity==HumanActivity.Socialise)result.Role="CouncilBusiness";
                 return result;
             }
+            if(city&&group.Camp.IronSmithy&&NpcBelongings.Smith(person,residents))
+            {
+                var yard=HumanCampLayout.SmithyWorkOffset(group.Camp,seed);var workplace=Offset(activityAnchor,yard.Length/1000/clock.HorizontalScale,Math.Atan2(yard.Z,yard.X));
+                WorkTrip(result,home,workplace,hour,Math.Max(wake+1.3,8),Math.Min(dusk-1,17),clock,HumanActivity.Craft,"Smith");
+                if(result.Activity==HumanActivity.Craft)result.Role="Smithing";return result;
+            }
             var children=localMembers.Where(p=>p.AgeYears<7).ToArray();var adults=localMembers.Where(p=>p.AgeYears>=18&&p.AgeYears<65).OrderBy(p=>Unit(p.Id,seed,"care-duty",(int)day)).ToArray();
             int carers=children.Length==0?0:Math.Max(1,(int)Math.Ceiling(children.Length/(2.5+3*culture.ChildcareCooperation)));
             if(age<7)
@@ -372,7 +378,7 @@ namespace WorldGen.Core
         }
         void WorkTrip(HumanActivitySample result,V home,V work,double hour,double begin,double end,HumanLifeClock clock,HumanActivity activity,string label)
         {
-            result.DepartureSolarDay=clock.SolarDays+(begin-hour)/24;result.ExpectedReturnSolarDay=clock.SolarDays+(end-hour)/24;result.OutingPurpose=label=="Water"?"fetching water":label=="Civic"?"attending council and public work":"collecting fuel";
+            result.DepartureSolarDay=clock.SolarDays+(begin-hour)/24;result.ExpectedReturnSolarDay=clock.SolarDays+(end-hour)/24;result.OutingPurpose=label=="Water"?"fetching water":label=="Civic"?"attending council and public work":label=="Smith"?"working at the household smithy":"collecting fuel";
             double distance=Angle(home,work)*world.Recipe.RadiusKm*1000*clock.HorizontalScale;
             double maxDistance=(end-begin)/24*clock.DayMinutes*60*.32*1.15;
             if(distance>maxDistance){work=Interpolate(home,work,maxDistance/distance);distance=maxDistance;}

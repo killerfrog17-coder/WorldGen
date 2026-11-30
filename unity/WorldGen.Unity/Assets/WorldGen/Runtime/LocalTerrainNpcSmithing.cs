@@ -1,0 +1,63 @@
+using System;
+using System.Linq;
+using WorldGen.Core;
+
+public sealed partial class LocalTerrainExplorer
+{
+    bool NpcSmithTools(HumanActor actor)
+    {
+        if(actor.Belongings==null)return false;
+        var hammer=actor.Belongings.AtHand(PossessionPlace.RightHand);var tongs=actor.Belongings.AtHand(PossessionPlace.LeftHand);
+        return hammer!=null&&tongs!=null&&ItemUseRules.Condition(hammer)>0&&ItemUseRules.Condition(tongs)>0&&
+            (hammer.Kind==PossessionKind.IronHammer&&tongs.Kind==PossessionKind.IronTongs||tongs.Kind==PossessionKind.IronHammer&&hammer.Kind==PossessionKind.IronTongs);
+    }
+    HumanActor NpcSmithAt(CampObject fire)
+    {
+        foreach(var actor in livingPeople.Values)
+            if(actor.Health>0&&actor.GroupId==fire.NpcGroup&&actor.CurrentActivity==HumanActivity.Craft&&actor.Routine?.Role=="Smithing"&&
+               !actor.TaskWaiting&&!actor.FetchingGear&&actor.Threat==null&&actor.MaterialTask?.Purpose=="smithing"&&actor.MaterialTask.WorkFire==fire&&
+               actor.MaterialTask.ClaimUntil>=UnityEngine.Time.unscaledTimeAsDouble&&HumanDistance(actor.Planet,fire.Position)<2.2&&NpcSmithTools(actor))return actor;
+        return null;
+    }
+    void WorkNpcSmithy(HumanActor actor,LivingGroup group,float dt,V target)
+    {
+        var fire=Camp.Objects.FirstOrDefault(c=>c.NpcGroup==actor.GroupId&&c.NpcHousehold==actor.Resident.Household&&c.Id.EndsWith("-smithy-hearth",StringComparison.Ordinal));
+        if(fire?.Copper?.Lined!=true){actor.TaskWaiting=true;actor.TaskDetail="waiting for the actual household forge to be ready";return;}
+        if(!NpcSmithTools(actor)){actor.TaskWaiting=true;actor.TaskDetail="needs the actual usable hammer and tongs";return;}
+        var bellows=fire.Copper.Gear.FirstOrDefault(p=>p.Kind==PossessionKind.LeatherBellows&&ItemUseRules.Condition(p)>0);
+        if(bellows==null||!CopperCrafting.NozzleReady(CopperGear(fire,PossessionKind.FiredTuyere)))
+        {actor.TaskWaiting=true;actor.TaskDetail="needs usable bellows and a fired air nozzle";return;}
+        if(copperCareCamp==fire&&copperCareWork!=null){actor.TaskWaiting=true;actor.TaskDetail="letting the other worker use the forge";return;}
+        // Settle elapsed heat before acquiring work, so arriving at an idle
+        // forge never awards the unobserved interval as productive labour.
+        AdvanceCopperWorkshop(fire);
+        var task=actor.MaterialTask??(actor.MaterialTask=new NpcMaterialTask());
+        if(task.Purpose!="smithing"){task.Purpose="smithing";task.Work=0;}
+        task.WorkFire=fire;task.WorkPoint=target;task.ClaimUntil=UnityEngine.Time.unscaledTimeAsDouble+.5;
+        TerrainHandoff.Coordinates(frame,fire.Position,out double fireX,out double fireZ);actor.TargetYaw=(float)(Math.Atan2(fireX-actor.Motor.X,fireZ-actor.Motor.Z)*180/Math.PI);
+        var hearth=fire.Copper;
+        if(LaterMetallurgy.ForgeReason(hearth,PossessionKind.IronNails).Length>0||hearth.CharcoalKg<=.00001)
+        {actor.TaskWaiting=true;actor.TaskDetail="the finite forge charge is exhausted; needs iron stock and charcoal";return;}
+        if(!hearth.Burning)
+        {
+            if(!fire.Burning&&fire.EmberSeconds<=0)
+            {
+                if(!NpcMaterialUse.HasIgnitionKit(actor.Belongings)||CampRules.IgniteReason(fire,true).Length>0)
+                {actor.TaskWaiting=true;actor.TaskDetail="needs an actual fire kit, tinder and kindling to light the forge";return;}
+                task.Work+=NpcWorkSeconds(dt);actor.TaskDetail="lighting the forge kindling with the fire drill";
+                if(task.Work<150)return;
+                CampRules.Ignite(fire,true);InvalidateCampVisual(fire);
+            }
+            if(!CopperWorking.Ignite(hearth,fire.Burning||fire.EmberSeconds>0))return;
+            task.Work=0;NpcMemoryFor(actor.ResidentId).Did(NpcDeedKind.LitFire,fire.Id,"the household forge",PlayerRules.SolarDays);
+        }
+        LaterMetallurgy.BeginForge(hearth,PossessionKind.IronNails);hearth.AirRate=.9;
+        hearth.AirUntilCampSeconds=Camp.SimulatedSeconds+NpcWorkSeconds(dt)*1.5+.5;
+        var product=LaterMetallurgy.TakeForge(hearth,target);
+        if(product==null){actor.TaskDetail=hearth.TemperatureC<700?"working the bellows to heat the actual iron charge":"forging nails from the actual hot iron charge";return;}
+        NpcOwnership.Assign(product,actor.Resident,actor.GroupId);product.Place=PossessionPlace.Ground;product.Position=target;actor.Belongings.Items.Add(product);
+        // Hot work is set down to cool, never packed red-hot into clothing.
+        PublishNpcGroundGoods(actor);inventoryNearbyAt=0;
+        NpcMemoryFor(actor.ResidentId).Did(NpcDeedKind.Made,product.Id,product.Name,PlayerRules.SolarDays);actor.TaskDetail="set the forged nails aside to cool";
+    }
+}

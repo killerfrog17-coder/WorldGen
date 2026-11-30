@@ -17,7 +17,7 @@ static class CityNeighbourhoodTests
         }
         File.WriteAllText(Path.Combine(output,"ground.json"),JsonSerializer.Serialize(new{cell,coarseElevation=world.ElevationM[cell],biome=world.Ecology.Habitat[cell].Biome.ToString(),rows},new JsonSerializerOptions{WriteIndented=true}));Console.WriteLine("Ground diagnostic written for exact failed native city.");
     }
-    public static void Run(string input,string output,string targets=null,V? originOverride=null,long? bandOverride=null)
+    public static void Run(string input,string output,string targets=null,V? originOverride=null,long? bandOverride=null,bool requireSmithy=false)
     {
         Directory.CreateDirectory(output);var checks=new List<string>();
         void Check(bool ok,string message){if(!ok)throw new Exception(message);checks.Add(message);}
@@ -43,7 +43,7 @@ static class CityNeighbourhoodTests
         Check(potential.Any(i=>!wet.SupportsSlot(i)),"Actual river footprints exclude frontages or their connecting road rather than diluting wet samples.");
 
         var world=WorldFile.ReadFile(input);var history=new Prehistory(world);var state=world.Prehistory;string hash=state.ComputeHash();
-        var sites=history.ForagerSettlementSites(state,true).Where(s=>s.Population>600&&(!bandOverride.HasValue||s.Band==bandOverride.Value)&&(targets==null||targets.Split('|').Any(t=>s.Name.EndsWith(t,StringComparison.Ordinal)))).OrderByDescending(s=>s.Population).ThenBy(s=>s.Band).Take(3).ToArray();
+        var sites=history.ForagerSettlementSites(state,true).Where(s=>s.Population>600&&(!bandOverride.HasValue||s.Band==bandOverride.Value)&&(targets==null||targets.Split('|').Any(t=>s.Name.EndsWith(t,StringComparison.Ordinal)))).Where(s=>!requireSmithy||NpcBelongings.SmithyBand(history.ForagerBand(state,s.Cohort,s.Ordinal,Array.Empty<int>()))).OrderByDescending(s=>s.Population).ThenBy(s=>s.Band).Take(requireSmithy?1:3).ToArray();
         Check(sites.Length>0,"Untouched regional world contains actual major settlements.");
         var terrain=LocalTerrainDerivationCache.Create(world,horizontalScale:.1,deferRiverFitting:true);var results=new List<object>();
         foreach(var site in sites)
@@ -57,6 +57,18 @@ static class CityNeighbourhoodTests
             var cold=CityStreetLayout.PrepareOnPlanet(terrain,group.Camp.Id,sourceOrigin,.1,savedAnchor:restored.Position,savedOffset:restored.CityFoundingOffset);
             double largest=slots.Max(i=>(city.Layout.Parcel(i).Offset-cold.Layout.Parcel(i).Offset).Length);Console.WriteLine(site.Name+" correction="+(HumanLocalLife.Angle(sourceOrigin,city.Position)*terrain.RadiusM*.1)+"m prepare="+milliseconds+"ms coldError="+largest+" probes="+city.Layout.TerrainProbeCount);
             Check(slots.All(i=>(city.Layout.Parcel(i).Offset-cold.Layout.Parcel(i).Offset).Length<1e-7&&city.Layout.Parcel(i).SourceId==cold.Layout.Parcel(i).SourceId),"Saved founding anchor reconstructs the same actual street addresses for "+site.Name+".");
+            if(requireSmithy)
+            {
+                group.Camp.StreetLayout=city.Layout;group.Camp.LocalAnchor=city.Position;group.Camp.SettlementRadiusM=city.Layout.Radius(group.Band.HouseholdSlotCount);group.LocalHour=11;group.DaylightHours=12;
+                var residents=history.ForagerBand(state,site.Cohort,site.Ordinal,new[]{1});var smith=residents.Members.Single(p=>NpcBelongings.Smith(p,residents));
+                var routine=life.Activity(group,residents,smith,clock,20,0);
+                Check(group.Camp.IronSmithy&&routine.Role=="Smithing"&&routine.Activity==HumanActivity.Craft,"The ordinary actual city supplies a real adult travelling to its household smithy for daytime work.");
+                var objects=HumanCampLayout.Create(group,residents,city.Position,terrain.RadiusM*.1,world.Recipe.Seed);var forge=objects.Single(c=>c.Id.EndsWith("-smithy-hearth"));var canopy=objects.Single(c=>c.Id.EndsWith("-smithy-canopy"));
+                var frame=new LocalTerrainFrame(city.Position,terrain.RadiusM,0,.1);var patch=terrain.Patch(canopy.Position,100/.1);TerrainHandoff.Coordinates(frame,canopy.Position,out double cx,out double cz);double heading=canopy.Heading*Math.PI/180,middle=patch.Geometry(canopy.Position).ElevationM,spread=0;
+                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){double east=x*canopy.Blueprint.WidthM*.5,north=z*canopy.Blueprint.DepthM*.5;var g=patch.Geometry(frame.Position(cx+east*Math.Cos(heading)+north*Math.Sin(heading),cz+north*Math.Cos(heading)-east*Math.Sin(heading)));spread=Math.Max(spread,Math.Abs(g.ElevationM-middle));Check(!g.Underwater&&(double.IsNaN(g.WaterSurfaceM)||g.WaterMaskM<0||g.WaterSurfaceM<g.ElevationM-.15)&&Math.Abs(g.ElevationM-middle)<=1.8,"Actual natural smithy retains dry canonical1.8m footing at"+x+","+z);}
+                forge.Copper.Validate();var goods=NpcBelongings.Seed(smith,residents,routine.Position);
+                File.WriteAllText(Path.Combine(output,"natural-smithy.json"),JsonSerializer.Serialize(new{site.Band,site.Name,site.Population,SmithId=smith.Id,SmithName=smith.Name,Household=smith.Household,Role=routine.Role,ParcelSource=city.Layout.Parcel(1).SourceId,CanopySpreadM=spread,InitialIronKg=forge.Copper.Later.IronKg,InitialCharcoalKg=forge.Copper.CharcoalKg,ActualTools=NpcBelongings.ForTask(goods,"ForgeIron").Select(p=>new{p.Id,Kind=p.Kind.ToString(),p.OwnerPerson,p.OwnerHousehold}).ToArray(),ForgePosition=new[]{forge.Position.X,forge.Position.Y,forge.Position.Z}},new JsonSerializerOptions{WriteIndented=true}));
+            }
             results.Add(new{site.Band,site.Name,site.Population,Origin=new[]{sourceOrigin.X,sourceOrigin.Y,sourceOrigin.Z},Actual=new[]{city.Position.X,city.Position.Y,city.Position.Z},CorrectionM=HumanLocalLife.Angle(sourceOrigin,city.Position)*terrain.RadiusM*.1,Milliseconds=milliseconds,SupportedSlots=slots.Length,Potential=city.Layout.Parcels.Length,CanonicalFoundingProbes=city.Layout.TerrainProbeCount});
         }
         Check(state.ComputeHash()==hash,"Local settlement resolution does not rewrite aggregate regional history.");
