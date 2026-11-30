@@ -19,6 +19,18 @@ namespace WorldGen.Core
         }
         public static double Excavation(CampBlueprint p)=>p.Design==CampDesign.SunkenHouse?.5:0;
         public static double Floor(CampBlueprint p)=>(p.FloorHeights?.Max()??0)+.06-Excavation(p);
+        public static double GroundWorkSeconds(CampBlueprint p)
+        {
+            double area=p.Footprint.Area;
+            if(p.BuildingEra>0)
+            {
+                var vertices=p.Footprint.Vertices;int edge=EntranceEdge(p);
+                // The same projected area rate as floor preparation, including
+                // the real1.8m entry ramp beyond the occupied floor polygon.
+                area+=Math.Min(1.05,(vertices[(edge+1)%vertices.Length]-vertices[edge]).Length*.8)*1.8;
+            }
+            return Math.Max(600,area*(Excavation(p)>0?1500:300));
+        }
         public static double GroundAt(CampBlueprint p,double x,double z)
         {
             if(p.FloorHeights==null)return 0;
@@ -41,7 +53,7 @@ namespace WorldGen.Core
         {
             var vertices=p.Footprint.Vertices;int e=EntranceEdge(p);var a=vertices[e];var b=vertices[(e+1)%vertices.Length];var along=(b-a).Unit;var middle=(a+b)*.5;
             var outward=EntranceOutward(p);
-            double half=Math.Min(1.05,(b-a).Length*.8)*.5;var inner=middle-outward*.12;var outer=middle+outward*1.8;
+            double half=Math.Min(1.05,(b-a).Length*.8)*.5;var inner=middle-outward*(p.BuildingEra>0?0:.12);var outer=middle+outward*1.8;
             V At(V v,bool top)=>new V(v.X,top?GroundAt(p,v.X,v.Z)+.02:Floor(p),v.Z);
             var ramp=new[]{At(inner-along*half,false),At(outer-along*half,true),At(outer+along*half,true),At(inner+along*half,false)};
             if(V.Cross(ramp[1]-ramp[0],ramp[2]-ramp[0]).Y<0)Array.Reverse(ramp);return ramp;
@@ -62,7 +74,7 @@ namespace WorldGen.Core
             return Floor(p)+1.85+1.25*Math.Max(0,1-length/boundary);
         }
         public static bool GroundPrepared(CampBlueprint p)
-        {double required=Math.Max(600,p.Footprint.Area*(Excavation(p)>0?1500:300));foreach(var part in p.Parts)if(part.Key=="house-earth"&&part.WorkSeconds+1e-6>=required)return true;return false;}
+        {double required=GroundWorkSeconds(p);foreach(var part in p.Parts)if(part.Key=="house-earth"&&part.WorkSeconds+1e-6>=required)return true;return false;}
         public static Possession SaplingPole(ScatterInstance tree,CampComponent part)
         {
             if(tree.Kind!=ScatterKind.GeneratedTree||part.Kg>0||part.WidthM<=0||tree.HeightM<part.LengthM+.2||tree.HeightM>9)return null;

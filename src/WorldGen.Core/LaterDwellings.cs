@@ -149,7 +149,11 @@ namespace WorldGen.Core
                 foreach(bool right in new[]{false,true})
                 {var cut=Clip(tri,right);for(int k=1;k+1<cut.Count;k++)roofFaces.AddRange(new[]{At(cut[0],Roof(p,cut[0])),At(cut[k],Roof(p,cut[k])),At(cut[k+1],Roof(p,cut[k+1])),At(cut[k+1],Roof(p,cut[k+1]))});}
             }
-            result.Add(new CampComponent{Key="house-earth",Name="Level and compact the house floor",Kind=CampPartKind.Earthwork,Stage=0,Points=groundFaces.ToArray(),Seconds=p.Footprint.Area*300});
+            // CPU support already follows this exact entry ramp. Include it
+            // in the ordinary worked earth surface/collision as well; mats
+            // remain confined to the occupied indoor floor.
+            var earthFaces=new List<V>(groundFaces);earthFaces.AddRange(PermanentDwellings.EntranceRamp(p));
+            result.Add(new CampComponent{Key="house-earth",Name="Level and compact the house floor and entry ramp",Kind=CampPartKind.Earthwork,Stage=0,Points=earthFaces.ToArray(),Seconds=PermanentDwellings.GroundWorkSeconds(p)});
             result.Add(new CampComponent{Key="later-floor",Name="Floor mats",Kind=CampPartKind.Floor,Stage=2,Points=groundFaces.ToArray(),Kg=p.Footprint.Area*.6,Seconds=p.Footprint.Area*90});
             result.Add(new CampComponent{Key="later-roof",Name=p.FlatRoof?"Reed roof deck":"Overlapping roof thatch",Kind=CampPartKind.Cover,Stage=3,Points=roofFaces.ToArray(),Kg=p.Footprint.Area*CampBlueprints.CoverKg(p.Cover)*1.2,Seconds=p.Footprint.Area*180});
             if(p.FlatRoof)result.Add(new CampComponent{Key="later-roof-earth",Name="Packed earth roof",Kind=CampPartKind.RoofEarth,Stage=3,Points=roofFaces.Select(v=>v+new V(0,.08,0)).ToArray(),Kg=p.Footprint.Area*65,Seconds=p.Footprint.Area*300});

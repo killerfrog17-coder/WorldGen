@@ -98,6 +98,33 @@ static class LaterDwellingTests
         }
         var smithDoor=plans[1].Copy();smithDoor.BuildingEra=3;smithDoor.GateOpen=true;
         Check(DoorwayObstructions(smithDoor).Length==0,"The actual generated L-plan smith household has a clear open-door body corridor.");
+        var raised=smithDoor.Copy();raised.Parts.Clear();var raisedHouse=new CampObject{Id="raised-smith-house",Kind=CampKind.Blueprint,Position=new V(1,0,0),Blueprint=raised};
+        HumanCampLayout.FitShelter(raisedHouse,new[]{-.5,-.3,-.1,-.2,0d,.2,.1,.3,.5});
+        var raisedParts=CampBlueprints.Components(raised);var earth=raisedParts.Single(c=>c.Key=="house-earth");var ramp=PermanentDwellings.EntranceRamp(raised);
+        foreach(var point in ramp)Check(earth.Points.Any(v=>(v-point).Length<1e-9),"The later entry ramp is actual worked earth geometry used by rendering and collision.");
+        Check(earth.Seconds>raised.Footprint.Area*300&&raisedParts.Single(c=>c.Key=="later-floor").Kg==raised.Footprint.Area*.6,"Actual ramp area adds worked earth preparation without fabricating extra indoor floor-mat stock.");
+        var earthState=CampBlueprints.State(raised,earth);double earthWork=earthState.WorkSeconds;earthState.WorkSeconds=earth.Seconds*.5;
+        Check(!PermanentDwellings.GroundPrepared(raised),"An unfinished actual later ramp/floor earthwork does not grant prepared support.");earthState.WorkSeconds=earthWork;
+        Check(PermanentDwellings.GroundPrepared(raised)&&CampBlueprints.Complete(raised),"The same actually worked/material-backed later house admits its finished floor and ramp.");
+        bool TriangleHeight(V a,V b,V c,V point,out double height)
+        {
+            double det=(b.Z-c.Z)*(a.X-c.X)+(c.X-b.X)*(a.Z-c.Z);height=0;if(Math.Abs(det)<1e-12)return false;
+            double u=((b.Z-c.Z)*(point.X-c.X)+(c.X-b.X)*(point.Z-c.Z))/det,v=((c.Z-a.Z)*(point.X-c.X)+(a.X-c.X)*(point.Z-c.Z))/det,w=1-u-v;
+            if(u< -1e-8||v< -1e-8||w< -1e-8)return false;height=u*a.Y+v*b.Y+w*c.Y;return true;
+        }
+        var entryRaised=PermanentDwellings.Entrance(raised);var outwardRaised=PermanentDwellings.EntranceOutward(raised);
+        foreach(double distance in new[]{-.06,0d,.03,.45,.9,1.4,1.8})
+        {
+            var point=entryRaised+outwardRaised*distance;double expected;
+            if(!TriangleHeight(ramp[0],ramp[1],ramp[2],point,out expected)&&!TriangleHeight(ramp[0],ramp[2],ramp[3],point,out expected))expected=PermanentDwellings.Floor(raised);
+            double drawn=double.NegativeInfinity;
+            for(int i=0;i<earth.Points.Length;i+=4)
+            {
+                var q=earth.Points;if(TriangleHeight(q[i],q[i+1],q[i+2],point,out double y))drawn=Math.Max(drawn,y);
+                if(TriangleHeight(q[i],q[i+2],q[i+3],point,out y))drawn=Math.Max(drawn,y);
+            }
+            Check(double.IsFinite(drawn)&&Math.Abs(drawn-expected)<1e-8,"Analytic support matches the top actual earth triangle continuously through the later ramp/floor join.");
+        }
         var polity=new ForagerPolity{Id=0,CapitalBand=people.Id,Government="Ruling house"};
         var f=new ForagerState{RegionPolity=new[]{0},Polities=new[]{polity}};
         Check(HumanCampLayout.IsRulingHouseCapital(f,people),"The actual active ruling-house capital is eligible for its audience hall.");
