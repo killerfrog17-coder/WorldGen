@@ -1,0 +1,42 @@
+{
+  "purpose": "Primary research used to diagnose and calibrate regional food production, settlement and state progression. Model coefficients are game priors to be compared with distributions, not uniquely established historical constants.",
+  "sources": [
+    {
+      "title": "Richerson, Boyd and Bettinger (2001), Was Agriculture Impossible during the Pleistocene but Mandatory during the Holocene?",
+      "url": "https://www.des.ucdavis.edu/faculty/richerson/agorigins_2_12_01.pdf",
+      "consulted": "Author-hosted full paper, particularly abstract and agricultural-origins/climate argument.",
+      "finding": "Proposes that glacial dryness, low carbon dioxide and short-term variability constrained agricultural origins. Local historical trajectories and persistence of foraging differ substantially.",
+      "application": "Use climate reliability and actual food opportunities rather than a universal invention date. Treat the causal account as a hypothesis, not proof that all agriculture was impossible before one date."
+    },
+    {
+      "title": "Mueller and Diachenko (2019), Tracing long-term demographic changes: The issue of spatial scales",
+      "url": "https://doi.org/10.1371/journal.pone.0208739",
+      "consulted": "Full research article via publisher/search retrieval, including methods and results.",
+      "finding": "Reconstructs regional and macro-regional prehistoric densities, explicitly separating their spatial denominators. Early agricultural examples are around 0.5 to 1.3 persons per square kilometre, with later regional peaks around 4.4; reported cases and estimates vary.",
+      "application": "Compare broad simulated regional farming densities rather than treating dense cultivated hectares as entire regional area. The initial mature farming result of about 0.126 persons per square kilometre is too close to foraging densities."
+    },
+    {
+      "title": "Araus et al. (2014), Agronomic conditions and crop evolution in ancient Near East agriculture",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4046107/",
+      "author_manuscript": "https://diposit.ub.edu/server/api/core/bitstreams/32a8481d-5e22-4b37-8190-094644bdbfe6/content",
+      "consulted": "Indexed article and author-manuscript contents; publisher page was unavailable through browser tool.",
+      "finding": "Reconstructs water and nutrient conditions, cereal size and yield through eleven Upper Mesopotamian sites. Cultivation predates morphological domestication; yields and land requirements change with crop and growing conditions.",
+      "application": "Keep seed selection, storage, soil, seasonal water and climate as separate constraints; do not make all farming instant modern-yield production."
+    },
+    {
+      "title": "Spencer (2010), Territorial expansion and primary state formation",
+      "url": "https://www.pnas.org/doi/full/10.1073/pnas.1002470107",
+      "consulted": "Full research article, abstract and definitions/territorial-expansion model.",
+      "finding": "Compares six primary-state cases and connects administrative specialization with control beyond a day's round trip. Chiefdoms and states differ in delegation, not merely the existence of a ruler. The cases do not impose one universal metallurgy or writing sequence.",
+      "application": "Regional government should depend on sustained food, administrative coordination and reachable settlements. Universal local Bronze production is an inappropriate admission gate; ruler succession need not erase a state."
+    },
+    {
+      "title": "Arbesman (2011), The Life-Spans of Empires",
+      "url": "https://pdodds.w3.uvm.edu/files/papers/others/2011/arbesman2011a.pdf",
+      "consulted": "Full four-page paper, methods, results and limitations.",
+      "finding": "A small dataset of 41 empires fits a memoryless lifetime distribution with a mean near 220 years; definitions and dataset limitations prevent interpreting that as a mandatory expiry rule for every polity.",
+      "application": "Investigate a simulation producing institutional continuity for tens of thousands of years. Prefer conditional rivalry, succession stress, administrative limits and recovery over a hard lifespan or automatic collapse every generation."
+    }
+  ],
+  "limits": "The research does not validate every simulated region or a universal chronological sequence. First repair demonstrated on one fresh 20k-cell seed; normal 200k and multi-seed calibration remain required."
+}

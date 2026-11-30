@@ -59,6 +59,7 @@ public sealed partial class WorldGenRuntime
             geographicLastLongitude=centerLongitude;geographicLastPan=mapPan.y;geographicLastZoom=mapZoom;geographicLastWidth=cameraView.pixelWidth;
             geographicWanted=GeographicMapTiles.Plan(centerLongitude-half,centerLongitude+half,south,north,cameraView.pixelWidth);
         }
+        if(Prehistory.Foraging(world.Prehistory)&&humans!=null)PollRegionalSettlements(world.Prehistory,now);
         var ready=geographicTiles.Ready();var available=ready.ToDictionary(t=>t.Key);
         // Prioritize the current visible tiles; retain finer cached children as
         // long as they are not excessively oversampled at this zoom level.

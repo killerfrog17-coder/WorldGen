@@ -1,8 +1,10 @@
 using WorldGen.Core;
 using WorldGen.Serialization;
 using WorldGen.Presentation;
+if(args.Contains("--settled-addresses")){SettledAddressTests.Run(args[1],args[2]);return;}
+if(args.Contains("--regional-notables")){RegionalNotablePeopleTests.Run(args[1],args[2]);return;}
 if(args.Contains("--city-neighbourhood")){CityNeighbourhoodTests.Run(args[1],args[2]);return;}
-if(args.Contains("--later-progression")){LaterWorldScout.Progression(args[1],int.Parse(args[2]),int.Parse(args[3]),args.Length>4?int.Parse(args[4]):300000);return;}
+if(args.Contains("--later-progression")){LaterWorldScout.Progression(args[1],int.Parse(args[2]),int.Parse(args[3]),args.Length>4?int.Parse(args[4]):300000,args.Length>5?args[5]:null);return;}
 if(args.Contains("--regional-politics-only")){ForagerPolityTests.Run();return;}
 if(args.Contains("--later-crafting-only")){LaterCraftingTests.Run();return;}
 if(args.Contains("--weather-season-surface")){WeatherSeasonSurfaceTests.Run();return;}

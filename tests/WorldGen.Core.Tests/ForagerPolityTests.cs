@@ -21,6 +21,8 @@ static class ForagerPolityTests
         var f=Fixture();Check(ForagerPolities.CanFound(f,0,Site(0)),"Supported actual advanced settlement and ordinary food stores admit state formation");
         var oral=f.Copy();oral.Cohorts[0].Use[ForagerDevelopment.WrittenAccounts]=0;
         Check(ForagerPolities.CanFound(oral,0,Site(0)),"Strong exchange, stores and coordination can support government without imposing universal script use");
+        var nonmetal=oral.Copy();foreach(int k in new[]{ForagerDevelopment.NativeCopper,ForagerDevelopment.CopperSmelting,ForagerDevelopment.CopperCasting,ForagerDevelopment.TinSourcing,ForagerDevelopment.BronzeAlloying,ForagerDevelopment.BronzeCasting,ForagerDevelopment.BloomerySmelting,ForagerDevelopment.IronForging})nonmetal.Cohorts[0].Use[k]=0;
+        Check(ForagerDevelopment.Classify(nonmetal.Cohorts[0])==ForagerDevelopmentStage.Neolithic&&ForagerPolities.CanFound(nonmetal,0,Site(0)),"Food, substantial settled centres and actual coordination can support nonmetallurgical states without a universal Bronze or writing gate");
         var rumor=f.Copy();Array.Clear(rumor.Cohorts[0].Use,0,ForagerTechnology.Count);
         Check(!ForagerPolities.CanFound(rumor,0,Site(0)),"Knowing technologies without practicing a productive lifeway cannot create a state");
         var famine=f.Copy();famine.Cohorts[0].FoodSecurity=.4;
@@ -50,6 +52,16 @@ static class ForagerPolityTests
         bounded.Polities=Enumerable.Range(0,limit).Select(i=>{var p=retired.Copy();p.Id=i;p.Serial=i+1;p.EndedYear=year+i;return p;}).ToArray();bounded.NextPolitySerial=limit+1;
         for(int step=0;step<50&&ForagerPolities.Owner(bounded,0)<0;step++)Review(bounded,0,year+100+step*100);
         Check(bounded.Polities.Length==limit&&ForagerPolities.Owner(bounded,0)>=0&&bounded.Polities.Any(p=>p.Serial==limit+1),"A new country reuses a bounded retired slot while retaining a distinct historical serial");
-        Console.WriteLine("PASS "+checks+" regional political foundation checks");
+        var longRun=Fixture();var retiredSerials=new HashSet<long>();var durations=new List<int>();string peopleBefore=StateHash.Compute(longRun.Cohorts);
+        for(int at=100;at<=20000;at+=100)
+        {
+            for(int region=0;region<5;region++)Review(longRun,region,at);
+            foreach(var p in longRun.Polities)if(p.EndedYear>=0&&retiredSerials.Add(p.Serial))durations.Add(p.EndedYear-p.FoundedYear);
+        }
+        durations.Sort();
+        Check(durations.Count>=10&&durations.Distinct().Count()>=4&&durations[durations.Count/2]>100&&durations[durations.Count/2]<3000,"Ordinary succession disputes produce varied institutional lifetimes instead of eternal prosperous governments or universal one-generation collapse");
+        Check(longRun.RulerSuccessions>longRun.StatesEnded*3&&durations.Max()>500,"Most ordinary reign changes preserve institutions and some governments survive for many generations");
+        Check(StateHash.Compute(longRun.Cohorts)==peopleBefore&&longRun.NextPolitySerial>longRun.Polities.Length&&longRun.Polities.Length<=Math.Max(8,longRun.Districts.Length*2),"Political turnover preserves existing people and reuses bounded country records rather than retaining every historical government");
+        Console.WriteLine("PASS "+checks+" regional political foundation checks; ended duration median="+durations[durations.Count/2]+" max="+durations.Max());
     }
 }

@@ -19,7 +19,14 @@ public int Id,BirthYear,RecordedYear,DeathYear=-1,ExpectedDeathYear,OriginCell,C
         // Military, scholarship, craft/art, rhetoric, administration, spiritual inquiry.
         public int[] Skills=new int[6],Children=Array.Empty<int>();
         public HistoricalPersonDeed[] Deeds=Array.Empty<HistoricalPersonDeed>();
-        public HistoricalNotablePerson Copy(){var p=(HistoricalNotablePerson)MemberwiseClone();p.Skills=(int[])Skills.Clone();p.Children=(int[])Children.Clone();p.Deeds=Deeds.Select(d=>d.Copy()).ToArray();return p;}
+        // Regional officeholders reuse this biography. Only the current office
+        // is retained globally; ordinary local memory owns encountered people.
+        // The long identity belongs to an actual sampled household member.
+        public long LocalBand,LocalPersonId;
+        public int LocalHouseholdSlot=-1,LocalCohort=-1;
+        public ForagerPersonSample LocalPerson;
+        public ForagerPersonRecord[] LocalFamily=Array.Empty<ForagerPersonRecord>();
+        public HistoricalNotablePerson Copy(){var p=(HistoricalNotablePerson)MemberwiseClone();p.Skills=(int[])Skills.Clone();p.Children=(int[])Children.Clone();p.Deeds=Deeds.Select(d=>d.Copy()).ToArray();p.LocalPerson=LocalPerson?.Copy();p.LocalFamily=LocalFamily.Select(r=>r.Copy()).ToArray();return p;}
     }
     [Serializable] public sealed class HistoricalNotableHistory
     {

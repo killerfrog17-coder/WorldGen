@@ -58,7 +58,16 @@ namespace WorldGen.Core
                     }
                     if(changedAccess)
                     {
-                        values.Access=new double[n];values.Makers=new double[n];foreach(int k in Order){values.Access[k]=Math.Min(values.Known[k],Math.Min(plan.Access[k].At(ay),ForagerTechnology.Prerequisites(values.Access,k)));values.Makers[k]=values.Access[k]*(k==0||k==3||k==5?.45:.12);}values.AccessYear=ay;
+                        values.Access=new double[n];values.Makers=new double[n];foreach(int k in Order)
+                        {
+                            // Later methods account for their own actual inputs.
+                            // Knowing ore reduction does not require a local
+                            // native-copper deposit, nor does forging bought
+                            // stock require operating every upstream process.
+                            // Knowledge already carries the prerequisite graph.
+                            double prerequisite=k>=ForagerDevelopment.Cultivation?1:ForagerTechnology.Prerequisites(values.Access,k);
+                            values.Access[k]=Math.Min(values.Known[k],Math.Min(plan.Access[k].At(ay),prerequisite));values.Makers[k]=values.Access[k]*(k==0||k==3||k==5?.45:.12);
+                        }values.AccessYear=ay;
                     }
                     if(changedAccess||uy!=values.UseYear){values.Use=new double[n];for(int k=0;k<n;k++)values.Use[k]=Math.Min(values.Access[k],plan.Use[k].At(uy));values.UseYear=uy;}
                     values.Year=year;
@@ -74,25 +83,35 @@ namespace WorldGen.Core
             =>Math.Abs(from-to)<1e-9?AdoptionCurve.Fixed(to):new AdoptionCurve{Start=year+delay,End=year+delay+Math.Max(1,duration),From=from,To=D.Clamp(to),Shape=shape};
         // Only inventions, new contact or a substantial change of practical
         // context create curves. There is no scheduled integration of percentages.
-        public static ForagerAdoptionPlan Review(int seed,ForagerState f,ForagerCohort c,ForagerDistrict d,ForagerEnvironment e,ForagerCulture culture,int elapsed,double[] teachers,out List<int> inventions)
+        public static ForagerAdoptionPlan Review(int seed,ForagerState f,ForagerCohort c,ForagerDistrict d,ForagerEnvironment e,ForagerCulture culture,int elapsed,double[] teachers,out List<int> inventions,ForagerMetalSupply imports=default)
         {
             double year=f.Seconds/(double)SimulationTime.Year;var current=Project(f,c);var old=f.Adoption[c.District]??Seed(c);
             double learningCapacity=ForagerSociality.Capacity(f,c,false),symbolicPotential=ForagerSociality.Capacity(f,c,true);
+            var production=ForagerProduction.Evaluate(d,e,current);
+            // Reliable managed food, stores and exchange can support sustained
+            // specialist experiments. This changes opportunity, not a calendar
+            // deadline or an entitlement to invent. Sparse forager origins keep
+            // their original exposure scale; later crafts are not constrained
+            // to the same million-year scale once specialists can be supported.
+            double stores=Math.Max(ForagerProduction.Use(current,23),ForagerProduction.Use(current,32));
+            double specialists=D.Clamp((c.FoodSecurity-.7)/.3)*D.Clamp(production.CropReturn+production.HerdReturn)*(.3+.7*stores)*(.3+.7*D.Clamp(c.Connectivity));
             ForagerAdoptionPlan next=null;ForagerAdoptionPlan Touch()=>next??(next=new ForagerAdoptionPlan{Knowledge=(AdoptionCurve[])old.Knowledge.Clone(),Access=(AdoptionCurve[])old.Access.Clone(),Use=(AdoptionCurve[])old.Use.Clone()});inventions=null;
             for(int k=0;k<ForagerTechnology.Count;k++)
             {
                 var t=ForagerTechnology.All[k];double known=current.Knowledge[k],access=Access(current,k),use=current.Use[k];
                 if(!ForagerProduction.Allowed(f,k))continue;
-                double materials=ForagerTechnology.Materials(d,e,k),demand=ForagerTechnology.Demand(d,e,current,k),foundation=ForagerTechnology.Prerequisites(current.Knowledge,k);
+                double materials=ForagerProduction.WithMetalImports(d,e,k,ForagerTechnology.Materials(d,e,k),imports),demand=ForagerTechnology.Demand(d,e,current,k),foundation=ForagerTechnology.Prerequisites(current.Knowledge,k);
                 bool invented=false;
-                if(known==0&&c.Adults>=2&&foundation>0&&(k<ForagerDevelopment.Cultivation||materials>.01))
-                {double complexity=D.Clamp((t.InnovationYears-60000)/640000d),innovationCapacity=(1-complexity)+complexity*(.25+.75*D.Clamp(symbolicPotential));double hazard=1-Math.Exp(-elapsed/t.InnovationYears*Math.Min(12,Math.Max(0,c.Adults)/2500)*foundation*(.2+.8*materials)*(.15+.85*demand)*innovationCapacity);invented=Rng.ValueFromStreamHash(seed,InventionStreams[k],unchecked(c.Id*104729+(int)year))<hazard;}
+                double workingFoundation=ForagerTechnology.Prerequisites(current.Use,k);
+                if(known==0&&c.Adults>=2&&foundation>0&&workingFoundation>0&&(k<ForagerDevelopment.Cultivation||materials>.01))
+                {double complexity=D.Clamp((t.InnovationYears-60000)/640000d),innovationCapacity=(1-complexity)+complexity*(.25+.75*D.Clamp(symbolicPotential));double specialistOpportunity=k>ForagerDevelopment.Cultivation?1+49*specialists:1;double hazard=1-Math.Exp(-elapsed/t.InnovationYears*Math.Min(12,Math.Max(0,c.Adults)/2500)*foundation*workingFoundation*(.2+.8*materials)*(.15+.85*demand)*innovationCapacity*specialistOpportunity);invented=Rng.ValueFromStreamHash(seed,InventionStreams[k],unchecked(c.Id*104729+(int)year))<hazard;}
                 bool contact=teachers!=null&&teachers[k]>.001&&foundation>.01;
                 if((invented||contact||known>0)&&old.Knowledge[k].To<1&&year>=old.Knowledge[k].End)
                 {
                     double communication=(.3+.7*f.Languages[c.Language].TechnicalRegister)*(.4+.6*D.Clamp(learningCapacity));
                     double distance=1+Math.Min(4,d.RadiusKm/100);double openness=.35+.65*culture.ExchangeOpenness;
-                    double duration=t.TeachingYears*distance/(openness*communication)*(.7+.6*Rng.ValueFromStreamHash(seed,SpreadStreams[k],c.District));
+                    double specialistTeaching=k>ForagerDevelopment.Cultivation?1+4*specialists:1;
+                    double duration=t.TeachingYears*distance/(openness*communication)*(.7+.6*Rng.ValueFromStreamHash(seed,SpreadStreams[k],c.District))/specialistTeaching;
                     // Start from the current share; one newly trained tribe is
                     // acquired over the opening of the curve, not a region jump.
                     Touch().Knowledge[k]=Spread(year,known,1,duration,k==0||k==2||k==3?AdoptionShape.EarlySpread:AdoptionShape.SocialSpread);
@@ -111,7 +130,7 @@ namespace WorldGen.Core
                 if(old.Access[k].To==0||year>=old.Access[k].End&&Math.Abs(old.Access[k].To-practicalTarget)>.12)
                 {Touch().Access[k]=Spread(year,access,practicalTarget,Math.Max(t.PracticeYears*20,(knowing.End-year)*.9),AdoptionShape.SocialSpread,t.PracticeYears);}
                 if(old.Use[k].To==0||year>=old.Use[k].End&&Math.Abs(old.Use[k].To-useTarget)>.15)
-                {Touch().Use[k]=Spread(year,use,useTarget,Math.Max(120,t.TeachingYears*2),AdoptionShape.SocialSpread,t.PracticeYears*2);}
+                {Touch().Use[k]=Spread(year,use,useTarget,Math.Max(120,t.TeachingYears*2/(k>ForagerDevelopment.Cultivation?1+4*specialists:1)),AdoptionShape.SocialSpread,t.PracticeYears*2);}
             }
             return next??old;
         }

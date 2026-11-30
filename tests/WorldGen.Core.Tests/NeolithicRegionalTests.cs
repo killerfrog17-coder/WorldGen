@@ -23,6 +23,7 @@ static class NeolithicRegionalTests
         var farming=ForagerEcology.Livelihood(d,e,lineage,c,culture,null);
         check(farming.CultivationShare>0&&farming.HerdingShare>0&&farming.CultivationShare+farming.HerdingShare<1&&Math.Abs(farming.Diet.Sum()-1)<1e-9,"Net managed food shares remain bounded alongside retained wild-food activity.");
         check(farming.Capacity>wild.Capacity&&ForagerProduction.Evaluate(d,e,c).LaborFraction>0,"Suitable practiced production adds capacity while consuming labor rather than multiplying all wild resources.");
+        check(farming.Capacity/d.AreaKm2>.5&&farming.Capacity/d.AreaKm2<12,"A suitable established farm region supports agricultural regional densities, not the former forager-scale ceiling or cultivated-hectare density everywhere.");
         check(ForagerDevelopment.FarmingResidence(e,c,farming),"Actual cultivated diet and secure stores support settled farming without a second opportunity-score threshold.");
         var pastoral=c.Copy();pastoral.Use[ForagerDevelopment.Cultivation]=0;var pasture=ForagerEcology.Livelihood(d,e,lineage,pastoral,culture,null);
         check(!ForagerDevelopment.FarmingResidence(e,pastoral,pasture),"Managed herds alone do not turn mobile pastoralists into sedentary crop villages.");
@@ -42,14 +43,19 @@ static class NeolithicRegionalTests
             var language=ForagerLanguages.Create(42,0,0,0);language.TechnicalRegister=1;
             return new ForagerState{DevelopmentCap=cap,Cohorts=new[]{people},Districts=new[]{d},Lineages=new[]{lineage},Languages=new[]{language},Adoption=new[]{ForagerAdoption.Seed(people)}};
         }
-        ForagerCohort ContactAdvance(ForagerState state)
+        ForagerCohort ContactAdvance(ForagerState state,ForagerMetalSupply imports=default)
         {
             var people=state.Cohorts[0];
-            for(int year=1000;year<=20000;year+=1000){state.Seconds=year*SimulationTime.Year;state.Adoption[0]=ForagerAdoption.Review(42,state,people,d,e,culture,1000,Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray(),out _);}
+            for(int year=1000;year<=20000;year+=1000){state.Seconds=year*SimulationTime.Year;state.Adoption[0]=ForagerAdoption.Review(42,state,people,d,e,culture,1000,Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray(),out _,imports);}
             return ForagerAdoption.Project(state,people);
         }
         var meso=State(ForagerDevelopmentStage.Mesolithic);var limited=ContactAdvance(meso);
         check(limited.Knowledge.Skip(48).All(x=>x==0),"A Mesolithic cap blocks later inventions and teaching despite available teachers.");
+        var unused=State(ForagerDevelopmentStage.Neolithic);unused.Cohorts[0].Use[ForagerDevelopment.WildPlantTending]=0;unused.Adoption[0]=ForagerAdoption.Seed(unused.Cohorts[0]);unused.Seconds=1000*SimulationTime.Year;
+        var noExperiments=ForagerAdoption.Review(42,unused,unused.Cohorts[0],d,e,culture,1000000000,null,out _);
+        check(noExperiments.Knowledge[ForagerDevelopment.Cultivation].To==0,"Merely knowing seed tending without practicing its prerequisite craft cannot create a local cultivation invention even over a long review.");
+        var taught=ForagerAdoption.Review(42,unused,unused.Cohorts[0],d,e,culture,1000,Enumerable.Repeat(1d,ForagerTechnology.Count).ToArray(),out _);
+        check(taught.Knowledge[ForagerDevelopment.Cultivation].To>0,"Actual external teaching can introduce a new method even where its prerequisite is not already part of routine work.");
         var neo=State(ForagerDevelopmentStage.Neolithic);var growing=ContactAdvance(neo);
         check(growing.Use[ForagerDevelopment.Cultivation]>.3&&growing.Knowledge.Skip(54).All(x=>x==0),"Neolithic adoption is reachable through prerequisites and contacts without leaking copper beyond its cap.");
         var copper=State(ForagerDevelopmentStage.CopperAge);var skilled=ContactAdvance(copper);
@@ -60,6 +66,20 @@ static class NeolithicRegionalTests
         d.Clay=0;var absent=State(ForagerDevelopmentStage.CopperAge);var noClay=ContactAdvance(absent);
         check(noClay.Use[ForagerDevelopment.CopperSmelting]==0&&ForagerAdoption.Access(noClay,ForagerDevelopment.CopperSmelting)==0,"Knowledge and demand cannot create reduction practice when refractory clay access is absent.");
         d.Clay=clay;
+        double nativeCopper=d.NativeCopper;d.NativeCopper=0;
+        var oreOnly=State(ForagerDevelopmentStage.CopperAge);var oreSmelters=ContactAdvance(oreOnly);
+        check(ForagerAdoption.Access(oreSmelters,ForagerDevelopment.NativeCopper)==0&&oreSmelters.Use[ForagerDevelopment.CopperSmelting]>.2&&oreSmelters.Use[ForagerDevelopment.CopperCasting]>.2,"A taught ore district can reduce and cast real available copper without also having a separate native-copper deposit.");
+        d.NativeCopper=nativeCopper;
+        double copperOre=d.CopperOre,tinOre=d.TinOre,ironOre=d.IronOre;var nativeCrops=d.CropSuitability;
+        d.NativeCopper=d.CopperOre=d.TinOre=d.IronOre=0;d.CropSuitability=new double[6];
+        var imports=State(ForagerDevelopmentStage.Medieval);var importedSmiths=ContactAdvance(imports,new ForagerMetalSupply(.6,.6,.6));
+        check(importedSmiths.Use[ForagerDevelopment.CopperCasting]>.2&&importedSmiths.Use[ForagerDevelopment.BronzeAlloying]>.12&&importedSmiths.Use[ForagerDevelopment.IronForging]>.2,"Taught communities can cast, alloy and forge actually supplied metal stock without co-located deposits of every input.");
+        check(importedSmiths.Use[ForagerDevelopment.CopperSmelting]==0&&importedSmiths.Use[ForagerDevelopment.BloomerySmelting]==0&&importedSmiths.Use[ForagerDevelopment.Cultivation]==0,"Imported finished metal cannot create local ore reduction or suitable farm land.");
+        var rumoured=Community();Array.Fill(rumoured.Knowledge,1);var producerGround=d.Copy();producerGround.NativeCopper=producerGround.CopperOre=producerGround.TinOre=producerGround.IronOre=.5;var exports=ForagerProduction.ExportableMetals(producerGround,rumoured);
+        check(exports.Copper==0&&exports.Tin==0&&exports.Iron==0,"Metallurgical rumours without practiced producers cannot provide regional metal supply.");
+        rumoured.Use[ForagerDevelopment.CopperSmelting]=rumoured.Use[ForagerDevelopment.TinSourcing]=rumoured.Use[ForagerDevelopment.IronForging]=.5;exports=ForagerProduction.ExportableMetals(producerGround,rumoured);
+        check(exports.Copper>0&&exports.Tin>0&&exports.Iron>0,"Actual practiced production at real mineral sources supplies regional exchange opportunities.");
+        d.NativeCopper=nativeCopper;d.CopperOre=copperOre;d.TinOre=tinOre;d.IronOre=ironOre;d.CropSuitability=nativeCrops;
         var restored=WorldJson.Read<ForagerState>(WorldJson.Write(copper));
         check(restored.DevelopmentCap==ForagerDevelopmentStage.CopperAge&&restored.Districts[0].CropSuitability[0]==d.CropSuitability[0]&&restored.Copy().DevelopmentCap==restored.DevelopmentCap,"Current JSON and copies retain the cap and material opportunities.");
         check(StateHash.Compute(neo)!=StateHash.Compute(copper),"Development caps and later adoption affect authoritative state hashes.");

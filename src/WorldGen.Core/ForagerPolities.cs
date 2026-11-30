@@ -8,9 +8,10 @@ namespace WorldGen.Core
         public int Id,Culture,CapitalDistrict,CapitalCohort,FoundedYear,EndedYear=-1,LastReviewYear,RulerSince,NextSuccessionYear,Dynasty=1,Successions,Conquests;
         public long Serial,CapitalBand,PredecessorSerial;
         public string Name="",CapitalName="",Ruler="",Government="Council";
+        public HistoricalNotablePerson Officeholder;
         public double Administration,Cohesion,Legitimacy,Treasury,Exhaustion;
         public int[] Districts=Array.Empty<int>();
-        public ForagerPolity Copy(){var p=(ForagerPolity)MemberwiseClone();p.Districts=(int[])Districts.Clone();return p;}
+        public ForagerPolity Copy(){var p=(ForagerPolity)MemberwiseClone();p.Districts=(int[])Districts.Clone();p.Officeholder=Officeholder?.Copy();return p;}
     }
     [Serializable] public sealed class ForagerPolityRelation
     {
@@ -43,7 +44,7 @@ namespace WorldGen.Core
         public static bool Eligible(ForagerState f,int district,ForagerPoliticalSite site)
         {
             var c=Resident(f,district);if(c==null||site.Band==0||site.Population<400||ForagerDemography.Present(f,c)<3000)return false;
-            var projected=ForagerAdoption.Project(f,c);return f.Cultures[c.Culture].Residence==ForagerResidence.SettledVillage&&ForagerDevelopment.Classify(projected)>=ForagerDevelopmentStage.BronzeAge&&Administration(projected)>=.25;
+            var projected=ForagerAdoption.Project(f,c);return f.Cultures[c.Culture].Residence==ForagerResidence.SettledVillage&&ForagerDevelopment.Classify(projected)>=ForagerDevelopmentStage.Neolithic&&Administration(projected)>=.25;
         }
         public static bool CanFound(ForagerState f,int district,ForagerPoliticalSite site)
         {
@@ -69,7 +70,7 @@ namespace WorldGen.Core
         }
         // Successions have their own sampled reign lengths. An accession is not
         // a country ending; several ordinary reigns can fall between reviews.
-        public static void AdvanceRulers(ForagerState f,ForagerPolity p,int seed,int year,Action<ForagerEventKind,string> emit=null)
+        public static void AdvanceRulers(ForagerState f,ForagerPolity p,int seed,int year,Action<ForagerEventKind,string> emit=null,Action<ForagerPolity,int> onAccession=null)
         {
             while(p.NextSuccessionYear<=year)
             {
@@ -78,6 +79,7 @@ namespace WorldGen.Core
                 if(dynasty){p.Dynasty++;p.Legitimacy=D.Clamp(p.Legitimacy-.06);emit?.Invoke(ForagerEventKind.DynastyChange,p.Name+" receives a new ruling house; its state institutions continue.");}
                 p.Ruler=p.Government=="Council"?"Council of "+p.Name:RulerName(f,p,seed);
                 p.NextSuccessionYear=accession+18+(int)(37*Draw(seed,"regional-reign-length",p,accession,p.Successions));
+                onAccession?.Invoke(p,p.RulerSince);
                 if(!dynasty)emit?.Invoke(ForagerEventKind.RulerSuccession,p.Name+" appoints a new "+(p.Government=="Council"?"council":"ruler")+" while the state continues.");
             }
         }
@@ -95,7 +97,7 @@ namespace WorldGen.Core
             {var oldest=f.PolityRelations.OrderBy(r=>r.WarSince>=0?1:0).ThenBy(r=>r.LastContactYear).ThenBy(r=>r.Key).First();f.PolityRelations=f.PolityRelations.Where(r=>!ReferenceEquals(r,oldest)).ToArray();index=RelationIndex(f,a,b);}
             index=~index;var relation=new ForagerPolityRelation{A=Math.Min(a,b),B=Math.Max(a,b),LastContactYear=year};var values=new ForagerPolityRelation[f.PolityRelations.Length+1];Array.Copy(f.PolityRelations,0,values,0,index);values[index]=relation;Array.Copy(f.PolityRelations,index,values,index+1,f.PolityRelations.Length-index);f.PolityRelations=values;return relation;
         }
-        public static void Review(ForagerState f,int seed,int district,int year,int elapsed,Func<int,ForagerPoliticalSite> siteAt,Func<ForagerPassage,double> travelCost,Action<int> changed,Action<int> schedule,Action<int,ForagerEventKind,string> emit,Action<int,double> conflict=null)
+        public static void Review(ForagerState f,int seed,int district,int year,int elapsed,Func<int,ForagerPoliticalSite> siteAt,Func<ForagerPassage,double> travelCost,Action<int> changed,Action<int> schedule,Action<int,ForagerEventKind,string> emit,Action<int,double> conflict=null,Action<ForagerPolity,int> onAccession=null)
         {
             var written=new HashSet<int>();ForagerPolity Write(int id){if(written.Add(id)){f.Polities[id]=f.Polities[id].Copy();changed?.Invoke(id);}return f.Polities[id];}
             void Event(int region,ForagerEventKind kind,string text)=>emit?.Invoke(region,kind,text);
@@ -115,6 +117,7 @@ namespace WorldGen.Core
                 var p=new ForagerPolity{Id=id,Serial=serial,PredecessorSerial=predecessor,Culture=c.Culture,CapitalDistrict=region,CapitalCohort=site.Cohort,CapitalBand=site.Band,CapitalName=site.Name,FoundedYear=year,LastReviewYear=year,RulerSince=year,NextSuccessionYear=year+18+(int)(37*Rng.Value(seed,"regional-first-reign",unchecked((int)serial))),Administration=Administration(c),Cohesion=.68,Legitimacy=.6,Treasury=ForagerDemography.Present(f,c)*.015,Districts=new[]{region},Name=CountryName(f,c,serial,seed)};
                 p.Government=Rng.Value(seed,"regional-government",unchecked((int)serial^region))<f.Cultures[c.Culture].FoodSharing*.55?"Council":"Ruling house";p.Ruler=p.Government=="Council"?"Council of "+p.Name:RulerName(f,p,seed);
                 if(id==f.Polities.Length)f.Polities=f.Polities.Concat(new[]{p}).ToArray();else f.Polities[id]=p;written.Add(id);changed?.Invoke(id);
+                onAccession?.Invoke(p,year);
                 f.RegionPolity[region]=id;f.RegionControl[region]=.8;f.RegionPolityCost[region]=0;f.PoliticalDue[region]=0;
                 Event(region,predecessor>0?ForagerEventKind.StateSecession:ForagerEventKind.StateFounded,p.Name+" establishes sustained government at "+site.Name+". Surrounding rural households remain part of the same regional population.");schedule?.Invoke(region);return p;
             }
@@ -142,7 +145,8 @@ namespace WorldGen.Core
                 if(Rng.Value(seed,"regional-state-formation",unchecked(district*104729+year))<chance)Create(district,site);return;
             }
             var polity=Write(owner);if(polity.CapitalDistrict!=district)return;
-            AdvanceRulers(f,polity,seed,year,(kind,text)=>Event(district,kind,text));polity.LastReviewYear=year;
+            int priorSuccessions=polity.Successions;
+            AdvanceRulers(f,polity,seed,year,(kind,text)=>Event(district,kind,text),onAccession);polity.LastReviewYear=year;
             var capital=siteAt(district);if(capital.Band!=polity.CapitalBand&&capital.Population>=400){polity.CapitalBand=capital.Band;polity.CapitalCohort=capital.Cohort;polity.CapitalName=capital.Name;}
             if(capital.Population<150){if(!Relocate(polity))return;}
             Reconnect(polity);if(polity.Districts.Length==0){End(polity,"Its last administered district has been lost.");return;}
@@ -159,6 +163,26 @@ namespace WorldGen.Core
             polity.Cohesion=D.Clamp(PaleolithicRules.Approach(polity.Cohesion,D.Clamp(cohesion),1/180d,elapsed));
             foreach(int region in polity.Districts)f.RegionControl[region]=D.Clamp(PaleolithicRules.Approach(f.RegionControl[region],polity.Cohesion*(.6+.4*polity.Administration)/(1+f.RegionPolityCost[region]/Math.Max(1,reach)),1/160d,elapsed));
             double stress=D.Clamp((.5-food)*2)+debt*.6+Math.Max(0,overload-.6);
+            // Succession is normally institutional continuity, but not every
+            // governing coalition can survive every contested transfer forever.
+            // The previous model had no internal challenge in prosperous states,
+            // leaving many governments unchanged for 20,000-80,000 years.
+            // These are conditional political conflicts, not country expiry
+            // dates; even a successful regime change leaves existing people,
+            // settlements and regional technologies in place.
+            int accessions=polity.Successions-priorSuccessions;
+            double competition=f.Cultures[capitalPeople.Culture].PrestigeCompetition;
+            double dispute=1-Math.Exp(-accessions*(.06+.18*competition+.16*(1-polity.Legitimacy)+.15*polity.Exhaustion)*(polity.Government=="Council"?.65:1));
+            if(accessions>0&&Draw(seed,"regional-contested-succession",polity,year)<dispute)
+            {
+                double opposition=.2+.5*competition+.45*Draw(seed,"regional-rival-coalition",polity,year)+.2*debt+.12*overload;
+                double institutions=.35+.25*polity.Administration+.3*polity.Cohesion;
+                polity.Treasury-=population*.02;polity.Legitimacy=D.Clamp(polity.Legitimacy-.2);polity.Cohesion=D.Clamp(polity.Cohesion-.18);polity.Exhaustion=D.Clamp(polity.Exhaustion+.15);
+                if(opposition>institutions)
+                {End(polity,"A contested transfer of office fractures its governing coalition. The existing people and settlements remain; local and rival authorities take over.");return;}
+                Event(district,ForagerEventKind.Conflict,polity.Name+" survives a contested transfer of office; rival households and officeholders have weakened its treasury and governing coalition.");
+                conflict?.Invoke(district,.0015);
+            }
             if(polity.Cohesion<.25&&stress>.25&&Draw(seed,"regional-state-collapse",polity,year)<(1-Math.Exp(-elapsed/180d))*D.Clamp(stress))
             {End(polity,"Food, fiscal and administrative support have failed together.");return;}
             int remote=polity.Districts.Where(d=>d!=polity.CapitalDistrict).OrderBy(d=>f.RegionControl[d]).ThenByDescending(d=>f.RegionPolityCost[d]).DefaultIfEmpty(-1).First();
@@ -210,7 +234,7 @@ namespace WorldGen.Core
         internal ForagerPoliticalSite ForagerPoliticalSiteAt(PrehistoryState state,int district)
         {
             var f=state.Foragers;var raw=ForagerPolities.Resident(f,district);if(raw==null||f.Cultures[raw.Culture].Residence!=ForagerResidence.SettledVillage)return default;
-            var c=ForagerAdoption.Project(f,raw);if(ForagerDevelopment.Classify(c)<ForagerDevelopmentStage.BronzeAge)return default;int count=ForagerBandCount(state,c);if(count<=0)return default;
+            var c=ForagerAdoption.Project(f,raw);if(ForagerDevelopment.Classify(c)<ForagerDevelopmentStage.Neolithic)return default;int count=ForagerBandCount(state,c);if(count<=0)return default;
             double target=SettledCommunityTarget(World.Recipe.Seed,f.Districts[district],c,f.Cultures[c.Culture]);
             int population=SettledCommunityPeople(World.Recipe.Seed,c.Id,ForagerDemography.Present(f,raw),count,0,target);
             return new ForagerPoliticalSite(ForagerBandId(c.Id,0),c.Id,population,ForagerHomeName(f,c,0));

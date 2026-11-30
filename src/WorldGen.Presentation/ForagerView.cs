@@ -11,12 +11,9 @@ namespace WorldGen.Presentation
         static string Year(int year)=>year<0?(-year).ToString("N0")+" years before the starting year":"Year "+year.ToString("N0");
         public static string Age(PrehistoryState s)
         {
-            // The world heading needs a broad era, not cloned adoption arrays
-            // for every resident on each UI repaint. Detailed cards still project
-            // the selected community's practices at the exact requested date.
-            var age=ForagerDevelopmentStage.MiddlePaleolithic;
-            foreach(var c in s.Foragers.Cohorts)if(c.Population>=1){var local=ForagerDevelopment.Classify(c);if(local>age)age=local;if(age==ForagerDevelopmentStage.Medieval)break;}
-            return ForagerDevelopment.Name(age);
+            // Reuse the map's already projected practices and cached frontier;
+            // raw materialized values can lag adoption by a whole review period.
+            return ForagerDevelopment.Name(ForagerMaps.For(s).Frontier);
         }
         public static AtlasLink? Selection(PrehistoryState s,int cell,HistoryOverlay overlay)
         {

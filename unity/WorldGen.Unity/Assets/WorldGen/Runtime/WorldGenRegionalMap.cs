@@ -14,8 +14,8 @@ public sealed partial class WorldGenRuntime
         public HistoryLegendEntry[] Legend,Labels;public double Updated;
     }
     World regionalMapWorld;Texture2D regionalCells;
-    Task<(World World,PrehistoryState State,SettlementMarker[][] Marks)> regionalSettlementTask;
-    PrehistoryState regionalSettlementState;double regionalSettlementsAt;
+    Task<(World World,PrehistoryState State,SettlementMarker[][] Marks,V Centre,double Radius)> regionalSettlementTask;
+    PrehistoryState regionalSettlementState;double regionalSettlementsAt,regionalSettlementRadius;V regionalSettlementCentre;
     void PollRegionalSettlements(PrehistoryState state,double time)
     {
         if(regionalSettlementTask?.IsCompleted==true)
@@ -24,14 +24,23 @@ public sealed partial class WorldGenRuntime
             if(task.IsFaulted)Debug.LogError("Regional settlement map: "+task.Exception.GetBaseException().Message);
             else if(task.Result.World==world)
             {
-                regionalSettlementState=task.Result.State;cachedSettlementMarkers=task.Result.Marks;
+                regionalSettlementState=task.Result.State;cachedSettlementMarkers=task.Result.Marks;regionalSettlementCentre=task.Result.Centre;regionalSettlementRadius=task.Result.Radius;
                 if(selectedSettlement?.Site!=null)selectedSettlement=cachedSettlementMarkers[2].FirstOrDefault(m=>m.Site.Band==selectedSettlement.Site.Band);
             }
         }
-        if(regionalSettlementTask==null&&time>=regionalSettlementsAt&&!SameHumanDomain(regionalSettlementState,state))
+        // World overviews query major centres only. Rural villages are resolved
+        // from spatial addresses in the close viewport, with a pan margin; never
+        // construct every village on the planet just to draw a world map.
+        bool rural=VisibleProjection==Projection.Map&&mapZoom<.035f&&settlementMarkerMode==SettlementMarkerMode.All;
+        var centre=TerrainMapViewport.FromDegrees(cameraView.transform.position.y*90,centerLongitude);
+        double radius=rural?world.Recipe.RadiusKm*Math.Min(Math.PI,cameraView.orthographicSize*Math.PI*.5*Math.Sqrt(1+cameraView.aspect*cameraView.aspect)):0;
+        double angle=Math.Atan2(V.Cross(centre,regionalSettlementCentre).Length,V.Dot(centre,regionalSettlementCentre));
+        bool viewCovered=radius==0?regionalSettlementRadius==0:regionalSettlementRadius>0&&radius+angle*world.Recipe.RadiusKm<=regionalSettlementRadius;
+        if(regionalSettlementTask==null&&time>=regionalSettlementsAt&&(!SameHumanDomain(regionalSettlementState,state)||!viewCovered))
         {
             var geography=world;var engine=humans;regionalSettlementsAt=time+.5;
-            regionalSettlementTask=Task.Run(()=>(geography,state,SettlementMarkers.Build(state,engine)));
+            double requested=radius*1.35;
+            regionalSettlementTask=Task.Run(()=>(geography,state,SettlementMarkers.Build(state,engine,requested>0?(V?)centre:null,requested),centre,requested));
         }
     }
     readonly Dictionary<HistoryOverlay,RegionalMapLayer> regionalLayers=new Dictionary<HistoryOverlay,RegionalMapLayer>();

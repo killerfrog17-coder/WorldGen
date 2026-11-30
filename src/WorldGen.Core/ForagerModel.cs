@@ -224,6 +224,7 @@ namespace WorldGen.Core
     {
         public long Id,Household,Mother=-1,Father=-1,Partner=-1;
         public bool Female;public double BirthYear,DeathYear;
+        public ForagerPersonRecord Copy()=>(ForagerPersonRecord)MemberwiseClone();
     }
     [Serializable] public sealed class ForagerLanguageKnowledge
     {
@@ -238,6 +239,11 @@ namespace WorldGen.Core
         public HumanPhenotype Phenotype;
         public HumanGrooming Grooming;
         public ForagerLanguageKnowledge[] Languages=Array.Empty<ForagerLanguageKnowledge>();
+        public ForagerPersonSample Copy()
+        {
+            var p=(ForagerPersonSample)MemberwiseClone();p.Appearance=(double[])Appearance.Clone();p.Knowledge=(double[])Knowledge.Clone();p.Skills=(double[])Skills.Clone();
+            p.Phenotype=Phenotype?.Copy();p.Grooming=Grooming?.Copy();p.Languages=Languages.Select(l=>new ForagerLanguageKnowledge{Language=l.Language,Fluency=l.Fluency,Native=l.Native}).ToArray();return p;
+        }
     }
     public sealed class ForagerCampSample
     {

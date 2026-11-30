@@ -56,6 +56,8 @@ static class ForagerDevelopmentTests
         Check(ForagerDevelopment.Classify(later)==ForagerDevelopmentStage.BronzeAge,"Practiced alloying and bronze products support Bronze classification");
         later.Use[ForagerDevelopment.BloomerySmelting]=.5;later.Use[ForagerDevelopment.IronForging]=.6;
         Check(ForagerDevelopment.Classify(later)==ForagerDevelopmentStage.IronAge,"A regional iron production package advances the local material frontier");
+        later.Use[ForagerDevelopment.BloomerySmelting]=0;
+        Check(ForagerDevelopment.Classify(later)==ForagerDevelopmentStage.IronAge,"Working imported iron stock does not require every agricultural district to run its own ore reduction");
         later.Use[ForagerDevelopment.MedievalConstruction]=.5;later.Use[ForagerDevelopment.TailoredClothing]=.5;later.Use[ForagerDevelopment.CarburizedSteel]=.4;
         Check(ForagerDevelopment.Classify(later)==ForagerDevelopmentStage.Medieval,"Steel, construction and cloth form a medieval working package without mandatory literacy or elite armour");
         later.Use[ForagerDevelopment.BronzeCasting]=later.Use[ForagerDevelopment.BronzeAlloying]=0;

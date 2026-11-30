@@ -17,14 +17,16 @@ namespace WorldGen.Presentation
         {SettlementMarkerMode.CapitalsOnly=>"Capitals only",SettlementMarkerMode.All=>"All settlements",SettlementMarkerMode.CitiesOnly=>"Larger settlements",SettlementMarkerMode.LargeCitiesOnly=>"Largest settlements",_=>"Off"};
         // Renderer publication only, not a simulation census. Filtered arrays are
         // reused between frames, so Off/Capitals do not visit every old settlement.
-        public static SettlementMarker[][] Build(PrehistoryState s,Prehistory? engine=null)
+        public static SettlementMarker[][] Build(PrehistoryState s,Prehistory? engine=null,V? near=null,double radiusKm=0)
         {
             var result=Enumerable.Range(0,5).Select(_=>Array.Empty<SettlementMarker>()).ToArray();if(s?.Society==null)return result;
             if(Prehistory.Foraging(s))
             {
                 if(engine==null)return result;
                 var capitals=s.Foragers.Polities.Where(p=>p.EndedYear<0).Select(p=>p.CapitalBand).ToHashSet();
-                var sites=engine.ForagerSettlementSites(s).Where(t=>t.Population>0).Select((t,i)=>new SettlementMarker{Id=i,Cell=t.Cell,Name=t.Name,Label=t.Name.Substring(t.Name.IndexOf('·')+1).Trim(),Population=t.Population,Site=t,Capital=capitals.Contains(t.Band),City=t.Population>=300||capitals.Contains(t.Band)}).ToArray();
+                var source=engine.ForagerSettlementSites(s,majorOnly:true);
+                if(near.HasValue&&radiusKm>0)source=source.Concat(engine.ForagerSettlementSitesNear(s,near.Value,radiusKm)).GroupBy(t=>t.Band).Select(g=>g.First());
+                var sites=source.Where(t=>t.Population>0).Select((t,i)=>new SettlementMarker{Id=i,Cell=t.Cell,Name=t.Name,Label=t.Name.Substring(t.Name.IndexOf('·')+1).Trim(),Population=t.Population,Site=t,Capital=capitals.Contains(t.Band),City=t.Population>=300||capitals.Contains(t.Band)}).ToArray();
                 var districts=s.Foragers.Cohorts.ToDictionary(c=>c.Id,c=>c.District);
                 var main=sites.GroupBy(t=>districts[t.Site!.Cohort]).Select(g=>g.OrderByDescending(t=>t.Population).ThenBy(t=>t.Site!.Band).First()).OrderByDescending(t=>t.Population).ToArray();
                 foreach(var mark in main)mark.Prominent=true;

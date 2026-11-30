@@ -91,8 +91,14 @@ namespace WorldGen.Core
             }
             void Technology(ForagerCohort c,int year,int elapsed)
             {
-                var adjacent=Neighbours(c);var teacher=new double[ForagerTechnology.Count];foreach(var contact in adjacent){var knowledge=ForagerAdoption.Project(f,contact.people).Knowledge;for(int k=0;k<teacher.Length;k++)teacher[k]+=knowledge[k]*contact.relation.Strength;}
-                var previous=f.Adoption[c.District];f.Adoption[c.District]=ForagerAdoption.Review(engine.World.Recipe.Seed,f,c,f.Districts[c.District],Environment(c.District),f.Cultures[c.Culture],elapsed,teacher,out var invented);
+                var adjacent=Neighbours(c);var teacher=new double[ForagerTechnology.Count];double copper=0,tin=0,iron=0;
+                foreach(var contact in adjacent)
+                {
+                    var producer=ForagerAdoption.Project(f,contact.people);var knowledge=producer.Knowledge;for(int k=0;k<teacher.Length;k++)teacher[k]+=knowledge[k]*contact.relation.Strength;
+                    var supply=ForagerProduction.ExportableMetals(f.Districts[producer.District],producer);double access=contact.relation.Strength*f.Cultures[c.Culture].ExchangeOpenness;
+                    copper+=supply.Copper*access;tin+=supply.Tin*access;iron+=supply.Iron*access;
+                }
+                var previous=f.Adoption[c.District];f.Adoption[c.District]=ForagerAdoption.Review(engine.World.Recipe.Seed,f,c,f.Districts[c.District],Environment(c.District),f.Cultures[c.Culture],elapsed,teacher,out var invented,new ForagerMetalSupply(copper,tin,iron));
                 if(!ReferenceEquals(previous,f.Adoption[c.District]))adoption.Add(c.District);
                 var view=ForagerAdoption.Project(f,c);c.Knowledge=(double[])view.Knowledge.Clone();c.Skill=(double[])view.Skill.Clone();c.Use=(double[])view.Use.Clone();
                 for(int k=0;k<ForagerTechnology.Count;k++)
@@ -182,7 +188,10 @@ namespace WorldGen.Core
                             {int from=f.CellDistrict[pass.FromCell];var resident=Read(from);if(resident==null)return double.PositiveInfinity;var a=Environment(from);var b=Environment(pass.To);return ForagerPassages.Open(engine.World.Recipe.Seed,pass,f.Districts[from],a,b,ForagerAdoption.Project(f,resident),true)?ForagerPassages.TravelCostKm(pass,a,b):double.PositiveInfinity;}
                             void Conflict(int target,double severity)
                             {Materialize(target);var victim=Write(target);if(victim==null)return;victim.ConflictPressure=Math.Max(victim.ConflictPressure,.3);victim.ShockStart=now;victim.ShockEnd=now+3*SimulationTime.Year;victim.ShockSeverity=Math.Max(victim.ShockSeverity,severity);victim.ShockKind=ForagerEventKind.Conflict;Rates(target,0);}
-                            ForagerPolities.Review(f,engine.World.Recipe.Seed,region,year,elapsed,r=>engine.ForagerPoliticalSiteAt(state,r),Cost,id=>polities.Add(id),r=>engine.SchedulePoliticalReview(state,r,now),(r,kind,text)=>{var actor=Read(r);if(actor!=null){summaries.Add(actor.Culture);engine.AddRegionalEvent(f,actor,year,kind,text);}},Conflict);
+                            int previousOwner=ForagerPolities.Owner(f,region);
+                            ForagerPolities.Review(f,engine.World.Recipe.Seed,region,year,elapsed,r=>engine.ForagerPoliticalSiteAt(state,r),Cost,id=>polities.Add(id),r=>engine.SchedulePoliticalReview(state,r,now),(r,kind,text)=>{var actor=Read(r);if(actor!=null){summaries.Add(actor.Culture);engine.AddRegionalEvent(f,actor,year,kind,text);}},Conflict,(p,at)=>engine.RegisterRegionalOfficeholder(state,p,at));
+                            if(previousOwner>=0)engine.SyncRegionalOfficeholderResidence(state,f.Polities[previousOwner]);
+                            int currentOwner=ForagerPolities.Owner(f,region);if(currentOwner>=0)engine.SyncRegionalOfficeholderResidence(state,f.Polities[currentOwner]);
                             engine.SchedulePoliticalReview(state,region,now);
                         }
                     }

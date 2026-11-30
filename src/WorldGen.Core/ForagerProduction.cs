@@ -1,6 +1,11 @@
 using System;
 namespace WorldGen.Core
 {
+    public readonly struct ForagerMetalSupply
+    {
+        public readonly double Copper,Tin,Iron;
+        public ForagerMetalSupply(double copper,double tin,double iron){Copper=D.Clamp(copper);Tin=D.Clamp(tin);Iron=D.Clamp(iron);}
+    }
     public readonly struct ForagerManagedProduction
     {
         public readonly double Cultivation,Herding,CropReturn,HerdReturn,LaborFraction;
@@ -63,8 +68,14 @@ namespace WorldGen.Core
             // Net food after seed reserve/processing and animal maintenance.
             // Comparative person-support/km2 priors, not measured crop yields.
             double improvements=1+.2*Use(c,ForagerDevelopment.ArdPloughs)*Use(c,ForagerDevelopment.AnimalTraction)+.3*Use(c,ForagerDevelopment.IronAgriculture)+.3*Use(c,ForagerDevelopment.CropRotation)+.2*Math.Max(Use(c,ForagerDevelopment.WaterMills),Use(c,ForagerDevelopment.WindMills));
-            double cropReturn=.8*cultivation*selected*(.55+.45*storage)*improvements;
-            double herdReturn=.24*herding*breeding*(.55+.45*storage);
+            // Regional person-support equivalents, including unused land,
+            // fallow and processing losses. These are not persons per planted
+            // hectare. The former .8/.24 coefficients left mature farming at
+            // roughly .1 person/km2, indistinguishable from foraging density.
+            // Land fit, practiced share, seed, storage, seasonal reliability,
+            // water, disease and terrain still independently limit capacity.
+            double cropReturn=12*cultivation*selected*(.55+.45*storage)*improvements;
+            double herdReturn=1.6*herding*breeding*(.55+.45*storage);
             return new ForagerManagedProduction(cultivation,herding,cropReturn,herdReturn,D.Clamp(.45*cultivation+.2*herding,0,.65));
         }
         public static double Materials(ForagerDistrict d,ForagerEnvironment e,int k)
@@ -110,6 +121,34 @@ namespace WorldGen.Core
                 case ForagerDevelopment.ScholarlyLearning:return D.Clamp(Math.Max(clay,fiber))*water;
                 default:return 0;
             }
+        }
+        public static ForagerMetalSupply ExportableMetals(ForagerDistrict d,ForagerCohort producer)
+        {
+            // Broad access from actual practiced producers, not rumours about
+            // metallurgy. Physical gameplay still obtains finite owned stock.
+            return new ForagerMetalSupply(D.Clamp(Math.Max(d.NativeCopper,d.CopperOre)*4)*Math.Max(Use(producer,ForagerDevelopment.NativeCopper),Use(producer,ForagerDevelopment.CopperSmelting)),
+                D.Clamp(d.TinOre*5)*Use(producer,ForagerDevelopment.TinSourcing),D.Clamp(d.IronOre*4)*Math.Max(Use(producer,ForagerDevelopment.BloomerySmelting),Use(producer,ForagerDevelopment.IronForging)));
+        }
+        public static double WithMetalImports(ForagerDistrict d,ForagerEnvironment e,int k,double local,ForagerMetalSupply imports)
+        {
+            if(k<ForagerDevelopment.NativeCopper||imports.Copper==0&&imports.Tin==0&&imports.Iron==0)return local;
+            double copper=Math.Max(D.Clamp(Math.Max(d.NativeCopper,d.CopperOre)*4),imports.Copper),tin=Math.Max(D.Clamp(d.TinOre*5),imports.Tin),iron=Math.Max(D.Clamp(d.IronOre*4),imports.Iron);
+            double wood=D.Clamp(d.Wood*2),clay=D.Clamp(d.Clay*3),stone=D.Clamp(d.Stone*1.5),water=D.Clamp(e.Water/.3),supplied=0;
+            switch(k)
+            {
+                case ForagerDevelopment.NativeCopper:supplied=imports.Copper;break;
+                case ForagerDevelopment.CopperCasting:supplied=copper*wood*clay;break;
+                case ForagerDevelopment.BronzeAlloying:case ForagerDevelopment.BronzeCasting:supplied=copper*tin*wood*clay;break;
+                case ForagerDevelopment.IronForging:case ForagerDevelopment.CarburizedSteel:case ForagerDevelopment.MailArmour:case ForagerDevelopment.PlateArmour:supplied=iron*wood*stone;break;
+                case ForagerDevelopment.QuenchedSteel:supplied=iron*wood*stone*water;break;
+                case ForagerDevelopment.IronAgriculture:supplied=iron*wood*CropOpportunity(d,e);break;
+                case ForagerDevelopment.SawnBoards:case ForagerDevelopment.Joinery:supplied=wood*D.Clamp(Math.Max(copper*tin,iron)*2);break;
+                case ForagerDevelopment.Masonry:supplied=stone*D.Clamp(Math.Max(copper*tin,iron)*2)*water;break;
+                case ForagerDevelopment.MedievalConstruction:supplied=wood*iron*D.Clamp(Math.Max(d.Clay,d.Stone)*2)*water;break;
+            }
+            // Finished stock cannot create ore-reduction activity, farm land,
+            // local water or fuel. Only downstream material uses can benefit.
+            return Math.Max(local,D.Clamp(supplied));
         }
         public static double Demand(ForagerDistrict d,ForagerEnvironment e,ForagerCohort c,int k)
         {

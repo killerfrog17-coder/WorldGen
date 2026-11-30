@@ -18,7 +18,10 @@ namespace WorldGen.Core
             bool production=Use(c,Cultivation)>=.3||Use(c,HerdManagement)>=.3&&Use(c,BreedingStock)>=.2;
             if(production&&Math.Max(Use(c,23),Use(c,32))>=.25)
             {
-                bool iron=Use(c,BloomerySmelting)>=.12&&Use(c,IronForging)>=.2;
+                // A working smith can use traded blooms/bars. Material life
+                // is not forced back into the Neolithic because ore reduction
+                // happens in a neighbouring mineral district.
+                bool iron=Use(c,IronForging)>=.2;
                 // Broad working packages describe local material life. Literacy,
                 // armoured elites and one particular mill are not universal gates.
                 if(iron&&Use(c,MedievalConstruction)>=.2&&Use(c,TailoredClothing)>=.2&&
